@@ -1,0 +1,2721 @@
+[
+ {
+  "name": "access.answered",
+  "by": "PRM-07",
+  "carries": "The decision and the approver.",
+  "listeners": [
+   "ALR",
+   "COL",
+   "AUD"
+  ]
+ },
+ {
+  "name": "access.elevated",
+  "by": "PRM-08",
+  "carries": "The person, the duration and the reason.",
+  "listeners": [
+   "DSK",
+   "FIL",
+   "TRM",
+   "AUD"
+  ]
+ },
+ {
+  "name": "access.emergency-started",
+  "by": "IAM-17",
+  "carries": "The reason, the actor and what was paused.",
+  "listeners": [
+   "SEC",
+   "AUT",
+   "COL",
+   "API"
+  ]
+ },
+ {
+  "name": "access.policy-changed",
+  "by": "IAM-08",
+  "carries": "The changed limits and the roles they apply to.",
+  "listeners": [
+   "DSK",
+   "SET"
+  ]
+ },
+ {
+  "name": "access.requested",
+  "by": "PRM-07",
+  "carries": "The action, the scope and the duration.",
+  "listeners": [
+   "ALR",
+   "COL",
+   "AUD"
+  ]
+ },
+ {
+  "name": "account.changed",
+  "by": "SEC-12",
+  "carries": "The account and the kind of change.",
+  "listeners": [
+   "PRM",
+   "CTR"
+  ]
+ },
+ {
+  "name": "address.protection-changed",
+  "by": "DOM-08",
+  "carries": "The name and the kind of protection.",
+  "listeners": [
+   "IAM",
+   "PRM",
+   "SEC"
+  ]
+ },
+ {
+  "name": "agent.finished",
+  "by": "AIA-13",
+  "carries": "The project, the result, the changes and the use.",
+  "listeners": [
+   "TRM",
+   "GIT",
+   "PRV",
+   "MON",
+   "ALR"
+  ]
+ },
+ {
+  "name": "agent.waiting",
+  "by": "AIA-13",
+  "carries": "The question and the workspace.",
+  "listeners": [
+   "TRM",
+   "GIT",
+   "PRV",
+   "MON",
+   "ALR"
+  ]
+ },
+ {
+  "name": "alert.acknowledged",
+  "by": "ALR-05",
+  "carries": "The alert, the person and the note.",
+  "listeners": [
+   "DSK",
+   "COL"
+  ]
+ },
+ {
+  "name": "alert.auto-resolved",
+  "by": "ALR-10",
+  "carries": "The alert, the action and the number of attempts.",
+  "listeners": [
+   "SVC",
+   "AUT",
+   "RBK"
+  ]
+ },
+ {
+  "name": "alert.channel-failed",
+  "by": "ALR-03",
+  "carries": "The channel and the reason.",
+  "listeners": [
+   "PRM",
+   "SCR"
+  ]
+ },
+ {
+  "name": "alert.escalated",
+  "by": "ALR-07",
+  "carries": "The alert, the step and the person.",
+  "listeners": [
+   "PRM",
+   "AUD"
+  ]
+ },
+ {
+  "name": "alert.rule-changed",
+  "by": "ALR-02",
+  "carries": "The rule and what was changed.",
+  "listeners": [
+   "MON",
+   "LOG"
+  ]
+ },
+ {
+  "name": "alert.window-started",
+  "by": "ALR-06",
+  "carries": "The scope and the end.",
+  "listeners": [
+   "DEP",
+   "UPD"
+  ]
+ },
+ {
+  "name": "app.created",
+  "by": "DEP-01",
+  "carries": "The application, the project and the style.",
+  "listeners": [
+   "PRJ",
+   "DOM",
+   "BKP"
+  ]
+ },
+ {
+  "name": "app.deleted",
+  "by": "DEP-23",
+  "carries": "The application and the removed parts.",
+  "listeners": [
+   "DOM",
+   "BKP",
+   "AUT"
+  ]
+ },
+ {
+  "name": "app.installed",
+  "by": "APP-02",
+  "carries": "The application, the version and the project.",
+  "listeners": [
+   "CTR",
+   "DOM",
+   "BKP",
+   "SCR"
+  ]
+ },
+ {
+  "name": "app.maintenance",
+  "by": "DEP-20",
+  "carries": "The application, whether it is on, and the expected end.",
+  "listeners": [
+   "DOM",
+   "ALR"
+  ]
+ },
+ {
+  "name": "app.removed",
+  "by": "APP-04",
+  "carries": "The application and what was kept.",
+  "listeners": [
+   "CTR",
+   "DOM"
+  ]
+ },
+ {
+  "name": "app.scaled",
+  "by": "DEP-16",
+  "carries": "The application, the process and the number of copies.",
+  "listeners": [
+   "DOM",
+   "MON"
+  ]
+ },
+ {
+  "name": "app.updated",
+  "by": "APP-03",
+  "carries": "The application, both versions and the result.",
+  "listeners": [
+   "ALR",
+   "BKP"
+  ]
+ },
+ {
+  "name": "approval.answered",
+  "by": "PRM-12",
+  "carries": "The decision and the approver.",
+  "listeners": [
+   "DEP",
+   "DBS",
+   "ALR",
+   "BKP"
+  ]
+ },
+ {
+  "name": "approval.requested",
+  "by": "PRM-12",
+  "carries": "The action, the object and the deadline.",
+  "listeners": [
+   "DEP",
+   "DBS",
+   "ALR",
+   "BKP"
+  ]
+ },
+ {
+  "name": "archive.extracted",
+  "by": "FIL-12",
+  "carries": "The archive, the target and the count.",
+  "listeners": [
+   "PRJ",
+   "SEC"
+  ]
+ },
+ {
+  "name": "assistant.enabled",
+  "by": "AIA-01",
+  "carries": "The service, the areas and the people.",
+  "listeners": [
+   "SCR",
+   "SET"
+  ]
+ },
+ {
+  "name": "assistant.limit-reached",
+  "by": "AIA-10",
+  "carries": "The kind of limit and the person or project.",
+  "listeners": [
+   "ALR"
+  ]
+ },
+ {
+  "name": "assistant.outside-connected",
+  "by": "AIA-14",
+  "carries": "The name, the functions and the end.",
+  "listeners": [
+   "IAM",
+   "PRM",
+   "API"
+  ]
+ },
+ {
+  "name": "assistant.plan-finished",
+  "by": "AIA-06",
+  "carries": "The number of steps, the result and the open points.",
+  "listeners": [
+   "PRM",
+   "AUT",
+   "AUD"
+  ]
+ },
+ {
+  "name": "assistant.suspicious-content",
+  "by": "AIA-09",
+  "carries": "The source and the pattern.",
+  "listeners": [
+   "SEC"
+  ]
+ },
+ {
+  "name": "attacker.blocked",
+  "by": "SEC-06",
+  "carries": "The origin, the service and the end.",
+  "listeners": [
+   "IAM",
+   "DOM"
+  ]
+ },
+ {
+  "name": "audit.chain-broken",
+  "by": "AUD-04",
+  "carries": "The period and the number of missing entries.",
+  "listeners": [
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "audit.write-failed",
+  "by": "AUD-01",
+  "carries": "The cause and the refused action.",
+  "listeners": [
+   "IAM",
+   "MON",
+   "ALR"
+  ]
+ },
+ {
+  "name": "backup.finished",
+  "by": "BKP-05",
+  "carries": "The plan, the duration, the size and the result.",
+  "listeners": [
+   "DSK",
+   "DEP",
+   "DBS"
+  ]
+ },
+ {
+  "name": "backup.key-changed",
+  "by": "BKP-04",
+  "carries": "The plan and the number of copies concerned.",
+  "listeners": [
+   "PRM",
+   "SCR"
+  ]
+ },
+ {
+  "name": "backup.missed",
+  "by": "BKP-12",
+  "carries": "The plan, the last success and the cause.",
+  "listeners": [
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "backup.plan-changed",
+  "by": "BKP-01",
+  "carries": "The plan, the scope and the targets.",
+  "listeners": [
+   "PRJ",
+   "DBS",
+   "AUT"
+  ]
+ },
+ {
+  "name": "backup.restored",
+  "by": "BKP-07",
+  "carries": "The kind, the moment and the place.",
+  "listeners": [
+   "PRM",
+   "FIL"
+  ]
+ },
+ {
+  "name": "backup.target-added",
+  "by": "BKP-02",
+  "carries": "The kind, the place and the protection rating.",
+  "listeners": [
+   "FIL",
+   "SCR",
+   "FLT"
+  ]
+ },
+ {
+  "name": "backup.test-finished",
+  "by": "BKP-11",
+  "carries": "The plan, the result and the checked amounts.",
+  "listeners": [
+   "PRJ",
+   "ALR",
+   "FLT"
+  ]
+ },
+ {
+  "name": "build.finished",
+  "by": "DEP-05",
+  "carries": "The application, the commit, the result and the duration.",
+  "listeners": [
+   "CTR",
+   "SCR",
+   "FLT"
+  ]
+ },
+ {
+  "name": "certificate.failing",
+  "by": "DOM-03",
+  "carries": "The names, the cause and the days left.",
+  "listeners": [
+   "INS",
+   "MON",
+   "ALR"
+  ]
+ },
+ {
+  "name": "certificate.renewed",
+  "by": "DOM-03",
+  "carries": "The names and the new end date.",
+  "listeners": [
+   "INS",
+   "MON",
+   "ALR"
+  ]
+ },
+ {
+  "name": "check.failed",
+  "by": "MON-13",
+  "carries": "The address, the reason and the duration.",
+  "listeners": [
+   "DOM",
+   "ALR",
+   "FLT"
+  ]
+ },
+ {
+  "name": "cloud.cost-warning",
+  "by": "CLD-08",
+  "carries": "The expected amount and the largest cause.",
+  "listeners": [
+   "MON",
+   "ALR"
+  ]
+ },
+ {
+  "name": "cloud.event-announced",
+  "by": "CLD-11",
+  "carries": "The kind, the time and the effect.",
+  "listeners": [
+   "DEP",
+   "ALR",
+   "BKP"
+  ]
+ },
+ {
+  "name": "cloud.firewall-changed",
+  "by": "CLD-03",
+  "carries": "The door, the source and the group of rules.",
+  "listeners": [
+   "INS",
+   "SEC"
+  ]
+ },
+ {
+  "name": "cloud.linked",
+  "by": "CLD-02",
+  "carries": "The provider, the functions and the rights.",
+  "listeners": [
+   "IAM",
+   "SCR"
+  ]
+ },
+ {
+  "name": "cloud.power-changed",
+  "by": "CLD-07",
+  "carries": "The action and the reason.",
+  "listeners": [
+   "AUT",
+   "COL"
+  ]
+ },
+ {
+  "name": "cloud.resized",
+  "by": "CLD-05",
+  "carries": "Both kinds and the interruption.",
+  "listeners": [
+   "MON",
+   "SVC",
+   "ALR"
+  ]
+ },
+ {
+  "name": "cloud.snapshot-created",
+  "by": "CLD-04",
+  "carries": "The disks, the reason and the end.",
+  "listeners": [
+   "SEC",
+   "PKG",
+   "BKP"
+  ]
+ },
+ {
+  "name": "cloud.throttled",
+  "by": "MON-09",
+  "carries": "The kind of limit and the expected end.",
+  "listeners": [
+   "ALR",
+   "AUT",
+   "CLD"
+  ]
+ },
+ {
+  "name": "comment.added",
+  "by": "COL-04",
+  "carries": "The object, the author and the people mentioned.",
+  "listeners": [
+   "DSK",
+   "ALR"
+  ]
+ },
+ {
+  "name": "config.changed",
+  "by": "EDT-12",
+  "carries": "The file, the service and the result.",
+  "listeners": [
+   "FIL",
+   "CTR",
+   "DOM",
+   "SVC"
+  ]
+ },
+ {
+  "name": "connection.changed",
+  "by": "INS-06",
+  "carries": "The old and new connection profile, without secrets.",
+  "listeners": [
+   "IAM",
+   "DOM",
+   "ALR",
+   "SEC",
+   "CLD"
+  ]
+ },
+ {
+  "name": "connection.published",
+  "by": "INS-08",
+  "carries": "The public address and the certificate's expiry date.",
+  "listeners": [
+   "IAM",
+   "DOM",
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "container.created",
+  "by": "CTR-05",
+  "carries": "The container, the image and the project.",
+  "listeners": [
+   "PRJ",
+   "DOM",
+   "SEC",
+   "SCR"
+  ]
+ },
+ {
+  "name": "container.limits-changed",
+  "by": "CTR-09",
+  "carries": "The container and the values before and after.",
+  "listeners": [
+   "MON",
+   "ALR"
+  ]
+ },
+ {
+  "name": "container.recreated",
+  "by": "CTR-10",
+  "carries": "The old and the new container and the differences.",
+  "listeners": [
+   "DEP",
+   "SCR"
+  ]
+ },
+ {
+  "name": "container.removed",
+  "by": "CTR-11",
+  "carries": "The container, the image and what happened to its volumes.",
+  "listeners": [
+   "DOM",
+   "BKP"
+  ]
+ },
+ {
+  "name": "container.shell-opened",
+  "by": "CTR-08",
+  "carries": "The container, the user and the person.",
+  "listeners": [
+   "PRM",
+   "TRM"
+  ]
+ },
+ {
+  "name": "container.state-changed",
+  "by": "CTR-04",
+  "carries": "The container, the old state, the new state and the reason.",
+  "listeners": [
+   "DEP",
+   "LOG",
+   "ALR"
+  ]
+ },
+ {
+  "name": "container.unhealthy",
+  "by": "CTR-25",
+  "carries": "The container, the check and the number of failures.",
+  "listeners": [
+   "DEP",
+   "MON",
+   "ALR"
+  ]
+ },
+ {
+  "name": "container.updated",
+  "by": "CTR-16",
+  "carries": "The container, both fingerprints and the result.",
+  "listeners": [
+   "ALR",
+   "BKP",
+   "AUT"
+  ]
+ },
+ {
+  "name": "database.account-changed",
+  "by": "DBS-12",
+  "carries": "The account and the kind of change.",
+  "listeners": [
+   "SEC",
+   "SCR"
+  ]
+ },
+ {
+  "name": "database.connected",
+  "by": "DBS-02",
+  "carries": "The kind, the label and the project.",
+  "listeners": [
+   "SCR",
+   "NET"
+  ]
+ },
+ {
+  "name": "database.copied",
+  "by": "DBS-22",
+  "carries": "The source, the target and the kind of masking.",
+  "listeners": [
+   "PRM",
+   "DEP"
+  ]
+ },
+ {
+  "name": "database.created",
+  "by": "DBS-03",
+  "carries": "The kind, the version and the project.",
+  "listeners": [
+   "PRJ",
+   "CTR",
+   "BKP",
+   "SCR"
+  ]
+ },
+ {
+  "name": "database.exported",
+  "by": "DBS-14",
+  "carries": "The table, the count and whether personal data were included.",
+  "listeners": [
+   "PRM",
+   "SEC"
+  ]
+ },
+ {
+  "name": "database.imported",
+  "by": "DBS-13",
+  "carries": "The table, the count and the rejected lines.",
+  "listeners": [
+   "DSK",
+   "FIL"
+  ]
+ },
+ {
+  "name": "database.query-ended",
+  "by": "DBS-16",
+  "carries": "The database, the age and the person.",
+  "listeners": [
+   "DEP",
+   "ALR"
+  ]
+ },
+ {
+  "name": "database.restored",
+  "by": "BKP-08",
+  "carries": "The database, the moment and the way.",
+  "listeners": [
+   "DEP",
+   "DBS"
+  ]
+ },
+ {
+  "name": "database.rows-changed",
+  "by": "DBS-06",
+  "carries": "The database, the table and the count.",
+  "listeners": [
+   "PRM",
+   "BKP"
+  ]
+ },
+ {
+  "name": "database.statement-refused",
+  "by": "DBS-08",
+  "carries": "The database, the rule and the person.",
+  "listeners": [
+   "PRM",
+   "BKP"
+  ]
+ },
+ {
+  "name": "database.structure-changed",
+  "by": "DBS-11",
+  "carries": "The database, the object and the kind of change.",
+  "listeners": [
+   "GIT",
+   "DEP",
+   "BKP"
+  ]
+ },
+ {
+  "name": "database.unhealthy",
+  "by": "DBS-15",
+  "carries": "The database, the sign and the value.",
+  "listeners": [
+   "MON",
+   "ALR"
+  ]
+ },
+ {
+  "name": "database.upgraded",
+  "by": "DBS-23",
+  "carries": "The database, both versions and the interruption.",
+  "listeners": [
+   "RUN",
+   "DEP",
+   "BKP"
+  ]
+ },
+ {
+  "name": "deployment.approved",
+  "by": "DEP-14",
+  "carries": "The application, the release and the approver.",
+  "listeners": [
+   "PRM",
+   "ALR"
+  ]
+ },
+ {
+  "name": "deployment.database-changed",
+  "by": "DEP-11",
+  "carries": "The application, the steps and the copy.",
+  "listeners": [
+   "DBS",
+   "BKP"
+  ]
+ },
+ {
+  "name": "deployment.reversed",
+  "by": "DEP-09",
+  "carries": "The application, the releases and the reason.",
+  "listeners": [
+   "MON",
+   "LOG",
+   "ALR"
+  ]
+ },
+ {
+  "name": "deployment.rolled-back",
+  "by": "DEP-10",
+  "carries": "The application, both releases and the person.",
+  "listeners": [
+   "GIT",
+   "DBS"
+  ]
+ },
+ {
+  "name": "deployment.started",
+  "by": "DEP-04",
+  "carries": "The application, the environment, the version and the person.",
+  "listeners": [
+   "DSK",
+   "GIT",
+   "COL"
+  ]
+ },
+ {
+  "name": "deployment.switched",
+  "by": "DEP-07",
+  "carries": "The application, both releases and the share of visitors.",
+  "listeners": [
+   "DOM",
+   "MON",
+   "ALR"
+  ]
+ },
+ {
+  "name": "deployment.triggered",
+  "by": "DEP-03",
+  "carries": "The application, the commit and the origin.",
+  "listeners": [
+   "GIT",
+   "AUD",
+   "API"
+  ]
+ },
+ {
+  "name": "disk.added",
+  "by": "STO-05",
+  "carries": "The device, the size and the place.",
+  "listeners": [
+   "CTR",
+   "BKP",
+   "CLD"
+  ]
+ },
+ {
+  "name": "disk.cleaned",
+  "by": "STO-03",
+  "carries": "The freed space and the kinds.",
+  "listeners": [
+   "RUN",
+   "CTR",
+   "LOG",
+   "PKG"
+  ]
+ },
+ {
+  "name": "disk.emergency",
+  "by": "STO-04",
+  "carries": "The disk, the cause and the first step.",
+  "listeners": [
+   "DBS",
+   "SVC",
+   "ALR"
+  ]
+ },
+ {
+  "name": "disk.filling",
+  "by": "STO-01",
+  "carries": "The disk, the fill level and the expected day.",
+  "listeners": [
+   "MON",
+   "ALR"
+  ]
+ },
+ {
+  "name": "disk.grown",
+  "by": "STO-06",
+  "carries": "The disk and both sizes.",
+  "listeners": [
+   "CLD"
+  ]
+ },
+ {
+  "name": "disk.unhealthy",
+  "by": "STO-09",
+  "carries": "The disk, the sign and the advice.",
+  "listeners": [
+   "ALR",
+   "BKP"
+  ]
+ },
+ {
+  "name": "dns.changed",
+  "by": "DOM-14",
+  "carries": "The name and the records before and after.",
+  "listeners": [
+   "BKP",
+   "SCR"
+  ]
+ },
+ {
+  "name": "domain.connected",
+  "by": "DOM-01",
+  "carries": "The name, the target and the certificate state.",
+  "listeners": [
+   "DEP",
+   "SEC",
+   "CLD"
+  ]
+ },
+ {
+  "name": "editor.debug-started",
+  "by": "EDT-11",
+  "carries": "The project, the program and the environment.",
+  "listeners": [
+   "PRJ",
+   "PRV",
+   "SCR"
+  ]
+ },
+ {
+  "name": "editor.helper-stopped",
+  "by": "EDT-06",
+  "carries": "The language, the memory used and the reason.",
+  "listeners": [
+   "RUN",
+   "MON",
+   "SET"
+  ]
+ },
+ {
+  "name": "engine.cleaned",
+  "by": "CTR-24",
+  "carries": "The kinds, the counts and the freed space.",
+  "listeners": [
+   "DEP",
+   "STO",
+   "AUT"
+  ]
+ },
+ {
+  "name": "engine.connected",
+  "by": "CTR-01",
+  "carries": "The engine, its version and its abilities.",
+  "listeners": [
+   "INS",
+   "SVC",
+   "SEC"
+  ]
+ },
+ {
+  "name": "engine.guard-refused",
+  "by": "CTR-27",
+  "carries": "The person, the setting and the rule.",
+  "listeners": [
+   "PRM",
+   "SEC",
+   "APP"
+  ]
+ },
+ {
+  "name": "engine.installed",
+  "by": "CTR-02",
+  "carries": "The engine and its version.",
+  "listeners": [
+   "SEC",
+   "PKG",
+   "NET"
+  ]
+ },
+ {
+  "name": "engine.settings-changed",
+  "by": "CTR-28",
+  "carries": "The changed settings.",
+  "listeners": [
+   "SVC",
+   "STO"
+  ]
+ },
+ {
+  "name": "environment.changed",
+  "by": "DEP-12",
+  "carries": "The application, the environment and the change.",
+  "listeners": [
+   "PRM",
+   "DSK",
+   "SCR"
+  ]
+ },
+ {
+  "name": "error.new",
+  "by": "LOG-05",
+  "carries": "The group, the project and the release concerned.",
+  "listeners": [
+   "EDT",
+   "DEP",
+   "ALR"
+  ]
+ },
+ {
+  "name": "exposure.found",
+  "by": "SEC-03",
+  "carries": "The port, the service and the expected state.",
+  "listeners": [
+   "ALR",
+   "FLT"
+  ]
+ },
+ {
+  "name": "extension.installed",
+  "by": "APP-06",
+  "carries": "The extension, the version and the abilities.",
+  "listeners": [
+   "PRM",
+   "DSK",
+   "AUT"
+  ]
+ },
+ {
+  "name": "extension.paused",
+  "by": "APP-07",
+  "carries": "The extension and the reason.",
+  "listeners": [
+   "MON",
+   "SEC"
+  ]
+ },
+ {
+  "name": "extension.withdrawn",
+  "by": "APP-08",
+  "carries": "The extension, the reason and the affected secrets.",
+  "listeners": [
+   "ALR",
+   "SCR"
+  ]
+ },
+ {
+  "name": "file.created",
+  "by": "FIL-03",
+  "carries": "The path and the kind.",
+  "listeners": [
+   "EDT",
+   "GIT"
+  ]
+ },
+ {
+  "name": "file.deleted",
+  "by": "FIL-09",
+  "carries": "The paths, the count and the freed space.",
+  "listeners": [
+   "CTR",
+   "DBS",
+   "BKP"
+  ]
+ },
+ {
+  "name": "file.downloaded",
+  "by": "FIL-05",
+  "carries": "The paths and the size.",
+  "listeners": [
+   "SEC",
+   "CLD"
+  ]
+ },
+ {
+  "name": "file.elevated-saved",
+  "by": "FIL-13",
+  "carries": "The path, the version and the reason.",
+  "listeners": [
+   "EDT",
+   "SVC",
+   "AUD"
+  ]
+ },
+ {
+  "name": "file.linked",
+  "by": "FIL-15",
+  "carries": "The link and its target.",
+  "listeners": [
+   "DEP"
+  ]
+ },
+ {
+  "name": "file.moved",
+  "by": "FIL-07",
+  "carries": "The source, the target and the count.",
+  "listeners": [
+   "DSK",
+   "STO"
+  ]
+ },
+ {
+  "name": "file.permissions-changed",
+  "by": "FIL-11",
+  "carries": "The path and the values before and after.",
+  "listeners": [
+   "PRM",
+   "SVC",
+   "SEC"
+  ]
+ },
+ {
+  "name": "file.remote-connected",
+  "by": "FIL-21",
+  "carries": "The kind and the scope.",
+  "listeners": [
+   "BKP",
+   "SCR",
+   "NET"
+  ]
+ },
+ {
+  "name": "file.renamed",
+  "by": "FIL-06",
+  "carries": "The old and the new paths.",
+  "listeners": [
+   "EDT",
+   "GIT",
+   "PRJ"
+  ]
+ },
+ {
+  "name": "file.saved",
+  "by": "EDT-02",
+  "carries": "The path, the size and the person.",
+  "listeners": [
+   "FIL",
+   "GIT",
+   "DEP",
+   "SVC"
+  ]
+ },
+ {
+  "name": "file.shared",
+  "by": "FIL-17",
+  "carries": "The path, the end time and the direction.",
+  "listeners": [
+   "IAM",
+   "PRV",
+   "SEC"
+  ]
+ },
+ {
+  "name": "file.trashed",
+  "by": "FIL-08",
+  "carries": "The paths and the trash entry.",
+  "listeners": [
+   "BKP",
+   "STO"
+  ]
+ },
+ {
+  "name": "file.uploaded",
+  "by": "FIL-04",
+  "carries": "The folder, the count and the total size.",
+  "listeners": [
+   "DSK",
+   "PRJ",
+   "SEC",
+   "STO"
+  ]
+ },
+ {
+  "name": "file.version-restored",
+  "by": "FIL-20",
+  "carries": "The path and the version.",
+  "listeners": [
+   "EDT",
+   "BKP"
+  ]
+ },
+ {
+  "name": "firewall.changed",
+  "by": "SEC-02",
+  "carries": "The door, the allowed sources and the reason.",
+  "listeners": [
+   "DOM",
+   "PRV",
+   "NET",
+   "CLD"
+  ]
+ },
+ {
+  "name": "fleet.action-finished",
+  "by": "FLT-05",
+  "carries": "The action, the servers and the results.",
+  "listeners": [
+   "AUT",
+   "RBK"
+  ]
+ },
+ {
+  "name": "git.branch-changed",
+  "by": "GIT-06",
+  "carries": "The repository, the former and the new branch.",
+  "listeners": [
+   "RUN",
+   "DEP"
+  ]
+ },
+ {
+  "name": "git.cloned",
+  "by": "GIT-01",
+  "carries": "The host, the repository and the folder.",
+  "listeners": [
+   "PRJ",
+   "RUN",
+   "SCR"
+  ]
+ },
+ {
+  "name": "git.committed",
+  "by": "GIT-04",
+  "carries": "The repository, the branch and the short description.",
+  "listeners": [
+   "PRJ",
+   "SEC",
+   "SCR"
+  ]
+ },
+ {
+  "name": "git.host-connected",
+  "by": "GIT-02",
+  "carries": "The host, the kind of access and the scope.",
+  "listeners": [
+   "DEP",
+   "SEC",
+   "SCR"
+  ]
+ },
+ {
+  "name": "git.merged",
+  "by": "GIT-07",
+  "carries": "The branches and the number of conflicts solved.",
+  "listeners": [
+   "EDT",
+   "RUN"
+  ]
+ },
+ {
+  "name": "git.pulled",
+  "by": "GIT-05",
+  "carries": "The repository, the branch and the count.",
+  "listeners": [
+   "DSK",
+   "DEP"
+  ]
+ },
+ {
+  "name": "git.pushed",
+  "by": "GIT-05",
+  "carries": "The repository, the branch and the count.",
+  "listeners": [
+   "DSK",
+   "DEP"
+  ]
+ },
+ {
+  "name": "git.repaired",
+  "by": "GIT-15",
+  "carries": "The repository, the problem and the result.",
+  "listeners": [
+   "BKP",
+   "STO"
+  ]
+ },
+ {
+  "name": "git.restored",
+  "by": "GIT-10",
+  "carries": "The repository, the action and the safety point.",
+  "listeners": [
+   "FIL",
+   "BKP"
+  ]
+ },
+ {
+  "name": "git.review-sent",
+  "by": "GIT-14",
+  "carries": "The request and the decision.",
+  "listeners": [
+   "DEP",
+   "PRV",
+   "COL"
+  ]
+ },
+ {
+  "name": "git.tagged",
+  "by": "GIT-11",
+  "carries": "The repository, the name and the commit.",
+  "listeners": [
+   "DEP"
+  ]
+ },
+ {
+  "name": "grant.expired",
+  "by": "PRM-06",
+  "carries": "The person, the role and the scope.",
+  "listeners": [
+   "IAM",
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "guest.joined",
+  "by": "COL-07",
+  "carries": "The helper, the scope and the end.",
+  "listeners": [
+   "PRM",
+   "SCR"
+  ]
+ },
+ {
+  "name": "handover.finished",
+  "by": "COL-05",
+  "carries": "Both people and the open points.",
+  "listeners": [
+   "ALR",
+   "AUD"
+  ]
+ },
+ {
+  "name": "health.changed",
+  "by": "MON-01",
+  "carries": "The former state, the new state and the main cause.",
+  "listeners": [
+   "DSK",
+   "PRJ",
+   "ALR"
+  ]
+ },
+ {
+  "name": "heartbeat.missing",
+  "by": "ALR-09",
+  "carries": "The last sign of life and its state.",
+  "listeners": [
+   "FLT",
+   "CLD"
+  ]
+ },
+ {
+  "name": "identity.confirmed",
+  "by": "IAM-05",
+  "carries": "The session, the class of action and the method.",
+  "listeners": [
+   "TRM",
+   "CTR",
+   "DBS",
+   "SCR"
+  ]
+ },
+ {
+  "name": "identity.factor-changed",
+  "by": "IAM-03",
+  "carries": "The identity, the kind of factor and whether it was added or removed.",
+  "listeners": [
+   "INS",
+   "PRM",
+   "ALR"
+  ]
+ },
+ {
+  "name": "identity.machine-created",
+  "by": "IAM-13",
+  "carries": "The name, the responsible people and the rights.",
+  "listeners": [
+   "PRM",
+   "AUT",
+   "AUD"
+  ]
+ },
+ {
+  "name": "identity.password-changed",
+  "by": "IAM-11",
+  "carries": "The identity and the number of ended sessions.",
+  "listeners": [
+   "ALR",
+   "AUD"
+  ]
+ },
+ {
+  "name": "identity.provider-changed",
+  "by": "IAM-14",
+  "carries": "The provider, the mapping and who changed it.",
+  "listeners": [
+   "PRM",
+   "FLT",
+   "AUD"
+  ]
+ },
+ {
+  "name": "identity.recovery-used",
+  "by": "IAM-04",
+  "carries": "The identity and how many codes remain.",
+  "listeners": [
+   "ALR",
+   "HLP"
+  ]
+ },
+ {
+  "name": "identity.reset",
+  "by": "IAM-10",
+  "carries": "The identities, the reason and the origin on the server console.",
+  "listeners": [
+   "INS",
+   "ALR",
+   "AUD"
+  ]
+ },
+ {
+  "name": "image.built",
+  "by": "CTR-13",
+  "carries": "The image, the commit, the duration and the size.",
+  "listeners": [
+   "GIT",
+   "DEP",
+   "STO"
+  ]
+ },
+ {
+  "name": "image.pulled",
+  "by": "CTR-12",
+  "carries": "The name, the fingerprint and the size.",
+  "listeners": [
+   "DSK",
+   "SEC",
+   "SCR"
+  ]
+ },
+ {
+  "name": "image.removed",
+  "by": "CTR-14",
+  "carries": "The name, the fingerprint and the freed space.",
+  "listeners": [
+   "DEP",
+   "STO"
+  ]
+ },
+ {
+  "name": "image.weakness-found",
+  "by": "CTR-15",
+  "carries": "The image, the severity and the version that fixes it.",
+  "listeners": [
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "incident.opened",
+  "by": "SEC-15",
+  "carries": "The reason, the person and the isolation.",
+  "listeners": [
+   "IAM",
+   "BKP",
+   "SCR",
+   "CLD"
+  ]
+ },
+ {
+  "name": "install.checked",
+  "by": "INS-01",
+  "carries": "The verdict, the list of findings and the measured resources.",
+  "listeners": [
+   "CTR",
+   "MON",
+   "SET"
+  ]
+ },
+ {
+  "name": "install.completed",
+  "by": "INS-02",
+  "carries": "The version, channel, and which services passed the health check.",
+  "listeners": [
+   "IAM",
+   "PKG",
+   "UPD"
+  ]
+ },
+ {
+  "name": "install.repaired",
+  "by": "INS-15",
+  "carries": "What was found and what was put back.",
+  "listeners": [
+   "BKP",
+   "STO",
+   "UPD"
+  ]
+ },
+ {
+  "name": "integrity.changed",
+  "by": "SEC-09",
+  "carries": "The file, the time and the possible cause.",
+  "listeners": [
+   "PKG",
+   "FLT",
+   "AUD"
+  ]
+ },
+ {
+  "name": "intrusion.suspected",
+  "by": "SEC-11",
+  "carries": "The evidence and the probability.",
+  "listeners": [
+   "MON",
+   "ALR"
+  ]
+ },
+ {
+  "name": "job.missed",
+  "by": "DEP-17",
+  "carries": "The application, the job and the expected time.",
+  "listeners": [
+   "ALR",
+   "AUT"
+  ]
+ },
+ {
+  "name": "log.forwarding-failed",
+  "by": "LOG-09",
+  "carries": "The target and the length of the buffer.",
+  "listeners": [
+   "SCR",
+   "AUD"
+  ]
+ },
+ {
+  "name": "log.source-added",
+  "by": "LOG-07",
+  "carries": "The source, the format and the project.",
+  "listeners": [
+   "FIL"
+  ]
+ },
+ {
+  "name": "log.source-flooding",
+  "by": "LOG-08",
+  "carries": "The source and the growth per hour.",
+  "listeners": [
+   "CTR",
+   "ALR",
+   "STO"
+  ]
+ },
+ {
+  "name": "login.unusual",
+  "by": "SEC-07",
+  "carries": "The account, the origin and the reason for the mark.",
+  "listeners": [
+   "PRM",
+   "ALR"
+  ]
+ },
+ {
+  "name": "memory.emergency-stop",
+  "by": "MON-05",
+  "carries": "The stopped program, its project and the largest user.",
+  "listeners": [
+   "EDT",
+   "PRJ",
+   "ALR"
+  ]
+ },
+ {
+  "name": "message.delivery-failing",
+  "by": "API-03",
+  "carries": "The target and the number of failures.",
+  "listeners": [
+   "ALR",
+   "SCR"
+  ]
+ },
+ {
+  "name": "module.switched",
+  "by": "SET-06",
+  "carries": "The module and its state.",
+  "listeners": [
+   "DSK",
+   "MON"
+  ]
+ },
+ {
+  "name": "network.changed",
+  "by": "CTR-20",
+  "carries": "The network and its members.",
+  "listeners": [
+   "SEC",
+   "NET"
+  ]
+ },
+ {
+  "name": "network.settings-changed",
+  "by": "NET-06",
+  "carries": "The interface and the change.",
+  "listeners": [
+   "SVC",
+   "CLD"
+  ]
+ },
+ {
+  "name": "notification.created",
+  "by": "DSK-07",
+  "carries": "The severity, the source and the possible actions.",
+  "listeners": [
+   "PRM",
+   "DEP",
+   "ALR",
+   "COL"
+  ]
+ },
+ {
+  "name": "nova.downgraded",
+  "by": "UPD-07",
+  "carries": "Both versions and the reason.",
+  "listeners": [
+   "BKP"
+  ]
+ },
+ {
+  "name": "nova.security-notice",
+  "by": "UPD-04",
+  "carries": "The severity, the version and the measure.",
+  "listeners": [
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "nova.unhealthy",
+  "by": "UPD-05",
+  "carries": "The part and the reason.",
+  "listeners": [
+   "INS",
+   "MON"
+  ]
+ },
+ {
+  "name": "nova.updated",
+  "by": "UPD-02",
+  "carries": "Both versions and the result.",
+  "listeners": [
+   "DSK",
+   "TRM",
+   "BKP",
+   "APP"
+  ]
+ },
+ {
+  "name": "outbound.unusual",
+  "by": "SEC-16",
+  "carries": "The program, the target and the amount.",
+  "listeners": [
+   "ALR",
+   "NET"
+  ]
+ },
+ {
+  "name": "package.installed",
+  "by": "PKG-01",
+  "carries": "The packages, the versions and the source.",
+  "listeners": [
+   "RUN",
+   "SVC",
+   "SEC"
+  ]
+ },
+ {
+  "name": "package.removed",
+  "by": "PKG-02",
+  "carries": "The packages and what was kept.",
+  "listeners": [
+   "BKP",
+   "STO"
+  ]
+ },
+ {
+  "name": "package.source-added",
+  "by": "PKG-08",
+  "carries": "The source, the key and its limits.",
+  "listeners": [
+   "SEC"
+  ]
+ },
+ {
+  "name": "people.synchronised",
+  "by": "FLT-09",
+  "carries": "The servers, the changes and the exceptions.",
+  "listeners": [
+   "IAM",
+   "PRM"
+  ]
+ },
+ {
+  "name": "person.account-linked",
+  "by": "PRM-02",
+  "carries": "The person, the account and its rights to become root.",
+  "listeners": [
+   "FIL",
+   "TRM",
+   "CTR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "person.invited",
+  "by": "PRM-01",
+  "carries": "The role, the scope and the expiry.",
+  "listeners": [
+   "IAM",
+   "PRJ",
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "person.joined",
+  "by": "PRM-01",
+  "carries": "The new identity and the linked Linux account.",
+  "listeners": [
+   "IAM",
+   "PRJ",
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "person.removed",
+  "by": "PRM-09",
+  "carries": "The person, the decisions made and what was handed over.",
+  "listeners": [
+   "IAM",
+   "DEP",
+   "SEC",
+   "SCR",
+   "AUT"
+  ]
+ },
+ {
+  "name": "person.role-changed",
+  "by": "PRM-03",
+  "carries": "The person, both roles and the scope.",
+  "listeners": [
+   "DSK",
+   "ALR",
+   "AUD"
+  ]
+ },
+ {
+  "name": "policy.changed",
+  "by": "SET-09",
+  "carries": "The setting, the limits and the scope.",
+  "listeners": [
+   "PRM",
+   "FLT"
+  ]
+ },
+ {
+  "name": "port.exposed",
+  "by": "PRV-08",
+  "carries": "The port, the program and the reach.",
+  "listeners": [
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "port.opened",
+  "by": "PRV-01",
+  "carries": "The port, the program and the reach.",
+  "listeners": [
+   "PRJ",
+   "SEC",
+   "CLD"
+  ]
+ },
+ {
+  "name": "port.published",
+  "by": "DOM-13",
+  "carries": "The port, the target and the allowed networks.",
+  "listeners": [
+   "SEC",
+   "CLD"
+  ]
+ },
+ {
+  "name": "preview.created",
+  "by": "DEP-13",
+  "carries": "The application, the request and the address.",
+  "listeners": [
+   "GIT",
+   "DOM",
+   "PRV",
+   "DBS"
+  ]
+ },
+ {
+  "name": "preview.opened",
+  "by": "PRV-02",
+  "carries": "The port, the project and the person.",
+  "listeners": [
+   "IAM",
+   "TRM",
+   "PRJ"
+  ]
+ },
+ {
+  "name": "preview.shared",
+  "by": "PRV-03",
+  "carries": "The project, the audience and the end.",
+  "listeners": [
+   "SEC",
+   "COL"
+  ]
+ },
+ {
+  "name": "process.ended",
+  "by": "MON-04",
+  "carries": "The program, the project, the way and the person.",
+  "listeners": [
+   "PRM",
+   "SVC"
+  ]
+ },
+ {
+  "name": "project.archived",
+  "by": "PRJ-11",
+  "carries": "The project and the freed resources.",
+  "listeners": [
+   "DOM",
+   "BKP",
+   "AUT"
+  ]
+ },
+ {
+  "name": "project.created",
+  "by": "PRJ-01",
+  "carries": "The project, the stack and the template.",
+  "listeners": [
+   "DSK",
+   "FIL",
+   "GIT",
+   "RUN",
+   "PRV",
+   "BKP"
+  ]
+ },
+ {
+  "name": "project.deleted",
+  "by": "PRJ-12",
+  "carries": "The project and the list of removed parts.",
+  "listeners": [
+   "CTR",
+   "DOM",
+   "DBS",
+   "BKP"
+  ]
+ },
+ {
+  "name": "project.dependencies-installed",
+  "by": "RUN-03",
+  "carries": "The project, the count and the weaknesses found.",
+  "listeners": [
+   "GIT",
+   "SEC",
+   "STO"
+  ]
+ },
+ {
+  "name": "project.imported",
+  "by": "PRJ-02",
+  "carries": "The project, the source and the stack.",
+  "listeners": [
+   "GIT",
+   "CTR",
+   "DOM",
+   "SCR"
+  ]
+ },
+ {
+  "name": "project.limit-reached",
+  "by": "PRJ-15",
+  "carries": "The project, the resource and the process concerned.",
+  "listeners": [
+   "MON",
+   "ALR",
+   "STO"
+  ]
+ },
+ {
+  "name": "project.member-changed",
+  "by": "PRJ-07",
+  "carries": "The project, the person and the role.",
+  "listeners": [
+   "PRM",
+   "FIL",
+   "COL"
+  ]
+ },
+ {
+  "name": "project.moved",
+  "by": "FLT-07",
+  "carries": "The project, both servers and the interruption.",
+  "listeners": [
+   "PRJ",
+   "DOM",
+   "DBS",
+   "SCR"
+  ]
+ },
+ {
+  "name": "project.readiness-changed",
+  "by": "PRJ-13",
+  "carries": "The project, the points and the level.",
+  "listeners": [
+   "DEP",
+   "ALR",
+   "SEC",
+   "BKP"
+  ]
+ },
+ {
+  "name": "project.replaced",
+  "by": "EDT-04",
+  "carries": "The project and the number of files changed.",
+  "listeners": [
+   "FIL",
+   "GIT"
+  ]
+ },
+ {
+  "name": "project.runtime-changed",
+  "by": "RUN-02",
+  "carries": "The project, the language and the version.",
+  "listeners": [
+   "TRM",
+   "EDT",
+   "SVC"
+  ]
+ },
+ {
+  "name": "project.started",
+  "by": "PRJ-04",
+  "carries": "The project, the parts and the address.",
+  "listeners": [
+   "CTR",
+   "PRV",
+   "SVC",
+   "SCR"
+  ]
+ },
+ {
+  "name": "project.stopped",
+  "by": "PRJ-04",
+  "carries": "The project, the parts and the reason.",
+  "listeners": [
+   "CTR",
+   "PRV",
+   "SVC",
+   "SCR"
+  ]
+ },
+ {
+  "name": "project.task-finished",
+  "by": "EDT-18",
+  "carries": "The project, the task, the duration and the result.",
+  "listeners": [
+   "TRM",
+   "PRJ",
+   "AUT"
+  ]
+ },
+ {
+  "name": "project.variables-changed",
+  "by": "PRJ-06",
+  "carries": "The project, the environment and the names.",
+  "listeners": [
+   "EDT",
+   "DEP",
+   "SCR"
+  ]
+ },
+ {
+  "name": "project.weakness-found",
+  "by": "RUN-08",
+  "carries": "The project, the package, the severity and the fixed version.",
+  "listeners": [
+   "GIT",
+   "DEP",
+   "SEC"
+  ]
+ },
+ {
+  "name": "protection.denied",
+  "by": "SEC-13",
+  "carries": "The program, the action and the object.",
+  "listeners": [
+   "SVC",
+   "LOG"
+  ]
+ },
+ {
+  "name": "protection.reverted",
+  "by": "SVC-11",
+  "carries": "The service and the change that was taken back.",
+  "listeners": [
+   "SEC",
+   "NET"
+  ]
+ },
+ {
+  "name": "proxy.adopted",
+  "by": "DOM-10",
+  "carries": "The web server and the role.",
+  "listeners": [
+   "INS",
+   "EDT"
+  ]
+ },
+ {
+  "name": "query.finished",
+  "by": "DBS-07",
+  "carries": "The database, the kind, the duration and the count.",
+  "listeners": [
+   "FIL",
+   "EDT"
+  ]
+ },
+ {
+  "name": "registry.connected",
+  "by": "CTR-17",
+  "carries": "The registry and the scope.",
+  "listeners": [
+   "SCR",
+   "CLD"
+  ]
+ },
+ {
+  "name": "request.captured",
+  "by": "PRV-07",
+  "carries": "The address, the size and the answer.",
+  "listeners": [
+   "SCR",
+   "API"
+  ]
+ },
+ {
+  "name": "resource.adopted",
+  "by": "INS-13",
+  "carries": "The kind of resource, its location and the project it was placed in.",
+  "listeners": [
+   "PRJ",
+   "CTR",
+   "DOM",
+   "SVC",
+   "AUT"
+  ]
+ },
+ {
+  "name": "restart.required",
+  "by": "PKG-06",
+  "carries": "The services concerned and whether the server is affected.",
+  "listeners": [
+   "TRM",
+   "SVC"
+  ]
+ },
+ {
+  "name": "review.completed",
+  "by": "PRM-11",
+  "carries": "The reviewer, the counts and the changes made.",
+  "listeners": [
+   "SEC",
+   "AUT",
+   "AUD"
+  ]
+ },
+ {
+  "name": "role.changed",
+  "by": "PRM-04",
+  "carries": "The role, the version and the changed permissions.",
+  "listeners": [
+   "AUD",
+   "API"
+  ]
+ },
+ {
+  "name": "route.changed",
+  "by": "DOM-02",
+  "carries": "The name, the path and the target.",
+  "listeners": [
+   "PRJ",
+   "CTR",
+   "DEP"
+  ]
+ },
+ {
+  "name": "run.finished",
+  "by": "AUT-03",
+  "carries": "The schedule, the duration and the result.",
+  "listeners": [
+   "LOG",
+   "ALR"
+  ]
+ },
+ {
+  "name": "runbook.changed",
+  "by": "RBK-03",
+  "carries": "The runbook and the version.",
+  "listeners": [
+   "PRJ",
+   "ALR"
+  ]
+ },
+ {
+  "name": "runbook.finished",
+  "by": "RBK-04",
+  "carries": "The runbook, the duration and the result.",
+  "listeners": [
+   "ALR",
+   "COL"
+  ]
+ },
+ {
+  "name": "runtime.installed",
+  "by": "RUN-01",
+  "carries": "The language, the version and the size.",
+  "listeners": [
+   "PRJ",
+   "DEP",
+   "PKG"
+  ]
+ },
+ {
+  "name": "runtime.removed",
+  "by": "RUN-06",
+  "carries": "The language, the version and the freed space.",
+  "listeners": [
+   "SVC",
+   "STO"
+  ]
+ },
+ {
+  "name": "runtime.support-ending",
+  "by": "RUN-05",
+  "carries": "The version, the date and the projects concerned.",
+  "listeners": [
+   "PRJ",
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "schedule.changed",
+  "by": "AUT-01",
+  "carries": "The schedule and the change.",
+  "listeners": [
+   "PRJ",
+   "SCR",
+   "RBK"
+  ]
+ },
+ {
+  "name": "secret.assigned",
+  "by": "SCR-02",
+  "carries": "The name and the program.",
+  "listeners": [
+   "CTR",
+   "DEP",
+   "SVC",
+   "AUT"
+  ]
+ },
+ {
+  "name": "secret.created",
+  "by": "SCR-01",
+  "carries": "The name, the scope and the kind.",
+  "listeners": [
+   "PRJ",
+   "AUD"
+  ]
+ },
+ {
+  "name": "secret.expiring",
+  "by": "SCR-08",
+  "carries": "The name, the end and the uses.",
+  "listeners": [
+   "ALR"
+  ]
+ },
+ {
+  "name": "secret.exposed",
+  "by": "SEC-10",
+  "carries": "The place, the kind and who can read it.",
+  "listeners": [
+   "FIL",
+   "DOM",
+   "SCR"
+  ]
+ },
+ {
+  "name": "secret.found-in-code",
+  "by": "GIT-12",
+  "carries": "The repository, the file and the kind of secret.",
+  "listeners": [
+   "SEC",
+   "SCR"
+  ]
+ },
+ {
+  "name": "secret.found-in-log",
+  "by": "LOG-10",
+  "carries": "The source and the kind of secret.",
+  "listeners": [
+   "SEC",
+   "SCR"
+  ]
+ },
+ {
+  "name": "secret.revealed",
+  "by": "SCR-03",
+  "carries": "The name, the person and the reason.",
+  "listeners": [
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "secret.rotated",
+  "by": "SCR-04",
+  "carries": "The name, the uses and the result.",
+  "listeners": [
+   "CTR",
+   "DEP",
+   "DBS"
+  ]
+ },
+ {
+  "name": "secrets.master-key-changed",
+  "by": "SCR-10",
+  "carries": "The way of protection and the number of secrets.",
+  "listeners": [
+   "INS",
+   "BKP"
+  ]
+ },
+ {
+  "name": "security.score-changed",
+  "by": "SEC-01",
+  "carries": "The former and the new score with the reasons.",
+  "listeners": [
+   "PRJ",
+   "ALR",
+   "PKG"
+  ]
+ },
+ {
+  "name": "server.claimed",
+  "by": "INS-05",
+  "carries": "The new Owner, the linked Linux account and the connection mode in use.",
+  "listeners": [
+   "IAM",
+   "PRM",
+   "BKP",
+   "AUD"
+  ]
+ },
+ {
+  "name": "server.configuration-applied",
+  "by": "SET-04",
+  "carries": "The origin, the number of changes and the version.",
+  "listeners": [
+   "GIT",
+   "FLT",
+   "API"
+  ]
+ },
+ {
+  "name": "server.distrusted",
+  "by": "FLT-11",
+  "carries": "The server, the reason and the receipts.",
+  "listeners": [
+   "SEC",
+   "BKP",
+   "SCR"
+  ]
+ },
+ {
+  "name": "server.labelled",
+  "by": "DSK-11",
+  "carries": "The name, the label and the colour.",
+  "listeners": [
+   "TRM",
+   "DEP",
+   "DBS",
+   "FLT"
+  ]
+ },
+ {
+  "name": "server.linked",
+  "by": "FLT-01",
+  "carries": "Both servers, the direction and the rights.",
+  "listeners": [
+   "IAM",
+   "NET",
+   "AUD"
+  ]
+ },
+ {
+  "name": "server.ownership-changed",
+  "by": "PRM-13",
+  "carries": "The former and the new Owner.",
+  "listeners": [
+   "IAM",
+   "BKP",
+   "CLD"
+  ]
+ },
+ {
+  "name": "server.removing",
+  "by": "INS-16",
+  "carries": "The choices made and the list of applications that stay.",
+  "listeners": [
+   "DOM",
+   "SVC",
+   "BKP",
+   "AUT"
+  ]
+ },
+ {
+  "name": "server.restarting",
+  "by": "SVC-13",
+  "carries": "The reason, the time and the person.",
+  "listeners": [
+   "ALR",
+   "CLD",
+   "UPD"
+  ]
+ },
+ {
+  "name": "server.restored",
+  "by": "BKP-10",
+  "carries": "The source, the moment and the open points.",
+  "listeners": [
+   "INS",
+   "PRM",
+   "DOM",
+   "CLD"
+  ]
+ },
+ {
+  "name": "server.silent",
+  "by": "FLT-03",
+  "carries": "The server and the last contact.",
+  "listeners": [
+   "MON",
+   "ALR",
+   "BKP"
+  ]
+ },
+ {
+  "name": "server.started",
+  "by": "SVC-10",
+  "carries": "The duration, the reason and what is missing.",
+  "listeners": [
+   "CTR",
+   "ALR"
+  ]
+ },
+ {
+  "name": "service.created",
+  "by": "SVC-05",
+  "carries": "The service, the program and the project.",
+  "listeners": [
+   "PRJ",
+   "SEC",
+   "SCR"
+  ]
+ },
+ {
+  "name": "service.failed",
+  "by": "SVC-07",
+  "carries": "The service, the cause and the number of repetitions.",
+  "listeners": [
+   "LOG",
+   "ALR",
+   "AIA"
+  ]
+ },
+ {
+  "name": "service.settings-changed",
+  "by": "SVC-06",
+  "carries": "The service and the changed settings.",
+  "listeners": [
+   "EDT"
+  ]
+ },
+ {
+  "name": "service.state-changed",
+  "by": "SVC-02",
+  "carries": "The service, the former state, the new state and the reason.",
+  "listeners": [
+   "EDT",
+   "DOM",
+   "ALR"
+  ]
+ },
+ {
+  "name": "session.ended",
+  "by": "IAM-06",
+  "carries": "The session, the reason and who ended it.",
+  "listeners": [
+   "TRM",
+   "PRV",
+   "COL"
+  ]
+ },
+ {
+  "name": "session.new-device",
+  "by": "IAM-15",
+  "carries": "The device, the place and the connection mode.",
+  "listeners": [
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "session.refused",
+  "by": "IAM-02",
+  "carries": "The reason category, the address and the number of recent failures.",
+  "listeners": [
+   "ALR",
+   "SEC",
+   "AUD"
+  ]
+ },
+ {
+  "name": "session.started",
+  "by": "IAM-01",
+  "carries": "The identity, the method, the device description and the connection mode.",
+  "listeners": [
+   "PRM",
+   "DSK",
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "setting.changed",
+  "by": "SET-02",
+  "carries": "The name and both values, without secrets.",
+  "listeners": [
+   "FLT",
+   "AUD"
+  ]
+ },
+ {
+  "name": "share.started",
+  "by": "COL-02",
+  "carries": "The kind, the people and the rights.",
+  "listeners": [
+   "IAM",
+   "TRM"
+  ]
+ },
+ {
+  "name": "signin.attack-detected",
+  "by": "IAM-09",
+  "carries": "The pattern, the number of networks and the accounts that were targeted.",
+  "listeners": [
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "snippet.run",
+  "by": "RBK-02",
+  "carries": "The snippet, the place and the result.",
+  "listeners": [
+   "PRM",
+   "TRM"
+  ]
+ },
+ {
+  "name": "ssh.key-changed",
+  "by": "SEC-05",
+  "carries": "The fingerprint, the owner and the account.",
+  "listeners": [
+   "IAM",
+   "PRM"
+  ]
+ },
+ {
+  "name": "ssh.settings-changed",
+  "by": "SEC-04",
+  "carries": "The changed settings.",
+  "listeners": [
+   "INS",
+   "IAM",
+   "SVC"
+  ]
+ },
+ {
+  "name": "stack.changed",
+  "by": "CTR-22",
+  "carries": "The stack, the version and the affected parts.",
+  "listeners": [
+   "EDT",
+   "GIT"
+  ]
+ },
+ {
+  "name": "stack.deployed",
+  "by": "CTR-21",
+  "carries": "The stack, the changes and the result.",
+  "listeners": [
+   "EDT",
+   "PRJ",
+   "DOM",
+   "SCR"
+  ]
+ },
+ {
+  "name": "storage.remote-failed",
+  "by": "STO-07",
+  "carries": "The place and the duration.",
+  "listeners": [
+   "FIL",
+   "SCR",
+   "NET"
+  ]
+ },
+ {
+  "name": "system.upgraded",
+  "by": "PKG-09",
+  "carries": "The old and the new version.",
+  "listeners": [
+   "BKP",
+   "CLD",
+   "UPD"
+  ]
+ },
+ {
+  "name": "team.changed",
+  "by": "PRM-14",
+  "carries": "The team and the members added or removed.",
+  "listeners": [
+   "IAM",
+   "PRJ",
+   "ALR"
+  ]
+ },
+ {
+  "name": "template.published",
+  "by": "PRJ-09",
+  "carries": "The name, the version and the visibility.",
+  "listeners": [
+   "GIT",
+   "APP"
+  ]
+ },
+ {
+  "name": "template.source-added",
+  "by": "PRJ-10",
+  "carries": "The source and its fingerprint.",
+  "listeners": [
+   "SEC",
+   "APP"
+  ]
+ },
+ {
+  "name": "terminal.closed",
+  "by": "TRM-16",
+  "carries": "The shell, the reason and who ended it.",
+  "listeners": [
+   "PRM",
+   "MON"
+  ]
+ },
+ {
+  "name": "terminal.detached",
+  "by": "TRM-03",
+  "carries": "The shell and the program that is running in it.",
+  "listeners": [
+   "ALR",
+   "UPD"
+  ]
+ },
+ {
+  "name": "terminal.elevated",
+  "by": "TRM-09",
+  "carries": "The person, the duration and the reason.",
+  "listeners": [
+   "PRM",
+   "DSK",
+   "AUD"
+  ]
+ },
+ {
+  "name": "terminal.opened",
+  "by": "TRM-01",
+  "carries": "The account, the folder and the profile.",
+  "listeners": [
+   "PRM",
+   "PRJ",
+   "RUN",
+   "MON"
+  ]
+ },
+ {
+  "name": "terminal.recorded",
+  "by": "TRM-11",
+  "carries": "The session, the length and the size.",
+  "listeners": [
+   "BKP",
+   "RBK",
+   "AUD"
+  ]
+ },
+ {
+  "name": "terminal.remote-opened",
+  "by": "TRM-10",
+  "carries": "The target and the account.",
+  "listeners": [
+   "SCR",
+   "NET",
+   "FLT"
+  ]
+ },
+ {
+  "name": "token.created",
+  "by": "IAM-12",
+  "carries": "The name, the rights, the expiry and the creator.",
+  "listeners": [
+   "DEP",
+   "AUD",
+   "API"
+  ]
+ },
+ {
+  "name": "token.revoked",
+  "by": "IAM-12",
+  "carries": "The name and the reason.",
+  "listeners": [
+   "DEP",
+   "AUD",
+   "API"
+  ]
+ },
+ {
+  "name": "update.automatic-run",
+  "by": "PKG-05",
+  "carries": "The number of packages, the result and a due restart.",
+  "listeners": [
+   "BKP",
+   "AUT"
+  ]
+ },
+ {
+  "name": "update.available",
+  "by": "PKG-03",
+  "carries": "The number of security updates and the most urgent one.",
+  "listeners": [
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "update.finished",
+  "by": "PKG-04",
+  "carries": "The packages, the result and whether a restart is needed.",
+  "listeners": [
+   "SVC",
+   "ALR",
+   "CLD"
+  ]
+ },
+ {
+  "name": "update.nova-available",
+  "by": "UPD-01",
+  "carries": "The version, the urgency and the reasons.",
+  "listeners": [
+   "ALR"
+  ]
+ },
+ {
+  "name": "visitors.blocked",
+  "by": "DOM-09",
+  "carries": "The name, the rule and the count.",
+  "listeners": [
+   "ALR",
+   "SEC"
+  ]
+ },
+ {
+  "name": "volume.removed",
+  "by": "CTR-18",
+  "carries": "The name, the size and the age of the last backup.",
+  "listeners": [
+   "DBS",
+   "BKP",
+   "STO"
+  ]
+ },
+ {
+  "name": "vpn.member-changed",
+  "by": "NET-05",
+  "carries": "The member and the change.",
+  "listeners": [
+   "INS",
+   "PRM",
+   "SEC",
+   "FLT"
+  ]
+ },
+ {
+  "name": "weakness.urgent",
+  "by": "SEC-08",
+  "carries": "The software, the reason and the fix.",
+  "listeners": [
+   "RUN",
+   "CTR",
+   "PKG"
+  ]
+ },
+ {
+  "name": "workflow.changed",
+  "by": "AUT-04",
+  "carries": "The workflow and the version.",
+  "listeners": [
+   "PRM",
+   "SCR",
+   "APP"
+  ]
+ },
+ {
+  "name": "workflow.waiting",
+  "by": "AUT-06",
+  "carries": "The workflow, the question and the deadline.",
+  "listeners": [
+   "PRM",
+   "ALR"
+  ]
+ }
+]

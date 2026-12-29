@@ -1,0 +1,88 @@
+# Builds a version from a tag. A person approves in the environment "release"
+# before anything is published, and the signing happens apart from here: this
+# workflow has no key and publishes a draft (docs/operations/release-keys.md).
+name: release
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+permissions: {}
+concurrency:
+  group: release
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+env:
+  GOTOOLCHAIN: go1.26.12 # as in the Makefile
+
+jobs:
+  build:
+    # Two machines build the same version without knowing of each other.
+    strategy:
+      matrix: { machine: [ubuntu-24.04, ubuntu-24.04-arm] }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # No caches here: a poisoned cache must not reach a version.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version-file: go.mod, cache: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: make web
+      - name: Build the packages
+        env:
+          TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ vars.NOVA_REPOSITORY }}
+          VERSIONS_KEY: ${{ vars.NOVA_VERSIONS_KEY }}
+          NOTICES_KEY: ${{ vars.NOVA_NOTICES_KEY }}
+        run: |
+          [ -n "$REPOSITORY" ] && [ -n "$VERSIONS_KEY" ] && [ -n "$NOTICES_KEY" ] || { echo "::error::set the variables NOVA_REPOSITORY, NOVA_VERSIONS_KEY and NOVA_NOTICES_KEY (public keys)"; exit 1; }
+          printf '%s\n' "$VERSIONS_KEY" > "$RUNNER_TEMP/versions.pub"; printf '%s\n' "$NOTICES_KEY" > "$RUNNER_TEMP/notices.pub"
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct); export SOURCE_DATE_EPOCH
+          go run ./tools/release package -version "${TAG#v}" -out dist -repository "$REPOSITORY" \
+            -versions-key "$RUNNER_TEMP/versions.pub" -notices-key "$RUNNER_TEMP/notices.pub"
+          cd dist && sha256sum -- *.deb *.rpm > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "build-${{ matrix.machine }}", path: dist, if-no-files-found: error }
+
+  compare:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: builds }
+      - name: Both builds agree
+        run: diff builds/build-ubuntu-24.04/SHA256SUMS builds/build-ubuntu-24.04-arm/SHA256SUMS && cp -R builds/build-ubuntu-24.04 dist
+      - name: List of all parts
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with: { path: ., format: spdx-json, output-file: dist/nova.spdx.json, upload-artifact: false, upload-release-assets: false }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: version, path: dist }
+
+  publish:
+    needs: compare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release # needs the approval of a person
+    permissions:
+      contents: write # the draft of the release
+      id-token: write # the short-lived identity for the origin
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: version, path: dist }
+      - name: Origin of the packages
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with: { subject-checksums: dist/SHA256SUMS }
+      - name: Draft, to be signed on the separate device
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "NOVA ${TAG#v}" --notes "Not signed yet." dist/*

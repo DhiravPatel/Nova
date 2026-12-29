@@ -1,0 +1,47 @@
+{
+  "app": { "title": "Disks", "command": { "map": "Find out what takes the space", "mapWords": "size, storage, full, large files, disk usage", "rescue": "Rescue a full disk", "rescueWords": "no space left on device, clean up, emergency" } },
+  "tab": { "disks": "Disks", "map": "What takes the space", "rescue": "Rescue" },
+  "none": "No disks were found.",
+  "name": "Name", "size": "Size", "growth": "Growth", "changed": "Changed",
+  "system": "Main disk", "systemBadge": "Linux runs from it", "where": "{kind}, {type}, at", "space": "Space", "used": "{percent} percent used, {free} of {total} free",
+  "kind": { "ssd": "Solid-state disk", "hdd": "Hard disk", "virtual": "Virtual disk", "removable": "Removable disk", "network": "Network disk", "memory": "Memory", "unknown": "Disk" },
+  "health": { "good": "No problems known", "errors": "{count, plural, one {# error was recorded} other {# errors were recorded}}", "readOnly": "Can only be read", "unknown": "Health is not reported" },
+  "forecast": {
+    "from": "Forecast from the last", "days": "{count} days", "early": "The forecast begins after a few days of measuring.", "readOnly": "Nothing can be written here, so it does not grow.",
+    "full": "{count, plural, =0 {Probably full today, growing by {rate} per day.} one {Probably full on {date}, tomorrow, growing by {rate} per day.} other {Probably full on {date}, in # days, growing by {rate} per day.}}",
+    "far": "Grows by {rate} per day. It will not be full for years.", "steady": "Does not grow, so it will not become full."
+  },
+  "silent": "This disk does not answer.", "silentNote": "The other computer or the network may be down.",
+  "emergency": "This disk is full. Programs may stop working.",
+  "noFiles": "This disk has space, but no room for more files.", "noFilesNote": "Many tiny files use up the number of files that are possible.", "noFilesShow": "Show folders with the most files",
+  "held": "{size} belong to deleted files that are still in use.", "heldBy": "The space becomes free when these programs close them: {names}",
+  "more": "More about this disk", "device": "Device", "model": "Model", "also": "Also at", "files": "Files", "filesOf": "{used} of {total} possible", "reserved": "Kept back", "reservedNote": "{size} are only for the administrator. That is why the numbers do not add up.",
+  "unmounted": { "title": "Not in use", "body": "These parts are connected but have no place in the file system." },
+  "reserve": { "there": "NOVA keeps {size} in reserve for the case that a disk is full.", "missing": "The emergency reserve of {size} is not there at the moment. NOVA builds it when there is room." },
+  "map": {
+    "show": "Show what takes the space", "from": "Disk", "path": "Counted folder", "other": "Other folder", "folder": "Folder to count", "by": "Order", "sort": { "size": "By size", "growth": "By growth", "age": "Oldest first" },
+    "none": "{folder} has not been counted yet.", "noneBody": "Counting runs in the background with low priority. Other disks inside are left out. Nothing is changed.", "start": "Count now", "again": "Count again", "starting": "Counting begins.",
+    "soFar": "These are the results so far. They become more exact.", "counted": "Counted", "compared": "compared with", "noGrowth": "Growth can be shown after the second count.", "nothing": "Nothing larger than this.",
+    "rest": "{count, plural, one {# smaller item} other {# smaller items}}", "list": "Content of {folder} by size", "fileName": "sizes", "summary": "{size} in {count, plural, one {# file} other {# files}}", "divide": "Width of the areas", "hint": "Click an area to look inside.",
+    "pointed": "{name}: {size}, {share} of this folder, {count, plural, one {# file} other {# files}}", "into": "Look inside", "openFiles": "Open in Files", "openTrash": "Open the trash", "countThis": "Count only this folder",
+    "unread": "{count, plural, one {# folder could not be read.} other {# folders could not be read.}}", "unreadSize": "{count, plural, one {# folder could not be read, {size}.} other {# folders could not be read, {size}.}}"
+  },
+  "label": { "containers": "Containers", "logs": "Logs", "databases": "Databases", "trash": "Trash", "caches": "Caches", "backups": "Copies", "dependencies": "Dependencies", "packages": "Programs" },
+  "crowded": { "title": "Folders with the most files", "body": "Useful when a disk has space but no room for more files.", "files": "{count, plural, one {# file} other {# files}}" },
+  "rescue": {
+    "open": "Rescue this disk", "title": "{name} is full", "intro": "These steps give the server room to work again. Begin at the top.", "first": "Room to work", "reserve": "{size} are kept for this moment.", "reserveNote": "Releasing them deletes nothing of yours. NOVA builds the reserve again later.",
+    "release": "Release the reserve", "released": "The reserve is released.", "reserveGone": "The reserve is released.", "gains": "The quickest ways to gain space", "gainsNote": "Each one says what goes and why it can go.", "noGains": "There is nothing that can go without a closer look.",
+    "free": "Free {size}", "freed": "{size} were freed.", "freedSome": "{size} were freed. {count, plural, one {# file stayed.} other {# files stayed.}}", "leave": "Leave it", "noWayBack": "It cannot be brought back.",
+    "notNeeded": "No rescue is needed.", "notNeededBody": "{name} is {percent} percent full. The rescue opens from 98 percent.", "more": "Look at everything that takes space"
+  },
+  "gain": {
+    "trash": { "name": "Trash", "ask": "Empty this trash?", "why": "These items were already deleted by you." },
+    "cache": { "name": "Cache", "ask": "Delete this cache?", "why": "Programs create it again when they need it." },
+    "oldLogs": { "name": "Old logs", "ask": "Delete these old logs?", "why": "These logs are closed and nothing writes to them any more." },
+    "bigLog": { "name": "Large log", "ask": "Shorten this log?", "why": "Only the last {keeps} stay. The program goes on writing." }
+  },
+  "writer": {
+    "title": "Programs that write much right now", "writes": "“{name}” is writing {rate} per second.", "held": "“{name}” is paused.", "pause": "Pause {name}", "goOn": "Let {name} go on", "leave": "Let it write", "leavePaused": "Leave it paused",
+    "askPause": "Pause {name}?", "pauseNote": "The program stops where it is and loses nothing. Whoever uses it has to wait until you let it go on.", "askGoOn": "Let {name} go on?", "goOnNote": "It will write again at once.", "pausedNow": "{name} is paused.", "goesOn": "{name} goes on."
+  }
+}

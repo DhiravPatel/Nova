@@ -1,0 +1,84 @@
+{
+  "app": {
+    "title": "Terminal",
+    "command": { "new": "Open shell", "newWords": "console, command line, bash, ssh, prompt", "list": "Show running shells", "listWords": "sessions, tmux, screen, processes" }
+  },
+  "tabs": "Shells in this window",
+  "screen": {
+    "label": "Shell {name}. Control, Shift and Escape leave it.",
+    "skipped": "{bytes} bytes of older output are no longer kept"
+  },
+  "start": {
+    "title": "Press Enter to open a shell in your home folder, or choose another folder.",
+    "open": "Open shell", "choose": "Choose folder",
+    "running": "{count, plural, one {One shell is still running} other {# shells are still running}}",
+    "showNamed": "Show {name}"
+  },
+  "none": { "title": "This account may not open shells.", "body": "The Linux account that belongs to you has no login shell. An Owner or Administrator can change this in Account and people." },
+  "part": {
+    "opening": "Opening shell", "ended": "Ended", "lost": "No longer there", "rang": "Bell",
+    "root": "Can become root", "rootMeaning": "This account can become root without a password. Commands in this shell can change everything on the server.",
+    "views": "{count, plural, one {# view} other {# views}}", "viewsMeaning": "This shell is shown in several places. Its size follows the smallest one."
+  },
+  "menu": {
+    "more": "More for this terminal", "newTab": "Open shell in a new tab", "newIn": "Open shell in a folder", "right": "Split to the right", "below": "Split below", "grid": "Arrange as a grid",
+    "zoom": "Enlarge this part", "unzoom": "Show all parts", "nextPart": "Show next part", "rename": "Name this shell", "detach": "Move tab to its own window", "closePart": "Close this part", "reopen": "Reopen closed part",
+    "list": "Shells on this server", "arrangements": "Open arrangement", "save": "Save arrangement", "settings": "Settings of the terminal",
+    "copy": "Copy", "paste": "Paste", "selectAll": "Select all", "nothingSelected": "Nothing is selected."
+  },
+  "keys": { "title": "Extra keys", "left": "Left arrow", "up": "Up arrow", "down": "Down arrow", "right": "Right arrow" },
+  "go": { "left": "Go to the part on the left", "right": "Go to the part on the right", "up": "Go to the part above", "down": "Go to the part below", "next": "Next tab", "previous": "Previous tab" },
+  "split": {
+    "noRoom": "There is no room for another split.", "noRoomNext": "The shell was opened in a new tab instead.",
+    "most": "One window has room for {max} shells. Open another window for more.", "border": "Border between two parts"
+  },
+  "closed": { "done": "The part was closed. Its shell ends in ten minutes.", "busy": "The part was closed. {name} goes on running." },
+  "copy": { "failed": "Copying was not possible. Your browser did not allow it." },
+  "paste": {
+    "title": "{count, plural, one {Paste this line?} other {Paste these # lines?}}", "runTitle": "Run this in the shell?",
+    "preview": "Text that will be pasted", "cancel": "Cancel", "paste": "Paste text", "run": "Run in the shell", "lines": "Paste line by line", "anyway": "Paste as it is", "clean": "Remove hidden characters",
+    "hidden": "This text contains invisible characters. They are marked here.", "controls": "This text contains characters that control the terminal. They are marked here.",
+    "hiddenOne": "Invisible character", "controlOne": "Control character", "runs": "It ends with a line break, so the last command can run at once.",
+    "risk": {
+      "admin": "It asks for administrator rights.", "delete": "It deletes files.", "disk": "It writes to a disk directly.", "download": "It downloads something and runs it at once.",
+      "open": "It gives everybody rights to files.", "off": "It stops services or the server."
+    },
+    "more": "The first {shown} of {total} characters are shown.", "tooLong": "Up to 1 MB of text can be pasted. Upload it as a file instead.",
+    "refused": "Your browser did not allow reading the clipboard.", "refusedNext": "Use the shortcut of your browser: Control, Shift and V, or Command and V on a Mac.",
+    "next": "{count, plural, one {Last line} other {# lines left}}", "runLine": "Run this line", "stop": "Stop pasting",
+    "picture": "The picture was saved as {path}."
+  },
+  "clip": { "ask": "{program} wants to put this text into your clipboard:", "someone": "A program", "once": "Copy it once", "always": "Always allow for {program}", "no": "Refuse" },
+  "link": {
+    "title": "Open this address?", "body": "The program in the shell chose the words of this link. It really leads to {url}", "open": "Open address", "stay": "Stay here",
+    "refused": "This link does not lead to a web page, so it was not opened.", "lost": "The connection is broken. The shell goes on, and what you type is sent afterwards."
+  },
+  "end": {
+    "exit": "This shell has ended.", "code": "This shell has ended with the code {code}.", "signal": "This shell was ended by the signal {signal}.",
+    "person": "You ended this shell at {time}.", "closed": "This shell ended at {time}, ten minutes after its part was closed.", "idle": "This shell ended at {time}, because it was not used for a long time.",
+    "memory": "This shell was ended because the server ran out of memory.", "start": "Your shell's start file stopped with an error.", "stopped": "This shell ended when the server was switched off at {time}.",
+    "restart": "This shell ended when the server restarted at {time}.", "vanished": "This shell was ended from outside at {time}.", "gone": "This shell no longer exists.",
+    "new": "Open new shell", "newHere": "Open shell in the same folder", "plain": "Open plain shell", "close": "Close"
+  },
+  "list": {
+    "title": "Shells on this server", "about": "Shells go on running when a window or the browser is closed.", "search": "Search shells",
+    "name": "Program and folder", "state": "State", "views": "Views", "started": "Started", "size": "Size",
+    "busy": "Program is running", "idle": "Waiting for input", "closing": "Ends soon", "ended": "Ended", "overdue": "Unused for long",
+    "show": "Show shell", "go": "Go to shell", "end": "End shell", "endTitle": "End {name}?", "endBody": "The program in it is stopped, and what it has not saved is lost.", "keep": "Leave it running", "endedNow": "{name} was ended.",
+    "none": "No other shells are running.", "noneBody": "Every shell that you open appears here, also after its window was closed.", "count": "{count} of at most {limit} shells are running"
+  },
+  "open": {
+    "title": "Open shell in a folder", "verb": "Open shell", "folder": "Folder", "folderHint": "For example /srv/shop. Empty means your home folder.", "shell": "Shell", "own": "The one of your account",
+    "plain": "Leave out the start files", "plainHint": "Helps when a mistake in a start file keeps the shell from starting."
+  },
+  "rename": { "title": "Name this shell", "verb": "Save name", "name": "Name", "hint": "Empty: the name follows the program and the folder." },
+  "settings": {
+    "title": "Settings of the terminal", "about": "They apply to all of your terminals at once.", "ask": "Show text before pasting", "askHint": "Text with invisible characters is shown unless you choose never.",
+    "askLines": "When it has several lines", "askAlways": "Always", "askNever": "Never", "size": "Size of the text", "pixels": "pixels", "copy": "Copy as soon as text is selected",
+    "reader": "Mode for screen readers", "readerHint": "The output is offered as text to screen readers. Applies to this device.", "clip": "Programs that may write to the clipboard", "clipStop": "No longer allow"
+  },
+  "arrange": {
+    "title": "Saved arrangements", "save": "Save arrangement", "about": "Tabs, splits and folders are saved. Opening it later starts new shells in these folders.", "verb": "Save arrangement", "name": "Name", "saved": "{name} was saved.",
+    "none": "An arrangement brings back all shells of a task with one click.", "noneBody": "Open the tabs and splits that you need and choose Save arrangement.", "open": "Open", "remove": "Delete", "removed": "{name} was deleted."
+  }
+}

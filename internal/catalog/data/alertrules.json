@@ -1,0 +1,227 @@
+[
+ {
+  "id": "disk-will-be-full",
+  "name": "Disk will be full",
+  "module": "STO",
+  "condition": "Forecast below 14 days, or 80 percent full",
+  "after": "1 hour",
+  "severity": "warning",
+  "first": "The size map shows what grows"
+ },
+ {
+  "id": "disk-almost-full",
+  "name": "Disk almost full",
+  "module": "STO",
+  "condition": "95 percent full",
+  "after": "1 minute",
+  "severity": "critical",
+  "first": "Start the guided clean-up"
+ },
+ {
+  "id": "room-for-files-running-out",
+  "name": "Room for files running out",
+  "module": "STO",
+  "condition": "90 percent of possible files used",
+  "after": "10 minutes",
+  "severity": "warning",
+  "first": "Look for folders with very many small files"
+ },
+ {
+  "id": "memory-pressure",
+  "name": "Memory pressure",
+  "module": "MON",
+  "condition": "Programs waited for memory in more than 10 percent of the time",
+  "after": "5 minutes",
+  "severity": "warning",
+  "first": "See which project uses most"
+ },
+ {
+  "id": "program-stopped-by-the-system",
+  "name": "Program stopped by the system",
+  "module": "MON",
+  "condition": "An emergency stop because of memory",
+  "after": "at once",
+  "severity": "critical",
+  "first": "Set a limit or add swap"
+ },
+ {
+  "id": "processor-busy-without-a-break",
+  "name": "Processor busy without a break",
+  "module": "MON",
+  "condition": "Above 95 percent and unusual for this hour",
+  "after": "15 minutes",
+  "severity": "warning",
+  "first": "Look at the main cause by project"
+ },
+ {
+  "id": "burst-allowance-nearly-used-up",
+  "name": "Burst allowance nearly used up",
+  "module": "MON",
+  "condition": "Less than 30 minutes left",
+  "after": "at once",
+  "severity": "warning",
+  "first": "Move heavy jobs or change the machine"
+ },
+ {
+  "id": "service-failed",
+  "name": "Service failed",
+  "module": "SVC",
+  "condition": "A service of a project or a vital one has failed",
+  "after": "1 minute",
+  "severity": "critical",
+  "first": "Read the first error line"
+ },
+ {
+  "id": "container-unhealthy",
+  "name": "Container unhealthy",
+  "module": "CTR",
+  "condition": "Health check failed several times",
+  "after": "2 minutes",
+  "severity": "critical",
+  "first": "Open the log at the last start"
+ },
+ {
+  "id": "container-restarts-in-a-loop",
+  "name": "Container restarts in a loop",
+  "module": "CTR",
+  "condition": "Third crash within ten minutes",
+  "after": "at once",
+  "severity": "critical",
+  "first": "Compare with the last change"
+ },
+ {
+  "id": "address-does-not-answer",
+  "name": "Address does not answer",
+  "module": "MON",
+  "condition": "Two failed checks in a row",
+  "after": "1 minute",
+  "severity": "critical",
+  "first": "Open the connection test"
+ },
+ {
+  "id": "certificate-ends-soon",
+  "name": "Certificate ends soon",
+  "module": "DOM",
+  "condition": "Two thirds of the lifetime are used and renewal failed",
+  "after": "at once",
+  "severity": "warning, critical in the last quarter",
+  "first": "See the reason of the last attempt"
+ },
+ {
+  "id": "backup-missing",
+  "name": "Backup missing",
+  "module": "BKP",
+  "condition": "No success since the expected time plus tolerance",
+  "after": "at once",
+  "severity": "critical",
+  "first": "Run it now"
+ },
+ {
+  "id": "restore-test-failed",
+  "name": "Restore test failed",
+  "module": "BKP",
+  "condition": "The last test did not pass",
+  "after": "at once",
+  "severity": "critical",
+  "first": "Make a new copy and look at the difference"
+ },
+ {
+  "id": "release-failed-or-was-taken-back",
+  "name": "Release failed or was taken back",
+  "module": "DEP",
+  "condition": "A release to production did not succeed",
+  "after": "at once",
+  "severity": "warning",
+  "first": "See the first error"
+ },
+ {
+  "id": "unusual-sign-in",
+  "name": "Unusual sign-in",
+  "module": "SEC",
+  "condition": "New place, unusual hour or first use of a key",
+  "after": "at once",
+  "severity": "warning",
+  "first": "Ask the person whether it was them"
+ },
+ {
+  "id": "sustained-attack-on-the-sign-in",
+  "name": "Sustained attack on the sign-in",
+  "module": "SEC",
+  "condition": "More than 200 failures in 10 minutes from several networks",
+  "after": "at once",
+  "severity": "warning",
+  "first": "Consider an extra gate or a private mode"
+ },
+ {
+  "id": "door-open-to-the-internet",
+  "name": "Door open to the internet",
+  "module": "SEC",
+  "condition": "A database or management tool can be reached by everyone",
+  "after": "at once",
+  "severity": "critical",
+  "first": "Close it with one click"
+ },
+ {
+  "id": "urgent-security-update",
+  "name": "Urgent security update",
+  "module": "PKG",
+  "condition": "A hole that is being attacked is open here",
+  "after": "at once",
+  "severity": "critical",
+  "first": "Install the update"
+ },
+ {
+  "id": "important-file-changed",
+  "name": "Important file changed",
+  "module": "SEC",
+  "condition": "A change without a known reason",
+  "after": "at once",
+  "severity": "warning",
+  "first": "Compare both versions"
+ },
+ {
+  "id": "sign-of-life-missing",
+  "name": "Sign of life missing",
+  "module": "ALR",
+  "condition": "Two expected signs did not arrive",
+  "after": "at once",
+  "severity": "critical",
+  "first": "Look at the provider's console"
+ },
+ {
+  "id": "schedule-failed-or-did-not-run",
+  "name": "Schedule failed or did not run",
+  "module": "AUT",
+  "condition": "All attempts failed, or the run is late",
+  "after": "at once",
+  "severity": "warning",
+  "first": "See the output of the last run"
+ },
+ {
+  "id": "secret-or-token-ends-soon",
+  "name": "Secret or token ends soon",
+  "module": "SCR",
+  "condition": "7 days before the end",
+  "after": "at once",
+  "severity": "warning",
+  "first": "Start the guided change"
+ },
+ {
+  "id": "restart-is-overdue",
+  "name": "Restart is overdue",
+  "module": "PKG",
+  "condition": "A needed restart has been waiting for 14 days",
+  "after": "at once",
+  "severity": "notice",
+  "first": "Plan it in a window"
+ },
+ {
+  "id": "audit-log-cannot-be-written",
+  "name": "Audit log cannot be written",
+  "module": "AUD",
+  "condition": "An entry could not be stored",
+  "after": "at once",
+  "severity": "critical",
+  "first": "Free space on the disk"
+ }
+]

@@ -1,0 +1,29 @@
+[Unit]
+Description=NOVA session worker of %i
+Requires=nova-worker@%i.socket
+After=nova-worker@%i.socket
+ConditionPathExists=/var/lib/nova/keys/ticket.key
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=%i
+WorkingDirectory=~
+ExecStart=/usr/bin/nova worker
+Restart=on-failure
+RestartSec=1
+TimeoutStopSec=20
+# Shells live in keepers of their own and survive a restart of the worker.
+KillMode=process
+# A program that used too much memory must not take the other shells along.
+OOMPolicy=continue
+# No Delegate=yes. A control group for each shell would allow limits for each
+# shell, which nothing asks for yet, and it would break the restart: with
+# groups below it that have controllers, the unit's own group takes no process
+# (cgroup v2), and DelegateSubgroup= exists only from systemd 254 on, while
+# Debian 12 and Amazon Linux 2023 have 252. The removal ends all shells
+# through cgroup.kill of the unit.
+# The worker is the account itself, as after a sign-in by SSH. Limits such as
+# NoNewPrivileges or an own view of the files would reach into every shell
+# and break sudo there, so none of them is set.
+LimitNOFILE=65536

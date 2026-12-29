@@ -1,0 +1,138 @@
+{
+  "app": {
+    "title": "Files",
+    "command": {
+      "new": "Create file or folder", "newWords": "new, make, directory, readme, template",
+      "trash": "Open the trash", "trashWords": "deleted, restore, bin, undelete, recover",
+      "transfers": "Show transfers", "transfersWords": "upload, copy, move, progress, undo"
+    }
+  },
+  "tab": { "files": "Files", "transfers": "Transfers", "trash": "Trash", "running": "{count, plural, one {# transfer is running} other {# transfers are running}}" },
+  "name": "Name", "size": "Size", "changed": "Changed", "kind": "Kind", "owner": "Owner", "mode": "Mode", "target": "Leads to",
+  "count": "{count, plural, one {# item} other {# items}}",
+  "hiddenCount": "{count, plural, one {# hidden item} other {# hidden items}}",
+  "selected": "{count, plural, one {# item chosen} other {# items chosen}}",
+  "list": "Content of {folder}",
+  "filter": "Filter this folder",
+  "hidden": "Show hidden files",
+  "atRoot": "This is the topmost folder.",
+  "path": { "label": "Path", "type": "Type a path" },
+  "kinds": { "file": "File", "folder": "Folder", "link": "Link", "fifo": "Pipe", "socket": "Socket", "device": "Device", "ending": "{ending} file" },
+  "link": "leads to {target}", "linkBroken": "leads to {target}, which does not exist",
+  "mark": { "locked": "Your account may not read this.", "protected": "Linux or NOVA needs this. It cannot be moved or deleted.", "mount": "another disk" },
+  "tree": { "label": "Folders", "size": "Width of the folder tree", "home": "Home", "root": "Server" },
+  "view": { "label": "View and order", "list": "List", "grid": "Grid", "columns": "Columns" },
+  "sort": { "name": "By name", "size": "By size", "date": "By date", "kind": "By kind", "descending": "Reverse the order", "foldersFirst": "Folders first" },
+  "empty": {
+    "title": "This folder is empty.", "body": "Drop files here or create a new one.", "readOnly": "Your account may not add anything here.",
+    "hidden": "{count, plural, one {# hidden item is not shown.} other {# hidden items are not shown.}}",
+    "all": "Empty the trash?", "some": "{count, plural, one {Delete # item permanently?} other {Delete # items permanently?}}",
+    "what": "This frees {size}. These items cannot be brought back.",
+    "verb": "Empty trash", "verbSome": "{count, plural, one {Delete # item} other {Delete # items}}"
+  },
+  "gone": { "parent": "You are now in {folder}, the nearest folder that still exists." },
+  "slow": "This disk is responding slowly.", "slowNote": "Entries appear as they arrive.", "slowCheck": "Check the disk",
+  "polling": "Changes made elsewhere appear here after a few seconds.",
+  "locked": { "facts": "It belongs to {owner}, group {group}, with the mode {mode}.", "up": "Go up one folder", "terminal": "Open terminal beside it" },
+  "drop": "Drop here to put it into {folder}.",
+  "disk": { "free": "{free} of {total} free", "nearlyFull": "Only {free} of {total} free", "readOnly": "This disk can only be read.", "look": "Show what takes the space" },
+  "do": {
+    "open": "Open", "openNew": "Open in new window", "edit": "Edit", "terminal": "Open terminal here", "download": "Download", "trash": "Move to trash", "send": "Copy or move to …",
+    "rename": "Rename", "copy": "Copy", "cut": "Cut", "paste": "{count, plural, one {Paste # item} other {Paste # items}}", "pasteInto": "Paste into this folder", "delete": "Delete permanently",
+    "copyPath": "{count, plural, one {Copy path} other {Copy paths}}", "pathCopied": "{count, plural, one {The path was copied.} other {# paths were copied.}}", "pathNotCopied": "The browser did not allow copying.",
+    "protected": "Linux or NOVA needs this.", "menu": "Actions"
+  },
+  "key": { "up": "Go up one folder", "rename": "Rename the chosen items", "trash": "Move the chosen items to the trash", "delete": "Delete the chosen items permanently", "new": "Create file or folder" },
+  "clipboard": { "copied": "{count, plural, one {# item is ready to be pasted as a copy.} other {# items are ready to be pasted as copies.}}", "cut": "{count, plural, one {# item will move when you paste it.} other {# items will move when you paste them.}}" },
+  "new": {
+    "title": "Create file or folder", "short": "Create", "where": "In {folder}", "kind": "What to create", "folder": "Folder", "file": "Empty file", "template": "Template",
+    "submit": { "folder": "Create folder", "file": "Create file", "template": "Create file" },
+    "templates": { "readme": "Readme", "gitignore": "Ignore list for Git", "env": "Environment example" },
+    "hint": "For example assets", "between": "The folders in between are created if they are missing: {folders}", "hidden": "Names that begin with a dot are hidden. It stays visible until you leave this folder.",
+    "invalid": "Write a name without a slash at the beginning and without dots alone.", "folderExists": "There is already a folder called “{name}”.", "fileExists": "There is already a file called “{name}”.",
+    "openIt": "Open the existing one", "done": "{name} was created."
+  },
+  "rename": {
+    "title": "Rename {name}", "titleMany": "Rename {count} items", "new": "New name", "submit": "Rename", "submitMany": "{count, plural, one {Rename # item} other {Rename # items}}",
+    "slash": "A name cannot contain a slash.", "inUse": "“{name}” is open in {program}, which will keep writing to it under the new name.", "openIn": "Open in {program}, which keeps writing to it",
+    "done": "The new name is {name}.", "doneMany": "{count, plural, one {# item was renamed.} other {# items were renamed.}}",
+    "pattern": "How to rename", "mode": { "replace": "Find and replace", "text": "Add text", "counter": "Counter", "date": "Date" },
+    "find": "Find", "with": "Replace with", "add": "Text to add", "base": "Text before the number", "start": "First number", "digits": "Digits", "behind": "Behind the name", "ignoreCase": "Ignore upper and lower case",
+    "keepEnding": "Keep the ending", "dateHint": "The day of the last change is put before each name.",
+    "before": "Name now", "after": "New name", "note": "Note", "preview": "Preview of the new names", "summary": "{count} of {total} items get a new name",
+    "problem": { "same": "Stays as it is", "duplicate": "Two items would both become “{name}”", "taken": "“{name}” is already in use", "invalid": "This name is not possible" },
+    "conflicts": "{count, plural, one {# name does not work.} other {# names do not work.}}", "useCounter": "Add a counter to them", "leaveOut": "Leave these out", "leaveThis": "Leave out"
+  },
+  "send": {
+    "title": "Copy or move {name}", "titleMany": "Copy or move {count} items", "how": "What to do", "asCopy": "Copy", "asMove": "Move", "folders": "Target folder", "to": "Target", "same": "The items are already here.",
+    "copy": "{count, plural, one {Copy # item} other {Copy # items}}", "move": "{count, plural, one {Move # item} other {Move # items}}",
+    "instant": "Both places are on the same disk, so this takes no time.", "amount": "{files, plural, one {# file} other {# files}}, {size}. The target has {free} free.", "atLeast": "At least {files, plural, one {# file} other {# files}}, {size}. The target has {free} free.",
+    "tooSmall": "This needs {need}, and the target has {free} free.", "tooSmallNext": "Nothing has started. Choose another target.",
+    "network": "One of the places is a network disk, so this can take longer.", "networkBig": "One of the places is a network disk. For this amount it is better to copy at night.",
+    "verify": "Compare checksums afterwards", "verifyHint": "Takes about twice as long. For important data."
+  },
+  "conflict": {
+    "title": "{count, plural, one {# name is already in use in {folder}.} other {# names are already in use in {folder}.}}", "label": "What to do with them", "folder": "A folder is there", "there": "There: {size}, changed {when}",
+    "skip": "Skip them", "skipHint": "What is there stays as it is.", "keepBoth": "Keep both", "keepBothHint": "The new ones get a number.", "replace": "Replace", "replaceHint": "What is there now goes to the trash.",
+    "merge": "Merge folders", "mergeHint": "New files are added. Files that exist in both stay as they are in the target."
+  },
+  "transfer": { "done": "{count, plural, one {# item is in its new place.} other {# items are in their new place.}}", "stopped": "Stopped. You can continue or remove the rest under Transfers.", "skipped": "{count, plural, one {# item was skipped.} other {# items were skipped.}}" },
+  "job": { "interrupted": "This was interrupted because the server restarted. You find the rest under Transfers." },
+  "left": { "title": "These items were left out", "count": "{count, plural, one {# item was kept or left out.} other {# items were kept or left out.}}", "show": "Show reasons", "first": "The first {shown} of {count}" },
+  "delete": {
+    "title": "Delete {name} permanently?", "titleMany": "Delete {count} items permanently?", "verb": "Delete {name}", "verbMany": "Delete {count} items", "keep": "Keep everything",
+    "facts": "{files, plural, one {# file} other {# files}} in {folders, plural, one {# folder} other {# folders}}, {size}. The largest are named below.", "atLeast": "At least {files, plural, one {# file} other {# files}} in {folders, plural, one {# folder} other {# folders}}, {size}. The largest found so far are named below.",
+    "mounts": "{count, plural, one {This contains another disk. It will not be deleted: {names}} other {This contains # other disks. They will not be deleted: {names}}}",
+    "inUse": "In use by {names}. The space is only freed when the program closes the files.", "unreadable": "{count, plural, one {# folder cannot be read and may stay.} other {# folders cannot be read and may stay.}}",
+    "final": "This does not go through the trash and cannot be undone. Overwriting first is not offered, because it does not work reliably on solid-state and cloud disks.",
+    "done": "{count, plural, one {# file was deleted, {size} freed.} other {# files were deleted, {size} freed.}}", "stopped": "{count, plural, one {Stopped after # file, {size} freed. The rest was not touched.} other {Stopped after # files, {size} freed. The rest was not touched.}}",
+    "instead": "Delete permanently"
+  },
+  "trash": {
+    "moved": "{name} is in the trash.", "movedMany": "{count, plural, one {# item is in the trash.} other {# items are in the trash.}}", "inUse": "Still in use by {names}. The space is only freed when the program closes it.",
+    "place": "Was in", "deleted": "Deleted", "left": "Time left", "days": "{count, plural, =0 {Goes tonight} one {# day} other {# days}}", "counting": "Counting", "filter": "Filter the trash",
+    "empty": "The trash is empty.", "emptyBody": "Deleted items wait here until you put them back or their time is over.",
+    "summary": "{count, plural, one {# item} other {# items}}, {size}", "rules": "Items leave the trash after {days} days, or earlier when it holds more than {percent} percent of the disk."
+  },
+  "restore": {
+    "verb": "Restore", "elsewhereVerb": "Restore to another folder", "elsewhere": "Restore to another folder", "taken": "The old name is already in use.", "how": "Where to put it", "create": "Create the folder again", "other": "Choose another folder",
+    "submit": "{count, plural, one {Restore # item} other {Restore # items}}", "done": "{name} is back in {folder}.", "doneMany": "{count, plural, one {# item is back.} other {# items are back.}}"
+  },
+  "download": {
+    "title": "Download {name}", "titleMany": "Download {count} items", "submit": "Download", "facts": "{files, plural, one {# file} other {# files}}, about {size} before packing.", "atLeast": "At least {files, plural, one {# file} other {# files}}, {size} before packing.",
+    "format": "Format", "zip": "Zip", "zipHint": "Opens everywhere.", "tar": "Compressed tar", "tarHint": "Keeps Linux rights and links.", "lean": "Leave out dependency folders and build results ({size})",
+    "secrets": "{count, plural, one {# file looks like it holds keys or passwords.} other {# files look like they hold keys or passwords.}}",
+    "unreadable": "{count, plural, one {# item will be left out because you may not read it. The archive names it.} other {# items will be left out because you may not read them. The archive names them.}}"
+  },
+  "upload": {
+    "title": "Upload", "hint": "You can also drop files and folders anywhere in the list, or paste a picture.", "files": "Choose files", "folder": "Choose a folder", "keepTimes": "Keep times", "keepTimesHint": "Keeps the dates from your computer.",
+    "notAllowed": "You may not add files here.", "pasted": "Picture {at}.png",
+    "to": "{count, plural, one {# file to {folder}} other {# files to {folder}}}", "progress": "{done} of {files} files, {sent} of {bytes}", "stop": "Stop upload",
+    "state": { "checking": "Checking", "asking": "Waiting for your answer", "sending": "Sending", "paused": "Paused", "full": "Disk full", "done": "Complete", "failed": "Failed", "stopped": "Stopped" },
+    "paused": "Upload paused. It continues when you are back online.", "now": "Try now", "afterClean": "Continue upload",
+    "goWith": "Upload", "dont": "Do not upload",
+    "done": "{count, plural, one {# file was uploaded.} other {# files were uploaded.}}", "doneExcept": "{count, plural, one {# file was uploaded} other {# files were uploaded}}, {failed} did not arrive. You find them under Transfers.",
+    "failed": "{count, plural, one {# file did not arrive.} other {# files did not arrive.}}", "damaged": "“{name}” arrived damaged three times.", "unreadable": "The browser could not read this file.", "nameTaken": "This name is already in use."
+  },
+  "transfers": { "filter": "Filter transfers", "clear": "Clear finished uploads", "empty": "No transfers yet.", "emptyBody": "Uploads, copies and deletions appear here with their progress.", "nothing": "No transfer matches this filter.", "all": "Show all transfers", "uploads": "Uploads from this browser", "jobs": "Copies, uploads and deletions" },
+  "unfinished": { "title": "Unfinished copies", "body": "Finished items are in the target. The rest can be continued for 24 hours.", "copy": "Copy {names} to {to}", "move": "Move {names} to {to}", "continue": "Continue", "remove": "Remove the rest", "removed": "The unfinished part was removed." },
+  "undo": {
+    "title": "Can be undone", "body": "Your changes of the last 30 days.", "do": "Undo",
+    "create": "Created {name}",
+    "rename": "Renamed {name}",
+    "trash": "{count, plural, one {Moved {name} to the trash} other {Moved # items to the trash, among them {name}}}",
+    "restore": "{count, plural, one {Restored {name}} other {Restored # items, among them {name}}}",
+    "copy": "{count, plural, one {Copied {name}} other {Copied # items, among them {name}}}",
+    "move": "{count, plural, one {Moved {name}} other {Moved # items, among them {name}}}",
+    "upload": "{count, plural, one {Uploaded {name}} other {Uploaded # files, among them {name}}}"
+  },
+  "preview": {
+    "label": "Preview of {name}", "size": "Width of the list", "close": "Close preview", "content": "Content", "image": "Picture {name}",
+    "encoding": "Encoding", "uncertain": "The encoding is a guess. Choose another one if the text looks damaged.", "follow": "Follow new lines", "new": "New lines", "following": "New lines appear here as they are written.",
+    "part": "The first {shown} of {size}", "more": "Show more",
+    "secret": "This file looks like it holds keys or passwords.", "secretNote": "The values are covered. Showing them is recorded in the audit log.", "reveal": "Show the values", "covered": "Content with covered values", "reading": "Reading the file",
+    "broken": "This image could not be shown. The file may be damaged.", "brokenNote": "{size}, {type}",
+    "archive": "{type} archive with {count, plural, one {# entry} other {# entries}}", "archiveMore": "{type} archive, the first {count} entries", "archiveList": "Content of the archive", "unsafe": "Leads out of the folder",
+    "empty": "This file is empty.", "binary": "There is no preview for this kind of file.", "folder": "This is a folder.", "special": "This is not a normal file, so it has no content to show."
+  }
+}

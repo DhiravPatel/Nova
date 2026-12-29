@@ -1,0 +1,5 @@
+/* The rest of xterm.css is used as it is. */
+.nova-terminal .xterm { height: 100%; }
+.nova-terminal .xterm .xterm-viewport,
+.nova-terminal .xterm .xterm-scrollable-element { background-color: transparent; }
+.nova-terminal .xterm-screen { font-variant-ligatures: none; }

@@ -1,0 +1,229 @@
+{
+  "close": "Close",
+  "cancel": "Cancel",
+  "retry": "Try again",
+  "more": "More",
+  "loading": "Loading",
+  "copy": { "label": "Copy", "done": "Copied", "failed": "Copying was not possible. Mark the text and copy it by hand." },
+  "confirm": {
+    "title": "Continue with {object}?",
+    "body": "This interrupts or changes something that others may be using.",
+    "verb": "Continue",
+    "keep": "Leave it as it is",
+    "gone": "This will be gone:",
+    "copyExists": "A copy exists: {copy}",
+    "noCopy": "There is no copy.",
+    "type": "Type {name} to confirm",
+    "typeHint": "Pasting the name is fine.",
+    "wrong": "This is not the name. It has to be exactly {name}."
+  },
+  "fault": {
+    "number": "Details for {code}",
+    "noDetail": "There are no further technical details.",
+    "offline": { "message": "The server cannot be reached.", "work": "Nothing was changed.", "next": "Try again when the connection is back." },
+    "unknown": { "message": "The connection broke before the server answered.", "work": "It is not known whether this was done.", "next": "Look at the present state before you try again." },
+    "slow": { "message": "The server took too long to answer.", "work": "", "next": "Try again. If it happens repeatedly, look at the load of the server." },
+    "strange": { "message": "Something went wrong and the cause is not known.", "work": "", "next": "Try again, and open the details if it stays." },
+    "cancelled": { "message": "This was not carried out.", "work": "", "next": "" },
+    "signedOut": { "message": "You are signed out.", "work": "", "next": "Sign in again. Typed text is kept." }
+  },
+  "field": {
+    "optional": "(optional)", "needed": "This is needed.", "show": "Show password", "hide": "Hide password", "clear": "Clear search", "suggestions": "Suggestions"
+  },
+  "view": {
+    "old": "These values are from {time} and may have changed.",
+    "oldUnknown": "These values may have changed.",
+    "partial": "Some of it is missing: {missing}",
+    "tooMuch": "The first {shown, number} of {total, number} are shown.",
+    "nothing": "Nothing matches “{text}”.",
+    "clear": "Clear search",
+    "identify": "Confirm that it is you",
+    "denied": "An Owner or Administrator of this server can give you access.",
+    "deniedBy": "An Owner or Administrator of this server can give you access. The permission is called {permission}.",
+    "copyRequest": "Copy a request for access",
+    "request": "{name} asks for the permission {permission} on the server {server}."
+  },
+  "table": {
+    "all": "Select all", "select": "Select {name}", "actions": "Actions for {name}", "actionsColumn": "Actions", "menu": "Copy or save this list",
+    "copy": "Copy list", "save": "Save list as CSV file", "copied": "{count, plural, one {# row was copied.} other {# rows were copied.}}",
+    "selected": "{count, plural, one {# selected} other {# selected}}", "clear": "Clear selection", "count": "{count, plural, one {# entry} other {# entries}}"
+  },
+  "tab": { "close": "Close {name}" },
+  "graph": {
+    "table": "Show as table", "time": "Time", "gap": "no value", "range": "{low} to {high}", "before": "before {value}", "role": "graph, arrow keys read single values",
+    "summary": "{name}: now {last}, lowest {min}, highest {max}.", "none": "{name}: no values yet."
+  },
+  "job": {
+    "state": { "waiting": "Waiting", "running": "Running", "stopping": "Stopping", "succeeded": "Done", "failed": "Failed", "stopped": "Stopped", "interrupted": "Interrupted" },
+    "of": "{done} of {total}",
+    "stop": "Stop job", "keep": "Let it run", "stopTitle": "Stop “{title}”?",
+    "stopping": "This step cannot be interrupted safely. It will stop after it.",
+    "interrupted": "This job was interrupted by a restart."
+  },
+  "format": {
+    "justNow": "just now", "soon": "in a moment", "exactBytes": "{value} bytes",
+    "days": "{count, plural, one {# day} other {# days}} {hours} h"
+  },
+  "notice": { "undo": "Undo", "undone": "Undone.", "region": "Messages" },
+  "key": {
+    "mod": "Ctrl", "alt": "Alt", "shift": "Shift", "ctrl": "Ctrl", "meta": "Meta", "arrowup": "↑", "arrowdown": "↓", "arrowleft": "←", "arrowright": "→", "escape": "Esc", "enter": "Enter", "space": "Space", "delete": "Del", "backquote": "` (key above Tab)"
+  },
+  "app": { "copyName": "Copy name", "open": "Open", "openNew": "Open another window", "pin": "Keep in dock" },
+  "start": {
+    "loading": "Connecting to your server",
+    "unreachable": "Your server does not answer.",
+    "unreachableBody": "Check your connection. If it is fine, NOVA may be restarting; your projects keep running without it.",
+    "retry": "Try again"
+  },
+  "gate": {
+    "recovery": "You have no recovery codes yet.", "recoveryUnsaved": "Your recovery codes were never checked, so they may not be saved.", "recoveryFew": "{left, plural, one {Only # recovery code is left.} other {Only # recovery codes are left.}}",
+    "recoveryBody": "Without them, a lost device means a lost account.", "recoveryOpen": "Create recovery codes"
+  },
+  "identity": {
+    "title": "Confirm that it is you",
+    "forAction": "You are about to: {what} On the server {server}.",
+    "general": "NOVA asks again before an important action on {server}.",
+    "passkey": "Use passkey", "code": "Code from your authenticator app", "codeHint": "Six digits. Spaces do not matter.", "submit": "Confirm with code",
+    "password": "Your password", "submitPassword": "Confirm with password",
+    "remember": "Do not ask again for {minutes} minutes", "rememberHint": "Actions that could hand over the whole server always ask again.",
+    "failed": "That did not work, so nothing was changed.", "none": "This action needs a passkey or an authenticator app.",
+    "noneBody": "Set one up, then start the action again. What you entered stays.", "setUp": "Set up a sign-in method", "dev": "Confirm without proof (development)"
+  },
+  "codes": {
+    "list": "Recovery codes", "why": "Keep these ten codes in a password manager or on paper. They bring you back in if you lose your device.",
+    "once": "Each code works once, together with your password. They are not shown again.",
+    "noPassword": "The codes only work together with a password, and you have none yet. Set one in your account before you rely on them.",
+    "only": "You are the only owner. These codes and root access through SSH are the only two ways back in.",
+    "download": "Download codes", "print": "Print codes", "copy": "Copy codes", "copied": "The codes are in the clipboard. Paste them somewhere safe, then copy something else.",
+    "file": "NOVA recovery codes for {server}", "check": "Type one of the new codes", "checkHint": "This shows that the list was saved. The code stays valid.", "confirm": "Finish",
+    "later": "Do this later"
+  },
+  "qr": "Picture with the key for your authenticator app",
+  "full": {
+    "title": "A disk of this server is full.",
+    "body": "Programs may stop and changes may fail until there is room again.",
+    "door": "Signing in still works. The first step then is to free some space.",
+    "go": "Free some space"
+  },
+  "conn": {
+    "live": "Live", "slow": "Slow", "connecting": "Connecting", "lost": "Offline", "limited": "Limited", "idle": "Offline",
+    "label": "Connection: {state}", "delay": "{ms} ms",
+    "title": "Connection to {server}",
+    "liveBody": "What you see is the present state. An answer takes {ms} ms.",
+    "slowBody": "Answers take {ms} ms. Everything works, but later than usual.",
+    "limitedBody": "This network does not allow lasting connections. Values are asked every few seconds, and terminals are not available.",
+    "lostBody": "Values in grey are old. You can go on writing; actions that need the server are refused until it is back.",
+    "connectingBody": "The live connection is being opened.",
+    "last": "Last sign of life: {time}",
+    "banner": "{seconds, plural, =0 {Connection lost. Trying again now. Your running tasks continue on the server.} one {Connection lost. Trying again in # second. Your running tasks continue on the server.} other {Connection lost. Trying again in # seconds. Your running tasks continue on the server.}}",
+    "now": "Try now",
+    "restarted": "The server restarted and is back. Open windows were refreshed.",
+    "newVersion": "A new version is running. Reload when you are ready.",
+    "reload": "Reload"
+  },
+  "bar": {
+    "label": "Status", "search": "Search or run", "jobs": "{count, plural, =0 {Background work} one {Background work, # running} other {Background work, # running}}",
+    "notifications": "{count, plural, =0 {Notifications} one {Notifications, # unread} other {Notifications, # unread}}",
+    "person": "{name}: look and session"
+  },
+  "me": {
+    "settings": "Desktop settings", "shortcuts": "Keyboard shortcuts", "share": "I am sharing my screen", "signOut": "Sign out", "theme": "Theme", "density": "Density",
+    "signedInAs": "Account {account} on {server}"
+  },
+  "look": {
+    "title": "Desktop settings", "description": "They belong to you and follow you to other browsers.",
+    "theme": "Theme", "themes": { "device": "Follow my device", "light": "Light", "dark": "Dark", "contrast": "High contrast" },
+    "density": "Density", "densities": { "comfortable": "Comfortable", "normal": "Normal", "compact": "Compact" },
+    "textSize": "Text size", "percent": "percent",
+    "motion": "Movement", "motions": { "device": "Follow my device", "full": "Full", "reduced": "Reduced", "none": "None" },
+    "style": "Applications open", "styles": { "windows": "In windows", "single": "One at a time" },
+    "dock": "Dock", "docks": { "bottom": "Bottom", "left": "Left", "right": "Right" }, "dockHides": "Hide the dock until the pointer touches the edge", "dockHidesHint": "Urgent marks stay visible.",
+    "dockReset": "Restore the original dock",
+    "restore": "Open the same windows after signing in",
+    "interrupting": "On top of your work appear", "interruptings": { "errors": "Errors and requests", "normal": "Also my own jobs", "everything": "Everything" },
+    "quiet": "Quiet hours", "quietHint": "Messages go to the list without interrupting. Critical alerts still appear.", "from": "From", "to": "Until",
+    "delay": "Show the delay of the connection"
+  },
+  "server": {
+    "labels": { "production": "Production", "staging": "Staging", "test": "Test", "personal": "Personal", "custom": "Own label" },
+    "mark": "Server {name}, {label}",
+    "title": "Name and mark of this server",
+    "body": "Every window shows this mark, so nobody has to guess which machine they are touching.",
+    "name": "Name", "nameHint": "1 to 40 characters, for example web-1", "nameLong": "The name can have at most 40 characters.",
+    "label": "Label", "productionHint": "Risky actions ask for more, for everyone.",
+    "custom": "Text of the label", "customLong": "The label can have at most 20 characters.",
+    "colour": "Colour",
+    "colours": { "graphite": "Graphite", "blue": "Blue", "teal": "Teal", "green": "Green", "amber": "Amber", "orange": "Orange", "red": "Red", "magenta": "Magenta" },
+    "save": "Save mark", "saved": "The server is now marked as {name}, {label}.",
+    "version": "NOVA {version}", "account": "You are signed in as {name}.",
+    "checklist": "Before this server goes into production", "checklistBody": "Three things protect a server that others rely on.",
+    "backups": "Check that backups run and can be restored", "factor": "Use a passkey or a second factor for every person", "alerts": "Decide who is told when something fails", "understood": "Close list"
+  },
+  "dock": {
+    "label": "Dock", "launcher": "All applications", "overflow": "{count, plural, one {# more application} other {# more applications}}",
+    "open": "open", "running": "work in progress", "attention": "needs attention", "unread": "{count, plural, one {# unread} other {# unread}}",
+    "newWindow": "Open another window", "keep": "Keep in dock", "remove": "Remove from dock", "earlier": "Move towards the start", "later": "Move towards the end", "closeAll": "{count, plural, one {Close window} other {Close all windows}}",
+    "gone": "This project no longer exists.", "goneBody": "“{name}” was deleted. Its place in the dock is no longer needed.", "removeGone": "Remove from dock", "keepGone": "Keep it for now"
+  },
+  "launcher": {
+    "title": "Applications", "search": "Find application", "groups": { "work": "Work", "run": "Run", "watch": "Watch", "manage": "Manage" }, "recent": "Often used",
+    "recentEmpty": "Applications you use often will appear at the top.",
+    "none": "No application matches.", "noneBody": "Try the search box, which also finds files and projects.", "openSearch": "Open search", "noApps": "Your roles do not include any application yet.", "noAppsBody": "An Owner or Administrator can give you a role.", "reopen": "Reopen {name}"
+  },
+  "desktop": { "label": "Windows", "empty": "Your desktop is empty.", "emptyBody": "Open the launcher or press the search shortcut to begin.", "launcher": "Open launcher", "search": "Open search" },
+  "win": {
+    "menu": "Window menu for {title}", "minimise": "Minimise", "maximise": "Enlarge", "restore": "Restore size", "close": "Close window",
+    "left": "Left half", "right": "Right half", "move": "Move with the keyboard", "resize": "Change size with the keyboard",
+    "moveHint": "Arrow keys move the window. Shift moves in small steps. Enter keeps, Escape restores.",
+    "resizeHint": "Arrow keys change the size. Shift changes in small steps. Enter keeps, Escape restores.",
+    "loadFailed": "This window could not open.", "loadFailedNext": "Check your connection and try again.",
+    "crashed": "This window ran into a problem.", "crashedNext": "Your other windows are fine. Typed text is restored from its draft.", "reload": "Open window again",
+    "slow": "{count, plural, one {This browser is getting slow. One window is paused in the background.} other {This browser is getting slow. # windows are paused in the background.}}",
+    "unsaved": "Keep your changes in {name}?", "unsavedBody": "Closing the window without saving loses them.", "save": "Save and close", "discard": "Discard changes", "stay": "Keep window open",
+    "largeOnly": "{app} needs a larger screen.", "largeOnlyBody": "Open this address on a computer:", "copyLink": "Copy address"
+  },
+  "single": { "bar": "Main navigation", "apps": "Apps", "search": "Search", "open": "Open", "jobs": "Jobs", "messages": "Messages", "running": "{count} running", "unread": "{count} unread", "openTitle": "Open applications", "openNone": "Nothing is open.", "openNoneBody": "Applications that you open appear here." },
+  "search": {
+    "title": "Search", "input": "Search for things and actions", "results": "Results", "recent": "Recent and likely",
+    "help": "Arrow keys choose, Enter opens, → shows more. Begin with > for actions only.",
+    "count": "{count, plural, =0 {No results} one {# result} other {# results}}",
+    "nothing": "Nothing found for “{text}”.", "nothingBody": "Check the spelling, or try a shorter word.", "suggest": "Did you mean “{text}”?",
+    "rebuilding": "Search is catching up. Results may be incomplete.", "failed": "Files and projects could not be searched. Applications and actions are shown.",
+    "gone": "“{name}” no longer exists. The list was refreshed.", "noApp": "No application here can show “{name}”.",
+    "scope": "Where to search", "project": "This project first", "server": "Whole server",
+    "kinds": { "app": "Application", "action": "Action", "window": "Open window", "desktop": "Desktop", "file": "File", "folder": "Folder", "project": "Project", "container": "Container", "service": "Service", "setting": "Setting", "help": "Help", "stack": "Stack", "person": "Person" },
+    "more": "More for {name}", "back": "Back to results", "windows": "Find an open window", "noWindows": "No window is open."
+  },
+  "notes": {
+    "title": "Notifications", "empty": "Nothing needs your attention.", "emptyBody": "Results of long jobs, warnings and requests appear here.", "nothing": "No notification matches this filter.", "filterAll": "Show all",
+    "filter": "Show", "all": "All", "unread": "Unread", "problems": "Problems", "readAll": "Mark all as read", "read": "Mark as read", "server": "Whole server",
+    "combined": "{count, plural, one {# message} other {# similar messages were combined.}}", "settled": "Settled {time}", "settledBy": "This was already handled by {name}.",
+    "hidden": "Contents are hidden while you share your screen.", "hiddenCount": "{count, plural, =0 {No unread notification} one {# unread notification} other {# unread notifications}}", "stopSharing": "Show contents again",
+    "open": "Open {name}", "older": "Show older", "severity": { "info": "Information", "success": "Success", "warning": "Warning", "error": "Error", "critical": "Critical" }, "settings": "What interrupts me"
+  },
+  "jobs": {
+    "title": "Background work", "empty": "Nothing is running.", "emptyBody": "Uploads, copies and other long tasks appear here. They go on when you close the browser.",
+    "show": "Show", "mine": "Mine", "everyone": "Everyone's", "sort": "Order", "newest": "Newest first", "longest": "Longest first", "stuck": "Stuck first", "quiet": "Nothing has moved for {time}.", "log": "Log", "logOf": "Log of {title}", "open": "Open {name}", "noLog": "This job has not written anything.",
+    "noneMine": "None of your jobs is running.", "showEveryone": "Show everyone's"
+  },
+  "keys": {
+    "title": "Keyboard shortcuts", "search": "Find shortcut", "none": "No shortcut matches.", "window": "This window", "everywhere": "Everywhere", "windows": "Windows", "lists": "Lists",
+    "openSearch": "Open search", "launcher": "Open the launcher", "this": "Show shortcuts", "notifications": "Open notifications", "jobs": "Open running jobs", "dialog": "Close a dialog", "confirm": "Confirm a dialog", "undo": "Undo the last action",
+    "next": "Next window", "previous": "Previous window", "overview": "Overview of all windows", "close": "Close the window", "max": "Enlarge or restore", "min": "Minimise", "left": "Left half, again for thirds", "right": "Right half, again for thirds", "out": "Way out of terminal and preview",
+    "listMenu": "Menu of the active row", "listOpen": "Open the active row", "listSelect": "Select the active row", "listAll": "Select all rows"
+  },
+  "cmd": { "words": { "settings": "theme, dark, light, contrast, text size, dock, density, appearance", "shortcuts": "keys, keyboard, help", "server": "label, production, colour, name", "signOut": "log out, leave, end session", "reopen": "undo close, restore window", "jobs": "tasks, progress, uploads", "notes": "messages, alerts" }, "reopen": "Reopen the last closed window", "closeAll": "Close all windows" },
+  "log": {
+    "bar": "Choices for this log", "tools": "Tools for this log", "mark": "Mark words", "only": "Only these lines",
+    "level": { "label": "Levels", "all": "All levels", "warnings": "Errors and warnings", "errors": "Only errors" },
+    "is": { "error": "Error:", "warning": "Warning:" },
+    "previous": "Go to the previous error or mark", "next": "Go to the next error or mark", "divide": "Draw a dividing line here", "wrap": "Break long lines", "save": "Save these lines as a file", "noHits": "There is no error or mark to go to.", "noLines": "There are no lines yet.",
+    "fresh": "{count, plural, one {# new line} other {# new lines}}", "toEnd": "Go to the end",
+    "resumed": "{count, plural, one {The stream was interrupted for # second. The gap was filled.} other {The stream was interrupted for # seconds. The gap was filled.}}",
+    "skipped": "{count, plural, one {# line came too fast and is not shown.} other {# lines came too fast and are not shown.}}", "showAll": "Show everything", "sample": "Show a sample",
+    "rate": "{count, number} lines per second, of which a sample is shown", "rateAll": "{count, number} lines per second",
+    "times": "{count, number} times", "more": "{count, plural, one {Show # more line} other {Show # more lines}}", "less": "Show less", "cut": "[{size} more in this line]",
+    "nothing": "No line matches.", "looked": "{count, plural, =0 {No lines were searched.} one {# line was searched.} other {The last # lines were searched.}}",
+    "following": "New lines appear at the end", "stopped": "Stopped, so that you can read", "waiting": "Waiting", "ended": "This log has ended", "last": "Last entry", "count": "{count, plural, one {# line} other {# lines}}"
+  }
+}

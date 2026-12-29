@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Invented values in tests"
+regexes = ['''0123456789abcdef''']
+paths = ['''_test\.go$''']
+condition = "AND"

@@ -1,0 +1,66 @@
+{
+  "app": {
+    "title": "Alerts",
+    "command": { "rules": "Show alert rules", "rulesWords": "thresholds, limits, warnings, strict, calm", "channel": "Add a channel for alerts", "channelWords": "email, smtp, slack, telegram, webhook, push, discord, teams, pagerduty, notify" }
+  },
+  "tab": { "alerts": "Alerts", "rules": "Rules", "channels": "Channels" },
+  "severity": { "critical": "Critical", "warning": "Warning", "notice": "Notice" },
+  "state": { "open": "Open", "taken": "Taken by {name}", "postponed": "Postponed until {time}", "resolved": "Solved", "closed": "Closed", "pending": "Not told yet" },
+  "reminder": { "title": "Alerts are only visible while you look at this page.", "body": "Add a way that reaches you away from it.", "action": "Add channel" },
+  "open": "Open", "recent": "Recent",
+  "none": { "title": "No open alerts.", "tested": "The last test message was sent on {time}.", "untested": "The standard rules watch this server." },
+  "noRecent": "Nothing was solved lately.",
+  "since": "Since {time}", "returned": "{count, plural, one {Returned once} other {Returned # times}}",
+  "first": "First step: {step}.",
+  "take": "Take", "took": "You take care of it.", "show": "Show {name}", "details": "Details", "actions": "More for {name}",
+  "postpone": "Postpone", "postponed": "Postponed until {time}.", "for": { "60": "For one hour", "480": "For eight hours", "1440": "For one day", "10080": "For one week" },
+  "close": "Close alert", "closed": "The alert is closed.", "noteLabel": "What was it?", "noteHint": "The next person who sees this alert reads your note.",
+  "rule": "Change rule",
+  "col": { "title": "Alert", "severity": "Severity", "state": "State", "opened": "Began", "resolved": "Solved" },
+  "detail": { "history": "What happened", "earlier": "Earlier alerts of this kind", "value": "Now {value}, at worst {worst}; the limit is {limit}.", "done": "Close" },
+  "step": { "open": "Told people", "taken": "Taken", "postponed": "Postponed", "resolved": "Solved", "closed": "Closed", "by": "{text} by {name}" },
+  "rules": {
+    "strictness": "Strictness", "by-label": "By label of the server", "calm": "Calm", "normal": "Normal", "strict": "Strict",
+    "hint": { "by-label": "At the moment: {set}. A test server gets the calm rules.", "calm": "Few alerts, later.", "normal": "Fits most servers.", "strict": "More alerts, earlier." },
+    "changedSet": "The rules are now set to “{set}”.",
+    "missing": "{count, plural, one {One more standard rule follows} other {# more standard rules follow}} when the parts of NOVA exist that supply their values.",
+    "col": { "name": "Rule", "state": "State", "severity": "Severity", "limit": "Limit", "last": "Last alert" },
+    "on": "On", "off": "Off", "learning": "Learning", "never": "Never", "count": "{count, plural, one {# rule} other {# rules}}",
+    "limitPercent": "{value} percent", "limitCrashes": "{value} crashes", "limitNone": "No number", "after": "{limit} for {time}",
+    "edit": "Change rule", "switchOff": "Switch off", "switchOn": "Switch on", "reset": "Use the standard value",
+    "saved": "{name} was changed.", "wasOff": "{name} is switched off.", "wasOn": "{name} is switched on.",
+    "active": "This rule is on", "threshold": "Limit", "standard": "The standard value is {value}.", "save": "Save rule",
+    "learningHint": "This rule needs a week of experience with this server before it speaks.", "percent": "percent", "crashes": "crashes in ten minutes", "cancel": "Cancel"
+  },
+  "channels": {
+    "empty": { "title": "Only the desktop is set up.", "body": "Add a way that reaches you away from it." },
+    "add": "Add channel", "test": "Send test message", "remove": "Remove channel", "edit": "Change channel", "enter": "Enter the number", "deliveries": "Show deliveries",
+    "removed": "{name} was removed.", "removeActions": "Actions for {name}",
+    "state": { "new": "Not tested yet", "asked": "Waits for your confirmation", "works": "Works", "fails": "Does not work" },
+    "from": { "notice": "All alerts", "warning": "Warnings and critical alerts", "critical": "Only critical alerts" },
+    "last": "Last message {time}.", "never": "No message has arrived yet.", "tested": "Tested {time}."
+  },
+  "kind": { "email": "Email", "slack": "Slack or Mattermost", "discord": "Discord", "teams": "Microsoft Teams", "telegram": "Telegram", "ntfy": "Push message with ntfy", "pagerduty": "On-call service (PagerDuty)", "webhook": "Own program (webhook)" },
+  "form": {
+    "add": "Add channel", "edit": "Change {name}", "save": "Save and send test", "kind": "Kind", "name": "Name", "nameHint": "How this way is called in NOVA, such as “My email”.",
+    "severity": "Which alerts", "host": "Mail server", "hostHint": "The name your mail provider gives for sending, such as smtp.example.org. Sending without a provider usually fails, because cloud providers block it.",
+    "port": "Port", "security": "Encryption", "starttls": "STARTTLS (usual with 587)", "tls": "TLS from the beginning (usual with 465)", "none": "None, only in the own network",
+    "ownNetwork": "The mail server is in the own network", "ownNetworkHint": "Without this, NOVA never contacts addresses inside your network.",
+    "user": "User name", "password": "Password", "passwordHint": "Many providers want an app password here.", "mailFrom": "Sender", "to": "Recipients", "toHint": "Several addresses are separated by commas.",
+    "url": "Address of the channel", "slackHint": "In Slack: Apps, Incoming Webhooks, Add to a channel. In Mattermost: Integrations, Incoming Webhooks. Copy the address here.",
+    "discordHint": "In Discord: settings of the channel, Integrations, Webhooks. Copy the address here.", "teamsHint": "In Teams: menu of the channel, Workflows, “Post to a channel when a webhook request is received”. Copy the address here.",
+    "webhookUrl": "Address of your program", "webhookHint": "NOVA sends JSON with POST. The address must begin with https:// and be reachable on the internet.", "sign": "Key for signing", "signHint": "Optional, at least 16 characters. Each message then carries X-Nova-Signature, so that your program can check where it comes from.",
+    "bot": "Key of the bot", "botHint": "Write to @BotFather in Telegram, create a bot, and copy its key here.", "chat": "Number of the chat", "chatHint": "Write to your bot first. A bot such as @userinfobot tells you your number.",
+    "server": "Server", "serverHint": "https://ntfy.sh or your own.", "topic": "Topic", "topicHint": "Subscribe to the same topic in the ntfy app. On a public server everybody who knows the name can read it, so choose one that nobody guesses.", "token": "Key", "tokenHint": "Only if your server asks for one.",
+    "integration": "Integration key", "integrationHint": "In PagerDuty: Services, Integrations, Events API v2. The key has 32 characters.",
+    "kept": "Saved. Leave it empty to keep it.", "cancel": "Cancel"
+  },
+  "confirm": {
+    "title": "Has the message arrived?", "body": "A test message with a number is on its way to {name}. Enter the number, so that NOVA knows that this way works.", "code": "Number in the message", "save": "Confirm channel", "later": "Later", "again": "Send again",
+    "done": "{name} works.", "sent": "A test message is on its way.", "spam": "Nothing there? Look into the spam folder, and check the address."
+  },
+  "deliveries": {
+    "title": "Messages to {name}", "empty": "Nothing was sent yet.", "close": "Close",
+    "waiting": "Next attempt {time}", "waitingFirst": "On its way", "sent": "Sent", "failed": "Failed", "combined": "Joined with a later message", "attempts": "{count, plural, one {# attempt} other {# attempts}}"
+  }
+}

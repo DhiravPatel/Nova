@@ -1,0 +1,47 @@
+import type { Fault, Job } from '@/sdk';
+
+export interface Part { id: string; name: string; kind?: string; command: string; dir?: string; port: boolean; health?: string; memoryMB?: number }
+export interface Now {
+  phase: 'starting' | 'ready' | 'waiting' | 'ended'; reason?: 'stop' | 'exit' | 'crash' | 'memory' | 'lost' | 'start'; code: number; restarts: number; port?: number;
+  listen?: { port: number; open: boolean }[]; startedAt: string; readyAt?: string; endedAt?: string; detail?: string;
+}
+export interface LivePart extends Part { number?: number; real?: number; wanted: boolean; now?: Now }
+export interface PortRow { port: number; part: string; name: string; running: boolean; open: boolean; actual?: number }
+export type State = 'creating' | 'incomplete' | 'ready' | 'running' | 'degraded';
+export type Missing = 'choice' | 'trust' | 'runtime' | 'dependencies' | 'variables';
+export interface Project {
+  id: string; name: string; dir: string; account: string; source: 'template' | 'folder' | 'repository' | 'archive'; origin: string; language: string; framework: string; state: State; missing?: Missing;
+  trusted: boolean; readOnly: boolean; autoStart: boolean; decided: boolean; startedBy?: string; createdAt: string; activeAt: string; parts: LivePart[]; owner: string; mine: boolean; busy: boolean; ports: PortRow[];
+}
+export interface Template {
+  id: string; version: string; title: string; summary: string; stack: { language: string; framework: string }; memoryMB: number; buildMB: number; seconds: number; runtime?: { lang: string; range: string };
+  questions: { id: string; label: string; start: string }[]; dependencies: string[]; parts: Part[]; contains: string[]; files?: { path: string; content: string }[];
+}
+export interface Room { parent: string; memory: number; total: number; disk: number; suggested?: string }
+export interface Started { project: string; port?: number; repository?: 'made' | 'without-commit'; asks?: number }
+export interface Evidence { file: string; says: 'file' | 'dependency' | 'script' | 'code' | 'entry'; value?: string }
+export interface Guess { language: string; framework: string; weight: number; evidence: Evidence[]; parts: Part[] }
+export interface Found extends Guess { dir: string; name: string; others: Guess[]; services: string[]; manager?: string; compose?: string }
+export interface Variable { name: string; set: boolean; needed: boolean; file?: string; line?: number }
+export interface Look {
+  path: string; name: string; owner: string; mine: boolean; writable: boolean; repo: boolean; existing?: string; within?: string; apps: Found[]; variables: Variable[];
+  running: { port: number; pid: number; name: string; dir: string }[]; partial: boolean; ms: number;
+}
+export interface Imported { projects: string[]; job?: Job }
+export interface Plan {
+  project: string; name: string; parts: string[]; ports: number[]; folder: string; canFolder: boolean; why?: 'shared' | 'foreign' | 'mounts' | 'account' | 'gone' | 'unknown'; with: string[];
+  bytes: number; files: number; newest?: string; partial: boolean; git?: { known: boolean; host: string; unsent: number; changed: number };
+}
+export interface Item { kind: 'entry' | 'programs' | 'ports' | 'folder'; name?: string; bytes?: number; error?: Fault }
+export interface Gone { removed: Item[]; stayed: Item[]; undo?: string }
+
+export interface Need { lang: string; name: string; wish: string; file?: string; files: { lang: string; file: string; text: string }[]; clash: boolean; use?: string; get?: string; newer?: string }
+export interface DepSet { manager: string; file: string; lock?: string; lang: string; state: 'ok' | 'missing' | 'old'; works: boolean }
+export interface DepsOut {
+  manager: string; changed: number; total: number; ms: number; ran: string[]; asks: { package: string; commands: string[]; known: boolean; tools?: boolean }[];
+  weaknesses: { package: string; severity: string; fix: boolean }[]; checked: boolean; loose: boolean; undo: boolean;
+}
+export interface Needs { needs: Need[]; sets: DepSet[]; last: Record<string, DepsOut> }
+export interface Offer { lang: string; version: string; name?: string; lts: boolean; recommended: boolean; supported: boolean; end: string; size: number; installed: boolean; noBuild: boolean; missing?: string }
+export interface Installed { lang: string; version: string; path: string; system?: boolean; size?: number; end?: string; supported: boolean; endsSoon: boolean; users: { id: string; name: string; lang: string; version: string }[] }
+export interface Runtimes { installed: Installed[]; languages: { id: string; name: string; source: string; offers: Offer[] }[]; checked: string; free: number; storeSize: number }

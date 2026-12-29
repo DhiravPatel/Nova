@@ -1,0 +1,77 @@
+{
+  "app": {
+    "title": "Editor",
+    "command": { "open": "Open file or folder", "openWords": "edit, code, text, project, config", "new": "Create file", "newWords": "write, text, code", "drafts": "Show unsaved texts", "draftsWords": "drafts, recover, lost, unsaved" }
+  },
+  "tabs": "Open files", "tab": { "unsaved": "Unsaved" },
+  "engine": { "failed": "The editor could not be loaded.", "failedNext": "Nothing was lost. Try again when the connection is back.", "again": "Load editor again" },
+  "empty": {
+    "title": "Open a project or drop a file here to begin.", "body": "A project is a folder with its files beside the text. A single file opens on its own.",
+    "project": "Choose a file on the left to begin.", "projectBody": "Nothing from the project is run by opening it."
+  },
+  "menu": {
+    "more": "More for this file", "open": "Open file or folder", "quick": "Go to file", "new": "Create file", "save": "Save file", "saveAs": "Save under another name", "revert": "Discard unsaved text", "find": "Search in the text", "line": "Go to line", "wrap": "Wrap long lines",
+    "project": "Open its folder as a project", "closeProject": "Close project", "showTree": "Show files", "hideTree": "Hide files", "terminal": "Show terminal", "hideTerminal": "Hide terminal", "run": "Run selection in the terminal",
+    "drafts": "Unsaved texts", "settings": "Settings of the editor"
+  },
+  "tree": {
+    "label": "Files of the project", "border": "Border between files and text", "heavy": "folded", "more": "{count, plural, one {# more entry} other {# more entries}}", "empty": "This folder is empty.", "special": "This is not a file with text.",
+    "open": "Open file", "terminal": "Open terminal here", "copy": "Copy path"
+  },
+  "path": { "absolute": "Begin with a stroke, for example /srv/shop.", "name": "Add the name of the file." },
+  "open": { "title": "Open file or folder", "verb": "Open", "path": "Path", "hint": "A folder opens as a project, a file on its own." },
+  "new": { "title": "Create file", "dropped": "Where should {name} be stored?", "about": "The file is written when you save it.", "verb": "Create file" },
+  "as": { "title": "Save under another name", "verb": "Save file", "same": "This is the present name." },
+  "quick": {
+    "title": "Go to file", "verb": "Open file", "name": "Part of the name or path", "none": "No file matches this name.", "hint": "Add a colon and a number to go to a line.", "reading": "The files of the project are being read.",
+    "left": "{count, plural, one {One folder with dependencies is left out.} other {# folders with dependencies are left out.}}", "partial": "The project is very large, so not all of its files are listed."
+  },
+  "drop": { "large": "{name} is too large for the editor. Upload it in Files.", "binary": "{name} is not text. Upload it in Files." },
+  "save": {
+    "copy": "This folder allows no second file, so the old text was copied to {path} before saving.", "stopped": "{name} was not saved.", "files": "{count, plural, one {# file} other {# files}}", "as": "{name} was saved."
+  },
+  "close": { "title": "Save {name} before closing?", "body": "The text has changes that are not in the file yet.", "save": "Save and close", "discard": "Discard changes", "stay": "Keep it open" },
+  "tidy": {
+    "title": "Tidy up {name} while saving?", "body": "{count, plural, one {One line changes} other {# lines change}}: spaces at the ends of lines are removed, and the last line gets its line break. NOVA then does this every time. You can change it in the settings of the editor.",
+    "yes": "Tidy up", "no": "Save as it is"
+  },
+  "outside": {
+    "changed": "This file was changed on the server.", "changedBody": "Your text has changes as well. Nothing is overwritten without you.", "compare": "Compare both versions",
+    "gone": "This file was deleted or moved.", "goneBody": "Your text is still here.", "again": "Save it again"
+  },
+  "conflict": {
+    "label": "Two versions of {name}", "changed": "This file was changed on the server", "draft": "The file changed since this draft was written.", "exists": "There is already a file with this name.",
+    "body": "Your text can be edited here. Take over what you need from the other side, then save.", "theirs": "On the server", "mine": "Your text", "keep": "Keep yours", "take": "Take from server", "legend": "Red lines are only on the server, green lines only in your text.",
+    "later": "Decide later", "takeTheirs": "Use version of the server", "saveAs": "Save under another name", "saveMine": "Save your text", "tookTheirs": "The version of the server is shown now."
+  },
+  "draft": {
+    "title": "Unsaved texts", "about": "They are kept for 30 days in this browser and, encrypted, on the server. Discarded ones can be restored for a day.", "none": "Nothing is unsaved.", "noneBody": "Whatever you type is kept here until you save it.",
+    "waiting": "{count, plural, one {One text is not saved yet.} other {# texts are not saved yet.}}", "waitingBody": "Typed in {names}.", "show": "Show unsaved texts",
+    "back": "Your unsaved text is back.", "discard": "Discard draft", "discarded": "The unsaved text was discarded.", "open": "Open", "restore": "Restore", "wasDiscarded": "discarded", "isOpen": "Open now",
+    "notStored": "Drafts could not be stored on the server.", "inBrowser": "Your text is kept in this browser and sent again by itself.",
+    "nowhere": "This browser has no room for your text.", "nowhereBody": "Save the file now, or copy the text."
+  },
+  "only": { "role": "You can read this file. Your role does not include changing files.", "owner": "This file belongs to {owner}.", "closed": "This file cannot be changed.", "body": "Your account can read it, but not change it.", "copy": "Save a copy" },
+  "raw": { "title": "This is a raw view.", "body": "Every byte is one character. It can be read but not changed." },
+  "binary": { "body": "It has {size}. You can look at its bytes, or find it in Files.", "raw": "Show raw view", "folder": "Show in Files", "noFiles": "Files is not part of your role here." },
+  "encoding": {
+    "label": "Encoding", "try": "Show it as", "unsure": "This text was read as {name}, but that is a guess.", "wrong": "Some characters of this file do not fit its encoding, so it cannot be changed safely."
+  },
+  "ends": { "label": "Line ends", "lf": "LF", "crlf": "CRLF", "cr": "CR", "mixed": "Mixed" },
+  "status": { "place": "Line {line}, column {col}", "selected": "({count} selected)", "saving": "Saving", "draft": "Unsaved, kept as a draft", "unsaved": "Unsaved", "saved": "Changed", "plain": "Plain text", "mode": "Rights of the file" },
+  "keys": { "title": "Extra keys", "find": "Search", "undo": "Undo", "redo": "Redo", "tab": "Tab" },
+  "large": {
+    "title": "This file has {size}. It opens in the viewer for large files.", "body": "Search and jumping work as usual. One piece at a time can be changed.", "tools": "Tools for large files", "find": "Search in this file", "next": "Find next", "line": "Go to line",
+    "before": "Previous piece", "after": "Next piece", "isStart": "This is the beginning.", "isEnd": "This is the end.", "edit": "Edit this piece", "place": "Place in the file", "of": "{from} of {size}", "text": "Text of this piece",
+    "none": "“{text}” does not appear in the rest of the file.", "noMore": "There are no further places.", "lines": "This file has only {count} lines.", "stop": "Discard changes", "save": "Save this piece"
+  },
+  "term": {
+    "label": "Terminal of the project", "border": "Border between text and terminal", "new": "Open new shell", "below": "Move terminal below", "right": "Move terminal to the right", "window": "Move terminal to its own window",
+    "nothing": "Select the text first that should run.", "denied": "Terminals are not part of your role here.", "deniedBody": "An Owner or Administrator can give you access."
+  },
+  "settings": {
+    "title": "Settings of the editor", "saving": "Automatic saving to the file", "savingHint": "Unsaved text is kept as a draft in every case.", "saving-off": "Off", "saving-after-pause": "After a pause of two seconds", "saving-when-leaving": "When leaving the window",
+    "tidy": "Tidy up when saving", "tidyHint": "Spaces at the ends of lines and the last line break. System files stay as they are.", "tidy-project": "As the project says (.editorconfig)", "tidy-on": "Always", "tidy-off": "Never",
+    "reader": "Mode for screen readers", "readerHint": "Applies to this device, also to terminals."
+  }
+}

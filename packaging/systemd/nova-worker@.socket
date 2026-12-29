@@ -1,0 +1,9 @@
+[Unit]
+Description=NOVA session worker of %i (socket)
+
+[Socket]
+ListenStream=/run/nova/worker-%i.sock
+SocketUser=nova-core
+SocketGroup=nova-core
+SocketMode=0600
+RemoveOnStop=yes

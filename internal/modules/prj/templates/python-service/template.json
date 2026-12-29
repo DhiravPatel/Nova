@@ -1,0 +1,10 @@
+{
+  "id": "python-service", "version": "1", "title": "Python web service", "summary": "FastAPI in its own environment, with an automatic description of its interface.",
+  "stack": {"language": "python", "framework": "fastapi"},
+  "memoryMB": 150, "buildMB": 200, "seconds": 60,
+  "runtime": {"lang": "python", "range": ">=3.12,<3.15"},
+  "questions": [{"id": "title", "label": "Title of the service", "start": "{name}"}],
+  "dependencies": ["pip"],
+  "parts": [{"id": "web", "name": "web", "command": ".venv/bin/python -m uvicorn main:app --reload --host \"$HOST\" --port \"$PORT\"", "port": true, "health": "/health"}],
+  "contains": ["Python", "FastAPI", "Uvicorn"]
+}

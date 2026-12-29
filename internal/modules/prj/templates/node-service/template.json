@@ -1,0 +1,10 @@
+{
+  "id": "node-service", "version": "1", "title": "Node.js service", "summary": "A web service with Fastify, a health address, an orderly stop and a structured log.",
+  "stack": {"language": "node", "framework": "fastify"},
+  "memoryMB": 180, "buildMB": 250, "seconds": 60,
+  "runtime": {"lang": "node", "range": ">=22"},
+  "questions": [{"id": "title", "label": "Title for the readme", "start": "{name}"}],
+  "dependencies": ["npm"],
+  "parts": [{"id": "web", "name": "web", "command": "npm run dev", "port": true, "health": "/health"}],
+  "contains": ["Node.js", "Fastify"]
+}

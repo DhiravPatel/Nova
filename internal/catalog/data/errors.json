@@ -1,0 +1,4436 @@
+[
+ {
+  "code": "INS-01-E1",
+  "when": "The distribution is not supported",
+  "says": "NOVA does not support this system yet. Supported systems are listed below.",
+  "next": "The list of supported systems is shown with the closest match first, and nothing has been changed on the server."
+ },
+ {
+  "code": "INS-01-E2",
+  "when": "Another server panel is already installed",
+  "says": "Another control panel manages this server. Running two panels can undo each other's changes.",
+  "next": "The person can continue in side-by-side mode, where NOVA leaves the web server, firewall and scheduled tasks alone until told otherwise."
+ },
+ {
+  "code": "INS-01-E3",
+  "when": "Less than 512 MB of memory is available",
+  "says": "This server has too little free memory for NOVA to run without hurting your own applications.",
+  "next": "The report suggests adding swap space or a larger machine, and offers low-memory mode when the shortfall is small."
+ },
+ {
+  "code": "INS-01-E4",
+  "when": "The clock is more than two minutes wrong",
+  "says": "The server's clock is wrong by several minutes, so sign-in codes would be rejected.",
+  "next": "The installer offers to switch on time synchronisation and then repeats the check."
+ },
+ {
+  "code": "INS-02-E1",
+  "when": "The signature does not match",
+  "says": "The downloaded package could not be verified, so it was not installed.",
+  "next": "Nothing is unpacked. The message explains how to compare the key's fingerprint with the published one and how to report the problem."
+ },
+ {
+  "code": "INS-02-E2",
+  "when": "Another package operation is running",
+  "says": "The system is already installing something else. NOVA will wait for it to finish.",
+  "next": "The installer waits for up to ten minutes and shows which program holds the lock."
+ },
+ {
+  "code": "INS-02-E3",
+  "when": "A service does not start",
+  "says": "NOVA was installed but one part did not start.",
+  "next": "The installer shows the last lines of that service's log, removes what it created, and leaves the server as it was."
+ },
+ {
+  "code": "INS-03-E1",
+  "when": "The script is run without root rights",
+  "says": "This needs administrator rights on the server.",
+  "next": "The message explains how to run it again with elevated rights and why they are needed."
+ },
+ {
+  "code": "INS-03-E2",
+  "when": "The download address cannot be reached",
+  "says": "This server cannot reach the download address.",
+  "next": "The script names the blocked address and points to the offline bundle."
+ },
+ {
+  "code": "INS-03-E3",
+  "when": "The person cancels at the plan",
+  "says": "Nothing was changed.",
+  "next": "The script ends without leaving files behind."
+ },
+ {
+  "code": "INS-04-E1",
+  "when": "The bundle is for another processor type",
+  "says": "This bundle is for a different kind of processor.",
+  "next": "The message names the bundle that is needed."
+ },
+ {
+  "code": "INS-04-E2",
+  "when": "The signature file is missing",
+  "says": "The bundle arrived without its signature, so it cannot be trusted.",
+  "next": "Installation stops until the signature is supplied."
+ },
+ {
+  "code": "INS-04-E3",
+  "when": "The bundle is older than the installed version",
+  "says": "This bundle would move NOVA to an older version.",
+  "next": "The person is sent to the supported downgrade path in [UPD-07 Go back to an earlier version of NOVA](#upd-07-go-back-to-an-earlier-version-of-nova)."
+ },
+ {
+  "code": "INS-05-E1",
+  "when": "The code has expired",
+  "says": "That code has expired. Create a new one in the server's SSH session.",
+  "next": "The screen shows the plain-language instruction for creating another code; the installation itself is untouched."
+ },
+ {
+  "code": "INS-05-E2",
+  "when": "Five wrong codes were entered",
+  "says": "Too many attempts. This code has been destroyed to protect the server.",
+  "next": "A new code must be created on the server, which proves the person has root access."
+ },
+ {
+  "code": "INS-05-E3",
+  "when": "Someone else has already claimed the server",
+  "says": "This server already has an owner.",
+  "next": "If the person did not do this, the screen explains how to reset ownership from the server console and advises treating the server as compromised."
+ },
+ {
+  "code": "INS-05-E4",
+  "when": "The browser loses the connection after the account was created",
+  "says": "You are set up. Sign in to continue.",
+  "next": "The next visit opens the normal sign-in, and the recovery codes can be created again after signing in."
+ },
+ {
+  "code": "INS-06-E1",
+  "when": "The new address is never confirmed",
+  "says": "Nobody confirmed the new address within two minutes, so the earlier connection was kept.",
+  "next": "The new listener is removed automatically and the connection doctor opens with the likely cause."
+ },
+ {
+  "code": "INS-06-E2",
+  "when": "The port is blocked by the cloud provider's firewall",
+  "says": "Port 443 is not reachable from the internet. Your cloud firewall is probably blocking it.",
+  "next": "The message names the exact rule to add, or adds it when the cloud account is linked."
+ },
+ {
+  "code": "INS-06-E3",
+  "when": "The address list would exclude the person changing it",
+  "says": "This list does not include the address you are using now.",
+  "next": "The person can add their address with one click; saving without it requires a typed confirmation."
+ },
+ {
+  "code": "INS-07-E1",
+  "when": "The local port is taken",
+  "says": "Port 8443 is already used on your computer.",
+  "next": "The page suggests the next free port and rewrites the instruction."
+ },
+ {
+  "code": "INS-07-E2",
+  "when": "The tunnel drops",
+  "says": "Connection lost. NOVA will continue as soon as your tunnel is back.",
+  "next": "Terminals and jobs keep running on the server; the desktop reconnects without a reload."
+ },
+ {
+  "code": "INS-07-E3",
+  "when": "The SSH server refuses forwarding",
+  "says": "This server's SSH settings do not allow tunnels.",
+  "next": "The page explains the setting and offers the other connection modes."
+ },
+ {
+  "code": "INS-08-E1",
+  "when": "The domain points somewhere else",
+  "says": "This name points to a different server.",
+  "next": "The page shows the expected and the actual address and rechecks every 30 seconds while the person fixes the record."
+ },
+ {
+  "code": "INS-08-E2",
+  "when": "The certificate authority refuses because of too many requests",
+  "says": "The certificate authority asks us to wait before trying again.",
+  "next": "NOVA shows the exact time it will retry and keeps the earlier connection mode working."
+ },
+ {
+  "code": "INS-08-E3",
+  "when": "An account has no second factor",
+  "says": "Before NOVA goes public, every account needs a passkey or an authenticator app.",
+  "next": "The list of affected people is shown, with a button that sends each one the setup link."
+ },
+ {
+  "code": "INS-08-E4",
+  "when": "Another web server already uses the port",
+  "says": "Port 443 is used by another web server.",
+  "next": "NOVA offers to publish itself through that web server instead; see [DOM-10 Work alongside an existing web server](#dom-10-work-alongside-an-existing-web-server)."
+ },
+ {
+  "code": "INS-09-E1",
+  "when": "The address is not fixed",
+  "says": "This address will change when the server is stopped.",
+  "next": "The page explains how to reserve a fixed address at the provider and what that costs, or suggests the tunnel."
+ },
+ {
+  "code": "INS-09-E2",
+  "when": "Renewal fails twice in a row",
+  "says": "The certificate could not be renewed. You have three days before browsers show a warning.",
+  "next": "The Owner gets a notification with the cause; the tunnel stays available."
+ },
+ {
+  "code": "INS-09-E3",
+  "when": "The authority cannot reach the server",
+  "says": "The certificate authority could not reach this server on port 80.",
+  "next": "The connection doctor opens on the blocked step."
+ },
+ {
+  "code": "INS-10-E1",
+  "when": "The private network goes down",
+  "says": "The private network is not connected, so NOVA cannot be reached through it.",
+  "next": "NOVA waits for the interface and serves again by itself; the tunnel remains as a fallback."
+ },
+ {
+  "code": "INS-10-E2",
+  "when": "The interface also carries public traffic",
+  "says": "This interface is reachable from the internet.",
+  "next": "The mode refuses to continue and points to the domain mode."
+ },
+ {
+  "code": "INS-11-E1",
+  "when": "The cloud identity lacks the right",
+  "says": "Your cloud account is not allowed to open sessions to this machine.",
+  "next": "The missing right is named exactly so that a cloud administrator can add it."
+ },
+ {
+  "code": "INS-11-E2",
+  "when": "The agent is not running",
+  "says": "The provider's session agent is not running on this server.",
+  "next": "NOVA offers to install or restart it through the package module."
+ },
+ {
+  "code": "INS-12-E1",
+  "when": "The outside check is not possible",
+  "says": "The outside test could not run, so this part is unknown.",
+  "next": "The page shows how to test from a phone on mobile data."
+ },
+ {
+  "code": "INS-12-E2",
+  "when": "Several links are broken",
+  "says": "Two problems were found. Fix this one first.",
+  "next": "Fixes are ordered so that each one can be tested before the next."
+ },
+ {
+  "code": "INS-12-E3",
+  "when": "The server cannot be reached at all",
+  "says": "This server does not answer on any port.",
+  "next": "The page explains how to use the cloud provider's console and links to the rescue steps."
+ },
+ {
+  "code": "INS-13-E1",
+  "when": "The scan takes too long",
+  "says": "This server has very many files. Showing what was found so far.",
+  "next": "The scan continues in the background and adds results as they appear."
+ },
+ {
+  "code": "INS-13-E2",
+  "when": "A configuration file cannot be understood",
+  "says": "One web server file could not be read, so its sites are missing here.",
+  "next": "The file is named, and the person can open it in the editor."
+ },
+ {
+  "code": "INS-13-E3",
+  "when": "The same port is claimed by two items",
+  "says": "Two configurations use the same port, so NOVA cannot tell which one is live.",
+  "next": "Both are shown with the running one marked."
+ },
+ {
+  "code": "INS-14-E1",
+  "when": "The runtime cannot be installed",
+  "says": "The sample needs a runtime that could not be downloaded.",
+  "next": "The checklist switches to a plain static page that needs no runtime."
+ },
+ {
+  "code": "INS-14-E2",
+  "when": "The server is short of memory",
+  "says": "This server is busy, so the sample will run without live reload.",
+  "next": "The sample starts in its lightest form."
+ },
+ {
+  "code": "INS-15-E1",
+  "when": "The records store is damaged beyond repair",
+  "says": "NOVA's records are damaged. The last good copy is from yesterday at 02:00.",
+  "next": "The person can restore that copy, and sees exactly what would be lost."
+ },
+ {
+  "code": "INS-15-E2",
+  "when": "A file was changed on purpose",
+  "says": "This file was edited by hand.",
+  "next": "The edited version is kept beside the original and the person chooses."
+ },
+ {
+  "code": "INS-15-E3",
+  "when": "The disk is failing",
+  "says": "The disk reports errors, so repairing now may make things worse.",
+  "next": "Repair stops and the storage module's rescue advice opens."
+ },
+ {
+  "code": "INS-16-E1",
+  "when": "An application depends on a NOVA-only feature",
+  "says": "Two applications use automatic rollback, which stops working without NOVA.",
+  "next": "They are listed with what changes for each; removal continues only after the person accepts."
+ },
+ {
+  "code": "INS-16-E2",
+  "when": "The removal is interrupted",
+  "says": "Removal did not finish. Run it again to continue.",
+  "next": "The record remembers what is already gone, so a second run completes the job."
+ },
+ {
+  "code": "INS-16-E3",
+  "when": "An application stops answering during removal",
+  "says": "One application did not come back after the change.",
+  "next": "Removal pauses, the change for that application is reversed, and the person is shown its log."
+ },
+ {
+  "code": "INS-17-E1",
+  "when": "The answer file contains a password",
+  "says": "Passwords are not accepted in the answer file.",
+  "next": "The message names the safe ways to claim a server."
+ },
+ {
+  "code": "INS-17-E2",
+  "when": "The fleet's main server cannot be reached",
+  "says": "The main server did not answer, so this machine is waiting to be claimed.",
+  "next": "It retries for an hour and then falls back to a printed code."
+ },
+ {
+  "code": "INS-17-E3",
+  "when": "A setting is unknown",
+  "says": "One setting in the answer file is not recognised.",
+  "next": "The line is named and the closest valid setting is suggested."
+ },
+ {
+  "code": "IAM-01-E1",
+  "when": "The device has no passkey for this address",
+  "says": "This device has no passkey for this server. Use another device or your password.",
+  "next": "A code can be shown so that a phone nearby can approve the sign-in instead."
+ },
+ {
+  "code": "IAM-01-E2",
+  "when": "The challenge has expired",
+  "says": "That took a little too long. Try again.",
+  "next": "A new challenge is prepared at once."
+ },
+ {
+  "code": "IAM-01-E3",
+  "when": "The usage counter moved backwards",
+  "says": "This passkey looks as if it was copied, so it was blocked.",
+  "next": "The person signs in another way, and the event appears as a security notice for the Owner."
+ },
+ {
+  "code": "IAM-02-E1",
+  "when": "The name or password is wrong",
+  "says": "That user name and password do not match. Try again or use a recovery code.",
+  "next": "After three failures a growing delay applies to this account from this network."
+ },
+ {
+  "code": "IAM-02-E2",
+  "when": "The code is wrong",
+  "says": "That code did not work. Codes change every 30 seconds.",
+  "next": "The page adds that a wrong phone clock is a common cause."
+ },
+ {
+  "code": "IAM-02-E3",
+  "when": "The account is suspended",
+  "says": "This account cannot sign in. Ask an administrator of this server.",
+  "next": "Shown only after a correct password, so that strangers learn nothing."
+ },
+ {
+  "code": "IAM-03-E1",
+  "when": "The code does not match",
+  "says": "That code does not match. Check that your phone sets its clock automatically.",
+  "next": "The secret stays on screen so that the person can try again without starting over."
+ },
+ {
+  "code": "IAM-03-E2",
+  "when": "The page is closed before the code was checked",
+  "says": "Setup was not finished, so nothing changed.",
+  "next": "The unused secret is deleted after ten minutes."
+ },
+ {
+  "code": "IAM-04-E1",
+  "when": "The person leaves without saving",
+  "says": "You have no recovery codes yet.",
+  "next": "A reminder stays on the desktop until the codes are saved, and it cannot be hidden for longer than a week."
+ },
+ {
+  "code": "IAM-04-E2",
+  "when": "The typed code does not match",
+  "says": "That is not one of the new codes. Check the list again.",
+  "next": "The list stays visible."
+ },
+ {
+  "code": "IAM-05-E1",
+  "when": "The check fails",
+  "says": "That did not work, so nothing was changed.",
+  "next": "The person can try again, and the dialog with everything they entered stays open."
+ },
+ {
+  "code": "IAM-05-E2",
+  "when": "The person has no strong method",
+  "says": "This action needs a passkey or an authenticator app.",
+  "next": "The setup opens beside the action and returns to it afterwards."
+ },
+ {
+  "code": "IAM-05-E3",
+  "when": "Three failures in a row",
+  "says": "For safety this session has been locked.",
+  "next": "The screen lock appears; open work is kept."
+ },
+ {
+  "code": "IAM-06-E1",
+  "when": "The ended session has unsaved editor work",
+  "says": "One of these sessions has unsaved changes in two files.",
+  "next": "The drafts are kept on the server and offered at the next sign-in."
+ },
+ {
+  "code": "IAM-06-E2",
+  "when": "A session is being used by an Administrator",
+  "says": "This session belongs to somebody with more rights than you.",
+  "next": "Only people with at least the same rights can end it."
+ },
+ {
+  "code": "IAM-07-E1",
+  "when": "The session ended while the screen was locked",
+  "says": "Your session has ended. Sign in to get your windows back.",
+  "next": "The layout and unsaved drafts are restored after signing in."
+ },
+ {
+  "code": "IAM-07-E2",
+  "when": "Unlocking fails three times",
+  "says": "Too many attempts. Please sign in again.",
+  "next": "The session ends, and drafts are kept."
+ },
+ {
+  "code": "IAM-08-E1",
+  "when": "The new limit would end the person's own session",
+  "says": "This change signs you out in four minutes.",
+  "next": "The person can continue or choose a longer value."
+ },
+ {
+  "code": "IAM-08-E2",
+  "when": "The value is above the allowed maximum",
+  "says": "Ninety days is the longest a session can last.",
+  "next": "The field explains the reason and keeps the earlier value."
+ },
+ {
+  "code": "IAM-09-E1",
+  "when": "The person's own network is blocked",
+  "says": "Too many attempts came from your network. Try again in 48 minutes or use the SSH tunnel.",
+  "next": "The tunnel is never blocked by network rules, so the Owner always has a way in."
+ },
+ {
+  "code": "IAM-09-E2",
+  "when": "The list of exceptions is too wide",
+  "says": "This entry would exempt most of the internet.",
+  "next": "The entry is refused with an example of a sensible size."
+ },
+ {
+  "code": "IAM-10-E1",
+  "when": "The records store cannot be opened",
+  "says": "NOVA's records could not be opened, so nothing was changed.",
+  "next": "The repair action is started from the same place."
+ },
+ {
+  "code": "IAM-10-E2",
+  "when": "The typed server name is wrong",
+  "says": "The name did not match, so nothing was changed.",
+  "next": "The action ends without effect."
+ },
+ {
+  "code": "IAM-11-E1",
+  "when": "The password is in the leaked list",
+  "says": "This password has appeared in data leaks, so attackers try it first.",
+  "next": "A generated suggestion is offered."
+ },
+ {
+  "code": "IAM-11-E2",
+  "when": "The two entries differ",
+  "says": "The two passwords are not the same.",
+  "next": "The first entry can be shown to compare."
+ },
+ {
+  "code": "IAM-12-E1",
+  "when": "The rights exceed the person's own",
+  "says": "You cannot give a token more rights than you have.",
+  "next": "The rights that are too wide are marked."
+ },
+ {
+  "code": "IAM-12-E2",
+  "when": "The name is already used",
+  "says": "You already have a token with this name.",
+  "next": "A numbered name is suggested."
+ },
+ {
+  "code": "IAM-12-E3",
+  "when": "The person closes the window without copying",
+  "says": "The secret cannot be shown again.",
+  "next": "One click replaces the token with a new one that has the same rights."
+ },
+ {
+  "code": "IAM-13-E1",
+  "when": "The outside platform cannot be verified",
+  "says": "This platform's identity could not be checked.",
+  "next": "A short-lived token is offered as an alternative."
+ },
+ {
+  "code": "IAM-13-E2",
+  "when": "All responsible people have left",
+  "says": "This machine account has no responsible person.",
+  "next": "It is suspended after seven days with a warning to Administrators."
+ },
+ {
+  "code": "IAM-14-E1",
+  "when": "The provider's keys cannot be verified",
+  "says": "The provider's answer could not be verified.",
+  "next": "The method stays off and the technical detail is available to copy."
+ },
+ {
+  "code": "IAM-14-E2",
+  "when": "A person has no matching group",
+  "says": "Your account works, but it is not allowed on this server.",
+  "next": "The page names whom to ask."
+ },
+ {
+  "code": "IAM-14-E3",
+  "when": "The provider is down",
+  "says": "Your organisation's sign-in is not answering.",
+  "next": "Existing sessions continue, and the emergency Owner can use the local sign-in."
+ },
+ {
+  "code": "IAM-15-E1",
+  "when": "No channel is set up",
+  "says": "You will not be told about new devices until you add a channel.",
+  "next": "The notice waits in the notification centre and on the next sign-in screen."
+ },
+ {
+  "code": "IAM-15-E2",
+  "when": "The message cannot be delivered",
+  "says": "The notice could not be sent.",
+  "next": "It is retried and also shown to the Owner after an hour."
+ },
+ {
+  "code": "IAM-16-E1",
+  "when": "Somebody has not registered in time",
+  "says": "Two people have not registered on the new address yet.",
+  "next": "The Owner can wait, or continue and send those people a new invitation later."
+ },
+ {
+  "code": "IAM-16-E2",
+  "when": "The personal link was already used",
+  "says": "This link has been used. Ask for a new one.",
+  "next": "The Owner sees a button to send another."
+ },
+ {
+  "code": "IAM-17-E1",
+  "when": "A build system depends on a paused token",
+  "says": "Three integrations stopped because their tokens are paused.",
+  "next": "Each is listed with a release button."
+ },
+ {
+  "code": "IAM-17-E2",
+  "when": "The acting session itself is lost",
+  "says": "You were signed out as well. Sign in to continue.",
+  "next": "The emergency state remains until an Owner ends it."
+ },
+ {
+  "code": "PRM-01-E1",
+  "when": "The link expired",
+  "says": "This invitation has expired. Ask for a new one.",
+  "next": "The inviter sees the expired entry with a button to send it again."
+ },
+ {
+  "code": "PRM-01-E2",
+  "when": "The Linux name is taken",
+  "says": "An account with this name already exists on the server.",
+  "next": "The nearest free name is suggested, or the existing account can be linked after a warning."
+ },
+ {
+  "code": "PRM-01-E3",
+  "when": "The server is only reachable by tunnel",
+  "says": "This person will need SSH access to open NOVA.",
+  "next": "The invitation offers to add their public key to a restricted account that can only carry the tunnel."
+ },
+ {
+  "code": "PRM-02-E1",
+  "when": "The account can become root without a password",
+  "says": "This account has full control of the server.",
+  "next": "Linking is possible only for Administrators, and the marker stays visible on the person's card."
+ },
+ {
+  "code": "PRM-02-E2",
+  "when": "The account is a system account",
+  "says": "This account belongs to a system service and cannot be used by a person.",
+  "next": "A new account is suggested."
+ },
+ {
+  "code": "PRM-02-E3",
+  "when": "The account is used by another person",
+  "says": "Dana already uses this account.",
+  "next": "The dialog explains that their actions could not be told apart in Linux logs."
+ },
+ {
+  "code": "PRM-03-E1",
+  "when": "The person is the last Owner",
+  "says": "This server needs at least one Owner.",
+  "next": "Another Owner has to be named first."
+ },
+ {
+  "code": "PRM-03-E2",
+  "when": "The role is above the assigner's own",
+  "says": "You can only give roles up to your own.",
+  "next": "Higher roles are shown greyed out with the reason."
+ },
+ {
+  "code": "PRM-04-E1",
+  "when": "A combination amounts to full control",
+  "says": "These two permissions together allow someone to take over the server.",
+  "next": "The author can restrict one of them or label the role as an administrator role."
+ },
+ {
+  "code": "PRM-04-E2",
+  "when": "The role includes rights the author lacks",
+  "says": "You cannot include rights you do not have.",
+  "next": "Those entries are marked."
+ },
+ {
+  "code": "PRM-05-E1",
+  "when": "The folder scope contains a link that leads outside",
+  "says": "This folder contains a link to a place outside the scope.",
+  "next": "The link is shown but cannot be followed."
+ },
+ {
+  "code": "PRM-05-E2",
+  "when": "The scope is empty",
+  "says": "This scope does not include anything yet.",
+  "next": "The person can save it for later or choose again."
+ },
+ {
+  "code": "PRM-06-E1",
+  "when": "The end date lies in the past",
+  "says": "This date has already passed.",
+  "next": "The field suggests the next full day."
+ },
+ {
+  "code": "PRM-06-E2",
+  "when": "The person has work running at the end time",
+  "says": "Access has ended, and two of your jobs are still running.",
+  "next": "Jobs finish; new ones cannot be started; the project's owner is told."
+ },
+ {
+  "code": "PRM-07-E1",
+  "when": "Nobody can approve",
+  "says": "Nobody on this server can approve this right now.",
+  "next": "The request waits and is shown to the next Administrator who signs in."
+ },
+ {
+  "code": "PRM-07-E2",
+  "when": "The same request is already open",
+  "says": "You already asked for this. It is waiting for an answer.",
+  "next": "The existing request opens with a reminder button."
+ },
+ {
+  "code": "PRM-08-E1",
+  "when": "Elevation is not allowed for this person",
+  "says": "You are not entitled to administrator rights here.",
+  "next": "The request dialog opens with this need filled in."
+ },
+ {
+  "code": "PRM-08-E2",
+  "when": "The time ends during a longer action",
+  "says": "Your raised rights have ended. The running action will finish.",
+  "next": "Actions already started complete; new ones need another elevation."
+ },
+ {
+  "code": "PRM-09-E1",
+  "when": "Schedules run under this person",
+  "says": "Four scheduled tasks run under this account.",
+  "next": "Each can be handed to another person before the removal continues."
+ },
+ {
+  "code": "PRM-09-E2",
+  "when": "The person shares a Linux account",
+  "says": "This Linux account is also used by Sam.",
+  "next": "The account stays; only this person's keys and sessions are removed."
+ },
+ {
+  "code": "PRM-09-E3",
+  "when": "A key cannot be matched to a person",
+  "says": "One SSH key on this server has no known owner.",
+  "next": "It is shown for a decision instead of being ignored."
+ },
+ {
+  "code": "PRM-10-E1",
+  "when": "The Linux side refuses",
+  "says": "NOVA allows this, but the file belongs to another Linux account.",
+  "next": "The owner and mode of the file are shown with the fitting action."
+ },
+ {
+  "code": "PRM-10-E2",
+  "when": "The rules were changed a moment ago",
+  "says": "The rules just changed. Here is the new answer.",
+  "next": "The explanation is computed again."
+ },
+ {
+  "code": "PRM-11-E1",
+  "when": "Some entries were not decided",
+  "says": "Six entries still need a decision.",
+  "next": "The review can be paused and continued later."
+ },
+ {
+  "code": "PRM-11-E2",
+  "when": "The reviewer is in the list",
+  "says": "You cannot confirm your own access.",
+  "next": "Another Administrator confirms that entry."
+ },
+ {
+  "code": "PRM-12-E1",
+  "when": "Nobody answers in time",
+  "says": "Nobody approved within an hour, so nothing was done.",
+  "next": "The person can ask again."
+ },
+ {
+  "code": "PRM-12-E2",
+  "when": "The situation changed since the request",
+  "says": "The database changed since this was requested. Please check again.",
+  "next": "The approver sees the difference and decides afresh."
+ },
+ {
+  "code": "PRM-13-E1",
+  "when": "The new Owner does not accept",
+  "says": "The request was not accepted, so nothing changed.",
+  "next": "It expires after 72 hours."
+ },
+ {
+  "code": "PRM-13-E2",
+  "when": "The new Owner has no second factor",
+  "says": "This person needs a passkey or an authenticator app first.",
+  "next": "A setup link is sent."
+ },
+ {
+  "code": "PRM-14-E1",
+  "when": "A member would gain more than the team lead holds",
+  "says": "You cannot add people to a team that has more rights than you do.",
+  "next": "An Administrator has to add them."
+ },
+ {
+  "code": "PRM-14-E2",
+  "when": "The outside group no longer exists",
+  "says": "The linked group was deleted at your provider.",
+  "next": "Members keep their access for seven days, and the Owner is told."
+ },
+ {
+  "code": "DSK-01-E1",
+  "when": "The application's code cannot be loaded",
+  "says": "This window could not open. Check your connection and try again.",
+  "next": "Other windows are unaffected, and a retry button is in the frame."
+ },
+ {
+  "code": "DSK-01-E2",
+  "when": "The application stops with an error",
+  "says": "This window ran into a problem. Your other windows are fine.",
+  "next": "Only this window reloads; unsaved text is recovered from its draft."
+ },
+ {
+  "code": "DSK-01-E3",
+  "when": "Too many windows are open for this computer",
+  "says": "This browser is getting slow. Eleven windows are paused in the background.",
+  "next": "Hidden windows stop drawing until they are shown again."
+ },
+ {
+  "code": "DSK-02-E1",
+  "when": "The space is too small for an application",
+  "says": "This application needs more room than a quarter of this screen.",
+  "next": "It takes the smallest fitting area instead."
+ },
+ {
+  "code": "DSK-03-E1",
+  "when": "A pinned project was deleted",
+  "says": "This project no longer exists.",
+  "next": "The pin is removed after confirmation."
+ },
+ {
+  "code": "DSK-04-E1",
+  "when": "The index is being rebuilt",
+  "says": "Search is catching up. Results may be incomplete.",
+  "next": "Results from live sources still appear."
+ },
+ {
+  "code": "DSK-04-E2",
+  "when": "Nothing matches",
+  "says": "Nothing found for \"ngnix\". Did you mean \"nginx\"?",
+  "next": "Close matches and a full-text search are offered."
+ },
+ {
+  "code": "DSK-05-E1",
+  "when": "The project of a workspace was removed",
+  "says": "This workspace belonged to a project that no longer exists.",
+  "next": "It becomes an ordinary workspace."
+ },
+ {
+  "code": "DSK-06-E1",
+  "when": "A file from the last session was deleted",
+  "says": "One of your open files no longer exists.",
+  "next": "Its last text is offered as a recovered draft."
+ },
+ {
+  "code": "DSK-06-E2",
+  "when": "The saved layout cannot be read",
+  "says": "Your last layout could not be restored.",
+  "next": "A clean desktop opens, and the previous layouts are listed."
+ },
+ {
+  "code": "DSK-07-E1",
+  "when": "Hundreds of messages arrive at once",
+  "says": "142 similar messages were combined.",
+  "next": "One entry with a counter opens a filtered view."
+ },
+ {
+  "code": "DSK-07-E2",
+  "when": "The action in a message is no longer possible",
+  "says": "This was already handled by Sam.",
+  "next": "The message shows the current state."
+ },
+ {
+  "code": "DSK-08-E1",
+  "when": "A job cannot be stopped at this point",
+  "says": "This step cannot be interrupted safely. It will stop after it.",
+  "next": "The stop request is remembered and carried out at the next safe point."
+ },
+ {
+  "code": "DSK-08-E2",
+  "when": "The server restarted during a job",
+  "says": "This job was interrupted by a restart.",
+  "next": "It continues from its last safe point or explains why it must be started again."
+ },
+ {
+  "code": "DSK-09-E1",
+  "when": "The connection is lost",
+  "says": "Connection lost. Trying again in 4 seconds. Your running tasks continue on the server.",
+  "next": "Values turn grey with the time of the last update."
+ },
+ {
+  "code": "DSK-09-E2",
+  "when": "The server was restarted",
+  "says": "The server restarted and is back. Open windows were refreshed.",
+  "next": "A short summary shows what ran and what stopped."
+ },
+ {
+  "code": "DSK-09-E3",
+  "when": "NOVA was updated meanwhile",
+  "says": "A new version is running. Reload when you are ready.",
+  "next": "Drafts are saved before the reload."
+ },
+ {
+  "code": "DSK-10-E1",
+  "when": "A background picture is too large",
+  "says": "This picture is larger than 5 MB.",
+  "next": "A smaller copy is made in the browser and offered."
+ },
+ {
+  "code": "DSK-11-E1",
+  "when": "The name is already used in the fleet",
+  "says": "Another server is called \"web-1\".",
+  "next": "A distinguishing name is suggested."
+ },
+ {
+  "code": "DSK-12-E1",
+  "when": "The object behind a tile is gone",
+  "says": "This tile's source no longer exists.",
+  "next": "The tile offers removal or a new source."
+ },
+ {
+  "code": "DSK-13-E1",
+  "when": "A feature needs a larger screen",
+  "says": "This view needs a larger screen. Here is what you can do from here.",
+  "next": "The page lists the actions that are possible and can send a link to the person's computer."
+ },
+ {
+  "code": "DSK-14-E1",
+  "when": "The browser reserves the combination",
+  "says": "Your browser keeps this combination for itself.",
+  "next": "A free alternative is suggested."
+ },
+ {
+  "code": "DSK-14-E2",
+  "when": "Two actions share a combination",
+  "says": "This combination already opens the launcher.",
+  "next": "The person chooses which one keeps it."
+ },
+ {
+  "code": "DSK-15-E1",
+  "when": "The browser blocked the window",
+  "says": "Your browser blocked the new window.",
+  "next": "A click on the shown link opens it."
+ },
+ {
+  "code": "DSK-16-E1",
+  "when": "The object was deleted",
+  "says": "This item was deleted on 3 March by Sam.",
+  "next": "The history of the object opens if the person may see it."
+ },
+ {
+  "code": "DSK-16-E2",
+  "when": "The person has no access",
+  "says": "You do not have access to this. You can ask for it.",
+  "next": "The request dialog opens filled in."
+ },
+ {
+  "code": "DSK-17-E1",
+  "when": "A switch is locked by policy",
+  "says": "Your organisation decides this setting.",
+  "next": "The name of the policy is shown."
+ },
+ {
+  "code": "FIL-01-E1",
+  "when": "The folder may not be read",
+  "says": "This folder belongs to root. You can ask to open it with raised rights.",
+  "next": "Owner and mode are shown together with the two possible ways forward."
+ },
+ {
+  "code": "FIL-01-E2",
+  "when": "The folder disappeared",
+  "says": "This folder was moved or deleted.",
+  "next": "The nearest existing parent opens."
+ },
+ {
+  "code": "FIL-01-E3",
+  "when": "The disk answers slowly",
+  "says": "This disk is responding slowly.",
+  "next": "Entries appear as they arrive, and the storage module's health check is linked."
+ },
+ {
+  "code": "FIL-02-E1",
+  "when": "The file is damaged",
+  "says": "This image could not be shown. The file may be damaged.",
+  "next": "Size, type and a download button are offered."
+ },
+ {
+  "code": "FIL-02-E2",
+  "when": "The file is empty",
+  "says": "This file is empty.",
+  "next": "Edit is offered."
+ },
+ {
+  "code": "FIL-03-E1",
+  "when": "The name exists",
+  "says": "There is already a folder called \"assets\".",
+  "next": "The person can open it or choose another name."
+ },
+ {
+  "code": "FIL-03-E2",
+  "when": "The disk is full",
+  "says": "There is no space left on this disk.",
+  "next": "The storage module's clean-up opens."
+ },
+ {
+  "code": "FIL-04-E1",
+  "when": "The connection drops",
+  "says": "Upload paused. It continues when you are back online.",
+  "next": "Finished pieces are kept for 24 hours, and only missing pieces are sent."
+ },
+ {
+  "code": "FIL-04-E2",
+  "when": "The disk fills up",
+  "says": "The server ran out of space after 312 of 400 files.",
+  "next": "Finished files stay, and the rest can continue after clean-up."
+ },
+ {
+  "code": "FIL-04-E3",
+  "when": "One file fails its check",
+  "says": "\"video.mp4\" arrived damaged and will be sent again.",
+  "next": "It is retried twice and then reported by name."
+ },
+ {
+  "code": "FIL-05-E1",
+  "when": "Some files may not be read",
+  "says": "Three files were left out because you may not read them.",
+  "next": "A list is placed inside the archive."
+ },
+ {
+  "code": "FIL-05-E2",
+  "when": "The folder changes during packing",
+  "says": "Some files changed while they were being packed.",
+  "next": "They are named, so that the person can repeat the download."
+ },
+ {
+  "code": "FIL-06-E1",
+  "when": "Two files would get the same name",
+  "says": "Two files would both become \"photo-01.jpg\".",
+  "next": "A counter is suggested."
+ },
+ {
+  "code": "FIL-06-E2",
+  "when": "A file is in use",
+  "says": "\"app.log\" is open in a running program, which will keep writing to it under the new name.",
+  "next": "The person can continue or leave that file out."
+ },
+ {
+  "code": "FIL-07-E1",
+  "when": "The target disk is too small",
+  "says": "This needs 14 GB, and the target has 9 GB free.",
+  "next": "Nothing has started, and the person can choose another target."
+ },
+ {
+  "code": "FIL-07-E2",
+  "when": "The copy was interrupted",
+  "says": "Copying stopped after 60 percent.",
+  "next": "It can continue or be cleaned up in one click."
+ },
+ {
+  "code": "FIL-08-E1",
+  "when": "The disk is nearly full",
+  "says": "The trash cannot hold this, because the disk is nearly full.",
+  "next": "The person can empty old items first or delete permanently."
+ },
+ {
+  "code": "FIL-08-E2",
+  "when": "The old place no longer exists",
+  "says": "The folder this came from is gone.",
+  "next": "It can be created again, or another place can be chosen."
+ },
+ {
+  "code": "FIL-09-E1",
+  "when": "The selection contains a mounted disk",
+  "says": "This folder contains another disk. It will not be deleted.",
+  "next": "The disk is left out by default and named."
+ },
+ {
+  "code": "FIL-09-E2",
+  "when": "Some items cannot be deleted",
+  "says": "Two files are protected and were kept.",
+  "next": "The reason and the fitting action are shown for each."
+ },
+ {
+  "code": "FIL-10-E1",
+  "when": "The search takes long",
+  "says": "Still searching. 82,000 files checked.",
+  "next": "Results appear as they are found, and it can be stopped at any time."
+ },
+ {
+  "code": "FIL-10-E2",
+  "when": "Some folders may not be read",
+  "says": "Four folders were skipped because you may not read them.",
+  "next": "They are listed."
+ },
+ {
+  "code": "FIL-11-E1",
+  "when": "The choice opens the file to everyone",
+  "says": "Every account on this server could change these files.",
+  "next": "A narrower choice is suggested first."
+ },
+ {
+  "code": "FIL-11-E2",
+  "when": "The file system does not store permissions",
+  "says": "This disk does not support Linux permissions.",
+  "next": "The mount setting that decides is named."
+ },
+ {
+  "code": "FIL-12-E1",
+  "when": "The unpacked size is suspicious",
+  "says": "This archive would unpack to 900 GB. It may be made to fill disks.",
+  "next": "Extraction needs a separate confirmation with a size limit."
+ },
+ {
+  "code": "FIL-12-E2",
+  "when": "The archive is protected with a password",
+  "says": "This archive needs a password.",
+  "next": "The password is asked for and not stored."
+ },
+ {
+  "code": "FIL-12-E3",
+  "when": "An entry points outside the folder",
+  "says": "This archive tries to write outside its folder. Those entries were skipped.",
+  "next": "They are listed."
+ },
+ {
+  "code": "FIL-13-E1",
+  "when": "The checker finds an error",
+  "says": "The web server would not start with this file. Line 14 is not closed.",
+  "next": "The file is not saved; the line is marked."
+ },
+ {
+  "code": "FIL-13-E2",
+  "when": "The file changed meanwhile",
+  "says": "Somebody else changed this file two minutes ago.",
+  "next": "Both versions are shown side by side."
+ },
+ {
+  "code": "FIL-14-E1",
+  "when": "The checksum differs from the pasted one",
+  "says": "These do not match. The file is different or damaged.",
+  "next": "A new download is suggested."
+ },
+ {
+  "code": "FIL-15-E1",
+  "when": "The target does not exist",
+  "says": "This link would lead nowhere.",
+  "next": "It can still be created after a confirmation."
+ },
+ {
+  "code": "FIL-15-E2",
+  "when": "The link would form a loop",
+  "says": "This link would lead back to itself.",
+  "next": "Creation is refused."
+ },
+ {
+  "code": "FIL-16-E1",
+  "when": "A favourite no longer exists",
+  "says": "This folder is gone.",
+  "next": "It can be removed or pointed to a new place."
+ },
+ {
+  "code": "FIL-17-E1",
+  "when": "The server is only reachable by tunnel",
+  "says": "People outside cannot reach this server.",
+  "next": "Other ways are suggested, such as object storage."
+ },
+ {
+  "code": "FIL-17-E2",
+  "when": "The content looks secret",
+  "says": "This folder contains an environment file with passwords.",
+  "next": "It is left out unless the person insists."
+ },
+ {
+  "code": "FIL-18-E1",
+  "when": "The files are not text",
+  "says": "These files are not text. They differ in size and content.",
+  "next": "Properties are shown side by side."
+ },
+ {
+  "code": "FIL-19-E1",
+  "when": "The system's limit for watched folders is reached",
+  "says": "Live updates are off for this folder, because the system limit is reached.",
+  "next": "The view refreshes every ten seconds, and the setting that decides is explained."
+ },
+ {
+  "code": "FIL-20-E1",
+  "when": "The version was already cleaned up",
+  "says": "This version is older than the limit and is gone.",
+  "next": "Backups that contain the file are listed."
+ },
+ {
+  "code": "FIL-21-E1",
+  "when": "The server's identity changed",
+  "says": "The other server identifies itself differently than last time.",
+  "next": "Nothing is sent until the new identity was confirmed."
+ },
+ {
+  "code": "FIL-21-E2",
+  "when": "The access data were rejected",
+  "says": "The access data were not accepted.",
+  "next": "The secret opens for correction."
+ },
+ {
+  "code": "FIL-22-E1",
+  "when": "Both panes show the same folder",
+  "says": "Both sides show the same folder.",
+  "next": "Move is switched off, and copy creates a second version."
+ },
+ {
+  "code": "FIL-23-E1",
+  "when": "The target cannot use this file",
+  "says": "This application cannot open this kind of file.",
+  "next": "Applications that can are suggested."
+ },
+ {
+  "code": "TRM-01-E1",
+  "when": "The account has no shell",
+  "says": "This account may not open shells.",
+  "next": "The person who can change this is named."
+ },
+ {
+  "code": "TRM-01-E2",
+  "when": "Too many shells are open",
+  "says": "You have 32 shells open, which is the limit.",
+  "next": "The list of running shells opens, with the oldest first."
+ },
+ {
+  "code": "TRM-01-E3",
+  "when": "The start files of the shell contain an error",
+  "says": "Your shell's start file stopped with an error.",
+  "next": "A plain shell can be opened to repair it."
+ },
+ {
+  "code": "TRM-02-E1",
+  "when": "The window is too small for another split",
+  "says": "There is no room for another split.",
+  "next": "A new tab is opened instead."
+ },
+ {
+  "code": "TRM-03-E1",
+  "when": "The server itself restarted",
+  "says": "This shell ended when the server restarted at 03:12.",
+  "next": "The saved output remains readable, and a new shell opens in the same folder."
+ },
+ {
+  "code": "TRM-03-E2",
+  "when": "The Session Worker was stopped by the memory guard",
+  "says": "This shell was ended because the server ran out of memory.",
+  "next": "The program that used the most memory is named."
+ },
+ {
+  "code": "TRM-04-E1",
+  "when": "The shell has ended meanwhile",
+  "says": "This shell has ended. Its last output is still here.",
+  "next": "The saved output opens read-only."
+ },
+ {
+  "code": "TRM-05-E1",
+  "when": "The text is older than the saved output",
+  "says": "The beginning is no longer saved.",
+  "next": "The limit and how to raise it are shown."
+ },
+ {
+  "code": "TRM-06-E1",
+  "when": "The browser refuses the clipboard",
+  "says": "Your browser did not allow reading the clipboard.",
+  "next": "The usual browser shortcut is shown as an alternative."
+ },
+ {
+  "code": "TRM-06-E2",
+  "when": "The text contains hidden characters",
+  "says": "This text contains invisible characters. They are marked here.",
+  "next": "A cleaned version is offered."
+ },
+ {
+  "code": "TRM-07-E1",
+  "when": "The file does not exist here",
+  "says": "No such file in this folder.",
+  "next": "A search for the name is offered."
+ },
+ {
+  "code": "TRM-08-E1",
+  "when": "The history is switched off",
+  "says": "History is off for this server.",
+  "next": "One click switches it on from now."
+ },
+ {
+  "code": "TRM-09-E1",
+  "when": "The time ends while a program runs",
+  "says": "Time is up. Your program continues; new commands need another confirmation.",
+  "next": "The person can extend after an identity check."
+ },
+ {
+  "code": "TRM-09-E2",
+  "when": "The policy asks for a second person",
+  "says": "Waiting for approval by another administrator.",
+  "next": "The request shows who was asked."
+ },
+ {
+  "code": "TRM-10-E1",
+  "when": "The identity changed",
+  "says": "This machine identifies itself differently than before. This can mean an attack or a reinstallation.",
+  "next": "The connection is stopped until the person has compared the fingerprint."
+ },
+ {
+  "code": "TRM-10-E2",
+  "when": "The key is refused",
+  "says": "The other machine did not accept this key.",
+  "next": "The public key is shown for copying."
+ },
+ {
+  "code": "TRM-11-E1",
+  "when": "The disk space for recordings is full",
+  "says": "Recording stopped, because its storage limit was reached.",
+  "next": "The shell continues, and the Owner is told when the recording was required."
+ },
+ {
+  "code": "TRM-12-E1",
+  "when": "One target is labelled as production",
+  "says": "One of the targets is a production server.",
+  "next": "It is left out until it is added deliberately."
+ },
+ {
+  "code": "TRM-13-E1",
+  "when": "The folder does not exist any more",
+  "says": "This profile's folder is gone.",
+  "next": "The shell opens in the home folder with a note."
+ },
+ {
+  "code": "TRM-14-E1",
+  "when": "The shell integration is missing",
+  "says": "This shell does not report when commands end.",
+  "next": "Silence and text detection still work."
+ },
+ {
+  "code": "TRM-15-E1",
+  "when": "The command is not known",
+  "says": "There is no explanation for this program here.",
+  "next": "Its own help page is offered."
+ },
+ {
+  "code": "TRM-16-E1",
+  "when": "A program refuses to end",
+  "says": "This program did not stop within ten seconds.",
+  "next": "It can be ended at once, with a note about unsaved work."
+ },
+ {
+  "code": "EDT-01-E1",
+  "when": "The file is not text",
+  "says": "This file is not text.",
+  "next": "The preview or a raw view is offered."
+ },
+ {
+  "code": "EDT-01-E2",
+  "when": "The file is very large",
+  "says": "This file has 900 MB. It opens in the viewer for large files.",
+  "next": "Search and jumping work, and editing is limited to small sections."
+ },
+ {
+  "code": "EDT-02-E1",
+  "when": "The file changed on disk",
+  "says": "This file was changed by a deployment one minute ago.",
+  "next": "Both versions open side by side, with choices to merge, overwrite or save under another name."
+ },
+ {
+  "code": "EDT-02-E2",
+  "when": "The file is protected",
+  "says": "This file belongs to root.",
+  "next": "Saving with raised rights is offered, and the text stays."
+ },
+ {
+  "code": "EDT-02-E3",
+  "when": "The disk is full",
+  "says": "There was no space to save. Your text is safe as a draft.",
+  "next": "The clean-up window opens."
+ },
+ {
+  "code": "EDT-03-E1",
+  "when": "The draft and the file have both changed",
+  "says": "The file changed since this draft was written.",
+  "next": "Both are shown side by side."
+ },
+ {
+  "code": "EDT-03-E2",
+  "when": "The draft storage is full",
+  "says": "Drafts could not be stored on the server.",
+  "next": "They stay in the browser and a warning remains visible."
+ },
+ {
+  "code": "EDT-04-E1",
+  "when": "Files changed during the replacement",
+  "says": "Two files changed in the meantime and were left as they are.",
+  "next": "They are listed for a second run."
+ },
+ {
+  "code": "EDT-04-E2",
+  "when": "The pattern is not valid",
+  "says": "This pattern is not complete: a bracket is not closed.",
+  "next": "The place is marked while typing."
+ },
+ {
+  "code": "EDT-05-E1",
+  "when": "No language helper is running",
+  "says": "Exact jumps are not available. These are text matches.",
+  "next": "Starting the helper is offered with its memory need."
+ },
+ {
+  "code": "EDT-06-E1",
+  "when": "The helper used up its budget",
+  "says": "The TypeScript helper reached its limit of 400 MB and was stopped.",
+  "next": "Choices are a higher budget, a smaller part of the project, or working without it."
+ },
+ {
+  "code": "EDT-06-E2",
+  "when": "The helper cannot be installed",
+  "says": "The helper for this language could not be downloaded.",
+  "next": "Colours and simple completion still work."
+ },
+ {
+  "code": "EDT-07-E1",
+  "when": "A checker is missing",
+  "says": "This project uses a checker that is not installed.",
+  "next": "Installing it for this project is offered."
+ },
+ {
+  "code": "EDT-08-E1",
+  "when": "The tool reports a syntax error",
+  "says": "The file cannot be formatted, because line 12 is incomplete.",
+  "next": "The text stays as it is."
+ },
+ {
+  "code": "EDT-09-E1",
+  "when": "Too many large files are open",
+  "says": "This browser is short of memory.",
+  "next": "Files that were not used for a while are unloaded, and their drafts are kept."
+ },
+ {
+  "code": "EDT-10-E1",
+  "when": "The person has no terminal right",
+  "says": "Terminals are not part of your role here.",
+  "next": "The run buttons that are allowed are shown instead."
+ },
+ {
+  "code": "EDT-11-E1",
+  "when": "The port of the debugger is taken",
+  "says": "Another debugging session is already running.",
+  "next": "It can be joined or ended."
+ },
+ {
+  "code": "EDT-11-E2",
+  "when": "The server is short of memory",
+  "says": "There is not enough free memory to debug this program here.",
+  "next": "The need and the free amount are shown."
+ },
+ {
+  "code": "EDT-12-E1",
+  "when": "The check fails",
+  "says": "The web server rejects line 14: the block is not closed.",
+  "next": "Saving is stopped, and the draft stays."
+ },
+ {
+  "code": "EDT-12-E2",
+  "when": "The service becomes unhealthy after the reload",
+  "says": "The site stopped answering after the change. The old version was put back.",
+  "next": "Both versions are kept for comparison."
+ },
+ {
+  "code": "EDT-13-E1",
+  "when": "The file changes while it is read",
+  "says": "This file is growing.",
+  "next": "Following like a log is offered."
+ },
+ {
+  "code": "EDT-14-E1",
+  "when": "The document loads things from outside",
+  "says": "This document wants to load pictures from the internet.",
+  "next": "Loading is blocked until the person allows it."
+ },
+ {
+  "code": "EDT-15-E1",
+  "when": "Some imported settings do not exist here",
+  "says": "14 of 60 settings have no counterpart.",
+  "next": "They are listed."
+ },
+ {
+  "code": "EDT-16-E1",
+  "when": "The connection drops while typing",
+  "says": "You are offline. Your text is kept on this phone.",
+  "next": "It is sent on return."
+ },
+ {
+  "code": "EDT-17-E1",
+  "when": "The link opens nothing",
+  "says": "Your computer did not open an editor.",
+  "next": "The needed extension and the manual way are described."
+ },
+ {
+  "code": "EDT-18-E1",
+  "when": "A dependency is missing",
+  "says": "This project's dependencies are not installed.",
+  "next": "Installing them is offered."
+ },
+ {
+  "code": "EDT-18-E2",
+  "when": "The task ended with an error",
+  "says": "The task \"test\" failed after 12 seconds.",
+  "next": "The first error is shown on top."
+ },
+ {
+  "code": "GIT-01-E1",
+  "when": "Access is refused",
+  "says": "This repository is private, or it does not exist.",
+  "next": "Connecting the host or adding a deploy key is offered."
+ },
+ {
+  "code": "GIT-01-E2",
+  "when": "The host's identity is unknown",
+  "says": "This is the first contact with this host. Compare its fingerprint.",
+  "next": "Known hosts are compared with a built-in list."
+ },
+ {
+  "code": "GIT-01-E3",
+  "when": "The folder is not empty",
+  "says": "This folder already contains files.",
+  "next": "A new name is suggested."
+ },
+ {
+  "code": "GIT-02-E1",
+  "when": "The key was added in the wrong place",
+  "says": "The host accepts the key, but not for this repository.",
+  "next": "The right place is shown."
+ },
+ {
+  "code": "GIT-02-E2",
+  "when": "The approval was cancelled",
+  "says": "The connection was not finished.",
+  "next": "Nothing was stored, and it can be started again."
+ },
+ {
+  "code": "GIT-03-E1",
+  "when": "The repository is damaged",
+  "says": "This repository has a problem and cannot be read completely.",
+  "next": "The repair feature opens."
+ },
+ {
+  "code": "GIT-04-E1",
+  "when": "A likely secret was found",
+  "says": "Line 8 looks like a cloud access key.",
+  "next": "The person can take it out, move it to the secret store or mark it as harmless."
+ },
+ {
+  "code": "GIT-04-E2",
+  "when": "No author name is set",
+  "says": "Git needs your name and email address once.",
+  "next": "They are filled in from the NOVA profile."
+ },
+ {
+  "code": "GIT-04-E3",
+  "when": "A check failed",
+  "says": "The project's own check failed.",
+  "next": "The output is shown, and committing anyway is possible where the policy allows it."
+ },
+ {
+  "code": "GIT-05-E1",
+  "when": "The other side has new commits",
+  "says": "Two commits from Sam are on the server that you do not have.",
+  "next": "Get them first with one click, then send."
+ },
+ {
+  "code": "GIT-05-E2",
+  "when": "The branch is protected",
+  "says": "You cannot send directly to \"main\".",
+  "next": "Creating a branch and a pull request is offered."
+ },
+ {
+  "code": "GIT-05-E3",
+  "when": "Local changes are in the way",
+  "says": "Your unsaved changes touch the same files.",
+  "next": "They are put aside and brought back afterwards."
+ },
+ {
+  "code": "GIT-06-E1",
+  "when": "The name is not allowed",
+  "says": "Spaces are not possible in a branch name.",
+  "next": "A corrected name is offered."
+ },
+ {
+  "code": "GIT-06-E2",
+  "when": "The branch is used by a running deployment",
+  "says": "This folder serves the live site.",
+  "next": "A separate working copy is suggested."
+ },
+ {
+  "code": "GIT-07-E1",
+  "when": "Conflicts remain",
+  "says": "Two conflicts are still open.",
+  "next": "The next one opens."
+ },
+ {
+  "code": "GIT-07-E2",
+  "when": "The result no longer builds",
+  "says": "The project's check failed after combining.",
+  "next": "The person can correct it or go back to the safety point."
+ },
+ {
+  "code": "GIT-08-E1",
+  "when": "The changes no longer fit",
+  "says": "These changes touch lines that have changed since.",
+  "next": "The conflict view opens."
+ },
+ {
+  "code": "GIT-09-E1",
+  "when": "The history was shortened when it was fetched",
+  "says": "Older history was not copied to this server.",
+  "next": "Fetching the rest is offered."
+ },
+ {
+  "code": "GIT-10-E1",
+  "when": "The commit is needed by later ones",
+  "says": "Later commits build on this one.",
+  "next": "The conflict view opens for the affected files."
+ },
+ {
+  "code": "GIT-10-E2",
+  "when": "The history on the host is protected",
+  "says": "This was already sent, so it will be reversed with a new commit.",
+  "next": "The message is prepared."
+ },
+ {
+  "code": "GIT-11-E1",
+  "when": "The tag exists",
+  "says": "\"v1.4.0\" already exists on another commit.",
+  "next": "The next free number is suggested."
+ },
+ {
+  "code": "GIT-12-E1",
+  "when": "A known key pattern was found",
+  "says": "This is a payment provider's live key.",
+  "next": "The commit waits for a decision."
+ },
+ {
+  "code": "GIT-13-E1",
+  "when": "The key has expired",
+  "says": "Your signing key has expired.",
+  "next": "A new one is created, and old signatures stay valid."
+ },
+ {
+  "code": "GIT-14-E1",
+  "when": "The rights at the host do not suffice",
+  "says": "Commenting needs more rights than this connection has.",
+  "next": "A personal connection is offered."
+ },
+ {
+  "code": "GIT-15-E1",
+  "when": "Objects are missing",
+  "says": "Three objects are missing. They can be fetched from the code host.",
+  "next": "Fetching them is offered."
+ },
+ {
+  "code": "GIT-15-E2",
+  "when": "A lock file is left from a crash",
+  "says": "A Git process ended without cleaning up.",
+  "next": "The lock is removed only when no process uses it."
+ },
+ {
+  "code": "GIT-16-E1",
+  "when": "An entry hides an important file",
+  "says": "This entry would also hide \"config/routes\".",
+  "next": "The matching files are listed."
+ },
+ {
+  "code": "PRJ-01-E1",
+  "when": "The download of dependencies fails",
+  "says": "Dependencies could not be downloaded. The files are ready, and you can try again.",
+  "next": "The project exists in a half-ready state with a button for this step."
+ },
+ {
+  "code": "PRJ-01-E2",
+  "when": "The folder exists",
+  "says": "There is already a folder called \"shop\".",
+  "next": "Bringing it in as a project is offered."
+ },
+ {
+  "code": "PRJ-01-E3",
+  "when": "The server has too little memory",
+  "says": "This template needs 1 GB while building, and 380 MB are free.",
+  "next": "A lighter template, a temporary swap file or building elsewhere is suggested."
+ },
+ {
+  "code": "PRJ-01-E4",
+  "when": "The development server does not answer",
+  "says": "The project started, but its page does not answer yet.",
+  "next": "The log opens at the first error."
+ },
+ {
+  "code": "PRJ-02-E1",
+  "when": "The stack is not recognised",
+  "says": "The kind of project was not recognised.",
+  "next": "A general project with own start entry works for everything."
+ },
+ {
+  "code": "PRJ-02-E2",
+  "when": "Needed variables are missing",
+  "says": "Four variables are needed before this can start.",
+  "next": "They are listed with the place where they are used."
+ },
+ {
+  "code": "PRJ-03-E1",
+  "when": "One part does not answer",
+  "says": "The database's state is unknown at the moment.",
+  "next": "The other sections stay usable, and the time of the last value is shown."
+ },
+ {
+  "code": "PRJ-04-E1",
+  "when": "A port is taken",
+  "says": "Port 3000 is used by \"blog\".",
+  "next": "A free port is offered, and the setting is adjusted."
+ },
+ {
+  "code": "PRJ-04-E2",
+  "when": "A part crashes repeatedly",
+  "says": "\"worker\" crashed three times in a minute and was stopped.",
+  "next": "Its last lines are shown."
+ },
+ {
+  "code": "PRJ-04-E3",
+  "when": "A variable is missing",
+  "says": "\"DATABASE_URL\" is not set.",
+  "next": "The field opens at the right place."
+ },
+ {
+  "code": "PRJ-05-E1",
+  "when": "Two answers are equally likely",
+  "says": "This could be a Next.js or a plain Node project.",
+  "next": "The person chooses once."
+ },
+ {
+  "code": "PRJ-06-E1",
+  "when": "A value looks wrong",
+  "says": "This address has no protocol part.",
+  "next": "A hint is shown; saving remains possible."
+ },
+ {
+  "code": "PRJ-07-E1",
+  "when": "The person has no Linux account",
+  "says": "Sam has no account on this server, so files cannot be edited.",
+  "next": "Creating one is suggested to an Administrator."
+ },
+ {
+  "code": "PRJ-08-E1",
+  "when": "The data are too large",
+  "says": "The database has 48 GB, and 20 GB are free.",
+  "next": "Only the structure or a sample can be copied."
+ },
+ {
+  "code": "PRJ-09-E1",
+  "when": "A secret was found",
+  "says": "This file still contains a password.",
+  "next": "It has to be replaced by a question."
+ },
+ {
+  "code": "PRJ-10-E1",
+  "when": "The signature is missing",
+  "says": "This catalogue is not signed.",
+  "next": "It can be viewed, and use requires a separate decision for each template."
+ },
+ {
+  "code": "PRJ-10-E2",
+  "when": "The signature changed",
+  "says": "This catalogue is now signed by someone else.",
+  "next": "Its templates are locked until the Owner has checked them."
+ },
+ {
+  "code": "PRJ-11-E1",
+  "when": "Something else depends on it",
+  "says": "\"blog\" uses the database of this project.",
+  "next": "The dependency is shown before the decision."
+ },
+ {
+  "code": "PRJ-12-E1",
+  "when": "A part is used elsewhere",
+  "says": "This database is also used by \"blog\".",
+  "next": "It is left out and named."
+ },
+ {
+  "code": "PRJ-12-E2",
+  "when": "A part cannot be removed",
+  "says": "The folder contains files of another account.",
+  "next": "The rest is removed, and this part is listed."
+ },
+ {
+  "code": "PRJ-13-E1",
+  "when": "A check cannot be carried out",
+  "says": "The backup could not be checked, because the target does not answer.",
+  "next": "The point stays open with this reason."
+ },
+ {
+  "code": "PRJ-14-E1",
+  "when": "The chosen port is taken",
+  "says": "Port 8080 belongs to \"admin tool\", which is stopped.",
+  "next": "The person can take another one or release it there."
+ },
+ {
+  "code": "PRJ-15-E1",
+  "when": "The limit is below the present use",
+  "says": "The project uses 700 MB right now.",
+  "next": "A higher value or a restart is offered."
+ },
+ {
+  "code": "PRJ-15-E2",
+  "when": "The file system cannot limit folders",
+  "says": "This disk does not support limits for folders.",
+  "next": "A daily check with a warning is offered instead."
+ },
+ {
+  "code": "PRJ-16-E1",
+  "when": "Two people write at the same time",
+  "says": "Sam is editing this note.",
+  "next": "Shared editing or a second version is offered."
+ },
+ {
+  "code": "RUN-01-E1",
+  "when": "The check fails",
+  "says": "The downloaded file does not match its published checksum.",
+  "next": "It is deleted, and another source is tried."
+ },
+ {
+  "code": "RUN-01-E2",
+  "when": "A system library is missing",
+  "says": "This version needs a library that is not installed.",
+  "next": "Installing it through the package manager is offered."
+ },
+ {
+  "code": "RUN-01-E3",
+  "when": "There is no build for this processor",
+  "says": "There is no ready version for ARM processors.",
+  "next": "The nearest version that has one is suggested, or a container."
+ },
+ {
+  "code": "RUN-02-E1",
+  "when": "The version is not installed",
+  "says": "This project needs Python 3.13, which is not installed here.",
+  "next": "Installing it is one click away."
+ },
+ {
+  "code": "RUN-02-E2",
+  "when": "Two files disagree",
+  "says": "One file says 22, another says 24.",
+  "next": "The deciding file is named, and both can be aligned."
+ },
+ {
+  "code": "RUN-03-E1",
+  "when": "The lock file does not fit",
+  "says": "The list of dependencies and the lock file disagree.",
+  "next": "Updating the lock file is offered with a preview."
+ },
+ {
+  "code": "RUN-03-E2",
+  "when": "Not enough memory",
+  "says": "Installing was stopped because memory ran out.",
+  "next": "Fewer parallel steps or temporary swap are tried after consent."
+ },
+ {
+  "code": "RUN-03-E3",
+  "when": "A package has disappeared",
+  "says": "The package \"left-thing\" version 2.1 no longer exists.",
+  "next": "Its users in the project are named."
+ },
+ {
+  "code": "RUN-04-E1",
+  "when": "The environment is broken",
+  "says": "This environment points to a version that was removed.",
+  "next": "Creating it anew from the list of packages takes one click."
+ },
+ {
+  "code": "RUN-05-E1",
+  "when": "The catalogue is older than 60 days",
+  "says": "The version calendar has not been updated for two months.",
+  "next": "Updating is offered, also from a file."
+ },
+ {
+  "code": "RUN-06-E1",
+  "when": "A version is still used",
+  "says": "Python 3.11 is used by the service \"reports\".",
+  "next": "The user is shown with a link."
+ },
+ {
+  "code": "RUN-07-E1",
+  "when": "The name is suspiciously similar to a known tool",
+  "says": "Did you mean the well-known package with one letter less?",
+  "next": "Installing is stopped until it was confirmed."
+ },
+ {
+  "code": "RUN-08-E1",
+  "when": "The weakness data are old",
+  "says": "The weakness data are nine days old.",
+  "next": "The date is shown on the result."
+ },
+ {
+  "code": "CTR-01-E1",
+  "when": "The engine is not running",
+  "says": "Docker is installed but not running.",
+  "next": "Starting it is offered, together with its last error."
+ },
+ {
+  "code": "CTR-01-E2",
+  "when": "The version is too old",
+  "says": "This Docker version no longer gets security updates.",
+  "next": "Viewing works, and an upgrade is described."
+ },
+ {
+  "code": "CTR-01-E3",
+  "when": "Accounts have direct access",
+  "says": "Two accounts are members of the docker group. They have full control of this server.",
+  "next": "They are listed in the account review."
+ },
+ {
+  "code": "CTR-02-E1",
+  "when": "Conflicting packages exist",
+  "says": "An older package called \"docker.io\" is installed.",
+  "next": "Its containers are listed, and a careful change is offered."
+ },
+ {
+  "code": "CTR-02-E2",
+  "when": "The server's network collides",
+  "says": "The usual address range is used by your private network.",
+  "next": "Another range is chosen."
+ },
+ {
+  "code": "CTR-03-E1",
+  "when": "The engine does not answer",
+  "says": "Docker has not answered for 20 seconds.",
+  "next": "The last known state is shown in grey, with a link to the engine's log."
+ },
+ {
+  "code": "CTR-04-E1",
+  "when": "It does not become healthy",
+  "says": "The container runs, but its health check still fails after 60 seconds.",
+  "next": "Logs open at the time of the start."
+ },
+ {
+  "code": "CTR-04-E2",
+  "when": "It stops again at once",
+  "says": "It stopped after 2 seconds with code 1.",
+  "next": "The last 50 lines are shown with a likely cause."
+ },
+ {
+  "code": "CTR-04-E3",
+  "when": "The port is taken",
+  "says": "Port 5432 is used by a service on the server.",
+  "next": "The service is named."
+ },
+ {
+  "code": "CTR-05-E1",
+  "when": "The guard refuses a setting",
+  "says": "Mounting \"/\" gives this container control over the whole server.",
+  "next": "Only an Administrator can allow it, with a reason."
+ },
+ {
+  "code": "CTR-05-E2",
+  "when": "Storage would be lost",
+  "says": "This image stores data in a place that is not kept.",
+  "next": "A volume for this place is added with one click."
+ },
+ {
+  "code": "CTR-05-E3",
+  "when": "The name is taken",
+  "says": "A container called \"redis\" already exists.",
+  "next": "A name with the project's prefix is suggested."
+ },
+ {
+  "code": "CTR-06-E1",
+  "when": "The container was removed meanwhile",
+  "says": "This container was removed 10 seconds ago by a deployment.",
+  "next": "Its successor is linked."
+ },
+ {
+  "code": "CTR-07-E1",
+  "when": "The log kind cannot be read",
+  "says": "This container sends its log elsewhere, so it cannot be shown here.",
+  "next": "The target is named, with the way to change this."
+ },
+ {
+  "code": "CTR-07-E2",
+  "when": "No output exists",
+  "says": "This container has not written anything yet.",
+  "next": "A hint explains that some programs write to files inside."
+ },
+ {
+  "code": "CTR-08-E1",
+  "when": "No shell exists",
+  "says": "This image contains no shell, which is good for security.",
+  "next": "A helper container that shares its view can be started by Administrators."
+ },
+ {
+  "code": "CTR-08-E2",
+  "when": "The container stops while the shell is open",
+  "says": "The container stopped, so this shell ended.",
+  "next": "The log opens."
+ },
+ {
+  "code": "CTR-09-E1",
+  "when": "The value is below the present use",
+  "says": "It uses 420 MB now. A limit of 256 MB would stop it.",
+  "next": "A higher value is suggested."
+ },
+ {
+  "code": "CTR-10-E1",
+  "when": "The new container is not healthy",
+  "says": "The new version did not become healthy. The old one is running again.",
+  "next": "Both logs are shown."
+ },
+ {
+  "code": "CTR-10-E2",
+  "when": "Data lie outside of volumes",
+  "says": "3 files changed inside would be lost.",
+  "next": "They can be copied into a volume first."
+ },
+ {
+  "code": "CTR-11-E1",
+  "when": "Data exist only inside",
+  "says": "This container holds 1.2 GB that exist nowhere else.",
+  "next": "Copying them into a volume or an archive is offered."
+ },
+ {
+  "code": "CTR-11-E2",
+  "when": "Another container uses its network",
+  "says": "\"proxy\" shares the network of this container.",
+  "next": "Both are shown."
+ },
+ {
+  "code": "CTR-12-E1",
+  "when": "The registry limits downloads",
+  "says": "The registry allows 10 more downloads in this hour.",
+  "next": "Signing in raises the limit."
+ },
+ {
+  "code": "CTR-12-E2",
+  "when": "The image does not exist for this processor",
+  "says": "This image exists only for Intel and AMD processors.",
+  "next": "Alternatives from the same publisher are shown."
+ },
+ {
+  "code": "CTR-12-E3",
+  "when": "The download was interrupted",
+  "says": "The download stopped. Finished parts are kept.",
+  "next": "It continues from there."
+ },
+ {
+  "code": "CTR-13-E1",
+  "when": "A step fails",
+  "says": "Step 7 of 12 failed: the test command returned an error.",
+  "next": "The step's output opens, and a shell at this state can be opened."
+ },
+ {
+  "code": "CTR-13-E2",
+  "when": "Memory runs out",
+  "says": "The build needed more than 1 GB and was stopped.",
+  "next": "Swap, fewer parallel steps or building on another server are offered."
+ },
+ {
+  "code": "CTR-13-E3",
+  "when": "A secret would end up in the image",
+  "says": "The file \".env\" would be copied into the image.",
+  "next": "Adding it to the ignore list is offered."
+ },
+ {
+  "code": "CTR-14-E1",
+  "when": "The image is in use",
+  "says": "Two containers use this image.",
+  "next": "They are linked."
+ },
+ {
+  "code": "CTR-15-E1",
+  "when": "The data are old",
+  "says": "The weakness data are 12 days old.",
+  "next": "The date is shown on every result."
+ },
+ {
+  "code": "CTR-16-E1",
+  "when": "The new version does not become healthy",
+  "says": "The update was reversed. \"redis\" runs the earlier version again.",
+  "next": "The version is skipped until the next one."
+ },
+ {
+  "code": "CTR-16-E2",
+  "when": "The database would change its format",
+  "says": "This is a new main version. Going back would not be possible.",
+  "next": "A database copy and the guided upgrade are required."
+ },
+ {
+  "code": "CTR-17-E1",
+  "when": "The access is refused",
+  "says": "The registry did not accept this token.",
+  "next": "The needed rights are named."
+ },
+ {
+  "code": "CTR-18-E1",
+  "when": "The volume is in use",
+  "says": "\"postgres\" uses this volume.",
+  "next": "Removal is not offered."
+ },
+ {
+  "code": "CTR-18-E2",
+  "when": "Unused, but not empty",
+  "says": "This volume is unused but holds 4 GB that look like a database.",
+  "next": "A backup is offered before removal."
+ },
+ {
+  "code": "CTR-19-E1",
+  "when": "A database is using these files",
+  "says": "These files belong to a running database. Changing them would destroy it.",
+  "next": "Only reading is possible."
+ },
+ {
+  "code": "CTR-20-E1",
+  "when": "The range collides",
+  "says": "This range is used by your VPN.",
+  "next": "A free one is suggested."
+ },
+ {
+  "code": "CTR-20-E2",
+  "when": "A network is still in use",
+  "says": "Three containers are connected.",
+  "next": "They are listed."
+ },
+ {
+  "code": "CTR-21-E1",
+  "when": "The file has a mistake",
+  "says": "Line 18: \"port\" is not known here. Did you mean \"ports\"?",
+  "next": "The editor opens at the line."
+ },
+ {
+  "code": "CTR-21-E2",
+  "when": "A variable is missing",
+  "says": "\"DB_PASSWORD\" is empty.",
+  "next": "A generated value is offered."
+ },
+ {
+  "code": "CTR-21-E3",
+  "when": "One part fails",
+  "says": "3 of 4 parts are running. \"worker\" stopped with an error.",
+  "next": "Its log is shown, and the others keep running."
+ },
+ {
+  "code": "CTR-22-E1",
+  "when": "Somebody else changed the file",
+  "says": "Sam changed this file ten minutes ago.",
+  "next": "Both versions are compared."
+ },
+ {
+  "code": "CTR-22-E2",
+  "when": "The running state differs from the file",
+  "says": "\"web\" was changed by hand and differs from the file.",
+  "next": "The person decides which one is right."
+ },
+ {
+  "code": "CTR-23-E1",
+  "when": "A setting has no counterpart",
+  "says": "Two settings cannot be expressed in this format.",
+  "next": "They are listed as comments beside the file."
+ },
+ {
+  "code": "CTR-24-E1",
+  "when": "Nothing can be removed",
+  "says": "Everything is in use. Large consumers are shown instead.",
+  "next": "The size map opens."
+ },
+ {
+  "code": "CTR-25-E1",
+  "when": "The trial fails",
+  "says": "The check failed 10 of 10 times, although the container answers in the browser.",
+  "next": "Differences such as a redirect or a host name are pointed out."
+ },
+ {
+  "code": "CTR-26-E1",
+  "when": "The container has a read-only file system",
+  "says": "This container does not allow changes.",
+  "next": "The writable places are listed."
+ },
+ {
+  "code": "CTR-27-E1",
+  "when": "An existing container breaks the rules",
+  "says": "4 running containers have full control of this server.",
+  "next": "They keep running and appear in the security list."
+ },
+ {
+  "code": "CTR-27-E2",
+  "when": "A popular application needs a forbidden setting",
+  "says": "This application wants access to the engine's socket.",
+  "next": "The reason, the risk and safer alternatives are shown."
+ },
+ {
+  "code": "CTR-28-E1",
+  "when": "The engine does not start",
+  "says": "Docker did not start with the new settings. The old ones were put back.",
+  "next": "The engine's message is shown."
+ },
+ {
+  "code": "DEP-01-E1",
+  "when": "The start entry does not answer on the expected port",
+  "says": "The program started, but nothing answers on port 3000.",
+  "next": "The port it really uses is shown."
+ },
+ {
+  "code": "DEP-01-E2",
+  "when": "The trial build fails",
+  "says": "The trial build failed in step 3.",
+  "next": "The log opens at the error, and all entries are kept."
+ },
+ {
+  "code": "DEP-02-E1",
+  "when": "The detection is uncertain",
+  "says": "Two kinds of application were found in this project.",
+  "next": "The person chooses, and the choice is kept."
+ },
+ {
+  "code": "DEP-03-E1",
+  "when": "The host cannot reach this server",
+  "says": "The code host cannot reach this server.",
+  "next": "Regular asking every minute is switched on instead."
+ },
+ {
+  "code": "DEP-03-E2",
+  "when": "The signature is wrong",
+  "says": "A message with a wrong signature was refused.",
+  "next": "It is listed, and repeated refusals raise a security notice."
+ },
+ {
+  "code": "DEP-04-E1",
+  "when": "A release is already running",
+  "says": "Sam is releasing this application right now.",
+  "next": "Waiting for it or watching is offered."
+ },
+ {
+  "code": "DEP-04-E2",
+  "when": "The environment is frozen",
+  "says": "Production is frozen until Monday 08:00.",
+  "next": "An exception can be requested."
+ },
+ {
+  "code": "DEP-05-E1",
+  "when": "The memory is not enough",
+  "says": "The build was stopped, because it needed more than 700 MB.",
+  "next": "Building elsewhere, temporary swap or a quieter time are offered."
+ },
+ {
+  "code": "DEP-05-E2",
+  "when": "The time limit is reached",
+  "says": "The build was stopped after 20 minutes.",
+  "next": "The step that stood still is shown."
+ },
+ {
+  "code": "DEP-06-E1",
+  "when": "The log is extremely long",
+  "says": "Only the last 50 MB of this step were kept.",
+  "next": "The full output can be stored as a file next time."
+ },
+ {
+  "code": "DEP-07-E1",
+  "when": "Not enough memory for two",
+  "says": "This server has no room for two versions at the same time.",
+  "next": "A short interruption of about four seconds is offered with a notice page."
+ },
+ {
+  "code": "DEP-07-E2",
+  "when": "The new release gives more errors",
+  "says": "Errors rose from 0.1 to 4 percent, so visitors were moved back.",
+  "next": "The new release keeps running without visitors for inspection."
+ },
+ {
+  "code": "DEP-08-E1",
+  "when": "The check gets a redirect",
+  "says": "The check was redirected to the sign-in page.",
+  "next": "A separate health address is suggested, with an example in words."
+ },
+ {
+  "code": "DEP-08-E2",
+  "when": "The database is not reachable",
+  "says": "The health check says that the database is missing.",
+  "next": "The missing connection is shown."
+ },
+ {
+  "code": "DEP-09-E1",
+  "when": "Going back is not safe",
+  "says": "This release changed the database in a way the old version does not understand.",
+  "next": "The person is called, and nothing is done automatically."
+ },
+ {
+  "code": "DEP-09-E2",
+  "when": "The former release fails as well",
+  "says": "The former release does not work either. The cause is probably outside the application.",
+  "next": "Outside causes such as database, disk and network are checked."
+ },
+ {
+  "code": "DEP-10-E1",
+  "when": "The release was cleaned up",
+  "says": "This release is no longer stored. It can be built again from its commit.",
+  "next": "The nearest stored one is offered."
+ },
+ {
+  "code": "DEP-10-E2",
+  "when": "A secret of that time no longer exists",
+  "says": "A secret used by this release has been deleted.",
+  "next": "Today's value is offered."
+ },
+ {
+  "code": "DEP-11-E1",
+  "when": "A step fails",
+  "says": "Step 14 failed. The release was stopped, and the old version keeps running.",
+  "next": "Whether the step left changes is shown, with the copy at hand."
+ },
+ {
+  "code": "DEP-11-E2",
+  "when": "A step waits for a lock",
+  "says": "A step has been waiting for 60 seconds for another connection.",
+  "next": "The other connection is named."
+ },
+ {
+  "code": "DEP-12-E1",
+  "when": "A variable is missing in production",
+  "says": "\"MAIL_KEY\" exists in test but not in production.",
+  "next": "The release waits for the value."
+ },
+ {
+  "code": "DEP-13-E1",
+  "when": "Too many previews exist",
+  "says": "This server has room for three previews.",
+  "next": "The oldest sleeps and wakes when it is opened."
+ },
+ {
+  "code": "DEP-13-E2",
+  "when": "The request comes from outside",
+  "says": "This code comes from someone outside your team.",
+  "next": "A member has to approve building it."
+ },
+ {
+  "code": "DEP-14-E1",
+  "when": "Nobody approved in time",
+  "says": "The approval expired after 24 hours.",
+  "next": "The build stays stored and can be proposed again."
+ },
+ {
+  "code": "DEP-15-E1",
+  "when": "Code of an old release is gone from the host",
+  "says": "This commit no longer exists at the code host.",
+  "next": "Whatever is stored with the release is shown."
+ },
+ {
+  "code": "DEP-16-E1",
+  "when": "Memory is not enough for more copies",
+  "says": "A fifth copy would need 300 MB, and 180 MB are free.",
+  "next": "The largest possible number is shown."
+ },
+ {
+  "code": "DEP-17-E1",
+  "when": "A run overlaps with the one before",
+  "says": "The last run is still active.",
+  "next": "Waiting, skipping or running in parallel can be chosen."
+ },
+ {
+  "code": "DEP-18-E1",
+  "when": "The start page is missing",
+  "says": "There is no start page in this folder.",
+  "next": "Folders that contain one are suggested."
+ },
+ {
+  "code": "DEP-19-E1",
+  "when": "The channel refuses",
+  "says": "The chat channel refused the message.",
+  "next": "It is repeated, and the setting is marked."
+ },
+ {
+  "code": "DEP-20-E1",
+  "when": "The application has no address of its own",
+  "says": "This application is reached through another one.",
+  "next": "The page can only be shown there."
+ },
+ {
+  "code": "DEP-21-E1",
+  "when": "Some parts have no counterpart",
+  "says": "Two add-ons have no counterpart here.",
+  "next": "Alternatives are suggested."
+ },
+ {
+  "code": "DEP-22-E1",
+  "when": "The disk is nearly full",
+  "says": "There is room for only one more release.",
+  "next": "Clean-up is offered before the build begins."
+ },
+ {
+  "code": "DEP-23-E1",
+  "when": "Other applications use it",
+  "says": "\"admin\" calls this application.",
+  "next": "They are listed."
+ },
+ {
+  "code": "DOM-01-E1",
+  "when": "The record points elsewhere",
+  "says": "\"shop.example\" leads to 203.0.113.9, but this server is 198.51.100.4.",
+  "next": "The wrong record is shown beside the right one."
+ },
+ {
+  "code": "DOM-01-E2",
+  "when": "An old record for the newer address family remains",
+  "says": "There is also an IPv6 record that leads to another server.",
+  "next": "Removing or correcting it is explained."
+ },
+ {
+  "code": "DOM-01-E3",
+  "when": "The change is not visible yet",
+  "says": "The new record is not visible everywhere. The old one may live for another 40 minutes.",
+  "next": "The page waits and sends a message when it is done."
+ },
+ {
+  "code": "DOM-02-E1",
+  "when": "The target does not answer",
+  "says": "Nothing answers on port 4000.",
+  "next": "The project that reserved the port is named."
+ },
+ {
+  "code": "DOM-02-E2",
+  "when": "Two routes contradict each other",
+  "says": "These two rules match the same addresses.",
+  "next": "The one that wins is shown."
+ },
+ {
+  "code": "DOM-03-E1",
+  "when": "The authority cannot reach the server",
+  "says": "The authority could not open the test address.",
+  "next": "The likely cause is named: firewall, wrong record or a redirect."
+ },
+ {
+  "code": "DOM-03-E2",
+  "when": "A limit of the authority is reached",
+  "says": "This name was requested too often this week.",
+  "next": "The exact time of the next attempt is shown, and the present certificate stays."
+ },
+ {
+  "code": "DOM-03-E3",
+  "when": "The records of the domain forbid this authority",
+  "says": "Your domain only allows another authority.",
+  "next": "The record that has to be changed is shown."
+ },
+ {
+  "code": "DOM-04-E1",
+  "when": "The access is too wide",
+  "says": "This access can change your whole domain.",
+  "next": "The narrower way is explained, and continuing is possible."
+ },
+ {
+  "code": "DOM-04-E2",
+  "when": "The provider is slow",
+  "says": "The record is not visible after five minutes.",
+  "next": "Waiting continues up to an hour."
+ },
+ {
+  "code": "DOM-05-E1",
+  "when": "The key does not match",
+  "says": "This key belongs to another certificate.",
+  "next": "Nothing is changed."
+ },
+ {
+  "code": "DOM-05-E2",
+  "when": "The chain is incomplete",
+  "says": "Some devices will not trust this certificate, because one part is missing.",
+  "next": "The missing part is fetched if possible."
+ },
+ {
+  "code": "DOM-06-E1",
+  "when": "A loop would be created",
+  "says": "This rule would send visitors in a circle.",
+  "next": "The rules involved are marked."
+ },
+ {
+  "code": "DOM-07-E1",
+  "when": "Strict rules block own content",
+  "says": "Three scripts of this site would be blocked.",
+  "next": "They are listed with the fitting exception."
+ },
+ {
+  "code": "DOM-08-E1",
+  "when": "The application has its own sign-in as well",
+  "says": "People will have to sign in twice.",
+  "next": "Passing the name on is explained, if the application understands it."
+ },
+ {
+  "code": "DOM-08-E2",
+  "when": "The address is not encrypted",
+  "says": "Passwords would be readable on the way.",
+  "next": "Encryption is switched on first."
+ },
+ {
+  "code": "DOM-09-E1",
+  "when": "The person would block themselves",
+  "says": "Your own address is in this network.",
+  "next": "It is left out automatically."
+ },
+ {
+  "code": "DOM-10-E1",
+  "when": "A file cannot be understood",
+  "says": "One rule is too special to be shown here.",
+  "next": "It stays untouched and is linked in the editor."
+ },
+ {
+  "code": "DOM-10-E2",
+  "when": "The existing settings contain an error",
+  "says": "The web server's present settings contain an error, so nothing can be added safely.",
+  "next": "The error is shown with its line."
+ },
+ {
+  "code": "DOM-11-E1",
+  "when": "The test fails",
+  "says": "The proxy refuses line 31.",
+  "next": "The addition stays as a draft."
+ },
+ {
+  "code": "DOM-11-E2",
+  "when": "NOVA's own address stops answering",
+  "says": "NOVA became unreachable, so the change was reversed.",
+  "next": "The person sees this after 20 seconds."
+ },
+ {
+  "code": "DOM-12-E1",
+  "when": "Recording is switched off",
+  "says": "This address does not record requests.",
+  "next": "Switching it on is offered."
+ },
+ {
+  "code": "DOM-13-E1",
+  "when": "A database would be open to everyone",
+  "says": "A database that anyone can reach is usually attacked within hours.",
+  "next": "A tunnel or a list of addresses is required."
+ },
+ {
+  "code": "DOM-14-E1",
+  "when": "A record already exists",
+  "says": "\"www\" already leads somewhere else.",
+  "next": "Both are shown, and nothing is changed without a decision."
+ },
+ {
+  "code": "DOM-14-E2",
+  "when": "The access was withdrawn",
+  "says": "The provider no longer accepts this access.",
+  "next": "By-hand steps are shown until it is renewed."
+ },
+ {
+  "code": "PRV-01-E1",
+  "when": "The program belongs to another account",
+  "says": "This port belongs to a program of another account.",
+  "next": "Its name is visible only with the fitting right."
+ },
+ {
+  "code": "PRV-02-E1",
+  "when": "Nothing answers",
+  "says": "Nothing answers on port 5173 yet.",
+  "next": "The page tries again by itself and shows the log."
+ },
+ {
+  "code": "PRV-02-E2",
+  "when": "The application refuses the name",
+  "says": "This development server accepts only certain names.",
+  "next": "The setting for the detected framework is named."
+ },
+ {
+  "code": "PRV-02-E3",
+  "when": "The port does not speak the language of the web",
+  "says": "This port is not a web page. It looks like a database.",
+  "next": "The fitting application is offered."
+ },
+ {
+  "code": "PRV-03-E1",
+  "when": "The server can only be reached by tunnel",
+  "says": "Outside people cannot reach this server.",
+  "next": "A test release under a real address or a private network is suggested."
+ },
+ {
+  "code": "PRV-04-E1",
+  "when": "The test finds a way across",
+  "says": "A preview could reach NOVA in this setup.",
+  "next": "Previews stay switched off until it is solved."
+ },
+ {
+  "code": "PRV-04-E2",
+  "when": "No wildcard name is available",
+  "says": "Previews will use separate ports.",
+  "next": "The needed ports are listed."
+ },
+ {
+  "code": "PRV-05-E1",
+  "when": "The page forbids being embedded",
+  "says": "This page does not allow frames.",
+  "next": "Separate tabs in the right sizes are opened."
+ },
+ {
+  "code": "PRV-06-E1",
+  "when": "The holder is a system service",
+  "says": "Port 80 belongs to the web server.",
+  "next": "Only another port is offered."
+ },
+ {
+  "code": "PRV-06-E2",
+  "when": "The holder belongs to someone else",
+  "says": "This program belongs to Sam.",
+  "next": "A message to Sam is offered."
+ },
+ {
+  "code": "PRV-07-E1",
+  "when": "Nothing arrives",
+  "says": "Nothing has arrived for five minutes.",
+  "next": "A test message from here proves that the address works."
+ },
+ {
+  "code": "PRV-08-E1",
+  "when": "The cloud firewall is unknown",
+  "says": "The server's firewall is open, but the cloud firewall is unknown.",
+  "next": "Linking the cloud account or an outside check is offered."
+ },
+ {
+  "code": "DBS-01-E1",
+  "when": "No access data are known",
+  "says": "NOVA found PostgreSQL but has no access data.",
+  "next": "Entering them, or creating an own account through the server, is offered."
+ },
+ {
+  "code": "DBS-02-E1",
+  "when": "The password is wrong",
+  "says": "The database refused this password.",
+  "next": "Only the password has to be entered again."
+ },
+ {
+  "code": "DBS-02-E2",
+  "when": "The database allows no connections from here",
+  "says": "The database refuses connections from this address.",
+  "next": "The responsible rule is explained."
+ },
+ {
+  "code": "DBS-02-E3",
+  "when": "Encryption cannot be verified",
+  "says": "The certificate of this database is unknown.",
+  "next": "Own certificates can be added."
+ },
+ {
+  "code": "DBS-03-E1",
+  "when": "Too little memory",
+  "says": "This server has 300 MB free. This database needs at least 256 MB for itself.",
+  "next": "A smaller setting or SQLite is suggested."
+ },
+ {
+  "code": "DBS-03-E2",
+  "when": "The port is used",
+  "says": "Another database already uses this port.",
+  "next": "Both can run side by side on different ports."
+ },
+ {
+  "code": "DBS-04-E1",
+  "when": "Some objects may not be seen",
+  "says": "This account may not see 3 schemas.",
+  "next": "They are counted but not named."
+ },
+ {
+  "code": "DBS-05-E1",
+  "when": "The query takes long",
+  "says": "Sorting this column takes long, because it has no index.",
+  "next": "It can be stopped, and an index is suggested."
+ },
+ {
+  "code": "DBS-05-E2",
+  "when": "The table was changed",
+  "says": "This table has a new structure.",
+  "next": "The view is built anew."
+ },
+ {
+  "code": "DBS-06-E1",
+  "when": "Somebody was faster",
+  "says": "This row was changed by someone else 20 seconds ago.",
+  "next": "Both versions are shown."
+ },
+ {
+  "code": "DBS-06-E2",
+  "when": "A rule of the database is broken",
+  "says": "This order belongs to a customer who does not exist.",
+  "next": "The field is marked, and nothing was written."
+ },
+ {
+  "code": "DBS-07-E1",
+  "when": "The query contains an error",
+  "says": "There is no column \"emial\". Did you mean \"email\"?",
+  "next": "The place is marked."
+ },
+ {
+  "code": "DBS-07-E2",
+  "when": "The time limit is reached",
+  "says": "The query was stopped after 30 seconds.",
+  "next": "Its plan can be shown."
+ },
+ {
+  "code": "DBS-08-E1",
+  "when": "No condition",
+  "says": "This would delete all 48,212 customers.",
+  "next": "It is refused, and the version with a condition is requested."
+ },
+ {
+  "code": "DBS-08-E2",
+  "when": "The open step blocks others",
+  "says": "Your open change is making 4 other connections wait.",
+  "next": "Finishing or reversing is urged."
+ },
+ {
+  "code": "DBS-09-E1",
+  "when": "A column was renamed",
+  "says": "This query uses a column that no longer exists.",
+  "next": "The author is told."
+ },
+ {
+  "code": "DBS-10-E1",
+  "when": "The plan cannot be fetched",
+  "says": "This statement has no plan.",
+  "next": "The reason is given."
+ },
+ {
+  "code": "DBS-11-E1",
+  "when": "Existing data do not fit",
+  "says": "214 rows have no value, but the new column requires one.",
+  "next": "A default value or a clean-up is offered."
+ },
+ {
+  "code": "DBS-11-E2",
+  "when": "The change would block for long",
+  "says": "This would block the table for about 6 minutes.",
+  "next": "A gentler way or another time is suggested."
+ },
+ {
+  "code": "DBS-12-E1",
+  "when": "The account owns objects",
+  "says": "This account owns 12 tables.",
+  "next": "They are handed over first."
+ },
+ {
+  "code": "DBS-12-E2",
+  "when": "The password is used elsewhere",
+  "says": "Three applications use this password.",
+  "next": "The guided change of secrets starts."
+ },
+ {
+  "code": "DBS-13-E1",
+  "when": "Lines are faulty",
+  "says": "37 of 10,000 lines were rejected.",
+  "next": "They can be downloaded with their reasons."
+ },
+ {
+  "code": "DBS-13-E2",
+  "when": "The file is a copy of a newer version",
+  "says": "This copy comes from a newer version of the database.",
+  "next": "The needed version is named."
+ },
+ {
+  "code": "DBS-14-E1",
+  "when": "The amount is above the limit",
+  "says": "More than 100,000 rows from production need an approval.",
+  "next": "The request is prepared."
+ },
+ {
+  "code": "DBS-15-E1",
+  "when": "Needed statistics are switched off",
+  "says": "Slow queries are not being recorded.",
+  "next": "Switching it on and its cost are described."
+ },
+ {
+  "code": "DBS-16-E1",
+  "when": "The query cannot be ended",
+  "says": "The query is undoing its work. This may take as long as it ran.",
+  "next": "Progress is estimated."
+ },
+ {
+  "code": "DBS-17-E1",
+  "when": "The pattern matches too much",
+  "says": "This pattern matches 2.1 million keys.",
+  "next": "Removing runs in small steps after typed confirmation."
+ },
+ {
+  "code": "DBS-18-E1",
+  "when": "A document is not valid",
+  "says": "A quote is missing in line 6.",
+  "next": "The place is marked."
+ },
+ {
+  "code": "DBS-19-E1",
+  "when": "Too many tables",
+  "says": "A diagram of 900 tables is not readable.",
+  "next": "Groups are suggested."
+ },
+ {
+  "code": "DBS-20-E1",
+  "when": "The port is already open to the world",
+  "says": "This database can be reached from the whole internet.",
+  "next": "Closing it is offered first."
+ },
+ {
+  "code": "DBS-21-E1",
+  "when": "The file is locked",
+  "says": "The application is writing right now.",
+  "next": "A second attempt follows by itself."
+ },
+ {
+  "code": "DBS-21-E2",
+  "when": "The file is damaged",
+  "says": "This file is damaged.",
+  "next": "Reading out what can be saved is offered."
+ },
+ {
+  "code": "DBS-22-E1",
+  "when": "The target is labelled as production",
+  "says": "Production cannot be the target here.",
+  "next": "This cannot be switched off."
+ },
+ {
+  "code": "DBS-22-E2",
+  "when": "Personal columns were not decided",
+  "says": "Two columns look like email addresses and have no rule.",
+  "next": "A decision is required."
+ },
+ {
+  "code": "DBS-23-E1",
+  "when": "The trial finds problems",
+  "says": "Two functions do not exist any more in the new version.",
+  "next": "The places in the project are listed."
+ },
+ {
+  "code": "DBS-23-E2",
+  "when": "Counts differ",
+  "says": "The table \"orders\" has 3 rows fewer.",
+  "next": "The switch does not take place."
+ },
+ {
+  "code": "MON-01-E1",
+  "when": "Measuring stands still",
+  "says": "No new values for 40 seconds.",
+  "next": "The state of NOVA's own services is linked."
+ },
+ {
+  "code": "MON-02-E1",
+  "when": "No values from this time",
+  "says": "There are no values from before the installation.",
+  "next": "The beginning is marked."
+ },
+ {
+  "code": "MON-03-E1",
+  "when": "The program ended",
+  "says": "This program has just ended.",
+  "next": "Its last values are shown."
+ },
+ {
+  "code": "MON-04-E1",
+  "when": "It starts again and again",
+  "says": "A service starts this program again.",
+  "next": "Stopping the service is offered instead."
+ },
+ {
+  "code": "MON-04-E2",
+  "when": "It cannot be ended",
+  "says": "This program is waiting for the disk and cannot be ended now.",
+  "next": "The disk check is linked."
+ },
+ {
+  "code": "MON-05-E1",
+  "when": "The system stopped a program",
+  "says": "At 03:12 the system stopped \"node\", because memory was used up.",
+  "next": "Cause, victim and the way to prevent it are shown."
+ },
+ {
+  "code": "MON-06-E1",
+  "when": "Values for each program are missing",
+  "says": "This system does not record this for single programs.",
+  "next": "Values for each service are shown instead."
+ },
+ {
+  "code": "MON-07-E1",
+  "when": "The assignment is incomplete",
+  "says": "12 percent of the traffic could not be assigned.",
+  "next": "This is stated openly."
+ },
+ {
+  "code": "MON-08-E1",
+  "when": "Something cannot be assigned",
+  "says": "8 percent belongs to no project.",
+  "next": "It can be assigned by hand."
+ },
+ {
+  "code": "MON-09-E1",
+  "when": "The credit cannot be read",
+  "says": "The credit is not visible without the cloud link.",
+  "next": "Its effect is estimated from measured values."
+ },
+ {
+  "code": "MON-10-E1",
+  "when": "The driver does not answer",
+  "says": "The driver of the graphics card does not answer.",
+  "next": "Version and kernel are compared."
+ },
+ {
+  "code": "MON-11-E1",
+  "when": "A value no longer exists",
+  "says": "This container is gone.",
+  "next": "The block offers its successor."
+ },
+ {
+  "code": "MON-12-E1",
+  "when": "The receiver does not answer",
+  "says": "The receiver has not accepted anything for ten minutes.",
+  "next": "Values are kept for a day and then dropped."
+ },
+ {
+  "code": "MON-13-E1",
+  "when": "The check fails but the page works in the browser",
+  "says": "The page answers people but refuses this check.",
+  "next": "The usual cause, protection against robots, is named."
+ },
+ {
+  "code": "MON-14-E1",
+  "when": "Nothing was recorded",
+  "says": "Nothing was changed in the hour before.",
+  "next": "Outside causes are suggested: load, provider, certificates."
+ },
+ {
+  "code": "MON-15-E1",
+  "when": "Too few values",
+  "says": "There are values for 5 days. A recommendation needs 14.",
+  "next": "The day is shown."
+ },
+ {
+  "code": "SVC-01-E1",
+  "when": "The system's manager does not answer",
+  "says": "The system's service manager is not answering.",
+  "next": "The state of the disk and memory is checked first."
+ },
+ {
+  "code": "SVC-02-E1",
+  "when": "The settings contain an error",
+  "says": "nginx would not start again: line 14 contains an error.",
+  "next": "The restart does not take place, and the old process keeps running."
+ },
+ {
+  "code": "SVC-02-E2",
+  "when": "It fails after the start",
+  "says": "The service ended after 3 seconds.",
+  "next": "The last lines and the likely cause are shown."
+ },
+ {
+  "code": "SVC-02-E3",
+  "when": "It is protected",
+  "says": "Stopping SSH could lock everyone out.",
+  "next": "Only a restart with a timer is offered."
+ },
+ {
+  "code": "SVC-03-E1",
+  "when": "The service cannot be started this way",
+  "says": "This service is only started by others.",
+  "next": "They are named."
+ },
+ {
+  "code": "SVC-04-E1",
+  "when": "The file was changed but not loaded",
+  "says": "The settings on the disk are newer than those in use.",
+  "next": "Loading them is offered."
+ },
+ {
+  "code": "SVC-05-E1",
+  "when": "The trial fails",
+  "says": "The program ended with an error during the trial.",
+  "next": "The output is shown, and the entries stay."
+ },
+ {
+  "code": "SVC-05-E2",
+  "when": "The program moves itself to the background",
+  "says": "This program detaches itself, so its state cannot be followed.",
+  "next": "The switch that prevents this is named for known programs."
+ },
+ {
+  "code": "SVC-06-E1",
+  "when": "The check finds an error",
+  "says": "Line 6: \"always-on\" is not allowed here.",
+  "next": "Allowed values are listed."
+ },
+ {
+  "code": "SVC-06-E2",
+  "when": "The service fails after the change",
+  "says": "The change was reversed, and the service is running again.",
+  "next": "Both versions can be compared."
+ },
+ {
+  "code": "SVC-07-E1",
+  "when": "The cause is unclear",
+  "says": "No known cause was found. These are the last 30 lines.",
+  "next": "The assistant can be asked if allowed."
+ },
+ {
+  "code": "SVC-08-E1",
+  "when": "The hard limit would stop it at once",
+  "says": "It uses 600 MB at the moment.",
+  "next": "A higher value is suggested."
+ },
+ {
+  "code": "SVC-09-E1",
+  "when": "The time is not valid",
+  "says": "\"25:00\" is not a time.",
+  "next": "An example is shown."
+ },
+ {
+  "code": "SVC-10-E1",
+  "when": "Something is missing after the restart",
+  "says": "Two things did not come back: \"worker\" and the \"blog\" stack.",
+  "next": "Starting them, and switching on their automatic start, is offered."
+ },
+ {
+  "code": "SVC-11-E1",
+  "when": "No confirmation came",
+  "says": "Nobody confirmed, so the old state was restored.",
+  "next": "The change can be looked at and tried again."
+ },
+ {
+  "code": "SVC-12-E1",
+  "when": "Staying active is not allowed",
+  "says": "Your services end when you sign out.",
+  "next": "Asking an Administrator is offered."
+ },
+ {
+  "code": "SVC-13-E1",
+  "when": "A backup or update is running",
+  "says": "An update is running. Restarting now could damage the system.",
+  "next": "Waiting for its end is offered."
+ },
+ {
+  "code": "SVC-13-E2",
+  "when": "It does not come back",
+  "says": "The server has not answered for five minutes.",
+  "next": "The way to the provider's console is shown, which was stored beforehand."
+ },
+ {
+  "code": "LOG-01-E1",
+  "when": "A source cannot be read",
+  "says": "One of 5 sources cannot be read: missing right.",
+  "next": "The others are shown, and the right can be requested."
+ },
+ {
+  "code": "LOG-01-E2",
+  "when": "Times contradict each other",
+  "says": "This program writes times without a zone.",
+  "next": "The zone can be set once for this source."
+ },
+ {
+  "code": "LOG-02-E1",
+  "when": "The stream breaks off",
+  "says": "The stream was interrupted for 6 seconds. The gap was filled.",
+  "next": "Missing entries are fetched."
+ },
+ {
+  "code": "LOG-03-E1",
+  "when": "The period is too large",
+  "says": "Searching 90 days will take about 4 minutes.",
+  "next": "It runs in the background with first hits at once."
+ },
+ {
+  "code": "LOG-04-E1",
+  "when": "The pattern fits only some lines",
+  "says": "This pattern fits 64 of 100 lines.",
+  "next": "Lines that do not fit are shown."
+ },
+ {
+  "code": "LOG-05-E1",
+  "when": "Grouping is too coarse",
+  "says": "Two different problems are in this group.",
+  "next": "It can be split."
+ },
+ {
+  "code": "LOG-06-E1",
+  "when": "A source no longer exists",
+  "says": "One source of this view is gone.",
+  "next": "A replacement is suggested."
+ },
+ {
+  "code": "LOG-07-E1",
+  "when": "The file belongs to another account",
+  "says": "This file may only be read by its service.",
+  "next": "Reading through the helper is offered for this single file."
+ },
+ {
+  "code": "LOG-08-E1",
+  "when": "The program does not release the file",
+  "says": "This program keeps writing to the old file.",
+  "next": "The fitting way for this program is suggested."
+ },
+ {
+  "code": "LOG-09-E1",
+  "when": "The target refuses",
+  "says": "The target has refused entries for 10 minutes.",
+  "next": "The buffer keeps them up to its limit."
+ },
+ {
+  "code": "LOG-10-E1",
+  "when": "An own pattern hides too much",
+  "says": "This pattern would hide 40 percent of all lines.",
+  "next": "It is refused."
+ },
+ {
+  "code": "ALR-01-E1",
+  "when": "No outside channel is set up",
+  "says": "Alerts are only visible while you look at this page.",
+  "next": "The channel page is offered every week until one exists."
+ },
+ {
+  "code": "ALR-02-E1",
+  "when": "It would have fired 240 times",
+  "says": "This rule would have fired 240 times last month.",
+  "next": "A better threshold is suggested."
+ },
+ {
+  "code": "ALR-03-E1",
+  "when": "The mail server refuses",
+  "says": "The mail server does not accept this sender.",
+  "next": "The usual causes, such as blocked port 25 at cloud providers, are explained."
+ },
+ {
+  "code": "ALR-03-E2",
+  "when": "No confirmation arrived",
+  "says": "You have not confirmed the test message.",
+  "next": "The channel is marked as not proven."
+ },
+ {
+  "code": "ALR-04-E1",
+  "when": "The cause is already gone",
+  "says": "This ended by itself after 3 minutes.",
+  "next": "The course is shown."
+ },
+ {
+  "code": "ALR-04-E2",
+  "when": "The first step did not help",
+  "says": "The restart did not solve it.",
+  "next": "The next step and the contact are shown."
+ },
+ {
+  "code": "ALR-05-E1",
+  "when": "Someone was faster",
+  "says": "Sam took this 20 seconds ago.",
+  "next": "Joining is offered."
+ },
+ {
+  "code": "ALR-06-E1",
+  "when": "The window has no end",
+  "says": "A window needs an end.",
+  "next": "Two hours are suggested."
+ },
+ {
+  "code": "ALR-07-E1",
+  "when": "Nobody is entered",
+  "says": "Nobody is on duty on Saturday.",
+  "next": "The gap is shown a week before."
+ },
+ {
+  "code": "ALR-07-E2",
+  "when": "All steps are used up",
+  "says": "Nobody has answered. The Owner was notified on all ways.",
+  "next": "It starts again from the first step."
+ },
+ {
+  "code": "ALR-08-E1",
+  "when": "A channel limits messages",
+  "says": "The chat allows no more messages for now.",
+  "next": "The most important ones go first."
+ },
+ {
+  "code": "ALR-09-E1",
+  "when": "The test alarm did not arrive",
+  "says": "The other place did not raise an alarm.",
+  "next": "The setup stays marked as not proven."
+ },
+ {
+  "code": "ALR-10-E1",
+  "when": "The action does not help",
+  "says": "The restart did not help twice. Automatic help was stopped.",
+  "next": "The escalation begins."
+ },
+ {
+  "code": "ALR-11-E1",
+  "when": "Notes are missing",
+  "says": "Nobody noted the cause.",
+  "next": "Those involved can be asked."
+ },
+ {
+  "code": "SEC-01-E1",
+  "when": "A check could not run",
+  "says": "2 of 41 checks could not run.",
+  "next": "The reason is shown, and the score is marked as incomplete."
+ },
+ {
+  "code": "SEC-02-E1",
+  "when": "The rule would lock out the person",
+  "says": "You would lose your own SSH connection.",
+  "next": "An exception for the own address is added."
+ },
+ {
+  "code": "SEC-02-E2",
+  "when": "Another tool manages the firewall",
+  "says": "Another tool writes these rules and would overwrite yours.",
+  "next": "Its way is used, or NOVA only watches."
+ },
+ {
+  "code": "SEC-03-E1",
+  "when": "The checking point is not reachable",
+  "says": "The outside check could not run.",
+  "next": "Instructions for a check from the phone are shown."
+ },
+ {
+  "code": "SEC-04-E1",
+  "when": "An account has no key",
+  "says": "\"backup\" signs in with a password and has no key.",
+  "next": "It is named, and an exception or a key is offered."
+ },
+ {
+  "code": "SEC-04-E2",
+  "when": "The new settings are refused by the check",
+  "says": "The SSH server refuses these settings.",
+  "next": "Nothing is changed."
+ },
+ {
+  "code": "SEC-05-E1",
+  "when": "The last key would be removed",
+  "says": "This is the last key for this server.",
+  "next": "Removal is refused until another way in is proven."
+ },
+ {
+  "code": "SEC-06-E1",
+  "when": "The person's network is among them",
+  "says": "Your office network was about to be blocked.",
+  "next": "It is left out, and the failing device is named."
+ },
+ {
+  "code": "SEC-07-E1",
+  "when": "Records have a gap",
+  "says": "There are no records between 02:10 and 02:40.",
+  "next": "This is a finding of its own."
+ },
+ {
+  "code": "SEC-08-E1",
+  "when": "The data are old",
+  "says": "The weakness data are 8 days old.",
+  "next": "The date is shown."
+ },
+ {
+  "code": "SEC-09-E1",
+  "when": "The first state was recorded late",
+  "says": "It is unknown whether the server was already changed at that time.",
+  "next": "Comparison with the packages' own fingerprints is offered."
+ },
+ {
+  "code": "SEC-10-E1",
+  "when": "A secret can be reached from the internet",
+  "says": "This file can be downloaded by anyone: \".env\" of \"shop\".",
+  "next": "Access is blocked at once, and changing the secrets is the next step."
+ },
+ {
+  "code": "SEC-11-E1",
+  "when": "A trace was found",
+  "says": "A program in a temporary folder has been using 98 percent of the processor since 02:14.",
+  "next": "Incident mode is offered. Ending it alone is not recommended."
+ },
+ {
+  "code": "SEC-12-E1",
+  "when": "A rule is unreadable",
+  "says": "This rule uses names that do not exist any more.",
+  "next": "It is shown and can be removed."
+ },
+ {
+  "code": "SEC-13-E1",
+  "when": "Protection is switched off",
+  "says": "The system's additional protection is off.",
+  "next": "Switching it on begins in reporting mode."
+ },
+ {
+  "code": "SEC-14-E1",
+  "when": "A value breaks an application",
+  "says": "After this change, containers lost their network. It was reversed.",
+  "next": "The entry is left out."
+ },
+ {
+  "code": "SEC-15-E1",
+  "when": "Evidence cannot be stored outside",
+  "says": "No outside place is available.",
+  "next": "Downloading to the computer is offered."
+ },
+ {
+  "code": "SEC-15-E2",
+  "when": "NOVA itself could be affected",
+  "says": "This page could have been manipulated as well.",
+  "next": "The steps are available as a printable list, and the look from outside is recommended."
+ },
+ {
+  "code": "SEC-16-E1",
+  "when": "A block would stop updates",
+  "says": "This would also block package sources.",
+  "next": "They are left out automatically."
+ },
+ {
+  "code": "SEC-17-E1",
+  "when": "A service needs the access",
+  "says": "\"backup\" uses the cloud identity.",
+  "next": "It is allowed specifically."
+ },
+ {
+  "code": "SEC-18-E1",
+  "when": "Points cannot be checked automatically",
+  "says": "18 points need your answer.",
+  "next": "They are listed as a form."
+ },
+ {
+  "code": "PKG-01-E1",
+  "when": "It would remove something",
+  "says": "Installing this would remove \"mail-server\".",
+  "next": "The removal has to be confirmed by name."
+ },
+ {
+  "code": "PKG-01-E2",
+  "when": "A source does not answer",
+  "says": "One of 4 package sources does not answer.",
+  "next": "The others are used, and the date of the list is shown."
+ },
+ {
+  "code": "PKG-02-E1",
+  "when": "A project needs it",
+  "says": "\"shop\" uses this library.",
+  "next": "The project is linked."
+ },
+ {
+  "code": "PKG-02-E2",
+  "when": "It is essential",
+  "says": "Without this package the server would not start.",
+  "next": "There is no way around this."
+ },
+ {
+  "code": "PKG-03-E1",
+  "when": "The lists are old",
+  "says": "The lists are 6 days old, because the sources do not answer.",
+  "next": "The connection check is offered."
+ },
+ {
+  "code": "PKG-04-E1",
+  "when": "A service no longer starts",
+  "says": "\"php\" did not start after the update.",
+  "next": "Going back for this package is offered, where the source still has the old version."
+ },
+ {
+  "code": "PKG-04-E2",
+  "when": "The installation was interrupted",
+  "says": "The last installation was not finished.",
+  "next": "Completing it is the first and only action offered."
+ },
+ {
+  "code": "PKG-04-E3",
+  "when": "Not enough space",
+  "says": "The update needs 900 MB, and 400 MB are free.",
+  "next": "The guided clean-up opens."
+ },
+ {
+  "code": "PKG-05-E1",
+  "when": "A run fails",
+  "says": "Last night's updates failed: the disk is full.",
+  "next": "The cause is linked."
+ },
+ {
+  "code": "PKG-06-E1",
+  "when": "A program cannot be restarted alone",
+  "says": "This service can only be renewed by restarting the server.",
+  "next": "Planning the restart is offered."
+ },
+ {
+  "code": "PKG-07-E1",
+  "when": "A security update is being held back",
+  "says": "This hold is blocking a security update.",
+  "next": "Deciding again is requested."
+ },
+ {
+  "code": "PKG-08-E1",
+  "when": "The key has expired",
+  "says": "The key of \"database vendor\" has expired.",
+  "next": "The way to the new one is described and compared with the published fingerprint."
+ },
+ {
+  "code": "PKG-08-E2",
+  "when": "The source does not fit the system",
+  "says": "This source is made for another version of your system.",
+  "next": "Adding is refused."
+ },
+ {
+  "code": "PKG-09-E1",
+  "when": "Obstacles were found",
+  "says": "3 things prevent the upgrade.",
+  "next": "They are solved one after another."
+ },
+ {
+  "code": "PKG-09-E2",
+  "when": "It fails halfway",
+  "says": "The upgrade stopped.",
+  "next": "The rescue steps and the snapshot are offered."
+ },
+ {
+  "code": "BKP-01-E1",
+  "when": "No target exists",
+  "says": "Copies need a place outside this server.",
+  "next": "Setting up a target begins."
+ },
+ {
+  "code": "BKP-01-E2",
+  "when": "The estimate exceeds the target",
+  "says": "The target has room for about 12 days.",
+  "next": "Shorter keeping or a second target is suggested."
+ },
+ {
+  "code": "BKP-02-E1",
+  "when": "The access may delete everything",
+  "says": "This access can delete all copies. Someone who takes over this server could do that too.",
+  "next": "A narrower access or a lock is recommended."
+ },
+ {
+  "code": "BKP-02-E2",
+  "when": "The target is on the same disk",
+  "says": "This target would be lost together with the server.",
+  "next": "It is allowed only as an additional one."
+ },
+ {
+  "code": "BKP-03-E1",
+  "when": "A database refuses",
+  "says": "The database refused the copy: missing right.",
+  "next": "The missing right is named, and the other parts are copied."
+ },
+ {
+  "code": "BKP-03-E2",
+  "when": "Files kept changing",
+  "says": "3 files changed during copying.",
+  "next": "They are marked in the copy."
+ },
+ {
+  "code": "BKP-04-E1",
+  "when": "The key was not confirmed",
+  "says": "Without the key, nobody can read these copies. Please confirm that you have kept it.",
+  "next": "The plan shows a warning until this is done."
+ },
+ {
+  "code": "BKP-05-E1",
+  "when": "Another run is active",
+  "says": "A backup is already running, 60 percent done.",
+  "next": "This one follows, or its result is used."
+ },
+ {
+  "code": "BKP-06-E1",
+  "when": "Removing is not allowed",
+  "says": "The target does not allow deleting before 14 March.",
+  "next": "This is by intention, and it is tried again later."
+ },
+ {
+  "code": "BKP-07-E1",
+  "when": "The key is missing",
+  "says": "The key for these copies is not on this server.",
+  "next": "Entering it is requested."
+ },
+ {
+  "code": "BKP-07-E2",
+  "when": "A piece is damaged",
+  "says": "Part of this copy is damaged.",
+  "next": "The next older or the second target is tried."
+ },
+ {
+  "code": "BKP-08-E1",
+  "when": "No space for a second one",
+  "says": "The database needs 30 GB, and 12 GB are free.",
+  "next": "Another disk or another server is suggested."
+ },
+ {
+  "code": "BKP-08-E2",
+  "when": "The versions differ",
+  "says": "This copy comes from version 16, and this server runs 19.",
+  "next": "The fitting way is chosen or explained."
+ },
+ {
+  "code": "BKP-09-E1",
+  "when": "A part is missing in the copy",
+  "says": "The project's volume was not part of the plan.",
+  "next": "The other parts are restored, and this one is named."
+ },
+ {
+  "code": "BKP-10-E1",
+  "when": "The processor type differs",
+  "says": "The old server had another processor type. Images must be fetched or built again.",
+  "next": "Those concerned are listed."
+ },
+ {
+  "code": "BKP-10-E2",
+  "when": "The old server is still alive",
+  "says": "The old server still answers.",
+  "next": "Schedules and mails stay paused, so that nothing happens twice."
+ },
+ {
+  "code": "BKP-11-E1",
+  "when": "The test fails",
+  "says": "Last night's restore test failed: the table \"orders\" is missing.",
+  "next": "A new copy is made at once, and an alarm is raised."
+ },
+ {
+  "code": "BKP-11-E2",
+  "when": "No space for the test",
+  "says": "There is no room for a test on this server.",
+  "next": "A test of parts, or on another server, is suggested."
+ },
+ {
+  "code": "BKP-12-E1",
+  "when": "The copy is suspiciously small",
+  "says": "This copy is 90 percent smaller than usual.",
+  "next": "The missing parts are named."
+ },
+ {
+  "code": "BKP-13-E1",
+  "when": "The attempt to delete succeeded",
+  "says": "The test copy could be deleted. The lock does not work.",
+  "next": "The missing setting is named."
+ },
+ {
+  "code": "BKP-14-E1",
+  "when": "The copy cannot be opened",
+  "says": "The copy of NOVA's records could not be checked.",
+  "next": "It is made again, and the last good one is kept."
+ },
+ {
+  "code": "SCR-01-E1",
+  "when": "It looks like an example",
+  "says": "\"changeme\" looks like a placeholder.",
+  "next": "Generating a strong value is offered."
+ },
+ {
+  "code": "SCR-01-E2",
+  "when": "The name exists",
+  "says": "\"MAIL_KEY\" already exists in production.",
+  "next": "A new version or another name is offered."
+ },
+ {
+  "code": "SCR-02-E1",
+  "when": "The secret is missing in this environment",
+  "says": "\"PAY_KEY\" has no value in production.",
+  "next": "The start is stopped before anything breaks."
+ },
+ {
+  "code": "SCR-03-E1",
+  "when": "The right is missing",
+  "says": "You may use this secret, but not see it.",
+  "next": "Asking for it for a limited time is offered."
+ },
+ {
+  "code": "SCR-04-E1",
+  "when": "A program does not work with the new value",
+  "says": "\"worker\" cannot sign in with the new password.",
+  "next": "The old one stays valid until this is solved."
+ },
+ {
+  "code": "SCR-04-E2",
+  "when": "The source is outside",
+  "says": "This key belongs to a payment provider.",
+  "next": "The steps there are described, and entering the new value continues here."
+ },
+ {
+  "code": "SCR-05-E1",
+  "when": "The file has mistakes",
+  "says": "Line 9 is not complete.",
+  "next": "The line is shown, and the others continue."
+ },
+ {
+  "code": "SCR-06-E1",
+  "when": "A circle",
+  "says": "\"A\" refers to \"B\" and \"B\" to \"A\".",
+  "next": "Both are marked."
+ },
+ {
+  "code": "SCR-07-E1",
+  "when": "A copy was found in a file",
+  "says": "This value is also in plain text in \"backup.conf\".",
+  "next": "Replacing it is offered."
+ },
+ {
+  "code": "SCR-08-E1",
+  "when": "It has run out",
+  "says": "This token ran out yesterday. \"deploy\" uses it.",
+  "next": "The change begins with one click."
+ },
+ {
+  "code": "SCR-09-E1",
+  "when": "The store does not answer",
+  "says": "The company's store does not answer.",
+  "next": "Running programs continue, and starts use the short copy or wait."
+ },
+ {
+  "code": "SCR-10-E1",
+  "when": "The key does not fit",
+  "says": "The secrets cannot be opened on this machine.",
+  "next": "Restoring the key from the saved copy is requested."
+ },
+ {
+  "code": "STO-01-E1",
+  "when": "Space is free, but no more files are possible",
+  "says": "This disk has space, but no room for more files.",
+  "next": "The folder with the most small files is shown."
+ },
+ {
+  "code": "STO-02-E1",
+  "when": "Some folders may not be counted",
+  "says": "Two folders could not be read, 3.1 GB.",
+  "next": "The sum stays correct because of the difference."
+ },
+ {
+  "code": "STO-03-E1",
+  "when": "It is not enough",
+  "says": "Harmless things free 2 GB, but 9 GB are needed.",
+  "next": "The largest areas and a larger disk are suggested."
+ },
+ {
+  "code": "STO-04-E1",
+  "when": "A program fills it up again at once",
+  "says": "\"import\" is writing 80 MB per second.",
+  "next": "Pausing it is offered."
+ },
+ {
+  "code": "STO-05-E1",
+  "when": "The disk is not empty",
+  "says": "This disk contains data from another server.",
+  "next": "Mounting without formatting is offered."
+ },
+ {
+  "code": "STO-05-E2",
+  "when": "The entry would block the start",
+  "says": "This entry would keep the server from starting.",
+  "next": "It is corrected so that the start continues without the disk."
+ },
+ {
+  "code": "STO-06-E1",
+  "when": "Something lies in the way",
+  "says": "A swap partition lies behind this one.",
+  "next": "The safe way around it is described."
+ },
+ {
+  "code": "STO-07-E1",
+  "when": "The share does not answer",
+  "says": "The share did not answer for 10 seconds.",
+  "next": "Programs that wait for it are listed."
+ },
+ {
+  "code": "STO-08-E1",
+  "when": "There is not enough space",
+  "says": "Only 700 MB are free.",
+  "next": "A smaller size or cleaning up is offered."
+ },
+ {
+  "code": "STO-09-E1",
+  "when": "Errors were found",
+  "says": "The kernel reported 14 reading errors today.",
+  "next": "A backup is started first."
+ },
+ {
+  "code": "NET-01-E1",
+  "when": "The public address is unknown",
+  "says": "This server has no way to the internet.",
+  "next": "What still works is shown."
+ },
+ {
+  "code": "NET-02-E1",
+  "when": "The target does not answer tests",
+  "says": "This target does not answer this kind of test, which is normal.",
+  "next": "The door is tested directly."
+ },
+ {
+  "code": "NET-03-E1",
+  "when": "There are very many",
+  "says": "18,400 connections. They are shown in groups.",
+  "next": "Single ones can be searched."
+ },
+ {
+  "code": "NET-04-E1",
+  "when": "Internal names would be lost",
+  "says": "The provider's own names would no longer work.",
+  "next": "A split is offered."
+ },
+ {
+  "code": "NET-05-E1",
+  "when": "No contact",
+  "says": "The device has not connected yet.",
+  "next": "The chain is tested: door, address, clock, key."
+ },
+ {
+  "code": "NET-06-E1",
+  "when": "The cloud assigns addresses itself",
+  "says": "Fixed settings would cut the connection in this cloud.",
+  "next": "The way through the provider is shown."
+ },
+ {
+  "code": "NET-07-E1",
+  "when": "The answer is not valid",
+  "says": "The answer says it is structured text, but it is not.",
+  "next": "The raw text is shown."
+ },
+ {
+  "code": "NET-08-E1",
+  "when": "The limit of the machine was reached",
+  "says": "This machine kind allows only short peaks.",
+  "next": "This is explained."
+ },
+ {
+  "code": "AUT-01-E1",
+  "when": "The trial fails",
+  "says": "The trial ended with an error: file not found.",
+  "next": "The usual cause, another folder or missing variables, is pointed out."
+ },
+ {
+  "code": "AUT-02-E1",
+  "when": "A line cannot be understood",
+  "says": "This line has an unusual form.",
+  "next": "It is shown as it is."
+ },
+ {
+  "code": "AUT-03-E1",
+  "when": "The output is too long",
+  "says": "Only the last 5 MB were kept.",
+  "next": "Writing into a file is suggested."
+ },
+ {
+  "code": "AUT-04-E1",
+  "when": "A right is missing",
+  "says": "You may not restart \"shop\", so this step cannot be used.",
+  "next": "Asking for it is offered."
+ },
+ {
+  "code": "AUT-04-E2",
+  "when": "A step has no way back",
+  "says": "This step deletes data.",
+  "next": "An approval is inserted in front of it."
+ },
+ {
+  "code": "AUT-05-E1",
+  "when": "Events come too often",
+  "says": "This event happened 9,000 times yesterday.",
+  "next": "Conditions or combining are required."
+ },
+ {
+  "code": "AUT-06-E1",
+  "when": "Nobody answers",
+  "says": "Nobody answered within 4 hours.",
+  "next": "The chosen way is taken."
+ },
+ {
+  "code": "AUT-07-E1",
+  "when": "The time limit was reached",
+  "says": "The job was ended after 60 minutes.",
+  "next": "The last output is shown."
+ },
+ {
+  "code": "AUT-08-E1",
+  "when": "A trial is not possible",
+  "says": "2 of 5 steps cannot be tried without real effect.",
+  "next": "They are skipped and named."
+ },
+ {
+  "code": "AUT-09-E1",
+  "when": "A part is missing",
+  "says": "This needs a chat channel.",
+  "next": "Setting it up is offered."
+ },
+ {
+  "code": "RBK-01-E1",
+  "when": "A secret is inside",
+  "says": "This command contains a password.",
+  "next": "It is moved to the secret store."
+ },
+ {
+  "code": "RBK-02-E1",
+  "when": "A value contains special characters",
+  "says": "This name contains a quote. It was inserted safely.",
+  "next": "The finished line shows how."
+ },
+ {
+  "code": "RBK-03-E1",
+  "when": "A step refers to something that is gone",
+  "says": "The container \"old-db\" no longer exists.",
+  "next": "The step is marked."
+ },
+ {
+  "code": "RBK-04-E1",
+  "when": "The result differs from the expected one",
+  "says": "Expected \"running\", but it is \"restarting\".",
+  "next": "The fitting branch is suggested."
+ },
+ {
+  "code": "RBK-05-E1",
+  "when": "It contains internal names",
+  "says": "11 names of machines were found.",
+  "next": "They can be replaced by blanks."
+ },
+ {
+  "code": "RBK-06-E1",
+  "when": "Too few runs",
+  "says": "This runbook has been used once.",
+  "next": "The number needed is shown."
+ },
+ {
+  "code": "APP-01-E1",
+  "when": "The list is old",
+  "says": "The list is 20 days old.",
+  "next": "Refreshing is offered."
+ },
+ {
+  "code": "APP-02-E1",
+  "when": "It does not become healthy",
+  "says": "It started, but is not ready after 3 minutes.",
+  "next": "The log is shown, and removing everything is offered."
+ },
+ {
+  "code": "APP-02-E2",
+  "when": "It needs forbidden rights",
+  "says": "This application wants full access to the container engine.",
+  "next": "An Administrator decides, with the risk named."
+ },
+ {
+  "code": "APP-03-E1",
+  "when": "It fails",
+  "says": "The update was reversed together with the data.",
+  "next": "The version is skipped."
+ },
+ {
+  "code": "APP-03-E2",
+  "when": "A version in between is needed",
+  "says": "This update must go through version 5 first.",
+  "next": "The steps are carried out one after another."
+ },
+ {
+  "code": "APP-04-E1",
+  "when": "Another one uses its database",
+  "says": "\"stats\" uses the database of this application.",
+  "next": "It is named."
+ },
+ {
+  "code": "APP-05-E1",
+  "when": "The form is not understood",
+  "says": "12 of 300 entries cannot be used here.",
+  "next": "They are listed."
+ },
+ {
+  "code": "APP-06-E1",
+  "when": "An ability was refused",
+  "says": "Without \"read logs\" this extension cannot work.",
+  "next": "Granting it later is possible."
+ },
+ {
+  "code": "APP-06-E2",
+  "when": "The signature is not valid",
+  "says": "This package was changed after it was signed.",
+  "next": "It is not installed."
+ },
+ {
+  "code": "APP-07-E1",
+  "when": "It uses too much",
+  "says": "\"weather tiles\" was paused, because it used 40 percent of a processor.",
+  "next": "Its use is shown."
+ },
+ {
+  "code": "APP-07-E2",
+  "when": "It tries something forbidden",
+  "says": "\"notes\" tried to read secrets, which it may not do.",
+  "next": "The attempt is recorded and reported."
+ },
+ {
+  "code": "APP-08-E1",
+  "when": "New abilities are wanted",
+  "says": "The new version also wants to use secrets.",
+  "next": "It waits for a decision."
+ },
+ {
+  "code": "APP-08-E2",
+  "when": "It was withdrawn",
+  "says": "This version was withdrawn, because it sends data to strangers.",
+  "next": "It is off, and the secrets it could see are listed."
+ },
+ {
+  "code": "APP-09-E1",
+  "when": "An ability is missing in the description",
+  "says": "It uses \"read files\", but does not name it.",
+  "next": "Adding it is offered."
+ },
+ {
+  "code": "AIA-01-E1",
+  "when": "The access is refused",
+  "says": "The service did not accept this access.",
+  "next": "The page where it can be corrected is linked."
+ },
+ {
+  "code": "AIA-01-E2",
+  "when": "The server has no way to the internet",
+  "says": "This model cannot be reached from here.",
+  "next": "A local model is offered."
+ },
+ {
+  "code": "AIA-02-E1",
+  "when": "Too much was removed to help",
+  "says": "The log line consists almost only of removed parts.",
+  "next": "The person can release single parts."
+ },
+ {
+  "code": "AIA-03-E1",
+  "when": "The sources are not enough",
+  "says": "I cannot tell from these data. The log of \"worker\" is missing.",
+  "next": "The missing access is named."
+ },
+ {
+  "code": "AIA-03-E2",
+  "when": "The service does not answer",
+  "says": "The model does not answer right now.",
+  "next": "The functions without it are linked."
+ },
+ {
+  "code": "AIA-04-E1",
+  "when": "The text has no error",
+  "says": "This looks like a normal start.",
+  "next": "This is said plainly."
+ },
+ {
+  "code": "AIA-05-E1",
+  "when": "The wish is dangerous",
+  "says": "This would remove all volumes, including your database.",
+  "next": "A safer way is suggested."
+ },
+ {
+  "code": "AIA-06-E1",
+  "when": "A step fails",
+  "says": "Step 4 failed. Nothing further was done.",
+  "next": "The state and ways back are shown."
+ },
+ {
+  "code": "AIA-06-E2",
+  "when": "An unexpected finding",
+  "says": "The database is larger than assumed, so the plan would take 3 hours.",
+  "next": "A new decision is requested."
+ },
+ {
+  "code": "AIA-07-E1",
+  "when": "The check fails three times",
+  "says": "No valid version was found.",
+  "next": "The best attempt and the message are shown."
+ },
+ {
+  "code": "AIA-08-E1",
+  "when": "The answer takes too long",
+  "says": "The proposal came too late and was dropped.",
+  "next": "Typing is never delayed."
+ },
+ {
+  "code": "AIA-09-E1",
+  "when": "A suspicious text was found",
+  "says": "A web page in this answer contains instructions for an assistant. They were ignored.",
+  "next": "The place is shown."
+ },
+ {
+  "code": "AIA-10-E1",
+  "when": "The limit was reached",
+  "says": "The monthly limit was reached.",
+  "next": "The Owner can raise it for once."
+ },
+ {
+  "code": "AIA-11-E1",
+  "when": "The machine is too small",
+  "says": "This server has 1 GB of memory. Useful models need at least 8 GB.",
+  "next": "Alternatives are named."
+ },
+ {
+  "code": "AIA-12-E1",
+  "when": "The content was deleted",
+  "says": "This conversation was deleted. Its actions remain in the audit log.",
+  "next": "The actions are linked."
+ },
+ {
+  "code": "AIA-13-E1",
+  "when": "It wants something that is not allowed",
+  "says": "The agent wants to reach \"example.net\".",
+  "next": "Allowing it once, always or not at all."
+ },
+ {
+  "code": "AIA-13-E2",
+  "when": "It goes in circles",
+  "says": "The agent has tried the same thing 12 times.",
+  "next": "It is paused, and the person is asked."
+ },
+ {
+  "code": "AIA-13-E3",
+  "when": "Memory runs out",
+  "says": "The workspace reached its limit of 1 GB.",
+  "next": "It is paused without losing anything."
+ },
+ {
+  "code": "AIA-14-E1",
+  "when": "A call is not allowed",
+  "says": "\"Restart shop\" was refused for \"laptop assistant\".",
+  "next": "Allowing it is offered to the person."
+ },
+ {
+  "code": "COL-01-E1",
+  "when": "Presence is switched off here",
+  "says": "Presence is switched off on this server.",
+  "next": "Only locks during changes are shown."
+ },
+ {
+  "code": "COL-02-E1",
+  "when": "The shell has root rights",
+  "says": "This shell has raised rights. Sharing it hands them over.",
+  "next": "Only watching is offered."
+ },
+ {
+  "code": "COL-03-E1",
+  "when": "Someone may only read",
+  "says": "Kim may read this file, but not change it.",
+  "next": "They can watch."
+ },
+ {
+  "code": "COL-04-E1",
+  "when": "A mentioned person may not see the object",
+  "says": "Kim cannot see this project.",
+  "next": "Giving access is offered."
+ },
+ {
+  "code": "COL-05-E1",
+  "when": "Nobody confirmed",
+  "says": "The handover has not been confirmed.",
+  "next": "A reminder follows, then the team is told."
+ },
+ {
+  "code": "COL-06-E1",
+  "when": "Nothing happened",
+  "says": "Nothing happened in this period.",
+  "next": "A longer one is offered."
+ },
+ {
+  "code": "COL-07-E1",
+  "when": "The chosen account has full rights",
+  "says": "With this account, the helper could do everything.",
+  "next": "A limited account is created."
+ },
+ {
+  "code": "FLT-01-E1",
+  "when": "The fingerprints differ",
+  "says": "These two servers do not mean the same connection. Someone could be in between.",
+  "next": "Nothing is linked."
+ },
+ {
+  "code": "FLT-01-E2",
+  "when": "The versions are too far apart",
+  "says": "The other server runs a version that is too old.",
+  "next": "Updating it is suggested."
+ },
+ {
+  "code": "FLT-02-E1",
+  "when": "A server does not answer",
+  "says": "\"web-2\" has not answered for 40 seconds.",
+  "next": "Its windows turn grey with the last values."
+ },
+ {
+  "code": "FLT-03-E1",
+  "when": "Reports are missing",
+  "says": "3 of 24 servers did not report.",
+  "next": "Their last state and age are shown."
+ },
+ {
+  "code": "FLT-04-E1",
+  "when": "A rule fits nothing",
+  "says": "No server has these labels.",
+  "next": "Similar ones are suggested."
+ },
+ {
+  "code": "FLT-05-E1",
+  "when": "It failed on the first one",
+  "says": "\"test-1\" failed, so the other 11 were not touched.",
+  "next": "The cause is shown."
+ },
+ {
+  "code": "FLT-06-E1",
+  "when": "Too many differences",
+  "says": "412 differences. The 9 most important are shown first.",
+  "next": "Filters help further."
+ },
+ {
+  "code": "FLT-07-E1",
+  "when": "The target lacks something",
+  "says": "The target has no container engine.",
+  "next": "Installing it is offered."
+ },
+ {
+  "code": "FLT-07-E2",
+  "when": "The address cannot be switched automatically",
+  "says": "Your DNS provider is not linked.",
+  "next": "The record and the right moment are shown."
+ },
+ {
+  "code": "FLT-08-E1",
+  "when": "A wave fails",
+  "says": "1 of 4 servers in the first wave had problems.",
+  "next": "The next wave does not begin."
+ },
+ {
+  "code": "FLT-09-E1",
+  "when": "A server is unreachable",
+  "says": "\"web-7\" has not received this removal.",
+  "next": "It is repeated, and shown until it is done."
+ },
+ {
+  "code": "FLT-10-E1",
+  "when": "The connection breaks off again and again",
+  "says": "14 interruptions today.",
+  "next": "The usual causes are named."
+ },
+ {
+  "code": "FLT-11-E1",
+  "when": "One server did not confirm",
+  "says": "\"web-3\" does not answer and still trusts it.",
+  "next": "It is repeated until it is done."
+ },
+ {
+  "code": "CLD-01-E1",
+  "when": "The service does not answer",
+  "says": "The machine's description is not available.",
+  "next": "Kind and size are measured instead."
+ },
+ {
+  "code": "CLD-02-E1",
+  "when": "A right is missing",
+  "says": "Snapshots cannot be created with these rights.",
+  "next": "The missing line is shown."
+ },
+ {
+  "code": "CLD-02-E2",
+  "when": "The access is too wide",
+  "says": "This access can delete everything in your account.",
+  "next": "Using it needs a typed confirmation."
+ },
+ {
+  "code": "CLD-03-E1",
+  "when": "The rules belong to several machines",
+  "says": "This group of rules is also used by 3 other machines.",
+  "next": "An own group is suggested."
+ },
+ {
+  "code": "CLD-04-E1",
+  "when": "The limit of the account is reached",
+  "says": "Your account allows no more snapshots.",
+  "next": "Old ones are shown."
+ },
+ {
+  "code": "CLD-05-E1",
+  "when": "The address would change",
+  "says": "Your public address is not fixed and would change.",
+  "next": "A fixed one is suggested first."
+ },
+ {
+  "code": "CLD-05-E2",
+  "when": "No capacity",
+  "says": "The provider has no free machine of this kind at the moment.",
+  "next": "The old kind is started again."
+ },
+ {
+  "code": "CLD-06-E1",
+  "when": "The provider demands a pause",
+  "says": "This disk was changed 2 hours ago. The next change is possible in 4 hours.",
+  "next": "A reminder is offered."
+ },
+ {
+  "code": "CLD-07-E1",
+  "when": "The start cannot be set up",
+  "says": "Nothing would start this machine again.",
+  "next": "The stop is not switched on."
+ },
+ {
+  "code": "CLD-08-E1",
+  "when": "Prices are missing for this region",
+  "says": "No prices are known for this region.",
+  "next": "They can be entered."
+ },
+ {
+  "code": "CLD-09-E1",
+  "when": "The limit is reached",
+  "says": "Your account allows 5 fixed addresses, and all are used.",
+  "next": "Unused ones are shown."
+ },
+ {
+  "code": "CLD-10-E1",
+  "when": "It is not prepared",
+  "says": "The console would ask for a password, but no account has one.",
+  "next": "A separate emergency account is suggested."
+ },
+ {
+  "code": "CLD-11-E1",
+  "when": "The machine ends in two minutes",
+  "says": "The provider takes this machine back in 2 minutes.",
+  "next": "Important data are secured, and applications are stopped politely."
+ },
+ {
+  "code": "AUD-01-E1",
+  "when": "The log cannot be written",
+  "says": "The audit log cannot be written, so this action was refused.",
+  "next": "The storage module's rescue is linked."
+ },
+ {
+  "code": "AUD-01-E2",
+  "when": "An action was cut off",
+  "says": "The result of this action is unknown.",
+  "next": "It is checked and completed after the restart."
+ },
+ {
+  "code": "AUD-02-E1",
+  "when": "The period lies before the keeping time",
+  "says": "Entries before 1 March were removed by the rule.",
+  "next": "Outside copies are named."
+ },
+ {
+  "code": "AUD-03-E1",
+  "when": "It is older than NOVA",
+  "says": "Its creation lies before NOVA was installed.",
+  "next": "The first known state is shown."
+ },
+ {
+  "code": "AUD-04-E1",
+  "when": "The chain is broken",
+  "says": "Between 14:02 and 14:09, 12 entries are missing.",
+  "next": "An alarm is raised, and incident steps are offered."
+ },
+ {
+  "code": "AUD-05-E1",
+  "when": "The target is not reachable",
+  "says": "Entries have not been forwarded for 20 minutes.",
+  "next": "They are kept and sent later."
+ },
+ {
+  "code": "AUD-06-E1",
+  "when": "Another rule demands more",
+  "says": "A policy demands at least 180 days.",
+  "next": "The value is kept."
+ },
+ {
+  "code": "AUD-07-E1",
+  "when": "Too many entries for a document",
+  "says": "A document with 90,000 entries is not readable.",
+  "next": "A table with a summary is suggested."
+ },
+ {
+  "code": "SET-01-E1",
+  "when": "It could not be stored",
+  "says": "This change could not be saved. It applies to this window only.",
+  "next": "It is tried again."
+ },
+ {
+  "code": "SET-02-E1",
+  "when": "The value contradicts another one",
+  "says": "The idle limit cannot be longer than the absolute limit.",
+  "next": "Both are shown."
+ },
+ {
+  "code": "SET-02-E2",
+  "when": "It needs a restart of a part",
+  "says": "This takes effect after NOVA's web part restarts, for about 2 seconds.",
+  "next": "Now or later can be chosen."
+ },
+ {
+  "code": "SET-03-E1",
+  "when": "Nothing fits",
+  "says": "There is no setting for this.",
+  "next": "Fitting features and help are offered."
+ },
+ {
+  "code": "SET-04-E1",
+  "when": "An entry is unknown",
+  "says": "Line 40 is not known in this version.",
+  "next": "Nothing is applied."
+ },
+ {
+  "code": "SET-04-E2",
+  "when": "It would lock out all Owners",
+  "says": "This file contains no Owner.",
+  "next": "It is refused."
+ },
+ {
+  "code": "SET-05-E1",
+  "when": "The old value is no longer valid",
+  "says": "This choice does not exist any more in this version.",
+  "next": "The nearest one is suggested."
+ },
+ {
+  "code": "SET-06-E1",
+  "when": "Another one needs it",
+  "says": "Deployments need the domains module.",
+  "next": "Both are offered together."
+ },
+ {
+  "code": "SET-07-E1",
+  "when": "A translation is incomplete",
+  "says": "87 percent of this language is translated.",
+  "next": "The rest appears in English, and helping is offered."
+ },
+ {
+  "code": "SET-08-E1",
+  "when": "Even this is too much",
+  "says": "The server has only 40 MB left.",
+  "next": "The largest consumers are shown."
+ },
+ {
+  "code": "SET-09-E1",
+  "when": "It would exclude its author",
+  "says": "This rule would take away your own access.",
+  "next": "An exception is required."
+ },
+ {
+  "code": "SET-10-E1",
+  "when": "A policy holds a value",
+  "says": "3 values stay, because policies fix them.",
+  "next": "They are listed."
+ },
+ {
+  "code": "UPD-01-E1",
+  "when": "The list cannot be fetched",
+  "says": "The list of versions was last seen 9 days ago.",
+  "next": "Upload by file is offered."
+ },
+ {
+  "code": "UPD-02-E1",
+  "when": "The test fails",
+  "says": "The new version could not read your settings, so nothing was changed.",
+  "next": "A report can be sent."
+ },
+ {
+  "code": "UPD-02-E2",
+  "when": "It is unhealthy after switching",
+  "says": "NOVA returned to the version before.",
+  "next": "The reason is shown."
+ },
+ {
+  "code": "UPD-03-E1",
+  "when": "Going to an older channel",
+  "says": "Your version is newer than this channel.",
+  "next": "It takes effect as soon as the channel catches up."
+ },
+ {
+  "code": "UPD-04-E1",
+  "when": "No update exists yet",
+  "says": "There is no correction yet. Previews were switched off as a precaution.",
+  "next": "It is reversed when the correction is installed."
+ },
+ {
+  "code": "UPD-05-E1",
+  "when": "A part does not answer",
+  "says": "The part for container access does not answer.",
+  "next": "It is restarted by itself, and this is noted."
+ },
+ {
+  "code": "UPD-06-E1",
+  "when": "Even this fails",
+  "says": "NOVA cannot start even in safe mode.",
+  "next": "The repair and the way back to the former version are offered as text."
+ },
+ {
+  "code": "UPD-07-E1",
+  "when": "Translation is not possible",
+  "says": "These records cannot be read by the older version.",
+  "next": "Only the state of that time can be used, and its age is shown."
+ },
+ {
+  "code": "UPD-07-E2",
+  "when": "The version has a known hole",
+  "says": "This version has a hole that is being attacked.",
+  "next": "It needs a typed confirmation and is limited to the tunnel."
+ },
+ {
+  "code": "UPD-08-E1",
+  "when": "Versions differ",
+  "says": "The new server runs an older version.",
+  "next": "Updating first is suggested."
+ },
+ {
+  "code": "UPD-09-E1",
+  "when": "Sending fails",
+  "says": "The last facts could not be sent.",
+  "next": "Nothing is collected for later."
+ },
+ {
+  "code": "UPD-10-E1",
+  "when": "A part could not be collected",
+  "says": "The part of the container access is missing.",
+  "next": "This is itself a clue and is noted."
+ },
+ {
+  "code": "API-01-E1",
+  "when": "The right is missing",
+  "says": "This needs the right to restart containers.",
+  "next": "The exact right is named."
+ },
+ {
+  "code": "API-02-E1",
+  "when": "The version does not fit the server",
+  "says": "This companion is newer than the server.",
+  "next": "Functions that work are named."
+ },
+ {
+  "code": "API-03-E1",
+  "when": "The address refuses",
+  "says": "The target answered \"not found\" 5 times.",
+  "next": "Attempts are listed with a button to repeat them."
+ },
+ {
+  "code": "API-04-E1",
+  "when": "The signature is wrong",
+  "says": "3 messages with a wrong signature were refused.",
+  "next": "They are listed without starting anything."
+ },
+ {
+  "code": "API-05-E1",
+  "when": "The limit is reached",
+  "says": "Too many requests. Try again in 12 seconds.",
+  "next": "The exact time is part of the answer."
+ },
+ {
+  "code": "API-05-E2",
+  "when": "The same mark with other content",
+  "says": "This mark was already used for a different request.",
+  "next": "Nothing is done."
+ },
+ {
+  "code": "API-06-E1",
+  "when": "The gap is too large",
+  "says": "Events before 03:00 are no longer stored.",
+  "next": "The present state has to be fetched once."
+ },
+ {
+  "code": "API-07-E1",
+  "when": "A function no longer exists",
+  "says": "This function ended with version 3. Use \"restart service\" instead.",
+  "next": "The successor is named."
+ },
+ {
+  "code": "API-08-E1",
+  "when": "Someone changed it by hand",
+  "says": "\"shop\" was changed on the screen and differs from the file.",
+  "next": "Both sides show it."
+ },
+ {
+  "code": "API-09-E1",
+  "when": "The identity does not fit",
+  "says": "This build comes from another branch than allowed.",
+  "next": "The rule is shown."
+ },
+ {
+  "code": "HLP-01-E1",
+  "when": "There is no single command",
+  "says": "NOVA does this in 4 steps.",
+  "next": "They are shown one after another."
+ },
+ {
+  "code": "HLP-02-E1",
+  "when": "There is no text for this window",
+  "says": "This window is not explained yet.",
+  "next": "The manual's search opens."
+ },
+ {
+  "code": "HLP-03-E1",
+  "when": "The task was not solved",
+  "says": "The file exists, but it belongs to someone else.",
+  "next": "A hint is given, and the solution only on request."
+ },
+ {
+  "code": "HLP-04-E1",
+  "when": "There is no room",
+  "says": "This server has too little memory for the practice area.",
+  "next": "Reading lessons remain available."
+ },
+ {
+  "code": "HLP-05-E1",
+  "when": "Nothing found",
+  "says": "Nothing found for \"wildcart\".",
+  "next": "Close words are suggested, and the gap can be reported."
+ },
+ {
+  "code": "HLP-06-E1",
+  "when": "It is unknown",
+  "says": "This message is not known yet.",
+  "next": "Parts of it are explained, and it can be reported."
+ },
+ {
+  "code": "HLP-07-E1",
+  "when": "Something described in an article is hidden",
+  "says": "This value is hidden in the calm view.",
+  "next": "It is shown for this once."
+ },
+ {
+  "code": "HLP-08-E1",
+  "when": "No connection to the internet",
+  "says": "The report was stored as a file.",
+  "next": "It can be sent from another computer."
+ },
+ {
+  "code": "HLP-09-E1",
+  "when": "Several versions were skipped",
+  "says": "Six versions have passed since your last visit.",
+  "next": "The most important points of all are combined."
+ }
+]

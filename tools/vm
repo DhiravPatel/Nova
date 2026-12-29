@@ -1,0 +1,23 @@
+#!/bin/sh
+# A disposable Ubuntu 24.04 machine for what macOS cannot show (systemd, /proc,
+# accounts, container engine).
+#   tools/vm sh 'command'         run as the ordinary user (sudo needs no password)
+#   tools/vm push FILE /tmp/x     copy a file into the machine
+#   tools/vm test ./internal/x/   cross-compile the tests of a package, run them there
+#   tools/vm testroot ./internal/x/   the same with root rights
+export LIMA_HOME="${NOVA_LIMA_HOME:-/tmp/nvm/home}"
+L="${NOVA_LIMACTL:-/tmp/nvm/lima/bin/limactl}"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cmd="$1"; shift
+case "$cmd" in
+  sh) exec "$L" shell --workdir /tmp nova -- sh -c "$1" ;;
+  push) exec "$L" copy "$1" "nova:$2" ;;
+  test|testroot)
+    pkg="$1"; shift
+    b=$(mktemp -d); n="t$$"
+    (cd "$root" && "$root/tools/slot" env GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go test -c -o "$b/$n" "$pkg") || exit 1
+    "$L" copy "$b/$n" "nova:/tmp/$n" && rm -rf "$b"
+    s=""; [ "$cmd" = testroot ] && s=sudo
+    "$L" shell --workdir /tmp nova -- sh -c "$s /tmp/$n -test.timeout 90s $*; r=\$?; rm -f /tmp/$n; exit \$r" ;;
+  *) sed -n '2,8p' "$0"; exit 2 ;;
+esac

@@ -1,0 +1,7 @@
+{
+  "id": "empty", "version": "1", "title": "Empty project", "summary": "A folder, a repository and a readme. Works for everything else.",
+  "stack": {"language": "", "framework": ""},
+  "memoryMB": 0, "buildMB": 0, "seconds": 5,
+  "questions": [{"id": "title", "label": "Title for the readme", "start": "{name}"}],
+  "parts": [], "contains": []
+}

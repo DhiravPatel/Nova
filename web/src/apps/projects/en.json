@@ -1,0 +1,119 @@
+{
+  "app": {
+    "title": "Projects",
+    "command": {
+      "create": "Create a project", "createWords": "new, template, website, start, react, next, python, node",
+      "import": "Bring in a project", "importWords": "import, folder, repository, clone, archive, zip, existing",
+      "runtimes": "Show installed languages", "runtimesWords": "node, python, version, runtime, install, nvm, pyenv"
+    }
+  },
+  "open": "Open", "again": "Try again",
+  "tab": { "overview": "Overview", "log": "Log", "dependencies": "Languages and packages", "settings": "Settings" },
+  "state": { "creating": "Being created", "incomplete": "Not ready yet", "ready": "Stopped", "running": "Running", "degraded": "Partly broken", "busy": "Starting" },
+  "phase": { "off": "Stopped", "ready": "Running", "starting": "Starting", "waiting": "Starts again soon" },
+  "ended": { "exit": "Ended with code {code}", "crash": "Crashed with code {code}", "memory": "Ended: memory ran out", "lost": "Ended while NOVA was away", "start": "Could not start" },
+  "stack": {
+    "node": "Node.js", "python": "Python", "html": "HTML", "go": "Go", "rust": "Rust", "php": "PHP", "ruby": "Ruby", "java": "Java",
+    "static": "Static page", "nextjs": "Next.js", "vite": "Vite", "fastify": "Fastify", "express": "Express", "fastapi": "FastAPI", "flask": "Flask", "django": "Django", "astro": "Astro", "nuxt": "Nuxt", "sveltekit": "SvelteKit", "remix": "Remix", "angular": "Angular", "gatsby": "Gatsby", "nestjs": "NestJS", "laravel": "Laravel", "rack": "Rack", "maven": "Maven", "gradle": "Gradle", "deno": "Deno"
+  },
+  "list": {
+    "search": "Search projects", "empty": "No projects yet", "emptyBody": "Create one from a template, or bring in a folder or a repository.",
+    "count": "{count, plural, one {# project} other {# projects}}", "name": "Name", "state": "State", "stack": "Made with", "port": "Port", "active": "Last used"
+  },
+  "create": {
+    "title": "Create a project", "body": "NOVA makes an ordinary folder in your home folder. It works on any other computer too.", "go": "Create project",
+    "search": "Search templates", "none": "No template matches. An empty project works for everything else.", "template": "Template",
+    "needs": "Needs up to {memory} of memory, starts in about {time}.", "tight": "This template needs {needs} while building, and {free} are free.",
+    "name": "Name", "place": "Becomes the folder {folder}.", "nameWrong": "Use letters, digits and dashes, at most 63.",
+    "git": "Keep versions with Git", "gitHint": "With a first commit, so that you can always go back.",
+    "contents": "Everything this template writes and runs", "installs": "Installs", "runs": "Runs", "static": "NOVA serves the files itself.", "file": "File",
+    "bring": "Bring in this folder", "anyway": "Create anyway", "close": "You can close this window. The work goes on.",
+    "undone": "The project is in the trash.", "remove": "Remove again", "open": "Open project", "keep": "Keep what is there",
+    "stopped": "Stopped", "stoppedBody": "What was created so far can stay, or go to the trash.",
+    "done": "It runs on port {port}.", "ready": "The project is ready.",
+    "noCommit": "There is no first commit yet.", "noCommitBody": "Git needs your name and an email address for it.",
+    "asks": "{count, plural, one {# package wants} other {# packages want}} to run a script.", "asksBody": "They were installed without it. Decide under Languages and packages."
+  },
+  "import": {
+    "title": "Bring in a project", "body": "Nothing in the folder is changed, and nothing is started.", "go": "Bring in", "source": "Where is it?",
+    "folder": "Folder here", "repository": "Repository", "archive": "Archive",
+    "path": "Folder", "pathHint": "The whole path, for example /home/anna/website.", "pathWrong": "Type the whole path, beginning with /.", "look": "Look at it",
+    "file": "Archive", "fileHint": "The path of a .zip or .tar.gz file on this server.", "fetch": "Fetch and bring in", "unpack": "Unpack and bring in", "nameHint": "Leave it empty to use the name of the source.",
+    "latest": "Only the newest version", "latestHint": "Faster and smaller. The older history can be fetched later.", "asleep": "Its code does not run until you trust the project.",
+    "other": "Choose another folder", "exists": "This folder is already a project.", "show": "Show project",
+    "foreign": "This folder belongs to {owner}.", "foreignWrite": "You may change the files, but only its owner can run the programs.", "foreignRead": "You can read it and nothing more.",
+    "within": "It lies inside of the project {name}.", "partial": "The folder is very large, so only a part of it was searched.",
+    "nothing": "Nothing known was recognised.", "nothingBody": "You can bring it in anyway and enter the start command yourself.", "or": "or {other}",
+    "running": "{name} already runs from here on port {port}.", "runningBody": "Bringing the project in does not touch it.",
+    "variables": "{count, plural, one {# variable has} other {# variables have}} no value yet.",
+    "split": "How many projects?", "one": "One project with several programs", "oneHint": "They start and stop together.", "several": "{count} projects", "severalHint": "Each one starts and stops alone.",
+    "trust": "I trust this code", "trustHint": "Its programs and installation scripts may run with the rights of your account.", "add": "Make it a project"
+  },
+  "says": { "file": "{file} is there", "dependency": "{file} asks for {value}", "script": "{file} has the command {value}", "code": "{file} contains {value}", "entry": "{file} is the start" },
+  "missing": {
+    "choice": "It is not clear what this project is made with.", "runtime": "The language of this project is not installed yet.", "dependencies": "The packages are not installed yet.", "variables": "Variables without a value are needed for the start.",
+    "body": "Everything else can be used already.", "settings": "Open settings", "go": "Install and start"
+  },
+  "trust": {
+    "title": "This code has not been trusted yet.", "body": "You can read and edit it. Nothing of it runs until you allow it. Its programs then have the rights of your account.", "go": "Trust project", "first": "Trust the project first.",
+    "done": "The project is trusted.", "gone": "The project is not trusted any more."
+  },
+  "start": { "go": "Start", "free": "Use port {port}", "freeAny": "Use a free port", "log": "Show log", "variables": "Enter variables", "entry": "Enter start command", "dependencies": "Show packages", "who": "Who uses this port?" },
+  "stop": { "go": "Stop", "ask": "Stop {name}?", "body": "Whoever uses the page is interrupted.", "keep": "Leave it running", "done": "{name} was stopped." },
+  "restart": { "go": "Restart", "ask": "Restart {name}?" },
+  "home": {
+    "all": "All projects", "gone": "This project does not exist any more", "goneBody": "It was deleted, or you have no access.", "more": "More", "parts": "Parts of the project",
+    "page": "Open page", "folder": "Show folder", "programs": "Programs", "work": "Work on it", "editor": "Editor", "terminal": "Terminal", "files": "Files", "git": "Version control",
+    "foreign": "This project runs as the account {account}.", "foreignBody": "You can see its state. Only that account can change it.", "broken": "{name} does not run",
+    "port": "Port {port}", "open": "Reachable from outside", "since": "Running since", "restarts": "{count, plural, one {# restart} other {# restarts}}",
+    "unknown": "{name}: the state is unknown at the moment.", "last": "Last value:", "changes": "{count, plural, one {# changed file} other {# changed files}}", "clean": "Everything is recorded",
+    "unsent": "{count, plural, one {# commit not sent} other {# commits not sent}}", "behind": "{count, plural, one {# new commit to receive} other {# new commits to receive}}",
+    "lacks": "{name} is missing", "details": "Details", "use": "Use of the server", "memory": "Memory {size}", "cpu": "Processor {share}", "alerts": "Alerts", "alert": "Show alert",
+    "about": "About this project", "folderLabel": "Folder", "source": "Origin", "owner": "Owner", "startedBy": "Started by", "created": "Created"
+  },
+  "source": { "template": "Template {origin}", "folder": "Existing folder", "repository": "{origin}", "archive": "Archive {origin}" },
+  "log": { "label": "Log of {name}", "empty": "Nothing has been written yet", "emptyBody": "What the program says appears here.", "ended": "The program has ended.", "none": "This project has no program." },
+  "deps": {
+    "none": "No packages", "noneBody": "This project uses no language or package list that NOVA knows.", "languages": "Languages", "languagesBody": "The version comes from the files of the project, so it is the same on every computer.",
+    "from": "{file} asks for {wish}", "choose": "Choose a version", "version": "Version of {name}", "versionSet": "The project now uses {version}.", "clash": "The files of this project disagree.", "says": "{file} says {text}.", "clashBody": "Choose a version, and all of them are changed.",
+    "packages": "Packages ({manager})", "locked": "Installed exactly as in {file}.", "unlocked": "{file} names no exact versions, so an installation can bring new ones.",
+    "state": { "ok": "{manager} packages are installed", "missing": "{manager} packages are missing", "old": "The {manager} list has changed" },
+    "install": "Install", "again": "Install again", "updates": "Look for updates", "byHand": "NOVA does not run {manager} yet.", "byHandBody": "Install the packages in the terminal of the project.", "foreign": "Installing packages runs code of the project.",
+    "gentle": "Try with less memory", "last": "Last time: {changed} changed, {total} in total, in {time}.", "loose": "The versions were not fixed.",
+    "asks": "{count, plural, one {# package wants} other {# packages want}} to run a script", "asksBody": "Such scripts are the most common way in for harmful packages. Allow only what you know.", "pick": "Choose a package first.", "allow": "{count, plural, =0 {Allow} one {Allow # package} other {Allow # packages}}",
+    "weak": "{count, plural, one {# known weakness} other {# known weaknesses}}", "fix": "An update closes it.", "noFix": "There is no update for it yet.", "unchecked": "The search for known weaknesses did not work this time.",
+    "restore": "Bring back earlier versions", "restored": "The earlier versions are back.", "ran": "{count, plural, one {# script ran} other {# scripts ran}}",
+    "updateTitle": "Updates", "updateBody": "Nothing has been changed yet.", "newest": "Everything is as new as the project allows.", "leave": "Leave as it is", "update": "{count, plural, one {Update # package} other {Update # packages}}",
+    "package": "Package", "now": "Now", "then": "Then", "new": "new", "gone": "removed"
+  },
+  "severity": { "info": "Note", "low": "Low", "moderate": "Medium", "high": "High", "critical": "Critical" },
+  "settings": {
+    "denied": "Your role may not change projects.", "stack": "What is it made with?", "stackBody": "Two answers fit nearly as well. Choose one; you can change it later.", "isIt": "It is {name}",
+    "variables": "Variables", "variablesBody": "The code asks for these. Values go into the file .env of the project and are never shown again.", "asked": "Asked for in {place}", "set": "Has a value", "needed": "Needed", "unset": "Optional", "enter": "Enter value",
+    "value": "Value", "valueBody": "It is written into the file .env of the project, which only your account can read.", "valueSaved": "{name} is saved. It counts from the next start.", "save": "Save value",
+    "parts": "Programs", "partsBody": "Made with: {stack}.", "noStack": "unknown", "detect": "Recognise again", "detected": "Recognised again.", "stopFirst": "Stop the project before you change its programs.",
+    "saveParts": "Save programs", "discard": "Discard changes", "saved": "Saved.", "partName": "Name", "dir": "Folder", "dirHint": "Below the project. Empty for the project itself.", "command": "Start command", "commandHint": "NOVA gives the port as $PORT and the address as $HOST.",
+    "listens": "Answers on a port", "health": "Path for the check", "healthHint": "It counts as started when this path answers.", "healthWrong": "Begin with /.", "memory": "Memory limit in MB", "memoryHint": "Empty for a limit that fits the server.",
+    "addPart": "Add program", "removePart": "Remove {name}", "newPart": "Program",
+    "ports": "Ports", "portsBody": "Reserved for this project, also while it is stopped.", "actual": "Now on {port}", "who": "Who uses it?", "changePort": "Change port", "portOf": "Port of {name}", "port": "Port", "portHint": "From 1024 to 65535.", "savePort": "Save port", "anyPort": "Choose a free one", "portSet": "The port is now {port}.", "portLater": "The port will be {port} after the next start.",
+    "project": "Project", "rename": "Rename", "renameHint": "The folder keeps its name.", "renamed": "The project was renamed.", "trusted": "I trust this code",
+    "auto": "Start with the server", "autoHint": "After a restart of the server, its programs start by themselves.", "autoOn": "The project starts with the server.", "autoOff": "The project does not start with the server any more."
+  },
+  "delete": {
+    "menu": "Delete project", "title": "Delete {name}", "goes": "This goes", "entry": "The entry in the list of projects", "programs": "Running programs: {names}", "ports": "Reserved ports: {ports}",
+    "stays": "This stays", "folderGoes": "This goes to the trash", "folder": "Move the folder to the trash as well", "folderHint": "You can bring it back from the trash.",
+    "size": "{size} in {count, plural, one {# file} other {# files}}", "atLeast": "more than {size} in {count, plural, one {# file} other {# files}}", "newest": "Last change:",
+    "why": { "shared": "The folder stays, because it is also used by {names}.", "foreign": "The folder stays, because it belongs to another account.", "mounts": "The folder stays, because another disk is mounted inside of it.", "account": "The folder stays, because it belongs to another account.", "gone": "The folder does not exist any more.", "unknown": "The folder stays, because it could not be read completely." },
+    "unsent": "Some work exists only here.", "gitUnknown": "NOVA could not check whether everything was sent.", "commits": "{count, plural, one {# commit was} other {# commits were}} never sent.", "changes": "{count, plural, one {# file has} other {# files have}} changes that are not recorded.",
+    "ask": "Delete {name}?", "askEntry": "The entry, its programs and ports go. The folder stays.", "askFolder": "The entry, its programs and ports go, and the folder moves to the trash.", "trash": "It stays in the trash.", "go": "Delete project", "keep": "Keep project",
+    "kind": { "entry": "Entry of the project", "programs": "Programs", "ports": "Ports", "folder": "Folder {name}" }, "removed": "{what}: removed", "trashed": "{what}: moved to the trash", "stayed": "{what}: still there", "inTrash": "The folder can be brought back in Files, under Trash.", "close": "Close"
+  },
+  "runtimes": {
+    "title": "Languages", "here": "Installed", "hereBody": "They lie in your own home folder, side by side, and change nothing for other accounts.", "none": "Nothing is installed yet. It happens by itself when a project needs something.",
+    "version": "Version", "users": "Used by", "size": "Size", "system": "Part of the system", "supported": "Supported", "soon": "Support ends soon", "over": "No longer supported",
+    "from": "From {source}. The checksum is compared before anything is unpacked.", "recommended": "Recommended", "long": "Long support", "end": "Supported until", "installed": "Installed", "install": "Install {version}", "all": "Show all {count}",
+    "noBuild": "There is no ready version for this processor.", "lacks": "The library {name} is missing on this server.", "refresh": "Look for new versions", "fresh": "The list is up to date.", "checked": "List from",
+    "remove": "Remove", "ask": "Remove {version}?", "askBody": "It can be installed again at any time.", "keep": "Keep it", "removed": "{version} was removed. {size} are free again.",
+    "space": "Space", "store": "Downloaded packages take {size}. {free} are free.", "clear": "Delete downloaded packages", "cleared": "{size} are free again."
+  }
+}

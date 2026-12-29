@@ -1,0 +1,1458 @@
+[
+ {
+  "key": "ins.installation-channel",
+  "module": "INS",
+  "name": "Installation channel",
+  "meaning": "Which versions are offered",
+  "default": "stable",
+  "allowed": "stable, long-term, early, nightly"
+ },
+ {
+  "key": "ins.adoption-on-first-run",
+  "module": "INS",
+  "name": "Adoption on first run",
+  "meaning": "Whether existing things are looked for",
+  "default": "on",
+  "allowed": "on, off"
+ },
+ {
+  "key": "ins.keep-data-after-removal",
+  "module": "INS",
+  "name": "Keep data after removal",
+  "meaning": "How long records stay after NOVA was removed",
+  "default": "30 days",
+  "allowed": "0 to 365 days"
+ },
+ {
+  "key": "ins.local-address-family",
+  "module": "INS",
+  "name": "Local address family",
+  "meaning": "Which address family the inner door uses",
+  "default": "both",
+  "allowed": "both, IPv4, IPv6"
+ },
+ {
+  "key": "iam.second-factor",
+  "module": "IAM",
+  "name": "Second factor",
+  "meaning": "Who must have one",
+  "default": "everyone on public addresses",
+  "allowed": "that, or everyone everywhere; never less"
+ },
+ {
+  "key": "iam.idle-limit-in-a-tunnel",
+  "module": "IAM",
+  "name": "Idle limit in a tunnel",
+  "meaning": "End of a session without activity",
+  "default": "12 hours",
+  "allowed": "5 minutes to 30 days"
+ },
+ {
+  "key": "iam.idle-limit-on-a-public-address",
+  "module": "IAM",
+  "name": "Idle limit on a public address",
+  "meaning": "End of a session without activity",
+  "default": "2 hours",
+  "allowed": "5 minutes to 7 days"
+ },
+ {
+  "key": "iam.absolute-limit-in-a-tunnel",
+  "module": "IAM",
+  "name": "Absolute limit in a tunnel",
+  "meaning": "Latest end of a session",
+  "default": "30 days",
+  "allowed": "1 hour to 90 days"
+ },
+ {
+  "key": "iam.absolute-limit-on-a-public-address",
+  "module": "IAM",
+  "name": "Absolute limit on a public address",
+  "meaning": "Latest end of a session",
+  "default": "7 days",
+  "allowed": "1 hour to 30 days"
+ },
+ {
+  "key": "iam.validity-of-an-identity-check",
+  "module": "IAM",
+  "name": "Validity of an identity check",
+  "meaning": "How long one check covers dangerous actions",
+  "default": "5 minutes",
+  "allowed": "0 to 15 minutes"
+ },
+ {
+  "key": "iam.lock-the-screen-after",
+  "module": "IAM",
+  "name": "Lock the screen after",
+  "meaning": "Time without activity",
+  "default": "15 minutes",
+  "allowed": "1 minute to 8 hours, never"
+ },
+ {
+  "key": "iam.shortest-password",
+  "module": "IAM",
+  "name": "Shortest password",
+  "meaning": "Number of characters",
+  "default": "12",
+  "allowed": "8 to 64"
+ },
+ {
+  "key": "iam.leaked-passwords",
+  "module": "IAM",
+  "name": "Leaked passwords",
+  "meaning": "Refuse passwords from known leaks",
+  "default": "on",
+  "allowed": "on, off"
+ },
+ {
+  "key": "iam.sign-in-delay",
+  "module": "IAM",
+  "name": "Sign-in delay",
+  "meaning": "Growth of the pause after failures",
+  "default": "normal",
+  "allowed": "gentle, normal, strict"
+ },
+ {
+  "key": "iam.longest-token-life",
+  "module": "IAM",
+  "name": "Longest token life",
+  "meaning": "Upper limit for new tokens",
+  "default": "1 year",
+  "allowed": "1 day to 1 year"
+ },
+ {
+  "key": "iam.unused-tokens",
+  "module": "IAM",
+  "name": "Unused tokens",
+  "meaning": "Mark for removal after",
+  "default": "60 days",
+  "allowed": "7 to 365 days"
+ },
+ {
+  "key": "iam.local-sign-in",
+  "module": "IAM",
+  "name": "Local sign-in",
+  "meaning": "Whether people may sign in without the outside provider",
+  "default": "on",
+  "allowed": "on, emergency Owner only"
+ },
+ {
+  "key": "prm.invitation-life",
+  "module": "PRM",
+  "name": "Invitation life",
+  "meaning": "How long a personal link works",
+  "default": "3 days",
+  "allowed": "1 hour to 14 days"
+ },
+ {
+  "key": "prm.standard-role",
+  "module": "PRM",
+  "name": "Standard role",
+  "meaning": "Suggested role for new people",
+  "default": "Developer",
+  "allowed": "any role below the inviter's"
+ },
+ {
+  "key": "prm.access-review",
+  "module": "PRM",
+  "name": "Access review",
+  "meaning": "How often everyone's access is checked",
+  "default": "quarterly",
+  "allowed": "monthly, quarterly, half-yearly, off"
+ },
+ {
+  "key": "prm.longest-raised-rights",
+  "module": "PRM",
+  "name": "Longest raised rights",
+  "meaning": "Upper limit for raising rights",
+  "default": "60 minutes",
+  "allowed": "5 to 120 minutes"
+ },
+ {
+  "key": "prm.reason-for-raised-rights",
+  "module": "PRM",
+  "name": "Reason for raised rights",
+  "meaning": "Whether a text is required",
+  "default": "on production",
+  "allowed": "never, on production, always"
+ },
+ {
+  "key": "prm.actions-with-a-second-person",
+  "module": "PRM",
+  "name": "Actions with a second person",
+  "meaning": "Which actions wait for approval",
+  "default": "none",
+  "allowed": "any of the Destroy and Critical actions"
+ },
+ {
+  "key": "prm.requests-between-people",
+  "module": "PRM",
+  "name": "Requests between people",
+  "meaning": "Whether people can ask for access",
+  "default": "on",
+  "allowed": "on, off"
+ },
+ {
+  "key": "dsk.window-style",
+  "module": "DSK",
+  "name": "Window style",
+  "meaning": "Windows or one application at a time",
+  "default": "windows",
+  "allowed": "windows, one at a time"
+ },
+ {
+  "key": "dsk.dock-position",
+  "module": "DSK",
+  "name": "Dock position",
+  "meaning": "Where the dock sits",
+  "default": "bottom",
+  "allowed": "bottom, left, right"
+ },
+ {
+  "key": "dsk.restore-after-sign-in",
+  "module": "DSK",
+  "name": "Restore after sign-in",
+  "meaning": "What is opened again",
+  "default": "everything",
+  "allowed": "everything, last workspace, nothing"
+ },
+ {
+  "key": "dsk.theme",
+  "module": "DSK",
+  "name": "Theme",
+  "meaning": "Look of the desktop",
+  "default": "follow my device",
+  "allowed": "light, dark, high contrast, follow my device"
+ },
+ {
+  "key": "dsk.text-size",
+  "module": "DSK",
+  "name": "Text size",
+  "meaning": "Size of all texts",
+  "default": "100 percent",
+  "allowed": "80 to 200 percent"
+ },
+ {
+  "key": "dsk.motion",
+  "module": "DSK",
+  "name": "Motion",
+  "meaning": "Movement on the screen",
+  "default": "follow my device",
+  "allowed": "full, reduced, none"
+ },
+ {
+  "key": "dsk.interrupting-messages",
+  "module": "DSK",
+  "name": "Interrupting messages",
+  "meaning": "What appears on top of the work",
+  "default": "errors, requests, own jobs",
+  "allowed": "only errors, that set, everything"
+ },
+ {
+  "key": "dsk.presence",
+  "module": "DSK",
+  "name": "Presence",
+  "meaning": "How others see me",
+  "default": "present",
+  "allowed": "present, busy, invisible"
+ },
+ {
+  "key": "fil.hidden-files",
+  "module": "FIL",
+  "name": "Hidden files",
+  "meaning": "Show names that begin with a dot",
+  "default": "off",
+  "allowed": "on, off"
+ },
+ {
+  "key": "fil.trash-keeping-time",
+  "module": "FIL",
+  "name": "Trash keeping time",
+  "meaning": "When deleted items are removed for good",
+  "default": "30 days",
+  "allowed": "1 to 90 days"
+ },
+ {
+  "key": "fil.trash-size",
+  "module": "FIL",
+  "name": "Trash size",
+  "meaning": "Largest share of the disk",
+  "default": "10 percent",
+  "allowed": "1 to 30 percent"
+ },
+ {
+  "key": "fil.versions-kept",
+  "module": "FIL",
+  "name": "Versions kept",
+  "meaning": "Earlier states of files saved here",
+  "default": "20",
+  "allowed": "5 to 100"
+ },
+ {
+  "key": "fil.largest-upload",
+  "module": "FIL",
+  "name": "Largest upload",
+  "meaning": "Upper limit for one file",
+  "default": "100 GB",
+  "allowed": "1 MB to 1 TB"
+ },
+ {
+  "key": "fil.sharing-by-link",
+  "module": "FIL",
+  "name": "Sharing by link",
+  "meaning": "Whether links for outsiders are possible",
+  "default": "off on production",
+  "allowed": "on, off"
+ },
+ {
+  "key": "fil.longest-shared-link",
+  "module": "FIL",
+  "name": "Longest shared link",
+  "meaning": "Upper limit for its life",
+  "default": "7 days",
+  "allowed": "1 hour to 30 days"
+ },
+ {
+  "key": "trm.keep-unattended-shells",
+  "module": "TRM",
+  "name": "Keep unattended shells",
+  "meaning": "End of shells without activity",
+  "default": "24 hours",
+  "allowed": "1 hour to 30 days"
+ },
+ {
+  "key": "trm.saved-lines",
+  "module": "TRM",
+  "name": "Saved lines",
+  "meaning": "Output kept for each shell",
+  "default": "10,000",
+  "allowed": "1,000 to 100,000"
+ },
+ {
+  "key": "trm.shells-per-person",
+  "module": "TRM",
+  "name": "Shells per person",
+  "meaning": "Upper limit",
+  "default": "32",
+  "allowed": "1 to 200"
+ },
+ {
+  "key": "trm.ask-before-pasting",
+  "module": "TRM",
+  "name": "Ask before pasting",
+  "meaning": "When a preview appears",
+  "default": "several lines",
+  "allowed": "several lines, always, never"
+ },
+ {
+  "key": "trm.command-history",
+  "module": "TRM",
+  "name": "Command history",
+  "meaning": "Whether commands are remembered",
+  "default": "on",
+  "allowed": "on, off"
+ },
+ {
+  "key": "trm.record-raised-shells",
+  "module": "TRM",
+  "name": "Record raised shells",
+  "meaning": "Whether root shells are recorded",
+  "default": "on production",
+  "allowed": "never, on production, always"
+ },
+ {
+  "key": "trm.font-and-size",
+  "module": "TRM",
+  "name": "Font and size",
+  "meaning": "Look of the text",
+  "default": "theme's font, 14 pixels",
+  "allowed": "list of fonts, 8 to 32 pixels"
+ },
+ {
+  "key": "edt.automatic-saving",
+  "module": "EDT",
+  "name": "Automatic saving",
+  "meaning": "When text is written to the file",
+  "default": "off",
+  "allowed": "off, after a pause, when leaving"
+ },
+ {
+  "key": "edt.language-helpers",
+  "module": "EDT",
+  "name": "Language helpers",
+  "meaning": "Whether they start by themselves",
+  "default": "ask below 2 GB",
+  "allowed": "always, ask, never"
+ },
+ {
+  "key": "edt.helper-memory",
+  "module": "EDT",
+  "name": "Helper memory",
+  "meaning": "Upper limit for each helper",
+  "default": "a quarter of free memory",
+  "allowed": "128 MB to half of the memory"
+ },
+ {
+  "key": "edt.stop-idle-helpers-after",
+  "module": "EDT",
+  "name": "Stop idle helpers after",
+  "meaning": "Time without use",
+  "default": "15 minutes",
+  "allowed": "5 to 60 minutes"
+ },
+ {
+  "key": "edt.format-when-saving",
+  "module": "EDT",
+  "name": "Format when saving",
+  "meaning": "Apply the project's style",
+  "default": "as the project says",
+  "allowed": "on, off, as the project says"
+ },
+ {
+  "key": "edt.trust-new-projects",
+  "module": "EDT",
+  "name": "Trust new projects",
+  "meaning": "Whether foreign code may run helpers",
+  "default": "ask",
+  "allowed": "ask, never"
+ },
+ {
+  "key": "edt.largest-file-for-full-editing",
+  "module": "EDT",
+  "name": "Largest file for full editing",
+  "meaning": "Above it the special viewer is used",
+  "default": "20 MB",
+  "allowed": "1 to 200 MB"
+ },
+ {
+  "key": "git.fetch-regularly",
+  "module": "GIT",
+  "name": "Fetch regularly",
+  "meaning": "How often news is looked for",
+  "default": "every 15 minutes while open",
+  "allowed": "never to every 5 minutes"
+ },
+ {
+  "key": "git.when-both-sides-changed",
+  "module": "GIT",
+  "name": "When both sides changed",
+  "meaning": "How differences are combined",
+  "default": "combine",
+  "allowed": "combine, place on top"
+ },
+ {
+  "key": "git.search-for-secrets-before-a-commit",
+  "module": "GIT",
+  "name": "Search for secrets before a commit",
+  "meaning": "Strictness",
+  "default": "stop for known patterns",
+  "allowed": "warn, stop for known patterns, stop for all"
+ },
+ {
+  "key": "git.safety-points",
+  "module": "GIT",
+  "name": "Safety points",
+  "meaning": "How long they are kept",
+  "default": "30 days",
+  "allowed": "7 to 90 days"
+ },
+ {
+  "key": "git.sign-commits",
+  "module": "GIT",
+  "name": "Sign commits",
+  "meaning": "Whether a signature is added",
+  "default": "off",
+  "allowed": "on, off"
+ },
+ {
+  "key": "prj.projects-folder",
+  "module": "PRJ",
+  "name": "Projects folder",
+  "meaning": "Where new projects are created",
+  "default": "\"projects\" in the home folder",
+  "allowed": "any own folder"
+ },
+ {
+  "key": "prj.port-range-for-projects",
+  "module": "PRJ",
+  "name": "Port range for projects",
+  "meaning": "Ports given out automatically",
+  "default": "3000 to 3999",
+  "allowed": "any free range above 1024"
+ },
+ {
+  "key": "prj.start-with-the-server",
+  "module": "PRJ",
+  "name": "Start with the server",
+  "meaning": "Whether development servers start by themselves",
+  "default": "off",
+  "allowed": "on, off"
+ },
+ {
+  "key": "prj.readiness-level",
+  "module": "PRJ",
+  "name": "Readiness level",
+  "meaning": "Which points are checked",
+  "default": "by label",
+  "allowed": "personal, public, important"
+ },
+ {
+  "key": "prj.template-sources",
+  "module": "PRJ",
+  "name": "Template sources",
+  "meaning": "Where templates may come from",
+  "default": "the project's own",
+  "allowed": "list of sources"
+ },
+ {
+  "key": "run.warn-before-end-of-support",
+  "module": "RUN",
+  "name": "Warn before end of support",
+  "meaning": "Lead time",
+  "default": "180 days",
+  "allowed": "30 to 365 days"
+ },
+ {
+  "key": "run.install-scripts-of-packages",
+  "module": "RUN",
+  "name": "Install scripts of packages",
+  "meaning": "Whether they may run",
+  "default": "ask for new ones",
+  "allowed": "allow known, ask, never"
+ },
+ {
+  "key": "run.shared-package-store",
+  "module": "RUN",
+  "name": "Shared package store",
+  "meaning": "Largest size",
+  "default": "5 GB",
+  "allowed": "0 to 100 GB"
+ },
+ {
+  "key": "run.weakness-level",
+  "module": "RUN",
+  "name": "Weakness level",
+  "meaning": "From which severity it is reported",
+  "default": "high",
+  "allowed": "low to critical"
+ },
+ {
+  "key": "ctr.guard-for-non-administrators",
+  "module": "CTR",
+  "name": "Guard for non-administrators",
+  "meaning": "Which settings are allowed",
+  "default": "strict",
+  "allowed": "strict, normal, own"
+ },
+ {
+  "key": "ctr.guard-for-administrators",
+  "module": "CTR",
+  "name": "Guard for administrators",
+  "meaning": "How risky settings are treated",
+  "default": "ask with a reason",
+  "allowed": "ask, allow"
+ },
+ {
+  "key": "ctr.permitted-registries",
+  "module": "CTR",
+  "name": "Permitted registries",
+  "meaning": "Where images may come from",
+  "default": "all",
+  "allowed": "all, list"
+ },
+ {
+  "key": "ctr.log-size-for-each-container",
+  "module": "CTR",
+  "name": "Log size for each container",
+  "meaning": "Upper limit",
+  "default": "10 MB in 3 files",
+  "allowed": "1 to 500 MB"
+ },
+ {
+  "key": "ctr.look-for-newer-images",
+  "module": "CTR",
+  "name": "Look for newer images",
+  "meaning": "How often",
+  "default": "once a day",
+  "allowed": "never, daily, weekly"
+ },
+ {
+  "key": "ctr.update-containers",
+  "module": "CTR",
+  "name": "Update containers",
+  "meaning": "What happens with newer images",
+  "default": "tell me",
+  "allowed": "tell me, only fixes in the window"
+ },
+ {
+  "key": "ctr.keep-replaced-containers",
+  "module": "CTR",
+  "name": "Keep replaced containers",
+  "meaning": "Way back after a change",
+  "default": "24 hours",
+  "allowed": "0 to 7 days"
+ },
+ {
+  "key": "dep.working-releases-kept",
+  "module": "DEP",
+  "name": "Working releases kept",
+  "meaning": "Number for going back",
+  "default": "5",
+  "allowed": "3 to 50"
+ },
+ {
+  "key": "dep.watch-after-a-release",
+  "module": "DEP",
+  "name": "Watch after a release",
+  "meaning": "Time for comparison",
+  "default": "10 minutes",
+  "allowed": "1 to 60 minutes"
+ },
+ {
+  "key": "dep.go-back-automatically",
+  "module": "DEP",
+  "name": "Go back automatically",
+  "meaning": "Whether a bad release is taken back",
+  "default": "on for production",
+  "allowed": "on, off"
+ },
+ {
+  "key": "dep.builds-at-the-same-time",
+  "module": "DEP",
+  "name": "Builds at the same time",
+  "meaning": "Number",
+  "default": "1 below 4 GB",
+  "allowed": "1 to number of cores"
+ },
+ {
+  "key": "dep.memory-for-a-build",
+  "module": "DEP",
+  "name": "Memory for a build",
+  "meaning": "Upper limit",
+  "default": "half of the free memory",
+  "allowed": "128 MB to 90 percent"
+ },
+ {
+  "key": "dep.time-limit-for-a-build",
+  "module": "DEP",
+  "name": "Time limit for a build",
+  "meaning": "Longest duration",
+  "default": "20 minutes",
+  "allowed": "1 to 120 minutes"
+ },
+ {
+  "key": "dep.previews-at-the-same-time",
+  "module": "DEP",
+  "name": "Previews at the same time",
+  "meaning": "Number",
+  "default": "3",
+  "allowed": "0 to 50"
+ },
+ {
+  "key": "dep.preview-life",
+  "module": "DEP",
+  "name": "Preview life",
+  "meaning": "End without changes",
+  "default": "7 days",
+  "allowed": "1 to 30 days"
+ },
+ {
+  "key": "dep.code-from-outsiders",
+  "module": "DEP",
+  "name": "Code from outsiders",
+  "meaning": "Whether it is built",
+  "default": "after approval",
+  "allowed": "never, after approval"
+ },
+ {
+  "key": "dom.certificate-authority",
+  "module": "DOM",
+  "name": "Certificate authority",
+  "meaning": "Who issues certificates",
+  "default": "the free default",
+  "allowed": "list, own"
+ },
+ {
+  "key": "dom.oldest-protocol-version",
+  "module": "DOM",
+  "name": "Oldest protocol version",
+  "meaning": "Lowest accepted encryption",
+  "default": "1.2",
+  "allowed": "1.2, 1.3"
+ },
+ {
+  "key": "dom.addresses-of-visitors-in-statistics",
+  "module": "DOM",
+  "name": "Addresses of visitors in statistics",
+  "meaning": "How they are stored",
+  "default": "shortened",
+  "allowed": "full, shortened, none"
+ },
+ {
+  "key": "dom.traffic-keeping-time",
+  "module": "DOM",
+  "name": "Traffic keeping time",
+  "meaning": "How long numbers stay",
+  "default": "90 days",
+  "allowed": "1 to 400 days"
+ },
+ {
+  "key": "dom.standard-protection-headers",
+  "module": "DOM",
+  "name": "Standard protection headers",
+  "meaning": "What browsers are told",
+  "default": "basic",
+  "allowed": "off, basic, strict"
+ },
+ {
+  "key": "prv.preview-origin",
+  "module": "PRV",
+  "name": "Preview origin",
+  "meaning": "How previews are separated",
+  "default": "by connection mode",
+  "allowed": "wildcard name, extra ports"
+ },
+ {
+  "key": "prv.longest-shared-preview",
+  "module": "PRV",
+  "name": "Longest shared preview",
+  "meaning": "Upper limit",
+  "default": "24 hours",
+  "allowed": "15 minutes to 7 days"
+ },
+ {
+  "key": "prv.warn-about-open-ports",
+  "module": "PRV",
+  "name": "Warn about open ports",
+  "meaning": "Which kinds",
+  "default": "databases and management tools",
+  "allowed": "those, everything"
+ },
+ {
+  "key": "prv.captured-messages",
+  "module": "PRV",
+  "name": "Captured messages",
+  "meaning": "How long they stay",
+  "default": "24 hours",
+  "allowed": "1 hour to 7 days"
+ },
+ {
+  "key": "dbs.safety-level-for-production",
+  "module": "DBS",
+  "name": "Safety level for production",
+  "meaning": "How changes are treated",
+  "default": "check first",
+  "allowed": "only reading, check first"
+ },
+ {
+  "key": "dbs.rows-without-a-question",
+  "module": "DBS",
+  "name": "Rows without a question",
+  "meaning": "Largest number changed without asking",
+  "default": "100",
+  "allowed": "1 to 1,000,000"
+ },
+ {
+  "key": "dbs.time-limit-for-queries",
+  "module": "DBS",
+  "name": "Time limit for queries",
+  "meaning": "Longest duration",
+  "default": "30 seconds",
+  "allowed": "1 second to 1 hour"
+ },
+ {
+  "key": "dbs.rows-shown",
+  "module": "DBS",
+  "name": "Rows shown",
+  "meaning": "Largest result on the screen",
+  "default": "1,000",
+  "allowed": "100 to 100,000"
+ },
+ {
+  "key": "dbs.hide-personal-columns",
+  "module": "DBS",
+  "name": "Hide personal columns",
+  "meaning": "Where they are covered",
+  "default": "on production",
+  "allowed": "never, on production, always"
+ },
+ {
+  "key": "dbs.export-without-approval",
+  "module": "DBS",
+  "name": "Export without approval",
+  "meaning": "Largest number of rows",
+  "default": "100,000",
+  "allowed": "0 to unlimited"
+ },
+ {
+  "key": "mon.measuring-interval",
+  "module": "MON",
+  "name": "Measuring interval",
+  "meaning": "Finest resolution",
+  "default": "5 seconds, 15 in low-memory mode",
+  "allowed": "1 to 60 seconds"
+ },
+ {
+  "key": "mon.history",
+  "module": "MON",
+  "name": "History",
+  "meaning": "How long values stay",
+  "default": "1 year",
+  "allowed": "7 days to 3 years"
+ },
+ {
+  "key": "mon.space-for-history",
+  "module": "MON",
+  "name": "Space for history",
+  "meaning": "Upper limit",
+  "default": "500 MB",
+  "allowed": "50 MB to 20 GB"
+ },
+ {
+  "key": "mon.checks-from-outside",
+  "module": "MON",
+  "name": "Checks from outside",
+  "meaning": "Whether another place may ask as well",
+  "default": "linked servers",
+  "allowed": "none, linked servers, public point"
+ },
+ {
+  "key": "svc.time-to-confirm-vital-changes",
+  "module": "SVC",
+  "name": "Time to confirm vital changes",
+  "meaning": "When the old state returns",
+  "default": "2 minutes",
+  "allowed": "1 to 10 minutes"
+ },
+ {
+  "key": "svc.restarts-allowed",
+  "module": "SVC",
+  "name": "Restarts allowed",
+  "meaning": "Attempts within ten minutes",
+  "default": "5",
+  "allowed": "1 to 20"
+ },
+ {
+  "key": "svc.personal-services",
+  "module": "SVC",
+  "name": "Personal services",
+  "meaning": "Whether people may run their own",
+  "default": "on",
+  "allowed": "on, off"
+ },
+ {
+  "key": "log.keep-logs",
+  "module": "LOG",
+  "name": "Keep logs",
+  "meaning": "Days for each source",
+  "default": "14 days",
+  "allowed": "1 to 400 days"
+ },
+ {
+  "key": "log.size-for-each-source",
+  "module": "LOG",
+  "name": "Size for each source",
+  "meaning": "Upper limit",
+  "default": "1 GB",
+  "allowed": "10 MB to 100 GB"
+ },
+ {
+  "key": "log.own-index",
+  "module": "LOG",
+  "name": "Own index",
+  "meaning": "Whether errors only or everything is indexed",
+  "default": "errors only",
+  "allowed": "errors only, everything"
+ },
+ {
+  "key": "log.hide-secrets",
+  "module": "LOG",
+  "name": "Hide secrets",
+  "meaning": "Which patterns",
+  "default": "known kinds and stored values",
+  "allowed": "cannot be switched off, can be extended"
+ },
+ {
+  "key": "alr.rule-set",
+  "module": "ALR",
+  "name": "Rule set",
+  "meaning": "Strictness of the standard rules",
+  "default": "by label",
+  "allowed": "calm, normal, strict"
+ },
+ {
+  "key": "alr.repeat-critical-alerts",
+  "module": "ALR",
+  "name": "Repeat critical alerts",
+  "meaning": "Until someone takes them",
+  "default": "every 4 hours",
+  "allowed": "15 minutes to 24 hours"
+ },
+ {
+  "key": "alr.test-channels",
+  "module": "ALR",
+  "name": "Test channels",
+  "meaning": "How often the way is proven",
+  "default": "monthly",
+  "allowed": "weekly, monthly"
+ },
+ {
+  "key": "alr.sign-of-life",
+  "module": "ALR",
+  "name": "Sign of life",
+  "meaning": "Interval to another place",
+  "default": "5 minutes",
+  "allowed": "1 to 60 minutes, off"
+ },
+ {
+  "key": "alr.messages-per-hour-and-channel",
+  "module": "ALR",
+  "name": "Messages per hour and channel",
+  "meaning": "Upper limit below critical",
+  "default": "10",
+  "allowed": "1 to 100"
+ },
+ {
+  "key": "sec.check-level",
+  "module": "SEC",
+  "name": "Check level",
+  "meaning": "Which points count",
+  "default": "by connection mode",
+  "allowed": "personal, public, strict"
+ },
+ {
+  "key": "sec.block-after",
+  "module": "SEC",
+  "name": "Block after",
+  "meaning": "Failures from one origin",
+  "default": "10 in 10 minutes",
+  "allowed": "3 to 50"
+ },
+ {
+  "key": "sec.length-of-a-block",
+  "module": "SEC",
+  "name": "Length of a block",
+  "meaning": "First time; doubles when repeated",
+  "default": "1 hour",
+  "allowed": "10 minutes to 30 days"
+ },
+ {
+  "key": "sec.outside-check",
+  "module": "SEC",
+  "name": "Outside check",
+  "meaning": "Who may test from outside",
+  "default": "linked servers",
+  "allowed": "none, linked servers, public point"
+ },
+ {
+  "key": "sec.watch-files",
+  "module": "SEC",
+  "name": "Watch files",
+  "meaning": "What is compared every night",
+  "default": "programs, settings, start entries, keys",
+  "allowed": "list"
+ },
+ {
+  "key": "pkg.automatic-updates",
+  "module": "PKG",
+  "name": "Automatic updates",
+  "meaning": "What is installed by itself",
+  "default": "nothing until the first run asks; security only is suggested",
+  "allowed": "nothing, security only, all repairs"
+ },
+ {
+  "key": "pkg.update-window",
+  "module": "PKG",
+  "name": "Update window",
+  "meaning": "When",
+  "default": "03:00 to 05:00",
+  "allowed": "any times"
+ },
+ {
+  "key": "pkg.restart-after-updates",
+  "module": "PKG",
+  "name": "Restart after updates",
+  "meaning": "Whether the machine restarts by itself",
+  "default": "never, tell me",
+  "allowed": "never, in the window"
+ },
+ {
+  "key": "pkg.longest-hold",
+  "module": "PKG",
+  "name": "Longest hold",
+  "meaning": "How long a package may be held back",
+  "default": "90 days",
+  "allowed": "1 to 365 days"
+ },
+ {
+  "key": "bkp.standard-keeping",
+  "module": "BKP",
+  "name": "Standard keeping",
+  "meaning": "Copies for each plan",
+  "default": "7 daily, 4 weekly, 6 monthly",
+  "allowed": "any, at least 3"
+ },
+ {
+  "key": "bkp.restore-tests",
+  "module": "BKP",
+  "name": "Restore tests",
+  "meaning": "How often",
+  "default": "monthly",
+  "allowed": "weekly to quarterly"
+ },
+ {
+  "key": "bkp.report-a-missing-backup-after",
+  "module": "BKP",
+  "name": "Report a missing backup after",
+  "meaning": "Tolerance",
+  "default": "26 hours for daily ones",
+  "allowed": "1 to 168 hours"
+ },
+ {
+  "key": "bkp.load-while-copying",
+  "module": "BKP",
+  "name": "Load while copying",
+  "meaning": "Share of the machine",
+  "default": "low",
+  "allowed": "low, normal, high"
+ },
+ {
+  "key": "bkp.copies-of-nova-s-records",
+  "module": "BKP",
+  "name": "Copies of NOVA's records",
+  "meaning": "How many days",
+  "default": "14",
+  "allowed": "7 to 90"
+ },
+ {
+  "key": "scr.hide-shown-values-after",
+  "module": "SCR",
+  "name": "Hide shown values after",
+  "meaning": "Time on the screen",
+  "default": "30 seconds",
+  "allowed": "10 to 120 seconds"
+ },
+ {
+  "key": "scr.reason-for-showing",
+  "module": "SCR",
+  "name": "Reason for showing",
+  "meaning": "Whether a text is required",
+  "default": "on production",
+  "allowed": "never, on production, always"
+ },
+ {
+  "key": "scr.remind-to-change-after",
+  "module": "SCR",
+  "name": "Remind to change after",
+  "meaning": "Age",
+  "default": "180 days",
+  "allowed": "30 to 730 days"
+ },
+ {
+  "key": "scr.versions-kept",
+  "module": "SCR",
+  "name": "Versions kept",
+  "meaning": "Earlier values",
+  "default": "5",
+  "allowed": "1 to 20"
+ },
+ {
+  "key": "sto.warn-at",
+  "module": "STO",
+  "name": "Warn at",
+  "meaning": "Fill level or forecast",
+  "default": "80 percent or 14 days",
+  "allowed": "50 to 95 percent, 1 to 60 days"
+ },
+ {
+  "key": "sto.emergency-reserve",
+  "module": "STO",
+  "name": "Emergency reserve",
+  "meaning": "Space kept for NOVA",
+  "default": "200 MB",
+  "allowed": "100 MB to 1 GB"
+ },
+ {
+  "key": "sto.weekly-clean-up",
+  "module": "STO",
+  "name": "Weekly clean-up",
+  "meaning": "Whether harmless things are removed by themselves",
+  "default": "off",
+  "allowed": "on, off"
+ },
+ {
+  "key": "net.name-for-finding-the-public-address",
+  "module": "NET",
+  "name": "Name for finding the public address",
+  "meaning": "Whom to ask",
+  "default": "cloud description, then own server",
+  "allowed": "list, off"
+ },
+ {
+  "key": "net.keep-alive-in-private-networks",
+  "module": "NET",
+  "name": "Keep-alive in private networks",
+  "meaning": "Interval",
+  "default": "25 seconds",
+  "allowed": "off, 10 to 120 seconds"
+ },
+ {
+  "key": "net.longest-speed-test",
+  "module": "NET",
+  "name": "Longest speed test",
+  "meaning": "Amount without asking",
+  "default": "100 MB",
+  "allowed": "10 MB to 1 GB"
+ },
+ {
+  "key": "aut.time-limit-of-a-run",
+  "module": "AUT",
+  "name": "Time limit of a run",
+  "meaning": "Standard",
+  "default": "1 hour",
+  "allowed": "1 second to 7 days"
+ },
+ {
+  "key": "aut.keep-runs",
+  "module": "AUT",
+  "name": "Keep runs",
+  "meaning": "How long",
+  "default": "90 days",
+  "allowed": "7 to 730 days"
+ },
+ {
+  "key": "aut.runs-at-the-same-time",
+  "module": "AUT",
+  "name": "Runs at the same time",
+  "meaning": "Number",
+  "default": "2 per core",
+  "allowed": "1 to 50"
+ },
+ {
+  "key": "aut.make-up-for-missed-runs",
+  "module": "AUT",
+  "name": "Make up for missed runs",
+  "meaning": "Standard for new schedules",
+  "default": "once",
+  "allowed": "never, once, all"
+ },
+ {
+  "key": "rbk.remind-to-check-runbooks",
+  "module": "RBK",
+  "name": "Remind to check runbooks",
+  "meaning": "How often",
+  "default": "6 months",
+  "allowed": "1 to 24 months"
+ },
+ {
+  "key": "rbk.foreign-collections",
+  "module": "RBK",
+  "name": "Foreign collections",
+  "meaning": "Whether they are allowed",
+  "default": "on, read before use",
+  "allowed": "on, off"
+ },
+ {
+  "key": "app.application-lists",
+  "module": "APP",
+  "name": "Application lists",
+  "meaning": "Which are used",
+  "default": "the project's own",
+  "allowed": "list"
+ },
+ {
+  "key": "app.automatic-updates-of-applications",
+  "module": "APP",
+  "name": "Automatic updates of applications",
+  "meaning": "Standard",
+  "default": "tell me",
+  "allowed": "tell me, small versions"
+ },
+ {
+  "key": "app.extensions",
+  "module": "APP",
+  "name": "Extensions",
+  "meaning": "Whether they may be installed",
+  "default": "by Owners",
+  "allowed": "nobody, Owners"
+ },
+ {
+  "key": "app.memory-for-each-extension",
+  "module": "APP",
+  "name": "Memory for each extension",
+  "meaning": "Upper limit",
+  "default": "64 MB",
+  "allowed": "16 to 512 MB"
+ },
+ {
+  "key": "aia.assistant",
+  "module": "AIA",
+  "name": "Assistant",
+  "meaning": "Whether it exists here",
+  "default": "off",
+  "allowed": "off, on"
+ },
+ {
+  "key": "aia.areas",
+  "module": "AIA",
+  "name": "Areas",
+  "meaning": "What it may do",
+  "default": "explain",
+  "allowed": "explain, suggest, act"
+ },
+ {
+  "key": "aia.content-that-may-be-sent",
+  "module": "AIA",
+  "name": "Content that may be sent",
+  "meaning": "For each kind",
+  "default": "names and logs ask, code asks, tables never",
+  "allowed": "allow, ask, never"
+ },
+ {
+  "key": "aia.monthly-limit",
+  "module": "AIA",
+  "name": "Monthly limit",
+  "meaning": "Largest amount",
+  "default": "small amount set at the start",
+  "allowed": "any, none for local models"
+ },
+ {
+  "key": "aia.keep-conversations",
+  "module": "AIA",
+  "name": "Keep conversations",
+  "meaning": "How long",
+  "default": "30 days",
+  "allowed": "0 to 365 days"
+ },
+ {
+  "key": "aia.agents-at-the-same-time",
+  "module": "AIA",
+  "name": "Agents at the same time",
+  "meaning": "Number",
+  "default": "1 below 8 GB",
+  "allowed": "0 to 20"
+ },
+ {
+  "key": "col.show-presence",
+  "module": "COL",
+  "name": "Show presence",
+  "meaning": "Whether people see each other",
+  "default": "on",
+  "allowed": "on, off"
+ },
+ {
+  "key": "col.longest-shared-shell",
+  "module": "COL",
+  "name": "Longest shared shell",
+  "meaning": "Upper limit",
+  "default": "8 hours",
+  "allowed": "15 minutes to 24 hours"
+ },
+ {
+  "key": "col.outside-helpers",
+  "module": "COL",
+  "name": "Outside helpers",
+  "meaning": "Whether guests can be invited",
+  "default": "on",
+  "allowed": "on, off"
+ },
+ {
+  "key": "flt.reports-between-servers",
+  "module": "FLT",
+  "name": "Reports between servers",
+  "meaning": "Interval",
+  "default": "1 minute",
+  "allowed": "10 seconds to 15 minutes"
+ },
+ {
+  "key": "flt.standard-rights-of-a-new-link",
+  "module": "FLT",
+  "name": "Standard rights of a new link",
+  "meaning": "What the coordinator may ask for",
+  "default": "see",
+  "allowed": "see, act, administer"
+ },
+ {
+  "key": "flt.largest-wave",
+  "module": "FLT",
+  "name": "Largest wave",
+  "meaning": "Servers changed at the same time",
+  "default": "25 percent",
+  "allowed": "1 server to 50 percent"
+ },
+ {
+  "key": "cld.ask-the-machine-s-description",
+  "module": "CLD",
+  "name": "Ask the machine's description",
+  "meaning": "Whether NOVA reads it",
+  "default": "on",
+  "allowed": "on, off"
+ },
+ {
+  "key": "cld.warn-at-a-monthly-cost-of",
+  "module": "CLD",
+  "name": "Warn at a monthly cost of",
+  "meaning": "Amount",
+  "default": "none",
+  "allowed": "any amount"
+ },
+ {
+  "key": "cld.keep-snapshots",
+  "module": "CLD",
+  "name": "Keep snapshots",
+  "meaning": "Standard",
+  "default": "7 days",
+  "allowed": "1 to 90 days"
+ },
+ {
+  "key": "aud.keep-entries",
+  "module": "AUD",
+  "name": "Keep entries",
+  "meaning": "How long",
+  "default": "1 year",
+  "allowed": "30 days to 10 years"
+ },
+ {
+  "key": "aud.addresses-of-people",
+  "module": "AUD",
+  "name": "Addresses of people",
+  "meaning": "How they are stored",
+  "default": "shortened after 30 days",
+  "allowed": "full, shortened, none"
+ },
+ {
+  "key": "aud.record-looks",
+  "module": "AUD",
+  "name": "Record looks",
+  "meaning": "Which reading actions leave an entry",
+  "default": "sensitive ones",
+  "allowed": "none, sensitive ones, all"
+ },
+ {
+  "key": "aud.checkpoint",
+  "module": "AUD",
+  "name": "Checkpoint",
+  "meaning": "How often a summary is signed",
+  "default": "hourly",
+  "allowed": "every 10 minutes to daily"
+ },
+ {
+  "key": "set.low-memory-mode",
+  "module": "SET",
+  "name": "Low-memory mode",
+  "meaning": "When it applies",
+  "default": "automatic below 1.5 GB",
+  "allowed": "automatic, on, off"
+ },
+ {
+  "key": "set.language",
+  "module": "SET",
+  "name": "Language",
+  "meaning": "Language of the interface",
+  "default": "the browser's",
+  "allowed": "available languages"
+ },
+ {
+  "key": "set.time-zone-of-the-server",
+  "module": "SET",
+  "name": "Time zone of the server",
+  "meaning": "For server times beside personal ones",
+  "default": "the system's",
+  "allowed": "any"
+ },
+ {
+  "key": "set.message-at-sign-in",
+  "module": "SET",
+  "name": "Message at sign-in",
+  "meaning": "Text for everyone",
+  "default": "empty",
+  "allowed": "up to 500 characters"
+ },
+ {
+  "key": "upd.install-new-versions-of-nova",
+  "module": "UPD",
+  "name": "Install new versions of NOVA",
+  "meaning": "When",
+  "default": "security by itself, others tell me",
+  "allowed": "tell me, security by itself, everything in the window"
+ },
+ {
+  "key": "upd.watch-after-an-update",
+  "module": "UPD",
+  "name": "Watch after an update",
+  "meaning": "Time before the old version is archived",
+  "default": "5 minutes",
+  "allowed": "2 to 60 minutes"
+ },
+ {
+  "key": "upd.usage-facts",
+  "module": "UPD",
+  "name": "Usage facts",
+  "meaning": "Whether anonymous facts are sent",
+  "default": "nothing",
+  "allowed": "nothing, anonymous facts"
+ },
+ {
+  "key": "upd.critical-holes",
+  "module": "UPD",
+  "name": "Critical holes",
+  "meaning": "What happens at once",
+  "default": "tell me and update",
+  "allowed": "tell me, close the function, update"
+ },
+ {
+  "key": "api.requests-for-each-token",
+  "module": "API",
+  "name": "Requests for each token",
+  "meaning": "Per minute",
+  "default": "300",
+  "allowed": "10 to 10,000"
+ },
+ {
+  "key": "api.event-streams-at-the-same-time",
+  "module": "API",
+  "name": "Event streams at the same time",
+  "meaning": "Number",
+  "default": "50",
+  "allowed": "1 to 500"
+ },
+ {
+  "key": "api.outgoing-messages-to-inner-addresses",
+  "module": "API",
+  "name": "Outgoing messages to inner addresses",
+  "meaning": "Whether they are allowed",
+  "default": "off",
+  "allowed": "on, off"
+ },
+ {
+  "key": "api.command-line-companion-from-outside",
+  "module": "API",
+  "name": "Command-line companion from outside",
+  "meaning": "Whether it may connect",
+  "default": "on",
+  "allowed": "on, off"
+ },
+ {
+  "key": "hlp.learning-mode",
+  "module": "HLP",
+  "name": "Learning mode",
+  "meaning": "Always show the command behind a click",
+  "default": "off",
+  "allowed": "on, off"
+ },
+ {
+  "key": "hlp.view",
+  "module": "HLP",
+  "name": "View",
+  "meaning": "How much is shown",
+  "default": "normal",
+  "allowed": "calm, normal, complete"
+ },
+ {
+  "key": "hlp.news-after-updates",
+  "module": "HLP",
+  "name": "News after updates",
+  "meaning": "Whether they are shown",
+  "default": "for me",
+  "allowed": "for me, all, never"
+ }
+]

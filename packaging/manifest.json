@@ -1,0 +1,22 @@
+{
+  "package": "nova-desktop",
+  "accounts": [
+    {"name": "nova-web", "purpose": "serves the desktop to the browser, without rights"},
+    {"name": "nova-core", "purpose": "decides and keeps the records, without network"},
+    {"name": "nova-engine", "purpose": "speaks with the container engine"},
+    {"name": "nova-sender", "purpose": "sends messages, without rights and without records"},
+    {"name": "nova-ext", "purpose": "reserved for extensions, without rights"}
+  ],
+  "units": [
+    "nova-core.socket", "nova-core.service", "nova-web.service", "nova-preview.service",
+    "nova-helper.socket", "nova-broker.socket", "nova-sender.socket",
+    "nova-setup.service", "nova-updater-resume.service", "nova-updater-watch.service"
+  ],
+  "folders": ["/etc/nova", "/var/lib/nova", "/run/nova"],
+  "ports": [
+    {"address": "127.0.0.1", "port": 8443, "purpose": "the desktop"},
+    {"address": "127.0.0.1", "port": 8444, "purpose": "previews of your applications"}
+  ],
+  "untouched": "SSH, the firewall, running containers, websites, databases and scheduled tasks",
+  "remove": "sudo nova remove"
+}

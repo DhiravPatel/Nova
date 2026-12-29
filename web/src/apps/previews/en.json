@@ -1,0 +1,186 @@
+{
+ "app": {
+  "title": "Previews",
+  "command": {
+   "ports": "Show open ports",
+   "portsWords": "port, listen, localhost, 3000, 8080, reach, firewall",
+   "border": "Test the border of previews",
+   "borderWords": "separation, origin, security, cookies"
+  }
+ },
+ "tab": {
+  "ports": "Ports",
+  "preview": "Preview",
+  "separation": "Separation",
+  "refused": "The browser did not allow a new tab. Allow new windows for this address, or open the preview in a window."
+ },
+ "search": "Search ports",
+ "all": "Show everything",
+ "allMore": "{count, plural, one {Show # more of others} other {Show # more of others}}",
+ "count": "{count, plural, one {# port} other {# ports}}",
+ "allProjects": "Show the ports of all projects",
+ "sort": {
+  "label": "Order",
+  "reach": "Most open first",
+  "port": "By port",
+  "program": "By program"
+ },
+ "column": {
+  "port": "Port",
+  "reach": "Who can reach it",
+  "program": "Program"
+ },
+ "account": "Account",
+ "started": "Started",
+ "line": "Start line",
+ "number": "Process number",
+ "project": "Project",
+ "new": "New",
+ "hidden": "Program of another person",
+ "oneOf": "One of {names}",
+ "open": "Open preview",
+ "openTab": "Open in a browser tab",
+ "who": "Who has this port?",
+ "close": "Close",
+ "again": "Open again",
+ "reach": {
+  "inside": "Only this server",
+  "private": "Private network",
+  "public": "Everybody",
+  "insideLong": "Only programs on this server and NOVA reach it ({addresses}).",
+  "privateLong": "It listens at an address of a private network ({addresses}).",
+  "publicLong": "It listens at an address that can be reached from outside, unless a firewall is in the way ({addresses}).",
+  "around": "The container engine opens this port past the usual firewall rules ({addresses})."
+ },
+ "kind": {
+  "ssh": "SSH access",
+  "postgres": "Database PostgreSQL",
+  "mysql": "Database MySQL or MariaDB",
+  "redis": "Fast store Redis",
+  "mongodb": "Database MongoDB",
+  "memcached": "Fast store Memcached",
+  "nats": "Message queue NATS",
+  "kafka": "Message queue Kafka",
+  "names": "Name lookup",
+  "mail": "Mail server",
+  "printing": "Printing",
+  "files": "Shared folders",
+  "engine": "Container engine",
+  "web-server": "Web server",
+  "node": "Node.js application",
+  "python": "Python application",
+  "php": "PHP application",
+  "ruby": "Ruby application",
+  "java": "Java application",
+  "grafana": "Dashboards Grafana",
+  "prometheus": "Measurements Prometheus",
+  "program": "Program"
+ },
+ "closed": {
+  "right": "Your role does not allow previews.",
+  "nova": "This port belongs to NOVA itself.",
+  "engine": "It controls the container engine and is never shown.",
+  "database": "This is a database and not a web page.",
+  "outer": "It answers only at a fixed address of the network.",
+  "foreign": "It belongs to a program of another account."
+ },
+ "empty": {
+  "title": "Nothing is listening right now.",
+  "body": "Start a project to see it here.",
+  "others": "Other programs listen on this server. They are one switch away.",
+  "all": "Show everything"
+ },
+ "choose": "Choose a port or start a project.",
+ "titleOf": "Preview of port {port}",
+ "reload": "Load again from the start address",
+ "address": "Start address",
+ "more": "More for this preview",
+ "opening": "Opening the preview",
+ "notOpen": "This preview is not open.",
+ "width": {
+  "label": "Width of the page",
+  "full": "Full",
+  "tablet": "Tablet",
+  "phone": "Phone"
+ },
+ "name": {
+  "local": "The application sees “localhost”",
+  "outside": "The application sees the name in the browser"
+ },
+ "said": {
+  "blocked": "The browser blocks this preview inside NOVA.",
+  "blockedBody": "It does not keep the cookie that proves your right to see the page. In a tab of its own it works.",
+  "over": "This preview has ended."
+ },
+ "replace": {
+  "title": "Close the preview of port {port}?",
+  "body": "Previews share one name in the browser. Two at the same time could read each other's cookies and storage. What the open one has stored in the browser is removed. Close its other tabs as well before you sign in to port {port}.",
+  "verb": "Open port {port} instead",
+  "keep": "Keep the open one"
+ },
+ "tunnel": {
+  "title": "Previews do not reach this browser.",
+  "body": "Previews come through a port of their own. The SSH tunnel has to carry port {port} as well. End the tunnel, start it with this command, and try again.",
+  "command": "Command for the tunnel",
+  "server": "you@server"
+ },
+ "conflict": {
+  "title": "Who has port {port}?",
+  "free": "Port {port} is free.",
+  "freed": "Port {port} is free now.",
+  "waiting": "The port becomes free by itself in about a minute.",
+  "waitingBody": "The program has ended, but the network still waits for late data.",
+  "earlier": "This looks like an earlier start of the same project.",
+  "own": "This is a program of yours.",
+  "nova": "This port belongs to NOVA itself.",
+  "unknown": "NOVA cannot say for sure which program this is, so it does not stop it.",
+  "supervisor": "{name} starts it again when it ends. Stop that service instead.",
+  "other": "Port {port} is free.",
+  "move": "Use port {port} for this project",
+  "moved": "The project uses port {port} from now on.",
+  "stop": "Stop {name}",
+  "force": "End it at once",
+  "ask": "Stop {name}?",
+  "askBody": "It can finish its work and gives port {port} free.",
+  "askForce": "End {name} at once?",
+  "askForceBody": "It cannot finish its work, and unsaved data is lost. Port {port} becomes free.",
+  "keep": "Leave it running"
+ },
+ "border": {
+  "proven": "The border holds in this browser.",
+  "untested": "The border has not been tested in this session yet. NOVA does it before the first preview.",
+  "offBorder": "A preview could reach NOVA in this setup, so previews are switched off.",
+  "offPerson": "Previews are switched off on this server.",
+  "offBy": "By {name},",
+  "what": "A preview is foreign code. It gets another name in the browser than NOVA, its own cookies, and no way back. A harmless page tries to cross this border in all ways that are known.",
+  "test": "Test the border now",
+  "on": "Switch previews on",
+  "off": "Switch previews off",
+  "keep": "Leave it as it is",
+  "askOn": "Switch previews on?",
+  "askOnBody": "Everybody with the right can open previews again.",
+  "askOff": "Switch previews off?",
+  "askOffBody": "All open previews close at once, for everybody.",
+  "last": "Last test",
+  "lastBy": "By {name},",
+  "crossed": "Got through",
+  "held": "Held",
+  "said": "The browser said:",
+  "where": "NOVA was at {desktop}, the preview at {origin}.",
+  "how": "How previews are separated",
+  "kind": "Way",
+  "localPorts": "Another local name with a port of its own",
+  "ports": "Ports of the tunnel"
+ },
+ "way": {
+  "cookie": "Read NOVA's cookies",
+  "storage": "Read what NOVA stores in the browser",
+  "answer": "Read answers of NOVA",
+  "wish": "Act in your name",
+  "live": "Open NOVA's live connection",
+  "parent": "Look into the window of NOVA",
+  "leave": "Lead NOVA to another address",
+  "channel": "Listen to messages between windows of NOVA",
+  "worker": "Stay behind in the browser as a service worker"
+ }
+}

@@ -1,0 +1,471 @@
+{
+ "app": {
+  "title": "Services",
+  "command": {
+   "failed": "Show failed services",
+   "failedWords": "service, broken, crashed, stopped, systemd",
+   "system": "Show the system's services",
+   "systemWords": "systemd, daemon, unit, restart, ssh, nginx"
+  }
+ },
+ "groups": "Groups of services",
+ "group": {
+  "mine": "Mine and failed",
+  "applications": "Applications",
+  "system": "System",
+  "failed": "Failed",
+  "personal": "Own area"
+ },
+ "search": "Search services",
+ "count": "{count, plural, one {# service} other {# services}}",
+ "sort": {
+  "label": "Order",
+  "state": "Failed first",
+  "name": "By name",
+  "memory": "By memory"
+ },
+ "column": {
+  "name": "Service",
+  "state": "State",
+  "since": "Since",
+  "memory": "Memory"
+ },
+ "state": {
+  "off": "Off",
+  "starting": "Starting",
+  "running": "Running",
+  "failed": "Failed",
+  "stopping": "Stopping",
+  "waits": "Waits for requests",
+  "done": "Has done its work",
+  "masked": "Blocked"
+ },
+ "empty": {
+  "mine": "Your own services will appear here.",
+  "applications": "No web server, database or other known application runs as a service.",
+  "system": "No services of the system were found.",
+  "failed": "No service has failed.",
+  "personal": "Your account has no own services.",
+  "body": "The system's services are one tab further.",
+  "show": "Show the system's services"
+ },
+ "personalMissing": "The services of your own area could not be read.",
+ "open": "Open",
+ "back": "Back to the list",
+ "more": "Actions for {name}",
+ "none": "None",
+ "unknown": "Not known",
+ "yes": "Yes",
+ "no": "No",
+ "byOthers": "When others need it",
+ "protected": "Protected",
+ "protectedTitle": "This service is protected.",
+ "verb": {
+  "start": "Start",
+  "stop": "Stop",
+  "restart": "Restart",
+  "reload": "Read settings again",
+  "vital": "Restart with safety timer"
+ },
+ "tab": {
+  "about": "Overview",
+  "log": "Log"
+ },
+ "gone": "This service does not exist any more.",
+ "logOf": "Log of {name}",
+ "logEmpty": "This service has not written anything yet.",
+ "lines": "Last lines of its log",
+ "restarts": "Restarts by itself",
+ "atStart": "Starts with the server",
+ "unit": "Name in the system",
+ "project": "Project",
+ "ports": "Ports",
+ "account": "Runs as",
+ "file": "Definition",
+ "wakes": {
+  "title": "What starts it",
+  "body": "These wait and start the service when it is needed.",
+  "on": "Waiting",
+  "off": "Off"
+ },
+ "relations": "Connections",
+ "needs": "Needs",
+ "neededBy": "Is needed by",
+ "conflicts": "Cannot run beside",
+ "ask": {
+  "keep": "Leave it as it is",
+  "stop": {
+   "title": "Stop {name}?",
+   "body": "It ends now and stays off until somebody or something starts it. Whoever uses it is interrupted.",
+   "verb": "Stop {name}",
+   "others": "{count, plural, one {# other service stops with it} other {# other services stop with it}}"
+  },
+  "restart": {
+   "title": "Restart {name}?",
+   "body": "It ends and starts again. Whoever uses it is interrupted for a moment. Known settings are tested first.",
+   "verb": "Restart {name}",
+   "others": "{count, plural, one {# other service is interrupted as well} other {# other services are interrupted as well}}"
+  },
+  "wakes": "Something waits for requests and would start {name} again.",
+  "wakesToo": "Also stop {name}"
+ },
+ "job": {
+  "running": "{name} is running.",
+  "off": "{name} is off.",
+  "done": "{name} has done its work.",
+  "waits": "{name} is off and waits for requests.",
+  "starting": "{name} is starting.",
+  "failed": "{name} has failed.",
+  "stopping": "{name} is stopping.",
+  "masked": "{name} is blocked.",
+  "wakes": "{names} will start it again when it is needed. Stop it together with the service to keep it off.",
+  "tested": "Its settings were tested before.",
+  "reset": "It had failed before, so its count of failed starts was set back to zero.",
+  "log": "Open the log",
+  "place": "{file}, line {line}"
+ },
+ "vital": {
+  "ssh": "If it does not come back, nobody can sign in from outside.",
+  "network": "If it does not come back, this server cannot be reached.",
+  "names": "Without it, this server finds no other server by its name.",
+  "time": "Time for confirming",
+  "core": "Everything else in the system rests on it.",
+  "nova": "It is a part of NOVA itself.",
+  "chosen": "Somebody has protected it on this server.",
+  "locked": "NOVA does not stop or restart it.",
+  "timer": "It cannot be stopped here. A restart is possible with the safety timer.",
+  "title": "Restart {name} with the safety timer",
+  "go": "Continue",
+  "step1": "NOVA notes the present state and starts the timer.",
+  "step2": "The service restarts. You then open a second SSH connection, or sign in at the provider's console.",
+  "step3": "You confirm here. Without that, the old state returns by itself, even if the server restarts in between.",
+  "timeHint": "A connection from before does not count, because it can live on although no new one is possible.",
+  "timeWrong": "Choose a time from 1 to 10 minutes.",
+  "minutes": "minutes",
+  "sure": "Restart {name} now?",
+  "sureBody": "Keep your present connection open until you have confirmed."
+ },
+ "timer": {
+  "title": "{name} was restarted. Can you still get in?",
+  "left": "The old state returns in {time}.",
+  "now": "The old state is returning now.",
+  "how": "Open a new SSH connection to this server now, then confirm.",
+  "console": "Signing in at the provider's console counts as well.",
+  "shell": "You can also confirm in that new connection:",
+  "confirm": "Confirm that I can get in",
+  "back": "Bring the old state back now",
+  "others": "An administrator has to confirm this change.",
+  "kept": "{name} stays as it is now.",
+  "taken": "The old state of {name} is back.",
+  "look": "Open the service",
+  "broken": "The old state of {name} could not be restored completely.",
+  "what": "It was about: {action} of {name}.",
+  "restored": "Running again: {names}",
+  "why": {
+   "timer": "Nobody confirmed, so the old state was restored.",
+   "start": "The server restarted before anybody confirmed, so the old state was restored.",
+   "failed": "The service did not come back, so the old state was restored at once.",
+   "person": "The old state was restored."
+  }
+ },
+ "protect": {
+  "on": "Protect",
+  "off": "Take the protection off",
+  "done": "{name} can no longer be stopped by accident.",
+  "undone": "{name} is no longer protected.",
+  "ask": "Protect {name}?",
+  "askOff": "Take the protection off {name}?",
+  "body": "Nobody can stop it in NOVA then. A restart needs the safety timer.",
+  "bodyOff": "Everybody who may control services can stop it then."
+ },
+ "known": {
+  "nginx": {
+   "name": "Web server nginx",
+   "what": "Answers visitors of websites and passes requests on to programs."
+  },
+  "apache": {
+   "name": "Web server Apache",
+   "what": "Answers visitors of websites and passes requests on to programs."
+  },
+  "caddy": {
+   "name": "Web server Caddy",
+   "what": "Answers visitors of websites and takes care of certificates by itself."
+  },
+  "haproxy": {
+   "name": "Load balancer HAProxy",
+   "what": "Spreads requests over several servers."
+  },
+  "traefik": {
+   "name": "Proxy Traefik",
+   "what": "Passes requests from outside on to the right program."
+  },
+  "varnish": {
+   "name": "Cache Varnish",
+   "what": "Keeps copies of web pages, so that they are delivered faster."
+  },
+  "postgres": {
+   "name": "Database PostgreSQL",
+   "what": "Stores the data of applications."
+  },
+  "mysql": {
+   "name": "Database MySQL or MariaDB",
+   "what": "Stores the data of applications."
+  },
+  "redis": {
+   "name": "Fast store Redis",
+   "what": "Keeps short-lived data in memory, for example sessions and queues."
+  },
+  "mongodb": {
+   "name": "Database MongoDB",
+   "what": "Stores the data of applications as documents."
+  },
+  "memcached": {
+   "name": "Fast store Memcached",
+   "what": "Keeps copies of data in memory."
+  },
+  "elastic": {
+   "name": "Search engine",
+   "what": "Makes large amounts of text searchable."
+  },
+  "rabbitmq": {
+   "name": "Message queue RabbitMQ",
+   "what": "Passes messages between programs."
+  },
+  "docker": {
+   "name": "Container engine Docker",
+   "what": "Runs containers. If it stops, containers may stop too."
+  },
+  "containerd": {
+   "name": "Container runtime",
+   "what": "Runs the containers for Docker or Kubernetes."
+  },
+  "podman": {
+   "name": "Container engine Podman",
+   "what": "Answers programs that want to control containers."
+  },
+  "kubernetes": {
+   "name": "Kubernetes",
+   "what": "Runs containers as part of a cluster."
+  },
+  "libvirt": {
+   "name": "Virtual machines",
+   "what": "Starts and watches virtual machines."
+  },
+  "php": {
+   "name": "PHP",
+   "what": "Runs PHP programs for the web server."
+  },
+  "tomcat": {
+   "name": "Java server Tomcat",
+   "what": "Runs web applications written in Java."
+  },
+  "grafana": {
+   "name": "Dashboards Grafana",
+   "what": "Shows measurements as graphs."
+  },
+  "prometheus": {
+   "name": "Measurements Prometheus",
+   "what": "Collects or supplies measurements."
+  },
+  "jenkins": {
+   "name": "Automation Jenkins",
+   "what": "Builds and tests software."
+  },
+  "gitlab-runner": {
+   "name": "GitLab runner",
+   "what": "Carries out jobs for GitLab."
+  },
+  "postfix": {
+   "name": "Mail server",
+   "what": "Sends and receives mail for this server."
+  },
+  "dovecot": {
+   "name": "Mailboxes Dovecot",
+   "what": "Lets people read their mail."
+  },
+  "samba": {
+   "name": "Shared folders for Windows",
+   "what": "Offers folders of this server in the local network."
+  },
+  "nfs": {
+   "name": "Shared folders for Linux",
+   "what": "Offers folders of this server in the local network."
+  },
+  "certbot": {
+   "name": "Certificate renewal",
+   "what": "Renews certificates before they expire."
+  },
+  "fail2ban": {
+   "name": "Protection against guessing",
+   "what": "Blocks addresses that fail to sign in again and again."
+  },
+  "crowdsec": {
+   "name": "Protection against attacks",
+   "what": "Blocks addresses that are known for attacks."
+  },
+  "minio": {
+   "name": "Object store MinIO",
+   "what": "Stores files for applications."
+  },
+  "supervisor": {
+   "name": "Supervisor",
+   "what": "Starts and watches further programs by its own rules."
+  },
+  "bind": {
+   "name": "Name server BIND",
+   "what": "Answers questions about domain names."
+  },
+  "dnsmasq": {
+   "name": "Small name server",
+   "what": "Answers questions about names in a local network."
+  },
+  "unbound": {
+   "name": "Name server Unbound",
+   "what": "Looks up domain names."
+  },
+  "ssh": {
+   "name": "SSH access",
+   "what": "Lets people sign in to this server from far away. NOVA is reached through it as well."
+  },
+  "cron": {
+   "name": "Scheduled jobs",
+   "what": "Starts jobs at fixed times."
+  },
+  "at": {
+   "name": "One-time jobs",
+   "what": "Starts jobs once at a given time."
+  },
+  "dbus": {
+   "name": "Message bus",
+   "what": "Carries messages between the parts of the system."
+  },
+  "polkit": {
+   "name": "Permission service",
+   "what": "Decides who may change what in the system."
+  },
+  "journald": {
+   "name": "System log",
+   "what": "Collects the messages of all services."
+  },
+  "logind": {
+   "name": "Sign-in manager",
+   "what": "Keeps track of who is signed in."
+  },
+  "udevd": {
+   "name": "Device manager",
+   "what": "Prepares disks and other devices when they appear."
+  },
+  "networkd": {
+   "name": "Network",
+   "what": "Sets up the network connections of this server."
+  },
+  "networkmanager": {
+   "name": "Network manager",
+   "what": "Sets up the network connections of this server."
+  },
+  "networking": {
+   "name": "Network",
+   "what": "Sets up the network connections when the server starts."
+  },
+  "dhcp": {
+   "name": "Address from the network",
+   "what": "Asks the network for the address of this server."
+  },
+  "wifi": {
+   "name": "Wireless network",
+   "what": "Connects to wireless networks."
+  },
+  "modem": {
+   "name": "Mobile modem",
+   "what": "Controls modems for mobile networks. Most servers have none."
+  },
+  "resolved": {
+   "name": "Name lookup",
+   "what": "Finds the addresses that belong to domain names."
+  },
+  "time": {
+   "name": "Clock",
+   "what": "Keeps the time of this server exact."
+  },
+  "oomd": {
+   "name": "Memory watch",
+   "what": "Ends programs before the server runs out of memory."
+  },
+  "rsyslog": {
+   "name": "Log files",
+   "what": "Writes messages into the files under /var/log."
+  },
+  "logrotate": {
+   "name": "Log rotation",
+   "what": "Packs old log files, so that they do not fill the disk."
+  },
+  "firewall": {
+   "name": "Firewall",
+   "what": "Decides which connections may reach this server."
+  },
+  "apparmor": {
+   "name": "Program limits AppArmor",
+   "what": "Loads the rules for what programs may do."
+  },
+  "selinux": {
+   "name": "Program limits SELinux",
+   "what": "Takes care of the rules for what programs may do."
+  },
+  "audit": {
+   "name": "Audit log",
+   "what": "Writes down events that matter for security."
+  },
+  "updates": {
+   "name": "Automatic updates",
+   "what": "Looks for updates and installs the ones for security."
+  },
+  "snap": {
+   "name": "Snap packages",
+   "what": "Installs and updates programs that come as snaps."
+  },
+  "firmware": {
+   "name": "Firmware updates",
+   "what": "Looks for updates of the hardware."
+  },
+  "cloud-init": {
+   "name": "First setup by the provider",
+   "what": "Applied the settings of the provider when the server was made."
+  },
+  "guest": {
+   "name": "Link to the provider",
+   "what": "Lets the provider's platform talk to this server."
+  },
+  "vpn": {
+   "name": "Private network",
+   "what": "Connects this server with a private network. People may depend on it for their access."
+  },
+  "console": {
+   "name": "Sign-in at the console",
+   "what": "Shows the sign-in on a screen or at the provider's console."
+  },
+  "session": {
+   "name": "Area of a signed-in person",
+   "what": "Holds the programs that belong to an account."
+  },
+  "disks": {
+   "name": "Care of disks",
+   "what": "Watches, checks or prepares disks."
+  },
+  "boot": {
+   "name": "Part of the start",
+   "what": "Has a task while the server starts."
+  },
+  "crashes": {
+   "name": "Crash reports",
+   "what": "Collects information after a program has crashed."
+  },
+  "statistics": {
+   "name": "Small helper of the system",
+   "what": "Does regular work for the system, such as statistics."
+  },
+  "nova": {
+   "name": "NOVA",
+   "what": "A part of NOVA itself."
+  }
+ }
+}

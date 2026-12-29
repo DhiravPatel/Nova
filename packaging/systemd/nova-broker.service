@@ -1,0 +1,50 @@
+[Unit]
+Description=NOVA engine broker: speaks with the container engine, started on demand
+ConditionPathExists=/var/lib/nova/keys/ticket.key
+Requires=nova-broker.socket
+After=nova-broker.socket
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=nova-engine
+Group=nova-engine
+# Root for this one step: the account joins the group of the engine's socket,
+# also if the engine was installed after NOVA.
+ExecStartPre=+/usr/bin/nova engine-access
+ExecStart=/usr/bin/nova broker
+TimeoutStopSec=20
+Slice=nova.slice
+EnvironmentFile=-/etc/nova/environment
+OOMScoreAdjust=-300
+InaccessiblePaths=/var/lib/nova
+ProcSubset=pid
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any

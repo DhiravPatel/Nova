@@ -1,0 +1,36 @@
+# After a power cut in the middle of an exchange, the version from before is
+# put back before any part of NOVA starts. The program is the stored copy of
+# the old version, because the new one may be incomplete.
+[Unit]
+Description=NOVA updater: finish an interrupted update
+ConditionPathExists=/var/lib/nova/updater/program
+After=local-fs.target systemd-sysusers.service systemd-tmpfiles-setup.service
+Before=nova-core.service nova-web.service nova-preview.service nova-updater-watch.service
+RequiresMountsFor=/var/lib/nova
+
+[Service]
+Type=oneshot
+ExecStart=/var/lib/nova/updater/program updater settle
+TimeoutStartSec=600
+RemainAfterExit=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictNamespaces=net
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallFilter=~@obsolete @cpu-emulation @debug @raw-io @clock @module @reboot @swap
+CapabilityBoundingSet=~CAP_SYS_MODULE CAP_SYS_RAWIO CAP_SYS_BOOT CAP_SYS_TIME CAP_SYS_PTRACE CAP_NET_RAW CAP_NET_ADMIN CAP_MKNOD CAP_BPF CAP_PERFMON CAP_SYSLOG
+OOMScoreAdjust=-500
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

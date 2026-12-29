@@ -1,0 +1,31 @@
+[Unit]
+Description=NOVA updater: watch on after a restart of the server
+ConditionPathExists=/var/lib/nova/updater/program
+After=nova-updater-resume.service nova-core.service nova-web.service nova-preview.service
+
+[Service]
+Type=exec
+ExecStart=/var/lib/nova/updater/program updater resume
+KillMode=mixed
+TimeoutStopSec=300
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictNamespaces=net
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallFilter=~@obsolete @cpu-emulation @debug @raw-io @clock @module @reboot @swap
+CapabilityBoundingSet=~CAP_SYS_MODULE CAP_SYS_RAWIO CAP_SYS_BOOT CAP_SYS_TIME CAP_SYS_PTRACE CAP_NET_RAW CAP_NET_ADMIN CAP_MKNOD CAP_BPF CAP_PERFMON CAP_SYSLOG
+OOMScoreAdjust=-500
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

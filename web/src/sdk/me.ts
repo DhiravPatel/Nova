@@ -1,0 +1,31 @@
+import { store, useStore } from './store.ts';
+
+export type ServerLabel = 'production' | 'staging' | 'test' | 'personal' | (string & {});
+
+export interface Me {
+  person: { id: string; name: string; account: string; fullControl: boolean };
+  roles: string[];
+  permissions: string[];
+  session: { id: string; confirmedUntil: string };
+  server: { name: string; label: ServerLabel; colour: string; production: boolean; lowMemory: boolean; version: string; mode: string };
+  /** 'password': nothing else is possible until the password is changed. */
+  must?: string;
+  recovery?: { left: number; saved: boolean };
+}
+
+export const me = store<Me | null>(null);
+
+/** The signed-in person, their rights and the server. Only used behind the sign-in. */
+export function useMe(): Me {
+  const m = useStore(me);
+  if (!m) throw new Error('useMe() needs a signed-in person');
+  return m;
+}
+
+const has = (m: Me | null, p?: string | string[]) => !p || (Array.isArray(p) ? p.some((x) => has1(m, x)) : has1(m, p));
+const has1 = (m: Me | null, p: string) => !!m && (p === 'signed-in' || m.permissions.includes(p));
+
+/** True if the person has the permission; with a list, one of them is enough. The server decides again in any case. */
+export const can = (permission?: string | string[]): boolean => has(me.get(), permission);
+/** Like can(), and draws again when the rights change. */
+export const useCan = (permission?: string | string[]): boolean => useStore(me, (m) => has(m, permission));

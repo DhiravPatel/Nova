@@ -1,0 +1,10 @@
+{
+  "id": "nextjs", "version": "1", "title": "Next.js application", "summary": "Next.js with TypeScript. Below 2 GB of memory, build it elsewhere.",
+  "stack": {"language": "node", "framework": "nextjs"},
+  "memoryMB": 500, "buildMB": 700, "seconds": 180,
+  "runtime": {"lang": "node", "range": ">=22"},
+  "questions": [{"id": "title", "label": "Title of the page", "start": "{name}"}],
+  "dependencies": ["npm"],
+  "parts": [{"id": "web", "name": "web", "command": "npm run dev -- --hostname 127.0.0.1 --port \"$PORT\"", "port": true, "health": "/api/health"}],
+  "contains": ["Node.js", "Next.js", "React", "TypeScript"]
+}

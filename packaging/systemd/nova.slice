@@ -1,0 +1,11 @@
+# The common limit of NOVA's own parts. The workers of people, their shells
+# and the Updater are not in here, so that a build is not squeezed and an
+# update never fails because of this limit.
+[Unit]
+Description=NOVA
+Before=slices.target
+
+[Slice]
+MemoryHigh=25%
+MemoryMax=40%
+TasksMax=1024

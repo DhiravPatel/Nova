@@ -1,0 +1,18 @@
+{
+  "app": { "title": "Demo", "command": { "forms": "Show form elements", "formsWords": "input, button, field", "job": "Start example job" } },
+  "tabs": "Parts of the demo", "tab": { "services": "Services", "live": "Live values", "forms": "Forms", "states": "States" },
+  "name": "Name", "state": "State", "memory": "Memory", "since": "Since", "path": "File",
+  "states": { "running": "Running", "stopped": "Stopped", "failed": "Failed" },
+  "search": "Search services", "count": "{count, plural, one {# service} other {# services}}",
+  "restart": "Restart", "restartVerb": "Restart {name}", "restartKeep": "Leave it running", "restartAsk": "Restart {name}?", "restartBody": "Visitors see an error for about two seconds.", "restarted": "{name} was restarted.",
+  "stop": "Stop", "stopped": "{name} was stopped.",
+  "delete": "Delete service", "deleteAsk": "Delete {name}?", "deleteBody": "The service and its settings are removed from this server.", "deleteVerb": "Delete {name}", "deleteKeep": "Keep it", "deleted": "{name} was deleted.", "settings": "Settings of {name}",
+  "empty": "Services run programs in the background.", "emptyBody": "Create one to begin.",
+  "details": "Details of {name}", "pickOne": "Choose a service to see its details.", "back": "Back to the list", "split": "Width of the list",
+  "cpu": "Processor", "network": "Network", "received": "Received", "sent": "Sent", "limit": "Limit", "pause": "Pause", "resume": "Continue", "startJob": "Start example job", "crash": "Break this window", "disk": "Disk /var", "diskText": "42 of 50 GB",
+  "form": { "name": "Name of the project", "nameHint": "For example my-shop. Letters, digits and hyphens.", "nameWrong": "Only small letters, digits and hyphens.", "port": "Port", "region": "Folder", "kind": "Kind", "secret": "Password", "note": "Note", "notify": "Tell me when it is ready", "start": "Start with the server", "create": "Create project", "created": "Project {name} was created.", "taken": "This name is already used." },
+  "kind": { "web": "Website", "webHint": "Reachable through an address", "worker": "Worker", "workerHint": "Works in the background" },
+  "tree": "Folders", "show": "State of the view",
+  "demoStates": { "ok": "With content", "empty": "Empty", "nothing": "Nothing matches", "loading": "Loading", "partial": "Partial", "error": "Error", "denied": "No permission", "old": "Old", "tooMuch": "Too much" },
+  "text": "This is the content of the view.", "missing": "two of five folders", "narrow": "Search by name to find the others."
+}

@@ -1,0 +1,56 @@
+[Unit]
+Description=NOVA front door: serves the desktop on the inner address
+ConditionPathExists=/var/lib/nova/keys/ticket.key
+Wants=nova-core.service
+After=network.target nova-core.socket nova-setup.service nova-updater-resume.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=nova-web
+Group=nova-web
+ExecStart=/usr/bin/nova web
+Restart=always
+RestartSec=1
+TimeoutStopSec=10
+Slice=nova.slice
+EnvironmentFile=-/etc/nova/environment
+Environment=GOMEMLIMIT=120MiB
+OOMScoreAdjust=-500
+LimitNOFILE=16384
+InaccessiblePaths=/var/lib/nova
+ProcSubset=pid
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+# Alpha is reached only through a tunnel, which ends on this server.
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

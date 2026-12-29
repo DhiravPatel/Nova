@@ -1,0 +1,60 @@
+[Unit]
+Description=NOVA core: decides and keeps the records, without network
+Documentation=man:systemd.exec(5)
+ConditionPathExists=/var/lib/nova/keys/ticket.key
+Requires=nova-core.socket
+After=nova-core.socket nova-setup.service nova-updater-resume.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=nova-core
+Group=nova-core
+ExecStart=/usr/bin/nova core
+Restart=always
+RestartSec=1
+TimeoutStopSec=20
+Slice=nova.slice
+EnvironmentFile=-/etc/nova/environment
+Environment=GOMEMLIMIT=200MiB
+OOMScoreAdjust=-500
+LimitNOFILE=8192
+ReadWritePaths=/var/lib/nova/core
+NoNewPrivileges=yes
+ProtectSystem=strict
+# The monitor lists all processes and measures every mounted disk, also one at
+# /home. What a person's folders hold stays closed by their own permissions.
+ProtectHome=read-only
+ProtectProc=default
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+# No network: sockets of the network cannot be created, and packets of a
+# socket that somebody hands over are dropped. A network of its own
+# (PrivateNetwork) would hide the counters of the server's real network
+# from the monitor.
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+
+[Install]
+WantedBy=multi-user.target

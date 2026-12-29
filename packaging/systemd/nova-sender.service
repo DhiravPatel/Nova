@@ -1,0 +1,45 @@
+[Unit]
+Description=NOVA sender: brings messages to the outside, started on demand
+ConditionPathExists=/var/lib/nova/keys/ticket.key
+Requires=nova-sender.socket
+After=nova-sender.socket network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=nova-sender
+Group=nova-sender
+ExecStart=/usr/bin/nova sender
+TimeoutStopSec=20
+Slice=nova.slice
+EnvironmentFile=-/etc/nova/environment
+InaccessiblePaths=/var/lib/nova
+ProcSubset=pid
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

@@ -1,0 +1,29 @@
+[Unit]
+Description=NOVA updater: checks, exchanges and returns versions
+After=network.target
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/nova updater run
+# A step that has begun is finished before the server stops.
+KillMode=mixed
+TimeoutStopSec=300
+# It runs the package manager, so programs and settings stay writable.
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictNamespaces=net
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallFilter=~@obsolete @cpu-emulation @debug @raw-io @clock @module @reboot @swap
+CapabilityBoundingSet=~CAP_SYS_MODULE CAP_SYS_RAWIO CAP_SYS_BOOT CAP_SYS_TIME CAP_SYS_PTRACE CAP_NET_RAW CAP_NET_ADMIN CAP_MKNOD CAP_BPF CAP_PERFMON CAP_SYSLOG
+OOMScoreAdjust=-500
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK

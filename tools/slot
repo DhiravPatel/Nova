@@ -1,0 +1,21 @@
+#!/bin/sh
+# Runs a heavy command (compile, test, browser) in one of two shared slots, so
+# that several people or agents working in this folder do not overload the
+# computer. Usage: tools/slot go test ./internal/fil/...
+dir="${TMPDIR:-/tmp}/nova-slots"; mkdir -p "$dir"
+while :; do
+  for n in 1 2; do
+    l="$dir/$n"
+    if mkdir "$l" 2>/dev/null; then
+      echo $$ > "$l/pid"
+      trap 'rm -f "$l/pid"; rmdir "$l" 2>/dev/null' EXIT
+      trap 'exit 130' INT TERM HUP
+      GOFLAGS="${GOFLAGS:--p=4}" "$@"
+      exit $?
+    fi
+    # A slot whose owner is gone is given back.
+    p=$(cat "$l/pid" 2>/dev/null)
+    if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then rm -f "$l/pid"; rmdir "$l" 2>/dev/null; fi
+  done
+  sleep 1
+done

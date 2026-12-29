@@ -1,0 +1,1573 @@
+[
+ {
+  "name": "access.elevate",
+  "allows": "Raise one's own rights for a short, recorded time",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "access.emergency",
+  "allows": "Sign everyone out and pause all tokens",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "access.policy",
+  "allows": "Set session limits, sign-in methods and approval rules",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "people.manage",
+  "allows": "Invite, change, suspend and remove people and teams",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "people.review",
+  "allows": "Carry out and sign an access review",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "roles.manage",
+  "allows": "Create and change custom roles",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "tokens.manage",
+  "allows": "Create access tokens and machine identities",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Own rights at most"
+ },
+ {
+  "name": "server.adopt",
+  "allows": "Bring existing things on the server into view",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "server.connection",
+  "allows": "Change how NOVA itself is reached",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "server.modules",
+  "allows": "Switch modules on and off",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "server.ownership",
+  "allows": "Hand over or share ownership",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "server.policy",
+  "allows": "Fix settings for everyone or for groups",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "server.power",
+  "allows": "Restart or switch off the machine",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "server.remove",
+  "allows": "Remove NOVA from the server",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "server.settings",
+  "allows": "Change settings that apply to everyone here",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "server.update",
+  "allows": "Update NOVA or return to an earlier version",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "files.read",
+  "allows": "See folders and the content of files",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Folder or project"
+ },
+ {
+  "name": "files.write",
+  "allows": "Create, change, move and trash files",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Folder or project"
+ },
+ {
+  "name": "files.delete",
+  "allows": "Delete files for good",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Folder or project"
+ },
+ {
+  "name": "files.permissions",
+  "allows": "Change owner, group and modes",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Folder or project"
+ },
+ {
+  "name": "files.elevated",
+  "allows": "Change protected files with raised rights",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "files.share",
+  "allows": "Share files by a temporary link",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Folder or project"
+ },
+ {
+  "name": "files.remotes",
+  "allows": "Connect outside storage",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "terminal.use",
+  "allows": "Open and use shells",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Own Linux account"
+ },
+ {
+  "name": "terminal.elevated",
+  "allows": "Open a shell with root rights for a limited time",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "terminal.ssh",
+  "allows": "Connect from here to other machines",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Saved connections"
+ },
+ {
+  "name": "terminal.record",
+  "allows": "Record shells and replay recordings",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Own shells"
+ },
+ {
+  "name": "editor.helpers",
+  "allows": "Start language servers and similar helpers",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "git.use",
+  "allows": "Work with repositories",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "git.connect",
+  "allows": "Connect code hosts",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "projects.create",
+  "allows": "Create and bring in projects",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "projects.read",
+  "allows": "See projects and their state",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer",
+   "Guest"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "projects.edit",
+  "allows": "Change settings of projects",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "projects.run",
+  "allows": "Start and stop projects and their tasks",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "projects.delete",
+  "allows": "Delete projects",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "projects.limits",
+  "allows": "Set limits for projects",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "projects.members",
+  "allows": "Add and remove project members",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "templates.manage",
+  "allows": "Create templates and add template sources",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "runtimes.read",
+  "allows": "See installed language versions",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "runtimes.install",
+  "allows": "Install and remove language versions and tools",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "engine.manage",
+  "allows": "Connect, configure and guard the container engine",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "containers.read",
+  "allows": "See containers, stacks and their settings",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Project or container"
+ },
+ {
+  "name": "containers.logs",
+  "allows": "Read container logs",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Project or container"
+ },
+ {
+  "name": "containers.lifecycle",
+  "allows": "Start, stop and restart containers",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Project or container"
+ },
+ {
+  "name": "containers.exec",
+  "allows": "Open shells and copy files in containers",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project or container"
+ },
+ {
+  "name": "containers.create",
+  "allows": "Create containers within the guard's limits",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "containers.update",
+  "allows": "Change limits, checks and images of containers",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project or container"
+ },
+ {
+  "name": "containers.delete",
+  "allows": "Remove containers and clean up",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project or container"
+ },
+ {
+  "name": "images.manage",
+  "allows": "Fetch, name, scan and remove images",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "images.build",
+  "allows": "Build images",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "volumes.manage",
+  "allows": "Create, look into and remove volumes",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project or volume"
+ },
+ {
+  "name": "networks.manage",
+  "allows": "Create and change container networks",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "stacks.manage",
+  "allows": "Run and change Compose stacks",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project or stack"
+ },
+ {
+  "name": "apps.read",
+  "allows": "See applications, releases and their logs",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Application"
+ },
+ {
+  "name": "apps.manage",
+  "allows": "Describe applications and change their release rules",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Application"
+ },
+ {
+  "name": "apps.deploy",
+  "allows": "Release, switch and go back",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Application and environment"
+ },
+ {
+  "name": "apps.delete",
+  "allows": "Stop for good and delete applications",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Application"
+ },
+ {
+  "name": "domains.read",
+  "allows": "See addresses and their traffic",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Address"
+ },
+ {
+  "name": "domains.manage",
+  "allows": "Connect names, set routes, certificates and rules",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Address"
+ },
+ {
+  "name": "domains.adopt",
+  "allows": "Take over settings of an existing web server",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "ports.read",
+  "allows": "See what listens on which port",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "previews.open",
+  "allows": "Open private previews",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer",
+   "Guest"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "previews.share",
+  "allows": "Share previews with others",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "databases.read",
+  "allows": "See structure, rows and health of databases",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Database"
+ },
+ {
+  "name": "databases.connect",
+  "allows": "Add connections",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "databases.create",
+  "allows": "Install databases",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "databases.query",
+  "allows": "Write and run queries",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Database"
+ },
+ {
+  "name": "databases.write",
+  "allows": "Change and bring in data",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Database"
+ },
+ {
+  "name": "databases.structure",
+  "allows": "Change tables, indexes and relations",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Database"
+ },
+ {
+  "name": "databases.export",
+  "allows": "Take data out",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Database"
+ },
+ {
+  "name": "databases.accounts",
+  "allows": "Manage accounts inside databases",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Database"
+ },
+ {
+  "name": "databases.control",
+  "allows": "End queries and connections",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Database"
+ },
+ {
+  "name": "databases.settings",
+  "allows": "Set safety levels and upgrade databases",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Database"
+ },
+ {
+  "name": "metrics.read",
+  "allows": "See measurements and history",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Project or whole server"
+ },
+ {
+  "name": "metrics.dashboards",
+  "allows": "Build and share dashboards",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "metrics.checks",
+  "allows": "Create regular checks of addresses",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "metrics.export",
+  "allows": "Pass measurements on to other systems",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "processes.read",
+  "allows": "See running programs",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Own or all"
+ },
+ {
+  "name": "processes.control",
+  "allows": "End programs or change their priority",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Own or all"
+ },
+ {
+  "name": "services.read",
+  "allows": "See services and their state",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Service or project"
+ },
+ {
+  "name": "services.control",
+  "allows": "Start, stop and schedule services",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Service or project"
+ },
+ {
+  "name": "services.create",
+  "allows": "Create services",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "services.edit",
+  "allows": "Change settings and limits of services",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Service"
+ },
+ {
+  "name": "services.personal",
+  "allows": "Run services in one's own area",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Own Linux account"
+ },
+ {
+  "name": "logs.read",
+  "allows": "Read and search logs",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Source or project"
+ },
+ {
+  "name": "logs.manage",
+  "allows": "Add sources, set limits and hiding rules",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "logs.forward",
+  "allows": "Export and forward logs",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "alerts.read",
+  "allows": "See alerts and their history",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "alerts.respond",
+  "allows": "Take, postpone and close alerts",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "alerts.manage",
+  "allows": "Create rules, quiet times and duty plans",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "alerts.channels",
+  "allows": "Set up ways to reach people",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "alerts.automate",
+  "allows": "Let alerts start actions by themselves",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "security.read",
+  "allows": "See findings, score and sign-ins",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "security.scan",
+  "allows": "Run checks and look for weaknesses",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "security.firewall",
+  "allows": "Change the server's firewall",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "security.ssh",
+  "allows": "Change the settings of the SSH server",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "security.keys",
+  "allows": "Manage SSH keys of all accounts",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "security.block",
+  "allows": "Block and release addresses",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "security.integrity",
+  "allows": "Watch important files",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "security.accounts",
+  "allows": "Manage Linux accounts and administrator rights",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "security.harden",
+  "allows": "Change protective system settings",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "security.incident",
+  "allows": "Open and lead incidents",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "packages.read",
+  "allows": "See installed software and updates",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "packages.install",
+  "allows": "Install software and updates",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "packages.remove",
+  "allows": "Remove software",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "packages.auto",
+  "allows": "Set up automatic security updates",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "packages.sources",
+  "allows": "Manage where software comes from",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "packages.upgrade",
+  "allows": "Move to a new version of the operating system",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "backups.read",
+  "allows": "See plans, copies and test results",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "backups.run",
+  "allows": "Start a backup now",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "backups.manage",
+  "allows": "Create plans, keeping times and tests",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "backups.targets",
+  "allows": "Set up targets, locks and keys",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "backups.restore",
+  "allows": "Bring files, databases, projects or the server back",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "secrets.read",
+  "allows": "See names, age and uses of secrets, never values",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Project and environment"
+ },
+ {
+  "name": "secrets.write",
+  "allows": "Store and change secrets",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project and environment"
+ },
+ {
+  "name": "secrets.use",
+  "allows": "Assign secrets to programs",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project and environment"
+ },
+ {
+  "name": "secrets.reveal",
+  "allows": "Show a value",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Project and environment"
+ },
+ {
+  "name": "secrets.external",
+  "allows": "Connect outside secret stores",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "storage.read",
+  "allows": "See disks and what fills them",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "storage.clean",
+  "allows": "Clean up and rescue full disks",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "storage.manage",
+  "allows": "Add, enlarge and mount disks",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "network.read",
+  "allows": "See connections and addresses",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "network.diagnose",
+  "allows": "Test connections and send test requests",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Allowed targets"
+ },
+ {
+  "name": "network.manage",
+  "allows": "Change network settings",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "network.vpn",
+  "allows": "Create private networks and their members",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "automation.read",
+  "allows": "See schedules, workflows and runs",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "automation.manage",
+  "allows": "Create and change schedules and workflows",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "automation.run",
+  "allows": "Start schedules and workflows by hand",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "runbooks.write",
+  "allows": "Write snippets and runbooks",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "runbooks.run",
+  "allows": "Use snippets and follow runbooks",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "store.browse",
+  "allows": "Look through the store",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "store.install",
+  "allows": "Install, update and remove applications from the store",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "store.sources",
+  "allows": "Connect further application lists",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "extensions.manage",
+  "allows": "Install and limit extensions",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "extensions.develop",
+  "allows": "Use the extension workshop",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "ai.use",
+  "allows": "Ask the assistant and accept suggestions",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "ai.act",
+  "allows": "Let the assistant carry out approved plans",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "ai.agents",
+  "allows": "Run coding agents in their own workspaces",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "ai.connect",
+  "allows": "Give outside assistants limited access",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Own rights at most"
+ },
+ {
+  "name": "ai.manage",
+  "allows": "Switch the assistant on, choose models, set limits",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "collab.comment",
+  "allows": "Write comments and handovers",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "collab.edit",
+  "allows": "Edit together with others",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "collab.terminal",
+  "allows": "Share a shell",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer"
+  ],
+  "scope": "Own shells"
+ },
+ {
+  "name": "collab.guest",
+  "allows": "Let an outside helper in for a while",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Project"
+ },
+ {
+  "name": "fleet.use",
+  "allows": "See and open linked servers",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Server or group"
+ },
+ {
+  "name": "fleet.act",
+  "allows": "Carry out actions on several servers",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Server or group"
+ },
+ {
+  "name": "fleet.manage",
+  "allows": "Link, group and distrust servers",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "Whole fleet"
+ },
+ {
+  "name": "cloud.read",
+  "allows": "See the provider's facts and cost",
+  "roles": [
+   "Owner",
+   "Administrator",
+   "Developer",
+   "Operator",
+   "Viewer"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "cloud.link",
+  "allows": "Link the provider account",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "cloud.firewall",
+  "allows": "Change the provider's firewall",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "This machine"
+ },
+ {
+  "name": "cloud.snapshots",
+  "allows": "Create and remove snapshots",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "This machine"
+ },
+ {
+  "name": "cloud.resize",
+  "allows": "Change the kind of machine",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "This machine"
+ },
+ {
+  "name": "cloud.disks",
+  "allows": "Enlarge disks at the provider",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "This machine"
+ },
+ {
+  "name": "cloud.power",
+  "allows": "Start and stop the machine by schedule",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "This machine"
+ },
+ {
+  "name": "cloud.network",
+  "allows": "Reserve addresses",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "This machine"
+ },
+ {
+  "name": "audit.read",
+  "allows": "Search the audit log",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Project or whole server"
+ },
+ {
+  "name": "audit.verify",
+  "allows": "Check that the audit log is complete",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "audit.export",
+  "allows": "Create audit reports",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "audit.forward",
+  "allows": "Send audit entries elsewhere",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "audit.manage",
+  "allows": "Set keeping time and readers",
+  "roles": [
+   "Owner"
+  ],
+  "scope": "Whole server"
+ },
+ {
+  "name": "api.webhooks",
+  "allows": "Connect other systems in both directions",
+  "roles": [
+   "Owner",
+   "Administrator"
+  ],
+  "scope": "Project"
+ }
+]

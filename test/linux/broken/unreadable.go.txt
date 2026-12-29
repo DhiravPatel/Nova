@@ -1,0 +1,14 @@
+package main
+
+import (
+	"fmt"
+	"os"
+)
+
+// This version cannot read the records.
+func init() {
+	if len(os.Args) > 1 && os.Args[1] == "trial" {
+		fmt.Fprintln(os.Stderr, "the records of TEST cannot be read")
+		os.Exit(1)
+	}
+}

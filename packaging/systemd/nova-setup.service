@@ -1,0 +1,16 @@
+# Only for machine images: keys are created at the first start of a copy, so
+# that copies share none.
+[Unit]
+Description=NOVA first start of a copied machine
+ConditionPathExists=!/var/lib/nova/keys/ticket.key
+After=local-fs.target systemd-sysusers.service systemd-tmpfiles-setup.service dbus.socket
+Before=nova-core.service nova-web.service nova-preview.service
+
+[Service]
+Type=oneshot
+Environment=NOVA_FIRST_START=1
+ExecStart=/usr/bin/nova setup
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

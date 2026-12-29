@@ -1,0 +1,14 @@
+{
+  "app": { "title": "Logs", "command": { "hiding": "Show what is hidden in logs", "hidingWords": "secrets, passwords, tokens, patterns, mask" } },
+  "choose": "Choose a log", "search": "Search logs", "width": "Width of the list", "kernel": "Linux kernel", "kind": { "kernel": "System", "service": "Services", "file": "Files of services" }, "none": "There are no logs to read.",
+  "pick": "Choose a log to follow it.", "pickBody": "Services write into the journal of the system. Some also keep files of their own.", "of": "Log of {name}", "back": "Back to the list", "from": "Begin at", "lines": "Last lines", "hour": "Last hour", "day": "Last day",
+  "empty": "Nothing has been written here yet.", "emptyFile": "New lines appear by themselves.", "emptyService": "Choose a longer time, or wait for new lines.",
+  "hiding": {
+    "title": "Hidden secrets", "always": "Known secrets are always hidden.", "alwaysBody": "NOVA covers keys, tokens and passwords before a log leaves the server. A mark shows the kind. Nobody can switch this off.",
+    "finds": "Secrets that were found in logs", "findsBody": "Whoever could read the log before may know them. Change the secret and correct the program.", "noFinds": "None so far.", "source": "Log", "kind": "Kind", "last": "Last seen",
+    "own": "Own patterns", "ownBody": "For secrets that only your programs use.", "noOwn": "There are none.", "add": "Add pattern", "addBody": "Everything that fits is hidden in every log.", "added": "{name} is hidden from now on.",
+    "name": "Name", "nameHint": "It stands in the place of the secret, for example Customer number.", "nameShort": "Enter at least two characters.", "expr": "Pattern", "exprHint": "A regular expression, for example KD-[0-9]+-X.", "exprShort": "Enter at least three characters.",
+    "test": "Test it", "result": "{hidden, plural, =0 {Nothing in the last {lines, number} lines fits.} one {One of the last {lines, number} lines would change.} other {# of the last {lines, number} lines would change.}}", "tooMuch": "This pattern would hide {percent} percent of all lines.", "examples": "This server has few lines of its own, so examples were used.", "shown": "Examples of hidden lines",
+    "remove": "Remove", "removeName": "Remove {name}", "removed": "{name} is no longer hidden."
+  }
+}

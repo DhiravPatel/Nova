@@ -1,0 +1,100 @@
+{
+  "app": { "title": "Containers", "command": { "engines": "Connect a container engine", "enginesWords": "docker, podman, socket, connect", "guard": "Show the rules for containers", "guardWords": "guard, privileged, security, policy, exceptions" } },
+  "bar": "Choices for this page", "back": "Back to all containers", "open": "Open", "actions": "Actions", "actionsFor": "Actions for {name}", "search": "Search containers",
+  "by": { "label": "Group by", "project": "By project", "stack": "By stack", "state": "By state", "nothing": "Without groups" },
+  "stopped": "Show stopped", "stoppedCount": "{count, plural, one {Show # stopped} other {Show # stopped}}", "alone": "Without a project",
+  "group": "{name} ({count, number})", "groupBad": "{name} ({count, number}, {bad, plural, one {# with a problem} other {# with a problem}})", "count": "{count, plural, one {# container} other {# containers}}",
+  "col": { "name": "Name", "state": "State", "cpu": "Processor", "memory": "Memory", "ports": "Ports", "since": "Since", "image": "Image", "at": "When", "by": "By" },
+  "state": { "created": "Never started", "starting": "Starting", "healthy": "Healthy", "running": "Running, health unknown", "unhealthy": "Unhealthy", "paused": "Paused", "stopped": "Stopped", "crashed": "Crashed", "looping": "Restarts again and again", "removed": "Removed" },
+  "why": {
+    "asked": "as asked", "forced": "it did not end in time and was ended by force", "finished": "it finished its work", "error": "it ended with the error code {code}", "memory": "the system ended it because memory ran out",
+    "signal": "something ended it from outside", "not-started": "it could not be started", "looping": "{count, plural, one {# crash} other {# crashes}} in ten minutes"
+  },
+  "none": {
+    "title": "No containers here yet.", "body": "Containers that are started on this server appear here by themselves.", "engine": "No container engine is connected.", "engineBody": "NOVA looks for Docker and Podman and shows what it finds before anything is connected.", "engineAsk": "An Owner or Administrator can connect Docker or Podman.",
+    "running": "Nothing is running.", "runningBody": "{count, plural, one {One container is stopped.} other {# containers are stopped.}}", "show": "Show stopped"
+  },
+  "old": "This is the last known state, from", "verb": { "start": "Start", "stop": "Stop", "restart": "Restart", "pause": "Pause", "unpause": "Continue" },
+  "no": { "right": "Your role does not allow this.", "logs": "Your role does not allow reading logs.", "view": "This engine is connected for viewing only.", "tool": "It is managed by {tool}. Change it there." },
+  "ask": {
+    "stop": { "title": "Stop {name}?", "body": "What it offers is not reachable until it is started again.", "verb": "Stop {name}", "include": "Stop these as well" },
+    "restart": { "title": "Restart {name}?", "body": "What it offers is interrupted until it runs again.", "verb": "Restart {name}", "include": "Restart these as well" },
+    "pause": { "title": "Pause {name}?", "body": "It is frozen. Connections wait until it continues.", "verb": "Pause {name}", "include": "Pause these as well" },
+    "keep": "Leave it running", "all": "These containers: {names}.", "ports": "{count, plural, one {Port {ports} stops answering.} other {The ports {ports} stop answering.}}",
+    "dependents": "{count, plural, one {One running container needs it:} other {# running containers need it:}}",
+    "time": "Time to finish", "seconds": "seconds", "timeHint": "Afterwards it is ended by force, which can damage data.", "timeShort": "Last time this was too short, and it was ended by force. Give it more time.", "timeWrong": "Choose 0 to 600 seconds."
+  },
+  "job": { "done": "{title}: done after {seconds, plural, one {# second} other {# seconds}}.", "forced": "Ended by force because the time was too short: {names}.", "log": "Open the log from the start", "lines": "Last lines", "words": "The engine's own words" },
+  "cause": { "memory": "Likely cause: it needs more memory than it may use.", "not-executable": "Likely cause: its command is not a program that can be run.", "not-found": "Likely cause: its command does not exist in the image.", "broken-program": "Likely cause: the program itself broke down, or it is made for another processor.", "ended-from-outside": "Likely cause: something else ended it.", "finished": "The program had nothing more to do.", "program-error": "Likely cause: a wrong or missing setting. The last lines usually name it." },
+  "tab": { "overview": "Overview", "logs": "Logs", "settings": "Settings", "rights": "Rights", "history": "History" },
+  "q": { "what": "What runs?", "reach": "How is it reached?", "data": "Where are its data?", "limits": "What may it use?", "health": "Health check" },
+  "successor": "Open {name}", "noCheck": "This container has no health check.", "noCheckBody": "It runs, but nobody knows whether it works. Add a healthcheck to its Compose file or image.",
+  "forced": "It did not end within {seconds, plural, one {# second} other {# seconds}}.", "forcedBody": "It was ended by force. Give it more time to finish, so that no data are damaged.", "engineSays": "The engine could not start it.",
+  "command": "Command", "project": "Project", "managedBy": "Managed by", "needs": "Needs", "neededBy": "Needed by", "user": "User inside", "rootUser": "root", "restartRule": "After an end", "created": "Created", "started": "Running since", "restarts": "Restarts by the engine",
+  "restart": { "no": "Stays stopped", "always": "Always starts again", "unless-stopped": "Starts again unless it was stopped", "on-failure": "Starts again after an error" },
+  "everywhere": "reachable from everywhere", "insideOnly": "only for other containers", "noPorts": "It offers no ports.", "network": "Network {name}", "readOnly": "Read only", "hostFolder": "Folder of the server", "noData": "It keeps nothing outside itself. Everything it writes is lost when it is removed.",
+  "changed": { "title": "Files that differ from the image", "none": "No file was changed.", "changed": "Changed", "added": "Added", "deleted": "Deleted" },
+  "noLimit": "No limit", "cpus": "{count, plural, one {# processor} other {# processors}}", "checkCommand": "It runs", "probe": { "good": "Passed", "bad": "Failed" },
+  "view": { "label": "View", "explained": "Explained", "raw": "The engine's words" },
+  "variables": "Environment variables", "variablesHidden": "Values that look like secrets are covered. The engine keeps them openly; handing them over as files in memory is safer.", "noVariables": "None are set.", "labels": "Labels", "hidden": "Covered", "reveal": "Show", "revealName": "Show the value of {name}",
+  "history": { "none": "Nothing has been seen yet.", "noneBody": "Changes appear here from now on." },
+  "logs": {
+    "of": "Log of {name}", "from": "Begin at", "start": "Last start", "lines": "Last lines", "hour": "Last hour", "day": "Last day", "show": "Show", "all": "All output", "output": "Only output", "errors": "Only error output", "stack": "Whole project",
+    "unlimited": "Its log has no size limit", "kind": "Log", "noLimit": "{kind}, without a size limit. Set max-size so that it cannot fill the disk.", "ended": "The container does not run, so nothing new comes.",
+    "none": "This container has not written anything yet.", "noneBody": "Some programs write their log to files inside the container instead.", "gone": "This container was removed.", "goneBody": "Its log was removed together with it."
+  },
+  "engine": {
+    "title": "Container engines", "connect": "Connect", "connected": "{name} is connected.", "change": "Change use", "disconnect": "Disconnect", "disconnected": "Disconnected. All containers go on running.", "disconnectTitle": "Disconnect {name}?", "disconnectBody": "NOVA no longer shows its containers. They all go on running.",
+    "none": "No container engine is installed on this server.", "noneBody": "Install Docker or Podman to use containers.",
+    "state": { "works": "Works", "old": "Works, but too old", "absent": "Not installed", "stopped": "Not running", "denied": "Not permitted", "silent": "Does not answer", "too-new": "Newer than NOVA knows", "too-old": "Too old for NOVA", "second-name": "The same engine under a second name" },
+    "stopped": "{name} is installed but not running.", "stoppedBody": "Start its service, then connect it.", "lastError": "Its last error: {text}", "service": "Open its service", "old": "This {name} version no longer gets security updates.", "oldBody": "You can look at everything. Upgrade the engine to change containers here.",
+    "denied": "NOVA may not open this engine.", "deniedBody": "NOVA's account nova-engine needs the group that owns the engine's socket. Podman offers its socket only to root.",
+    "version": "Version", "api": "Agreed interface", "mode": "Kind", "root": "With rights of root", "rootless": "Without rights of root, which is safer", "storage": "Storage", "use": "Use", "full": "Full", "fullHint": "See, start and stop containers.", "view": "View only", "viewHint": "For servers whose containers another tool manages.", "unused": "Not connected",
+    "weak": "Weaknesses that were there before NOVA", "missing": "This engine has no {list}.", "askTitle": "Connect {name}?", "askBody": "Whoever controls the engine controls this server. NOVA uses it only through a guard with fixed rules."
+  },
+  "missing": { "live-restore": "way to restart without stopping its containers" },
+  "weak": {
+    "open-network": { "title": "The engine listens on the network.", "better": "Whoever reaches it owns this server. Remove the tcp address from its settings." }, "no-live-restore": { "title": "Containers stop when the engine restarts.", "better": "Turn on live-restore in its settings." },
+    "no-log-limit": { "title": "Container logs have no size limit.", "better": "Set max-size and max-file, so that a log cannot fill the disk." }, "no-filter": { "title": "The filter for system calls is off.", "better": "Turn on the engine's seccomp profile." }, "insecure-registry": { "title": "Images may come from a source without encryption.", "better": "Remove it from insecure-registries." }
+  },
+  "accounts": { "title": "Accounts with direct access", "body": "They can use the engine in a terminal. NOVA's guard cannot stop them.", "some": "{count, plural, one {One account is a member of the docker group. It has full control of this server.} other {# accounts are members of the docker group. They have full control of this server.}}", "none": "No account is a member of the docker group." },
+  "guard": {
+    "title": "Rules and exceptions", "asks": "{name} has rights over the server", "asksBody": "Read what it may do. Your reason is kept in the audit log.", "refused": "The guard does not allow {name} to run", "refusedBody": "An administrator can look at the reasons and allow it.", "criticalBody": "It has full control of this server. It needs an exception that you confirm.",
+    "reason": "Reason", "reasonHint": "Others read it later in the audit log.", "reasonShort": "Write at least five characters.", "go": "{verb} {name}", "look": "Look at its rights", "leave": "Leave it", "close": "Close",
+    "risky": "Containers that would not be allowed today", "riskyBody": "They keep running. The guard asks before they are started again.", "noRisky": "None. Every container stays within its border.", "full": "{count, plural, one {# running container has full control of this server.} other {# running containers have full control of this server.}}", "fullBody": "Look at each one and decide whether it really needs this.",
+    "exceptions": "Exceptions", "exceptionsBody": "Each one belongs to one container with exactly the rights that were looked at.", "noExceptions": "There are none.", "withdraw": "Take back", "withdrawn": "The exception was taken back.",
+    "rules": "Rules", "rulesBody": "They decide who may use which settings.", "table": "All rules", "setting": "Setting", "forOthers": "For people without administrator rights", "forAdmins": "For administrators",
+    "others": { "strict": "Strict", "normal": "Normal", "own": "Own rules" }, "othersHint": { "strict": "No folders of the server, no network of the server, no extra rights, nothing of other projects.", "normal": "Like strict, but ports may be open to everybody.", "own": "Choose what may be relaxed. The border to the server always stays." },
+    "admins": { "ask": "Ask with a reason", "allow": "Allow" }, "adminsHint": { "ask": "Risky settings need a reason. Full control needs an exception.", "allow": "Risky settings are allowed without a question and still recorded." }, "loosen": "Only a hint: {rule}",
+    "registries": "Allowed sources of images", "registriesHint": "One address in each line, such as docker.io. Empty allows all; a list is safer.", "fixed": "Only images with a fixed fingerprint", "fixedHint": "For people without administrator rights on a server labelled Production.",
+    "save": "Save rules", "saved": "The rules are saved.", "reset": "Back to strict", "askTitle": "Change the rules of the guard?", "askBody": "These rules keep containers apart from the server.", "limit": "The guard cannot stop everybody.", "limitBody": "Accounts with direct access to the engine can start anything in a terminal, past these rules."
+  },
+  "verdict": { "allowed": "Allowed", "hint": "Allowed with a hint", "asks": "Asks for a reason", "refused": "Refused" },
+  "rights": {
+    "list": "What it may do", "full": "Full control", "border": "Beyond its border", "hint": "Hint", "good": "It stays within its border.", "fullTitle": "This container has full control of the server.", "moreTitle": "This container has rights beyond its border.", "runs": "It keeps running. The guard asks before it is started again.",
+    "allow": "Allow it", "allowed": "Allowed by {name}", "done": "{name} may run with these rights.", "askTitle": "Allow {name} to run with these rights?", "askBody": "Everybody who may start containers can then start it. With any other setting the exception ends.", "askVerb": "Allow {name}"
+  },
+  "rule": {
+    "privileged": { "title": "Full rights of the server", "risk": "It can do everything that root can do, also outside of the container.", "better": "Give it only the single right or device that it needs." },
+    "host-folder": { "title": "A folder of the server", "risk": "It can read or change files that belong to the server.", "better": "Use a volume, or a folder inside the project." },
+    "engine-socket": { "title": "The engine's socket", "risk": "Through it, it can start any other container and so take over the server.", "better": "Many programs also work with a filter in between that only allows reading, or without it." },
+    "host-network": { "title": "The network of the server", "risk": "It sees all connections and reaches services that only listen inside.", "better": "Publish the single ports that it needs." },
+    "host-programs": { "title": "The programs of the server", "risk": "It can see and influence programs outside of the container.", "better": "Leave out pid: host." },
+    "host-areas": { "title": "Shared areas of the server", "risk": "It shares memory, names or users with the server.", "better": "Leave the area separate." },
+    "kernel-rights": { "title": "Extra rights in the kernel", "risk": "Some of these rights are enough to leave the container.", "better": "Drop all and add only those that the program names in its errors." },
+    "devices": { "title": "Devices of the server", "risk": "It can use hardware directly, also disks.", "better": "Give it only the one device that it needs, and never a disk." },
+    "filters-off": { "title": "Protection turned off", "risk": "The filters that hold a broken program inside do not work.", "better": "Remove the option, so that the standard protection counts." },
+    "root-inside": { "title": "Runs as root inside", "risk": "A break-out would begin with more rights.", "better": "Set a user if the image supports it." },
+    "gain-rights": { "title": "May gain more rights", "risk": "Programs inside can become root through helpers such as sudo.", "better": "Set no-new-privileges." },
+    "kernel-settings": { "title": "Settings of the kernel", "risk": "They can change the behaviour of the whole server.", "better": "Set them on the server, on purpose." },
+    "memory": { "title": "No memory limit", "risk": "A mistake in it can take the memory of everything else.", "better": "Set a limit, for example 512 MB." },
+    "restart": { "title": "Restarts without end", "risk": "A broken container keeps the server busy.", "better": "Limit the number of attempts." },
+    "ports": { "title": "A port open to everybody", "risk": "Engines open ports past the usual firewall.", "better": "Bind it to 127.0.0.1 and put the web server in front." },
+    "origin": { "title": "Image from another source", "risk": "The list of allowed sources does not name it.", "better": "Use an image from an allowed source, or add the source." },
+    "fingerprint": { "title": "Image without a fingerprint", "risk": "The name can stand for another content tomorrow.", "better": "Add the fingerprint of the image to its name." },
+    "foreign-network": { "title": "Network of another project", "risk": "It reaches containers that do not belong to its project.", "better": "Create a network that both projects name." },
+    "foreign-volume": { "title": "Data of another project", "risk": "It can read or change data that do not belong to its project.", "better": "Give each project its own volume." },
+    "cloud-service": { "title": "Service of the cloud provider", "risk": "It can ask for the keys of this machine.", "better": "Block the address 169.254.169.254 for containers." },
+    "unknown": { "title": "A setting that NOVA does not know", "risk": "Nobody can say what it does.", "better": "Remove it, or update NOVA." }
+  }
+}

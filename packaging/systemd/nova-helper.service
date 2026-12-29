@@ -1,0 +1,31 @@
+[Unit]
+Description=NOVA privileged helper: a closed list of actions, started on demand
+ConditionPathExists=/var/lib/nova/keys/ticket.key
+Requires=nova-helper.socket
+After=nova-helper.socket
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/nova helper
+TimeoutStopSec=60
+Slice=nova.slice
+EnvironmentFile=-/etc/nova/environment
+OOMScoreAdjust=-500
+NoNewPrivileges=yes
+# The helper changes services, protected files and mounts of the server
+# itself, so it works in the server's own view of the file system. What it
+# never needs is taken away here.
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallFilter=@system-service @mount @swap
+SystemCallFilter=~@obsolete @cpu-emulation @debug @raw-io @clock @module
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+IPAddressDeny=any
+CapabilityBoundingSet=~CAP_SYS_MODULE CAP_SYS_RAWIO CAP_SYS_BOOT CAP_SYS_TIME CAP_SYS_PTRACE CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_NET_BROADCAST CAP_SYS_CHROOT CAP_SYS_TTY_CONFIG CAP_MKNOD CAP_IPC_LOCK CAP_IPC_OWNER CAP_LEASE CAP_MAC_ADMIN CAP_MAC_OVERRIDE CAP_BPF CAP_PERFMON CAP_WAKE_ALARM CAP_BLOCK_SUSPEND CAP_SYS_PACCT
+UMask=0077

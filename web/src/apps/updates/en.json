@@ -1,0 +1,44 @@
+{
+  "app": {
+    "title": "Updates",
+    "command": { "check": "Check for a new version of NOVA", "checkWords": "update, upgrade, version, release, about" }
+  },
+  "about": "About NOVA",
+  "version": "Version",
+  "channel": "Channel",
+  "channels": { "stable": "Stable", "long-term": "Long-term", "early": "Early", "nightly": "Nightly" },
+  "checked": "Last checked",
+  "never": "Never",
+  "supported": "Supported until",
+  "check": "Check for new version",
+  "newest": "You have the newest version.",
+  "neverChecked": "NOVA has not looked for new versions yet.",
+  "busy": "An update is already running.",
+  "unsupported": "NOVA {version} is no longer supported.",
+  "unsupportedBody": "Support ended on {date}. Holes found since then are not closed in this version. Install a newer one.",
+  "noKey": "This build cannot check for new versions.",
+  "noKeyBody": "It contains no key for the signed list of versions. Install a released package to receive updates.",
+  "new": { "title": "New version", "version": "NOVA {version}", "security": "Closes a security hole", "critical": "Closes a critical hole" },
+  "notes": { "changed": "Works differently", "security": "Security holes closed", "fixed": "Corrected", "new": "New" },
+  "install": {
+    "ask": "Update NOVA to {version}?", "verb": "Update to {version}", "keep": "Stay on {from}",
+    "body": "The desktop does not answer for a few seconds and then connects again. Terminals, containers, projects and databases keep running. If the new version does not work, NOVA returns to {from} by itself."
+  },
+  "back": {
+    "title": "Way back", "body": "NOVA {version} is kept until {date}.", "ask": "Go back to NOVA {version}?", "verb": "Go back to {version}", "keep": "Stay on this version",
+    "loss": "NOVA’s own records return to the moment before the update. Settings, people and messages added since then are lost. Your files, containers and databases are not touched."
+  },
+  "list": {
+    "unreachable": "The list of versions cannot be fetched.", "body": "Without internet, download the signed files on another computer and upload them here.",
+    "versions": "Upload list of versions", "notices": "Upload security notices", "done": "The signed list was accepted."
+  },
+  "holes": {
+    "title": "Security notices", "safe": "Not affected", "open": "Open the function anyway", "opened": "The function is open again.",
+    "lifted": "Someone opened the function although the hole is not closed.",
+    "urgency": { "critical": "Critical", "high": "High", "medium": "Medium", "low": "Low" }
+  },
+  "result": {
+    "kept": "NOVA was updated to {version}.", "back": "NOVA went back to {version}.", "at": "{time}",
+    "returned": "NOVA {to} did not work. NOVA returned to {from}.", "failed": "NOVA was not updated to {to}. Nothing was changed."
+  }
+}

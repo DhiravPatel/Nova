@@ -1,0 +1,213 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+@import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css';
+
+/*
+ * NOVA's look: a quiet star chart. Neutral surfaces like paper and night sky,
+ * one ink-blue for actions, and the mark of the server as the only ornament.
+ * Every value below exists three times: light, dark, high contrast.
+ */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+@custom-variant touch (@media (pointer: coarse));
+
+@theme inline {
+  --color-*: initial;
+  --color-ground: var(--ground);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+  --color-hover: var(--hover);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-tint: var(--tint);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
+  --color-info: var(--info);
+  --color-server: var(--server);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --text-*: initial;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.4;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.45;
+  --text-read: 1rem;
+  --text-read--line-height: 1.6;
+  --text-title: 1.125rem;
+  --text-title--line-height: 1.35;
+  --text-large: 1.5rem;
+  --text-large--line-height: 1.25;
+
+  --radius-*: initial;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-full: 999px;
+
+  --shadow-*: initial;
+  --shadow-window: var(--shadow-w);
+  --shadow-layer: var(--shadow-l);
+
+  --height-control: var(--control);
+  --width-control: var(--control);
+  --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+:root {
+  --control: 2rem;
+  --row: 2.25rem;
+  --pad: 1rem;
+  --time: 180ms;
+  --bar: 2.5rem;
+  --foot: 0rem;
+  --z-bar: 10;
+  --z-panel: 20;
+  --z-dialog: 40;
+  --z-menu: 50;
+  --z-notice: 60;
+  --z-tip: 70;
+  --server: #4a5766;
+  color-scheme: light;
+  --ground: #dde3ea;
+  --chart: #b9c4d1;
+  --panel: #fbfcfd;
+  --raised: #ffffff;
+  --sunken: #eff2f6;
+  --hover: #e6ebf1;
+  --line: #d2d9e2;
+  --edge: #7d8b9d;
+  --ink: #17202c;
+  --soft: #4d5b6c;
+  --accent: #2347b5;
+  --on-accent: #ffffff;
+  --tint: #dfe7fb;
+  --success: #17693a;
+  --warning: #855000;
+  --danger: #b3261e;
+  --on-danger: #ffffff;
+  --info: #0b637e;
+  --shadow-w: 0 1px 2px rgb(23 32 44 / 0.12), 0 12px 32px -8px rgb(23 32 44 / 0.28);
+  --shadow-l: 0 1px 2px rgb(23 32 44 / 0.14), 0 8px 24px -6px rgb(23 32 44 / 0.3);
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --c6: #008a17; --c7: #6a4ce2; --c8: #ec4647;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ground: #0a1018;
+  --chart: #1f2c3c;
+  --panel: #141c27;
+  --raised: #1b2532;
+  --sunken: #0f1620;
+  --hover: #223042;
+  --line: #2a3747;
+  --edge: #6d7f96;
+  --ink: #e7ecf3;
+  --soft: #a3b2c5;
+  --accent: #9ab7ff;
+  --on-accent: #0b1530;
+  --tint: #22325a;
+  --success: #74d49c;
+  --warning: #f0b850;
+  --danger: #ff9a90;
+  --on-danger: #2b0805;
+  --info: #74cce6;
+  --shadow-w: 0 0 0 1px #2a3747, 0 16px 40px -8px rgb(0 0 0 / 0.7);
+  --shadow-l: 0 0 0 1px #35455a, 0 10px 28px -6px rgb(0 0 0 / 0.7);
+  --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263;
+}
+:root[data-theme='contrast'] {
+  color-scheme: dark;
+  --ground: #000000;
+  --chart: #000000;
+  --panel: #000000;
+  --raised: #000000;
+  --sunken: #000000;
+  --hover: #2b2b2b;
+  --line: #9a9a9a;
+  --edge: #ffffff;
+  --ink: #ffffff;
+  --soft: #e0e0e0;
+  --accent: #ffe04a;
+  --on-accent: #000000;
+  --tint: #403800;
+  --success: #7dffa6;
+  --warning: #ffc861;
+  --danger: #ffaaa2;
+  --on-danger: #000000;
+  --info: #8be6ff;
+  --shadow-w: 0 0 0 2px #ffffff;
+  --shadow-l: 0 0 0 2px #ffffff;
+  --c1: #6db3ff; --c2: #ff9a5c; --c3: #3fe0c0; --c4: #ffd23d; --c5: #ff9cc4; --c6: #55e06a; --c7: #c2b5ff; --c8: #ff8d8d;
+}
+:root[data-density='comfortable'] { --control: 2.375rem; --row: 2.75rem; --pad: 1.5rem; }
+:root[data-density='compact'] { --control: 1.75rem; --row: 1.75rem; --pad: 0.75rem; }
+@media (pointer: coarse) {
+  :root:not([data-density='compact']) { --control: 2.75rem; --row: 2.75rem; }
+}
+
+@layer base {
+  html { font-size: calc(var(--text-size, 100) * 1%); -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.45; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  html, body, #root { height: 100%; overflow: hidden; }
+  button { cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [data-inset-focus]:focus-visible { outline-offset: -2px; }
+  code, kbd, pre { font-family: var(--font-mono); }
+  ::selection { background: var(--tint); color: var(--ink); }
+  svg.lucide { flex: none; stroke-width: 1.75; }
+  * { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+}
+
+@layer components {
+  /* Labels differ by pattern as well, for eyes and prints without colour. */
+  .server-pattern { background-color: var(--server); }
+  .server-pattern[data-pattern='production'] { background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgb(255 255 255 / 0.75) 4px 7px); }
+  .server-pattern[data-pattern='staging'] { background-image: radial-gradient(rgb(255 255 255 / 0.85) 1px, transparent 1.4px); background-size: 5px 5px; }
+  .server-pattern[data-pattern='test'] { background-image: repeating-linear-gradient(90deg, transparent 0 5px, rgb(255 255 255 / 0.75) 5px 7px); }
+  .server-pattern[data-pattern='custom'] { background-image: repeating-linear-gradient(0deg, transparent 0 2px, rgb(255 255 255 / 0.65) 2px 3px); }
+
+  [data-old='true'] { filter: grayscale(1); opacity: 0.8; }
+  .fresh-row { animation: fresh 2s linear; }
+  .skeleton { background: var(--hover); border-radius: 4px; }
+  .rise { animation: rise var(--time) var(--ease-out); }
+  .drop { animation: drop var(--time) var(--ease-out); }
+  .appear { animation: appear var(--time) linear; }
+  .step-bar { animation: step 1.8s ease-in-out infinite; }
+  .turn { animation: turn 1.2s linear infinite; }
+}
+@keyframes fresh { 0%, 70% { background-color: var(--tint); } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes step { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+@keyframes turn { to { transform: rotate(1turn); } }
+
+:root[data-calm='true'] { --time: 150ms; }
+:root[data-calm='true'] :is(.rise, .drop) { animation-name: appear; }
+:root[data-calm='true'] :is(.turn, .step-bar) { animation: none; }
+:root[data-calm='true'] .step-bar { width: 100% !important; opacity: 0.4; }
+:root[data-calm='none'] *, :root[data-calm='none'] *::before { animation: none !important; transition: none !important; }
+
+@media (forced-colors: active) {
+  .server-pattern { forced-color-adjust: none; }
+}
+
+/* Prints one part alone, for example recovery codes. */
+@media print {
+  body:has([data-print]) *:not(:has([data-print])):not([data-print]):not([data-print] *) { display: none !important; }
+}
+
+/* The buttons of a dialog are at its lower edge: a notice must not cover them. */
+:root:has([data-modal]) [data-notices] {
+  top: calc(var(--bar) + 0.75rem);
+  bottom: auto;
+}

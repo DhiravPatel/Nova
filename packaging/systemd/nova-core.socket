@@ -1,0 +1,13 @@
+[Unit]
+Description=NOVA core (socket)
+
+[Socket]
+ListenStream=/run/nova/core.sock
+# Only the Front Door and root connect. The kernel confirms the account again.
+SocketUser=nova-web
+SocketGroup=nova-web
+SocketMode=0600
+Backlog=512
+
+[Install]
+WantedBy=sockets.target

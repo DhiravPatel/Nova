@@ -1,0 +1,10 @@
+{
+  "id": "react", "version": "1", "title": "React application", "summary": "React and TypeScript with Vite. Released as static files.",
+  "stack": {"language": "node", "framework": "vite"},
+  "memoryMB": 250, "buildMB": 400, "seconds": 120,
+  "runtime": {"lang": "node", "range": ">=22.12"},
+  "questions": [{"id": "title", "label": "Title of the page", "start": "{name}"}],
+  "dependencies": ["npm"],
+  "parts": [{"id": "web", "name": "web", "command": "npm run dev", "port": true, "health": "/"}],
+  "contains": ["Node.js", "React", "TypeScript", "Vite"]
+}

@@ -1,0 +1,99 @@
+{
+  "app": {
+    "title": "System Monitor",
+    "command": { "history": "Show the history of the server", "historyWords": "curves, graph, load, metrics, memory, processor", "programs": "Show running programs", "programsWords": "process, task manager, kill, end, top, ps" }
+  },
+  "tab": { "overview": "Overview", "history": "History", "programs": "Programs" },
+  "simulated": { "title": "These values are invented.", "body": "NOVA runs in development mode on a computer whose values it cannot measure." },
+  "health": {
+    "label": "State of the server",
+    "ok": "All fine.",
+    "starting": "The server has just started. NOVA judges its state after five minutes.",
+    "waiting": "Measuring has started. The first curves appear in a minute.",
+    "silent": "No new values since {time}.",
+    "silentNext": "The numbers below are the last known ones.",
+    "disk-full": "The disk {object} is {value} full.",
+    "disk-filling": "The disk {object} is filling up: {value} are used.",
+    "disk-files": "The disk {object} has little room for more files: {value} of the possible number exist.",
+    "memory": "Memory is short: programs have to wait for it {value} of the time.",
+    "disk-slow": "The disk is slow: programs have to wait for it {value} of the time.",
+    "processor": "The processor is busy at {value}, which is unusual for this hour.",
+    "stolen": "The provider holds back {value} of the computing time of this server.",
+    "service-failed": "The service {object} has failed.",
+    "container-unhealthy": "The container {object} does not pass its health check.",
+    "container-restarts-in-a-loop": "The container {object} crashes again and again.",
+    "audit-log-cannot-be-written": "The audit log cannot be written.",
+    "other": "{object} needs attention.",
+    "cause": "Most of it is used by {name}.",
+    "since": "Since {time}.",
+    "learning": "{days, plural, one {NOVA is still learning what is usual here: # more day.} other {NOVA is still learning what is usual here: # more days.}}",
+    "programs": "Show programs", "object": "Show {name}", "history": "Show history"
+  },
+  "detail": { "label": "Level of detail", "sentence": "Sentence", "values": "Values", "all": "Everything" },
+  "value": {
+    "cpu": "Processor", "mem": "Memory", "disk": "Disk", "net": "Network",
+    "cores": "{count, plural, one {# core} other {# cores}}, running for {uptime}",
+    "memSub": "{used} of {total}, {cache} more as a file store",
+    "memHint": "The file store speeds up reading and is given back at once when a program needs memory.",
+    "diskSub": "{free} free on {mount}",
+    "netSub": "{down} in, {up} out",
+    "usual": "usual at this hour: up to {value}",
+    "noDisk": "No disk found"
+  },
+  "top": { "title": "Who uses the most", "name": "Name", "kind": "Kind", "cpu": "Processor", "memory": "Memory", "disk": "Disk", "empty": "Nothing to show yet.", "hint": "Processor time in percent of one core." },
+  "disks": { "title": "Disks", "text": "{used} of {total} used, {free} free", "readOnly": "Can only be read" },
+  "recent": { "title": "What happened lately", "empty": "No restarts or changes in the last week." },
+  "live": { "title": "The last minutes", "pause": "Pause", "go": "Continue" },
+  "kind": { "service": "Service", "personal": "Personal service", "container": "Container", "session": "Session", "system": "System", "nova": "NOVA", "project": "Project" },
+  "name": { "session": "Session of {name}", "sessions": "Sessions", "system": "Core of the system" },
+  "graph": {
+    "cpu": "Processor", "mem": "Memory", "wait": "Time in which programs had to wait", "disk": "Disk traffic", "net": "Network traffic", "space": "Space used on disks", "load": "Programs that want to run",
+    "cpuUsed": "Used", "memUsed": "Used", "waitCpu": "For the processor", "waitMem": "For memory", "waitIo": "For a disk", "read": "Read", "write": "Written", "in": "Received", "out": "Sent", "programs": "Programs"
+  },
+  "history": {
+    "period": "Period", "hour": "Last hour", "day": "Last 24 hours", "week": "Last 7 days", "month": "Last 30 days", "year": "Last year", "own": "{from} to {to}",
+    "compare": "Compare with the period before", "back": "Show the whole period",
+    "hint": "Drag across a curve to look closer. The pale band shows the lowest and highest values.",
+    "began": "Measuring began on {time}.", "none": "There are no values from this time.", "marks": "Restarts and changes",
+    "from": "From", "to": "To", "zoomOut": "Show a longer period", "earlier": "Earlier", "later": "Later"
+  },
+  "mark": {
+    "server_started": "The server was started", "memory_emergency-stop": "A program was stopped, because memory was used up", "nova_updated": "NOVA was updated", "disk_emergency": "The disk was almost full",
+    "disk_cleaned": "The disk was cleaned", "service_state-changed": "{object}: {detail}", "service_failed": "{object} has failed", "service_settings-changed": "Settings of {object} were changed",
+    "container_state-changed": "{object}: {detail}", "container_created": "The container {object} was created", "container_removed": "The container {object} was removed", "container_updated": "The container {object} was updated",
+    "project_started": "{object} was started", "project_stopped": "{object} was stopped", "project_runtime-changed": "The runtime of {object} was changed", "project_dependencies-installed": "The packages of {object} were installed",
+    "setting_changed": "The setting {object} was changed", "process_ended": "The program {object} was ended",
+    "by": "{text}, by {name}"
+  },
+  "programs": {
+    "view": "View", "project": "By project", "list": "List", "tree": "Tree", "show": "Programs", "own": "Own", "all": "All",
+    "search": "Search programs", "pause": "Pause the list", "go": "Continue the list", "back": "All groups", "group": "Groups of programs",
+    "count": "{shown, plural, one {# program} other {# programs}} of {total} on this server", "groups": "{count, plural, one {# group} other {# groups}}",
+    "emptyOwn": { "title": "No programs run under your account.", "body": "Programs of the whole server are behind “All”." }, "showAll": "Show all programs",
+    "col": { "name": "Name", "state": "State", "cpu": "Processor", "memory": "Memory", "read": "Read", "write": "Written", "account": "Account", "age": "Running for", "unit": "Belongs to", "id": "Number", "programs": "Programs" },
+    "state": { "running": "Working", "sleeping": "Waiting", "disk": "Waits for a disk", "stopped": "Paused", "ended": "Ended", "idle": "Idle" },
+    "unknown": "not visible",
+    "menu": { "details": "Show details", "end": "End program", "endAll": "End with its children", "force": "End at once", "pause": "Pause", "continue": "Continue", "lower": "Lower priority", "normal": "Normal priority", "vital": "The server needs this program." }
+  },
+  "ended": "This program has just ended. These are its last values.",
+  "end": {
+    "title": "End {name}?", "body": "The program is asked to save and to stop. If it does not react within ten seconds, it is still running afterwards.", "verb": "End {name}", "keep": "Let it run",
+    "allBody": "The program and everything it started are asked to save and to stop.",
+    "forceTitle": "End {name} at once?", "forceBody": "The program cannot save anything. Work that it has not written yet is lost.", "forceVerb": "End {name} at once",
+    "pauseTitle": "Pause {name}?", "pauseBody": "The program stands still and answers nobody until it is continued.", "pauseVerb": "Pause {name}",
+    "belongs": "It belongs to {unit}.",
+    "done": { "ended": "{name} has ended.", "asked": "{name} was asked to end, but still runs.", "waiting-for-disk": "{name} waits for a disk and ends afterwards.", "paused": "{name} is paused.", "running": "{name} runs again.", "lowered": "{name} now has a lower priority.", "normal": "{name} has its normal priority again.", "gone": "{name} had already ended." }
+  },
+  "details": {
+    "about": "What it is", "line": "Start line", "file": "File", "fileGone": "The file {file} was replaced or removed since the start.", "fileOther": "The program calls itself {name}, but its file is {file}.", "noFile": "Only visible for own programs",
+    "parent": "Started by", "started": "Started", "threads": "Threads", "priority": "Priority", "lower": "Lower ({nice})", "higher": "Higher ({nice})", "usual": "Normal", "close": "Close", "copy": "Copy start line"
+  },
+  "known": {
+    "systemd": "Starts and watches all services of the server.", "sshd": "Lets people sign in with SSH.", "dockerd": "Runs the containers of Docker.", "containerd": "Runs containers in the background for Docker.", "containerd-shim-runc-v2": "Holds one running container.",
+    "cron": "Starts jobs at fixed times.", "dbus-daemon": "Passes messages between system programs.", "dbus-broker": "Passes messages between system programs.", "systemd-journald": "Collects the logs of the server.", "systemd-logind": "Keeps track of who is signed in.",
+    "systemd-resolved": "Looks up names on the internet.", "systemd-networkd": "Sets up the network.", "systemd-udevd": "Reacts to new devices.", "systemd-timesyncd": "Keeps the clock right.", "chronyd": "Keeps the clock right.", "rsyslogd": "Writes logs into files.",
+    "unattended-upgr": "Installs security updates by itself.", "polkitd": "Decides who may change the system.", "snapd": "Installs and updates snap packages.", "multipathd": "Joins several ways to the same disk.", "agetty": "Waits for a sign-in at the console.",
+    "nginx": "Web server that answers visitors or passes them on.", "caddy": "Web server with automatic certificates.", "apache2": "Web server.", "postgres": "PostgreSQL database.", "mysqld": "MySQL or MariaDB database.", "mariadbd": "MariaDB database.", "redis-server": "Fast store in memory.",
+    "node": "Runs JavaScript programs.", "python3": "Runs Python programs.", "java": "Runs Java programs.", "php-fpm": "Runs PHP pages.", "bash": "A shell that takes commands.", "zsh": "A shell that takes commands.", "nova": "A part of NOVA.", "kswapd0": "Core of the system: moves memory to the disk when it is short. Much work here means too little memory."
+  }
+}

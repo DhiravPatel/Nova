@@ -1,0 +1,94 @@
+{
+  "app": { "title": "Git", "command": { "clone": "Fetch a repository", "cloneWords": "git, clone, download, github, gitlab, checkout" } },
+  "repository": "Repository",
+  "noBranch": "No branch",
+  "parts": "Parts of the repository",
+  "tab": { "changes": "Changes", "history": "History", "points": "Safety copies" },
+  "doing": {
+    "merge": "A merge is not finished.", "rebase": "A rebase is not finished.", "pick": "Copying a commit is not finished.", "revert": "Taking back a commit is not finished.",
+    "body": "It was begun outside NOVA. Finish or cancel it in a terminal; until then NOVA does not change the branch."
+  },
+  "choose": {
+    "title": "Projects", "project": "Project", "place": "Folder", "folder": "Open a folder", "open": "Open",
+    "empty": "No projects yet", "emptyBody": "Fetch a repository from the internet, or open a folder that is under version control.",
+    "path": "Folder", "pathHint": "The whole path, for example /home/anna/website.", "pathWrong": "Type the whole path, beginning with /."
+  },
+  "clone": {
+    "title": "Fetch a repository", "body": "NOVA downloads it into a new folder. Nothing in it is started.", "go": "Fetch repository",
+    "name": "Name of the folder", "nameHint": "Leave it empty to use the name of the repository.", "nameWrong": "Use letters, digits and hyphens, at most 63.",
+    "latest": "Only the newest version", "latestHint": "Faster and smaller. The older history can be fetched later.",
+    "empty": "The repository is empty. It is in {folder}.", "done": "The repository is in {folder}.",
+    "modules": "{count, plural, one {# embedded repository was fetched too.} other {# embedded repositories were fetched too.}}",
+    "left": "{count, plural, one {# embedded repository was left out} other {# embedded repositories were left out}}, because the address is not allowed.",
+    "large": "{count, plural, one {# large file is} other {# large files are}} kept elsewhere ({size}).",
+    "largeBody": "Only a small placeholder is in the folder. Git LFS is needed to fetch the content.",
+    "folder": "Show folder", "open": "Open here", "project": "Make it a project"
+  },
+  "address": {
+    "label": "Address", "hint": "For example https://github.com/name/project.git or git@github.com:name/project.git.",
+    "wrong": "Use an address that begins with https:// or ssh://, or the form git@server:name/project.git."
+  },
+  "access": {
+    "title": "Sign in to {host}", "body": "The repository is not public, or it does not exist. NOVA passes these details to Git once and writes them nowhere.",
+    "phraseTitle": "Unlock the key for {host}", "phraseBody": "Your SSH key is protected with a passphrase.",
+    "useKey": "Use key", "signIn": "Sign in", "phraseWrong": "This passphrase does not open the key.", "wrong": "These details were not accepted.",
+    "user": "User name", "token": "Access token or password", "tokenHint": "Most providers, such as GitHub, accept only an access token here and not your password.", "phrase": "Passphrase",
+    "keep": "Remember for an hour", "keepHint": "It stays in the memory of the server and is never written to a disk.",
+    "keyTitle": "{host} does not know your key", "keyBody": "Add your public key to your account at {host}, then try again.",
+    "tryAgain": "Try again", "noKey": "Your account has no SSH key", "noKeyBody": "Create one in a terminal with ssh-keygen, or use the https address of the repository.",
+    "publicKey": "Public key {file}"
+  },
+  "host": {
+    "title": "Is this really {host}?", "body": "This server connects to it for the first time. Compare the fingerprint with the one the provider publishes. Choose the matching one.",
+    "keys": "Fingerprints", "trust": "Trust this server", "leave": "Do not connect"
+  },
+  "exchange": {
+    "look": "Look for news", "receive": "Receive {count}", "send": "{count, plural, =0 {Send} other {Send #}}", "combine": "Combine both lines", "onTop": "Put my commits on top",
+    "receiveFirst": "Receive first", "terminal": "Open terminal", "aside": "Put changes aside and receive", "again": "Try again", "allSent": "Everything has been sent.",
+    "sent": "{count, plural, =0 {Everything was already there: {branch}.} one {# commit was sent to {branch}.} other {# commits were sent to {branch}.}}",
+    "received": "{count, plural, =0 {There was nothing new in {branch}.} one {# commit was received from {branch}.} other {# commits were received from {branch}.}}",
+    "stayed": "Your own changes did not fit any more. They were put aside and nothing is lost: bring them back under Safety copies."
+  },
+  "author": {
+    "title": "Who makes this commit?", "body": "Git writes a name and an email address into every commit. Everybody who gets the repository can see them.",
+    "name": "Name", "email": "Email", "emailHint": "It becomes public with the repository. Many providers offer an address that hides yours.", "save": "Save and continue"
+  },
+  "connect": { "title": "Where should it be sent?", "body": "This repository is not connected yet. Create an empty repository at your provider and enter its address.", "save": "Connect and send" },
+  "init": { "title": "No version control yet", "body": "Git keeps every version of your files, so that you can look back and undo. Nothing is sent anywhere.", "go": "Start version control" },
+  "changes": {
+    "empty": "No changes", "emptyBody": "Everything is recorded.", "last": "Last commit: {subject}", "many": "The most recent files are shown first. Commit or ignore some of them.",
+    "border": "Width of the list", "choose": "Choose a file to see what changed.",
+    "heap": "{count, plural, one {# new file} other {# new files}} in {folder}", "modes": "{count, plural, one {# file differs} other {# files differ}} only in the access rights.", "modesIgnore": "Ignore access rights"
+  },
+  "file": { "name": "File", "kind": "Change", "take": "Take {name} into the commit", "edit": "Edit", "back": "Back" },
+  "kind": { "modified": "Changed", "added": "Added", "deleted": "Deleted", "moved": "Moved", "new": "New", "conflict": "Conflict", "type": "Type", "mode": "Rights" },
+  "ignore": { "file": "Ignore this file", "folder": "Ignore folder", "done": "{name} is ignored from now on." },
+  "discard": {
+    "verb": "{count, plural, one {Discard changes} other {Discard changes in # files}}",
+    "done": "{count, plural, one {The changes in # file were discarded.} other {The changes in # files were discarded.}}"
+  },
+  "conflict": { "title": "Two versions do not fit together", "body": "Both are in the file between the marks. Edit it, remove the marks and commit." },
+  "diff": {
+    "label": "Difference", "binary": "This is not a text, so there is nothing to compare here.", "mode": "Access rights: {old} became {new}.", "nothing": "The content is the same.",
+    "section": "Take the section at line {line}", "at": "Line {line}", "added": "Take added line {line}", "removed": "Take removed line {line}",
+    "more": "{count, plural, one {Show # more line} other {Show # more lines}}", "cut": "The difference is longer than what is shown here. Open the file in the editor.",
+    "choose": "Choose lines", "spaces": "Ignore spaces", "outdated": "The file has changed since you chose the lines.", "again": "Take everything"
+  },
+  "commit": {
+    "message": "What did you change?", "long": "The first line has {count} characters. Up to 72 fit in most lists.",
+    "go": "{count, plural, one {Commit # file} other {Commit # files}}", "amendGo": "Change last commit", "more": "More", "amend": "Change the last commit",
+    "amendHint": "It is replaced. Only possible as long as it has not been sent.", "skip": "Skip the checks of the project", "skipHint": "The project checks with: {names}.",
+    "asleep": "The checks do not run anyway, because you have not trusted this project.", "largeYes": "Commit the large files anyway",
+    "done": "{count, plural, one {# file is} other {# files are}} recorded as {id}."
+  },
+  "secret": { "body": "Whoever gets the repository could read them, even if you delete them later. Take them out, or confirm that they are harmless.", "harmless": "{place}: {kind} is harmless", "show": "Show {name}" },
+  "history": {
+    "search": "Search commits", "empty": "No commits yet", "emptyBody": "Your first commit appears here.", "border": "Width of the list", "choose": "Choose a commit to see what it changed.",
+    "subject": "Commit", "at": "When", "author": "Author", "id": "Number", "back": "Back", "noFiles": "This commit changed no files.",
+    "undo": "Take back this commit", "undone": "“{subject}” was taken back. The changes are still there."
+  },
+  "points": {
+    "body": "NOVA keeps a copy before it throws something away or replaces it.", "empty": "No safety copies yet", "go": "Bring back", "done": "The files are as they were.",
+    "why": { "amend": "Before the last commit was changed", "take-back": "Before a commit was taken back", "discard": "Discarded changes", "restore": "Before a safety copy was brought back", "receive": "Before something was received" }
+  }
+}

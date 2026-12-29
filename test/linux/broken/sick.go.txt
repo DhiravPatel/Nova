@@ -1,0 +1,13 @@
+package main
+
+import (
+	"os"
+	"time"
+)
+
+// This version answers for some seconds and then ends again and again.
+func init() {
+	if len(os.Args) > 1 && os.Args[1] == "core" {
+		go func() { time.Sleep(12 * time.Second); os.Exit(3) }()
+	}
+}

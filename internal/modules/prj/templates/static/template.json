@@ -1,0 +1,8 @@
+{
+  "id": "static", "version": "1", "title": "Static page", "summary": "HTML, CSS and a little script. Works on every server, no runtime needed.",
+  "stack": {"language": "html", "framework": "static"},
+  "memoryMB": 64, "buildMB": 0, "seconds": 10,
+  "questions": [{"id": "title", "label": "Title of the page", "start": "{name}"}],
+  "parts": [{"id": "web", "name": "web", "kind": "static", "command": "", "port": true, "health": "/"}],
+  "contains": ["HTML", "CSS", "JavaScript"]
+}

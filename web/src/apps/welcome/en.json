@@ -1,0 +1,88 @@
+{
+  "app": {
+    "title": "Getting started",
+    "command": {
+      "start": "Show the first steps", "startWords": "tutorial, help, checklist, beginner, welcome, sample",
+      "connection": "Connect through an SSH tunnel", "connectionWords": "ssh, tunnel, port, command, address",
+      "doctor": "Check the connection", "doctorWords": "doctor, diagnose, cannot open, broken, slow"
+    }
+  },
+  "tabs": { "label": "Parts of the help", "start": "First steps", "connection": "Connection", "doctor": "Connection doctor" },
+  "start": {
+    "title": "A page of your own in five minutes",
+    "body": "You will create a small page on {server}, change one word and see the result in your browser.",
+    "teamTitle": "Find your way around {server}", "teamBody": "Colleagues already work here, so you start with their projects.",
+    "choice": "Where do you want to start?",
+    "sample": "With a small sample", "sampleHint": "A page without any extra program. You can delete it at the end.",
+    "repository": "With my own repository", "repositoryHint": "A repository is a folder of code with its history, for example at GitHub.",
+    "look": "I only look around", "lookHint": "The steps disappear until you open them again.",
+    "again": "Choose another start", "back": "Show the steps", "hidden": "You are looking around.", "hiddenBody": "You find every application in the launcher. The first steps wait here.",
+    "progress": "{done} of {total} steps", "skip": "Skip", "undo": "Mark as open", "doneMark": "Done", "openMark": "Open",
+    "missing": "The application for this step is not available to you. Skip it; the others work without it.",
+    "low": "This server is busy, so the sample will run without live reload.",
+    "finished": "That was all. You know where your projects, files, logs and previews are."
+  },
+  "steps": {
+    "create": { "title": "Create the sample", "body": "A project is a folder with everything that belongs to one page or program.", "go": "Create sample project" },
+    "import": { "title": "Bring your repository", "body": "NOVA copies it to the server and suggests how to start it.", "go": "Import repository" },
+    "open": { "title": "Open the project", "body": "On its page you see its files, its log and whether it runs. The log is what a program writes about its work.", "go": "Open project", "goTeam": "See projects" },
+    "change": { "title": "Change one word", "body": "Open the file “index.html” in the editor, change a word and save it.", "go": "Open files" },
+    "see": { "title": "See your change", "body": "The preview shows the page before anybody else can see it.", "go": "Open preview" },
+    "next": { "title": "Choose what comes next", "body": "Three things that help most servers." }
+  },
+  "next": { "repository": "Import a repository", "backup": "Set up a backup", "colleague": "Link a colleague to an account", "delete": "Open the sample to delete it" },
+  "connection": {
+    "title": "Connect through an SSH tunnel",
+    "body": "NOVA cannot be seen from the internet. Your own SSH connection carries the page to your computer.",
+    "computer": "Your computer", "windows": "Windows", "macos": "macOS", "linux": "Linux",
+    "where": "{computer, select, windows {Open “Terminal” or “PowerShell” from the start menu, paste this and press Enter.} macos {Open “Terminal” from the folder Utilities, paste this and press Enter.} other {Open a terminal, paste this and press Enter.}}",
+    "port": "Port on your computer", "portHint": "Give every server its own number.", "portCheck": "Enter a number from 1024 to 65535.",
+    "taken": "This port is taken", "takenDone": "Port {port} is already used on your computer. The command now uses {next}.",
+    "address": "Address of the server", "addressHint": "The one that you use for SSH. {found, select, yes {This one was seen in your last SSH session.} other {NOVA has not seen it yet, so type it here.}}",
+    "account": "Account for SSH",
+    "command": "Command for the tunnel", "explain": "It connects port {local} on your computer with NOVA inside the server. Leave the window open; when it closes, NOVA waits and continues as soon as the tunnel is back.",
+    "previews": "Port {gate} carries the previews of your applications. Its number is fixed, so previews work for one server at a time: for a second server, leave out the part with {gate}.",
+    "open": "Then open this address", "openName": "Address of NOVA",
+    "saved": "Save it for the next time", "savedBody": "Add these lines to the file {file}. From then on one short command is enough.",
+    "entry": "Lines for the SSH settings", "short": "Short command",
+    "keys": "Fingerprints of this server", "keysBody": "SSH shows one of them at the first connection. If yours differs, do not connect."
+  },
+  "doctor": {
+    "title": "Is the way to this server in order?", "body": "NOVA looks at every link between your browser and itself, in the order of a request.",
+    "address": "Address you tried", "addressHint": "Leave it empty to check only the server.", "run": "Check connection",
+    "fine": "Every link is in order.", "fineBody": "If the page does not open on another computer, the tunnel is missing there.",
+    "first": "{count, plural, one {One problem was found.} other {# problems were found. Fix this one first.}}",
+    "all": "All links", "again": "Check again",
+    "outside": "NOVA does not listen to the outside, so there is nothing to test from there."
+  },
+  "links": { "address": "Address", "ssh": "SSH server", "forwarding": "Permission for tunnels", "front-door": "Page of NOVA", "parts": "Parts of NOVA", "disk": "Disk", "clock": "Clock" },
+  "states": { "ok": "In order", "warn": "Look at it", "broken": "Broken", "unknown": "Unknown" },
+  "found": {
+    "address/fits": { "is": "The address is right." },
+    "address/number": { "is": "The address works, but passkeys do not.", "fix": "Use “localhost” instead of the number." },
+    "address/not-an-address": { "is": "This is not an address for a browser.", "fix": "Use http://localhost:{port}." },
+    "address/not-local": { "is": "NOVA is not reachable at this address.", "fix": "Start the SSH tunnel and open http://localhost:{port}." },
+    "address/https": { "is": "The address begins with https, but the tunnel is already encrypted.", "fix": "Use http://localhost:{port}." },
+    "address/port-missing": { "is": "The number of the port is missing.", "fix": "Use http://localhost:{port}." },
+    "ssh/answers": { "is": "It answers on port {port}." },
+    "ssh/silent": { "is": "Nothing answers on port {port}.", "fix": "Your SSH server may use another port. If it is stopped, start it with “sudo systemctl start ssh”." },
+    "forwarding/allowed": { "is": "The SSH server allows tunnels." },
+    "forwarding/forbidden": { "is": "This server's SSH settings do not allow tunnels.", "fix": "Set “AllowTcpForwarding local” in /etc/ssh/sshd_config and run “sudo systemctl reload ssh”. Keep one session open until a second one works." },
+    "forwarding/unknown": { "is": "The SSH settings could not be read. “sudo nova doctor” on the server can." },
+    "front-door/answers": { "is": "NOVA answers on port {port} inside the server." },
+    "front-door/refused": { "is": "Nothing listens on port {port}.", "fix": "Run “sudo systemctl restart nova-web”." },
+    "front-door/silent": { "is": "Port {port} does not answer in time.", "fix": "Run “sudo systemctl restart nova-web”." },
+    "front-door/wrong-answer": { "is": "Something answers on port {port}, but not NOVA as a whole.", "fix": "Run “sudo systemctl restart nova-core nova-web”." },
+    "parts/answer": { "is": "All parts answer." },
+    "parts/missing": { "is": "These parts do not answer: {missing}.", "fix": "Run “sudo systemctl restart nova-core nova-helper.socket nova-broker.socket”." },
+    "parts/no-right": { "is": "Only “sudo nova doctor” on the server can ask them." },
+    "disk/space": { "is": "There is enough space." },
+    "disk/nearly-full": { "is": "The disk is nearly full.", "fix": "Free some space soon." },
+    "disk/full": { "is": "The disk is full, so NOVA cannot store anything.", "fix": "Free some space, for example with “sudo journalctl --vacuum-size=200M”." },
+    "disk/unknown": { "is": "The disk could not be measured." },
+    "clock/compared": { "is": "The clock is compared with a time source." },
+    "clock/not-compared": { "is": "The clock is not compared with a time source, so sign-in codes could be refused.", "fix": "Run “sudo timedatectl set-ntp true”." },
+    "clock/unknown": { "is": "The clock could not be checked." },
+    "other": { "is": "This finding is not known here." }
+  }
+}

@@ -1,0 +1,20 @@
+version: "2"
+linters:
+  default: standard
+  enable: [bodyclose, errorlint, gosec, misspell, nilerr, sqlclosecheck, unconvert, wastedassign]
+  settings:
+    errcheck:
+      # Closing something that was only read, and printing to a console.
+      exclude-functions: ["(*os.File).Close", "(io.Closer).Close", "(net.Conn).Close", "(net.Listener).Close", "(io.ReadCloser).Close", "(*database/sql.Rows).Close", "(*database/sql.DB).Close", "(*database/sql.Tx).Rollback", "os.Remove", "os.RemoveAll", "fmt.Fprint", "fmt.Fprintf", "fmt.Fprintln"]
+    gosec:
+      # G115: numbers of accounts and sizes of disks fit. G204, G304, G703: every part runs programs and opens files by design; paths and
+      # arguments are checked where they come in. G104 repeats errcheck. G301, G302, G306: programs,
+      # packages and public files are readable for all; secrets name 0600 themselves.
+      excludes: [G104, G115, G204, G301, G302, G304, G306, G703]
+  exclusions:
+    presets: [std-error-handling]
+    rules:
+      - path: _test\.go
+        linters: [gosec, errcheck, bodyclose]
+formatters:
+  enable: [gofmt]

@@ -1,0 +1,90 @@
+{
+  "app": {
+    "title": "Your account",
+    "command": {
+      "methods": "Manage sign-in methods", "methodsWords": "passkey, authenticator, two factor, 2fa, security, login",
+      "password": "Change password", "passwordWords": "passphrase, secret",
+      "recovery": "Create recovery codes", "recoveryWords": "backup codes, lost phone, emergency",
+      "sessions": "See and end sessions", "sessionsWords": "sign out everywhere, devices, browsers, log out",
+      "people": "Link a person to a Linux account", "peopleWords": "users, account, root, sudo",
+      "blocks": "See blocked networks", "blocksWords": "brute force, attack, guessing, unblock"
+    }
+  },
+  "tabs": { "label": "Parts of your account", "methods": "Sign-in methods", "sessions": "Sessions", "people": "People", "blocks": "Blocked networks" },
+  "who": { "name": "Name", "login": "User name", "account": "Linux account", "none": "No Linux account" },
+  "full": {
+    "title": "The account {account} has full control of the server.", "short": "Full control",
+    "why": "{reasons, plural, one {The reason} other {The reasons}}: {list}.",
+    "uid": "it is root", "sudo": "it may use sudo", "sudo-without-password": "it may use sudo without a password",
+    "group": "it is in the group “{name}”", "owns": "it may change {name}", "unknown": "its rights could not be read completely"
+  },
+  "passkeys": {
+    "title": "Passkeys", "about": "Sign in with a fingerprint, face, device code or security key. A copied page cannot steal them.",
+    "add": "Add passkey", "none": "You have no passkey yet.",
+    "notHere": "Passkeys cannot be added at this address, because it is a bare number. Open NOVA under “localhost”.",
+    "notBrowser": "This browser does not support passkeys.",
+    "other": "Works only at {host}", "blocked": "Blocked, because it looked copied", "here": "Works at this address",
+    "name": "Name of the passkey", "nameHint": "For example “Work laptop”. Up to 40 characters.", "suggested": "My device",
+    "continue": "Create passkey", "added": "The passkey {name} was added.", "rename": "Rename", "renamed": "The passkey is now called {name}.",
+    "remove": "Remove", "removed": "The passkey {name} was removed.", "failed": "No passkey was created.", "failedBody": "The device or you stopped it. Nothing has changed.",
+    "actions": "Actions for {name}", "save": "Save name"
+  },
+  "apps": {
+    "title": "Authenticator apps", "about": "Six digits from an app on your phone, asked for after your password.",
+    "add": "Add app", "none": "You have no authenticator app.",
+    "change": "A new phone? Add the new app first and remove the old one afterwards.",
+    "name": "Name of the app", "nameHint": "Helps when you have more than one. Up to 40 characters.", "default": "Authenticator", "start": "Show the key",
+    "scan": "Scan the picture with your app, or type the key into it. Then enter the six digits that it shows.",
+    "secret": "Key for typing", "code": "First code", "codeHint": "Six digits. Spaces do not matter.", "finish": "Switch on",
+    "clock": "The clock of your phone is about {minutes, plural, one {# minute} other {# minutes}} {way, select, slow {slow} other {fast}}. Let the phone set its clock by itself.",
+    "added": "The app {name} is asked for from now on.", "removed": "The app {name} was removed.", "remove": "Remove", "unfinished": "Setup was not finished, so nothing changed."
+  },
+  "password": {
+    "title": "Password", "set": "Changed <when></when>.", "none": "You have no password. Recovery codes and the authenticator app only work together with one.",
+    "change": "Change password", "create": "Set password", "remove": "Remove password",
+    "removeAsk": "Remove your password?", "removeBody": "You will sign in with passkeys only. Recovery codes and authenticator apps stop working until you set a password again.", "removeKeep": "Keep password",
+    "removed": "Your password was removed.",
+    "new": "New password", "newHint": "At least {shortest} characters. Several words are easy to remember and hard to guess.",
+    "short": "Use at least {shortest} characters.", "repeat": "New password again", "differ": "The two passwords are not the same.",
+    "others": "Sign out all other sessions", "othersHint": "Whoever knew the old password is out at once.",
+    "suggest": "Suggest a password", "suggested": "Save this password before you go on", "done": "{ended, plural, =0 {Your password was changed.} one {Your password was changed and # other session ended.} other {Your password was changed and # other sessions ended.}}"
+  },
+  "recovery": {
+    "title": "Recovery codes", "about": "Ten codes that bring you back in when your device is lost.",
+    "none": "You have no recovery codes yet.", "left": "{left, plural, =0 {All codes are used.} one {# code is left.} other {# codes are left.}}",
+    "unsaved": "You have not shown yet that the codes are saved.",
+    "create": "Create new codes", "replaces": "New codes replace the old ones at once.",
+    "dialog": "Your new recovery codes", "saved": "Your recovery codes are saved.",
+    "ask": "Replace your recovery codes?", "askBody": "The old codes stop working the moment the new ones are created.", "keep": "Keep the old codes"
+  },
+  "sessions": {
+    "about": "Every browser in which you are signed in. End what you do not recognise, then change your password.",
+    "device": "Browser", "state": "State", "method": "Signed in with", "ip": "Address", "started": "Started", "ends": "Ends without activity",
+    "current": "This browser", "active": "Active", "locked": "Locked",
+    "tunnel": "SSH tunnel", "end": "End session",
+    "methods": { "passkey": "Passkey", "password": "Password", "app": "Password and app", "recovery": "Password and recovery code", "claim": "Claim of the server", "development": "Development" },
+    "others": "End all other sessions", "all": "End all sessions",
+    "askOne": "End the session in {device}?", "askOthers": "End all other sessions?", "askAll": "End all your sessions?",
+    "body": "The browser shows the sign-in page within five seconds. Commands in terminals keep running on the server.",
+    "bodyAll": "This browser is signed out as well. Commands in terminals keep running on the server.",
+    "verbOne": "End session", "verbOthers": "End other sessions", "verbAll": "End all sessions", "keep": "Keep signed in",
+    "ended": "{ended, plural, =0 {There was no other session.} one {# session has ended.} other {# sessions have ended.}}",
+    "count": "{count, plural, one {# session} other {# sessions}}", "actions": "More"
+  },
+  "people": {
+    "about": "Every person works under their own Linux account. It decides whose files they see and what they may do outside of NOVA.",
+    "name": "Name", "account": "Linux account", "rights": "Rights", "seen": "Last seen", "never": "Never", "ordinary": "Ordinary account", "missing": "Not linked",
+    "link": "Link to account", "linkTitle": "Link {name} to a Linux account", "choose": "Account", "chooseHint": "New windows use it at once, open terminals after they are opened again. Files stay with the account that owns them.",
+    "usedBy": "Used by {name}", "submit": "Link account",
+    "fullBody": "Whoever works under it can change everything on the server, past every role in NOVA. Only an owner or administrator can have such an account.",
+    "ask": "Link {name} to {account}?", "askBody": "Files, terminals and programs of {name} will belong to {account}. Programs that run under {previous} keep running there.", "askBodyNew": "Files, terminals and programs of {name} will belong to {account}.", "keep": "Leave as it is",
+    "done": "{name} now works as {account}.", "count": "{count, plural, one {# person} other {# people}}", "noAccounts": "This server has no free ordinary account. Create one on the server, for example with “sudo adduser”."
+  },
+  "blocks": {
+    "about": "Networks that tried too many passwords. Browsers you know and the SSH tunnel are never blocked.",
+    "network": "Network", "until": "Blocked until", "accounts": "Accounts tried", "failures": "Wrong attempts", "remove": "Remove block",
+    "emptyTitle": "No network is blocked.", "emptyBody": "A network appears here after many wrong attempts to sign in, and disappears by itself.",
+    "ask": "Remove the block of {network}?", "askBody": "Sign-in attempts from there are checked again at once.", "keep": "Keep blocked", "done": "{network} is no longer blocked.",
+    "count": "{count, plural, one {# network} other {# networks}}"
+  }
+}
