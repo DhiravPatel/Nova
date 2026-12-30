@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerTexts } from '@/i18n';
@@ -233,8 +233,7 @@ describe('desktop', () => {
     await waitFor(() => expect(me.get()!.server.label).toBe('test'));
   });
   it('STO-04: a full disk stands on every page until there is room, and at the sign-in', async () => {
-    const page = render(<Root />);
-    await screen.findByText(/^Nothing is open|No window|desktop/i).catch(() => null);
+    await start();
     expect(screen.queryByText('A disk of this server is full.')).toBeNull();
     server.hello = { ...server.hello, diskFull: true };
     act(() => server.emit('disk.emergency', { kind: 'disk', id: '1', name: '/' }));
@@ -242,7 +241,7 @@ describe('desktop', () => {
     server.hello = { ...server.hello, diskFull: false };
     act(() => server.emit('disk.cleaned', { kind: 'disk', id: '1', name: '/' }));
     await waitFor(() => expect(screen.queryByText('A disk of this server is full.')).toBeNull());
-    page.unmount();
+    cleanup();
     live.stop();
     server.hello = { ...server.hello, diskFull: true, signedIn: false };
     session.set({ state: 'starting', hello: null });

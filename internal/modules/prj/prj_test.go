@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -165,16 +166,19 @@ func ports(b *bed) prj.Ports {
 
 func TestPRJ01_T02_DownloadFails(t *testing.T) {
 	b := start(t, Options{})
-	state := "missing"
+	var works, loaded atomic.Bool
 	b.Needs(func(wrun.DirIn) (wrun.NeedsOut, error) {
+		state := "missing"
+		if loaded.Load() {
+			state = "ok"
+		}
 		return wrun.NeedsOut{Needs: []wrun.Need{{Lang: "node", Name: "Node.js", Use: "24.1.0", Bin: "/nowhere"}}, Sets: []wrun.Set{{Manager: "npm", Lang: "node", State: state, Works: true}}}, nil
 	})
-	works := false
 	b.Deps(func(_ context.Context, in wrun.DepsIn, send func(wrun.DepsMsg) error) error {
-		if !works {
+		if !works.Load() {
 			return fault.New(502, "RUN-NETWORK", "No network.", "Try again.")
 		}
-		state = "ok"
+		loaded.Store(true)
 		return send(wrun.DepsMsg{Out: &wrun.DepsOut{Manager: "npm", Changed: 3}})
 	})
 	id, j := b.make(M{"template": "node-service", "name": "api", "anyway": true})
@@ -189,7 +193,7 @@ func TestPRJ01_T02_DownloadFails(t *testing.T) {
 		t.Error(err)
 	}
 	// Only the missing step is repeated.
-	works = true
+	works.Store(true)
 	b.Dev.Do("projects.edit", M{"project": id, "parts": []M{{"id": "web", "name": "web", "command": "exec sleep 100"}}}, "", nil)
 	j = b.Job(b.Dev, "projects.continue", M{"project": id}, "")
 	if v = b.get(id); v.State != "running" || v.Missing != "" || j.Error != nil {

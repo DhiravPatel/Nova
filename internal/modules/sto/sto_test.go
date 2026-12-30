@@ -219,6 +219,26 @@ func TestSTO04_EverybodyLearnsThatTheDiskIsFull(t *testing.T) {
 	}
 }
 
+func TestSTO04_NoticesAFastCopy(t *testing.T) {
+	b := start(t)
+	full, _ := core.Use[func() bool](b.Kernel, "sto.full")
+	b.level(50 * gb)
+	b.m.look(context.Background()) // now nothing would be read for five minutes
+	b.mu.Lock()
+	b.facts.Disks[0].Used, b.facts.Disks[0].Free = 94*gb, 1<<20
+	l := slices.Clone(b.facts.Disks)
+	l[0].ReadOnly = true // as Core sees it on an installed server
+	b.mu.Unlock()
+	b.m.local = func() (*stoapi.Facts, error) { return &stoapi.Facts{Disks: l}, nil }
+	b.m.mu.Lock()
+	b.m.at = b.m.at.Add(-20 * time.Second)
+	b.m.mu.Unlock()
+	b.m.look(context.Background())
+	if !full() {
+		t.Fatal("not noticed at the next look")
+	}
+}
+
 func TestSTO02_T01_MapAndGrowth(t *testing.T) {
 	b := start(t)
 	v := b.As("Viewer")

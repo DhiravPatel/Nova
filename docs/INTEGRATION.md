@@ -3,9 +3,6 @@
 Collected from the reports of the module work. Closed points are removed, not ticked.
 
 ## To build or connect
-- Rescue banner on every page and at sign-in when the disk is full (STO-04 needs the shell; data from `sto.usage`).
-- Hidden `.nova-part-*` files after a crash while saving or uploading: one clean-up for FIL and EDT.
-- Alerts: check the assumed event fields `to`, `by`, `exitCode` against CTR and SVC; planned stops must not count as failures.
 - Monitor and search names: `ctr.labels`, `svc.labels`, `prj.labels`. Search providers for projects, services, containers, settings.
 - FIL marks for projects; warnings for container and database folders.
 - EDT and TRM: choice of a project once PRJ exists; a shell in a container is CTR and not Alpha.
@@ -16,12 +13,11 @@ Collected from the reports of the module work. Closed points are removed, not ti
 
 - 64 of the 182 settings of the catalogue are defined nowhere. Most belong to features of later stages. To decide for the Alpha: `iam.lock-the-screen-after`, `trm.command-history`, `log.keep-logs`, `log.size-for-each-source`, `prv.warn-about-open-ports`, `svc.restarts-allowed`, `ins.local-address-family`, `set.time-zone-of-the-server`, `set.message-at-sign-in`. The settings `dsk.*` exist in the desktop's own record. A test keeps texts of all defined ones complete.
 - CTR and LOG: `prj.folders` and `Stored` wait for other modules; "Show anyway" is absent; restart loops are marked but not stopped; the cloud description service is only hinted.
-- docs/operations/backup.md still says that no restore command exists; `nova records restore` does.
 - First run: ask about usage data (`settings.usage.get` / `.set`).
 
 - Audit sentences and the interface when a safety record is damaged (the helper answers with what it can read).
 
-- UPD: an `apt` or `dnf` upgrade copies the records but does not return by itself; INS-16-E1 and UPD-09 in the updater are not built.
+- UPD: an `apt` or `dnf` upgrade copies the records but does not return by itself; UPD-09 in the updater is not built. INS-16-E1 names running programs of projects, but does not yet ask about them separately.
 - `make holes` and `npm audit` are part of the last check. dompurify is raised by an override in web/package.json; remove it once monaco-editor asks for a clean version itself.
 
 - PRJ: members of a project (PRJ-07), so Operators and Viewers see no foreign projects; own order of sections; choice of environment; on the project page releases, latest errors and backups.
@@ -29,15 +25,12 @@ Collected from the reports of the module work. Closed points are removed, not ti
 - `internal/worker/git` tests take 81 s on a Mac (rule: 60 s).
 
 ## To verify when everything is joined
-- Run `test/linux/cycle.sh` again with all modules, and use on the installed package: services, mounts, previews, messages, `sudo nova confirm`, the connection doctor (Core has no network, it reads the kernel's port list).
-- Memory of core after a password sign-in (83 MB seen) and of `nova-keeper` (3.8 to 4.4 MB, budget 3 MB).
+- Memory of core after a password sign-in (83 MB seen; 47 MB after a passkey sign-in on the installed package) and of `nova-keeper` (up to 8 MB private memory seen on the installed package, budget 3 MB).
 - Ubuntu 26.04, amd64, the install script on dnf systems, the workflows on a code host.
 - Changing a service from the interface on an installed package (in `nova dev` the helper has no root), and a real restart of the machine while a safety timer waits.
-- Previews through a real tunnel with both ports.
-- `-race` for all packages; all Go tests on Linux; whole interface test run.
 - Signed-in desktop under the real CSP of the Front Door, in Chromium, Firefox and WebKit.
-- The five most important journeys of chapter 6.4 against an installed package.
-- `nova records restore` on an installed package (stops and starts the systemd units).
+- All Go tests on Linux (all pass on a Mac with `-race`; on Linux only the parts that need it were run).
+- Journeys 2 to 5 of chapter 6.4 against an installed package. Journey 1 passes: `web/e2e-real/installed.spec.ts`.
 - Audit entry budget of 2 ms: kept one at a time (p95 0.6 ms), missed with 50 at once (p95 2.9 ms).
 - Memory saved by the low-memory mode.
 - Memory budgets of chapter 8.1 on the installed package.

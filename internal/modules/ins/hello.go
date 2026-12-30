@@ -18,9 +18,9 @@ type Hello struct {
 	ServerName string `json:"serverName"`
 	Label      string `json:"label"`
 	Mode       string `json:"mode"`
-	Reset      bool   `json:"reset"`    // root has asked for a recovery
-	Safe       bool   `json:"safe"`     // secrets may be typed here
-	Passkeys   bool   `json:"passkeys"` // the address can have passkeys
+	Reset      bool   `json:"reset"`              // root has asked for a recovery
+	Safe       bool   `json:"safe"`               // secrets may be typed here
+	Passkeys   bool   `json:"passkeys"`           // the address can have passkeys
 	DiskFull   bool   `json:"diskFull,omitempty"` // STO-04 begins on the page of the sign-in
 	Dev        bool   `json:"dev,omitempty"`
 }

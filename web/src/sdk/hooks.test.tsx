@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fault } from '@/mock';
 import { mock, onlyPermissions, renderIn } from '@/testing';
-import { can, invalidate, notify, useAction, useDraft, useStream, useWish } from './index.ts';
+import { can, invalidate, notify, useAction, useDraft, useStream, useWish, wish } from './index.ts';
+import { live } from './live.ts';
 import { session } from './session.ts';
 
 const user = userEvent.setup();
@@ -175,4 +176,16 @@ describe('streams, drafts, session', () => {
     expect(screen.queryByText('one')).toBeNull();
     expect(screen.getByText('two')).toBeTruthy();
   });
+});
+
+it('an open wish of a former session does not end the new one', async () => {
+  const s = await mock((api) => api.handle('slow', () => new Promise(() => {}) as never));
+  const old = wish('slow').catch((e: { code: string }) => e.code);
+  live.stop();
+  live.start();
+  expect(await old).toBe('SIGNED-OUT');
+  await waitFor(() => expect(live.state.get().phase).toBe('live'));
+  expect(session.get().state).toBe('in');
+  act(() => s.endSession());
+  await waitFor(() => expect(session.get().state).toBe('expired'));
 });

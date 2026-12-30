@@ -110,7 +110,7 @@ func register(k *core.Kernel) (*module, error) {
 	m.counting()
 	m.rescuing()
 	k.OnStart(func(ctx context.Context) error { k.Go(m.look); return nil })
-	k.Every(time.Minute, m.look)
+	k.Every(20*time.Second, m.look)
 	return m, nil
 }
 
@@ -217,8 +217,19 @@ func (m *module) list(c *core.Ctx, in listIn) (*listOut, error) {
 // look runs every minute. Disks with room are read every five minutes.
 func (m *module) look(ctx context.Context) {
 	if f, at := m.known(); f != nil && m.now().Sub(at) < 5*time.Minute-10*time.Second {
-		tight := slices.ContainsFunc(f.Disks, func(d disks.Disk) bool { return d.Percent() >= calm && !d.ReadOnly })
-		if !tight {
+		tight := func(d disks.Disk) bool { return d.Percent() >= calm && !d.ReadOnly && !d.Silent }
+		if !slices.ContainsFunc(f.Disks, tight) {
+			// A large copy fills a disk within seconds. Asking the kernel for
+			// the free space costs next to nothing and needs no helper. In the
+			// sandbox of Core every disk looks read-only, so whether one can be
+			// written comes from the last answer of the helper.
+			l, err := m.local()
+			if err != nil || !slices.ContainsFunc(l.Disks, func(d disks.Disk) bool {
+				return d.Percent() >= calm && !d.Silent && slices.ContainsFunc(f.Disks, func(o disks.Disk) bool { return o.ID == d.ID && !o.ReadOnly && !o.Silent })
+			}) {
+				return
+			}
+		} else if m.now().Sub(at) < time.Minute-5*time.Second {
 			return
 		}
 	}

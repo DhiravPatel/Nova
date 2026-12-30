@@ -23,11 +23,12 @@ export async function wish<Out = unknown>(action: string, input: unknown = {}, o
   let confirm = opts.confirm;
   let mark = idem ?? (opts.reading ? undefined : uuid());
   for (;;) {
+    const period = live.period;
     try {
       return (await live.request(action, input, { ...rest, confirm, idem: mark })) as Out;
     } catch (e) {
       const f = toFault(e);
-      if (f.code === 'SIGNED-OUT') live.onSignedOut();
+      if (f.code === 'SIGNED-OUT' && period === live.period) live.onSignedOut();
       if (!interactive || (f.code !== 'CONFIRM' && f.code !== 'IDENTITY')) throw f;
       if (f.code === 'CONFIRM') {
         const object = String(f.data?.['object'] ?? '');

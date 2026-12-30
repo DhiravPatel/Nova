@@ -109,6 +109,8 @@ export class Live {
   private refused = 0;
   private wasOpen = false;
   private running = false;
+  /** Counts the starts. A wish of a former session must not end the present one. */
+  period = 0;
   private tickTimer: ReturnType<typeof setTimeout> | undefined;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private openTimer: ReturnType<typeof setTimeout> | undefined;
@@ -130,6 +132,7 @@ export class Live {
   start() {
     if (this.running) return;
     this.running = true;
+    this.period++;
     this.attempt = this.refused = 0;
     this.patch({ phase: 'connecting', lastAt: Date.now(), lostAt: null, retryAt: null });
     addEventListener('online', this.now);

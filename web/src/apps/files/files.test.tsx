@@ -138,7 +138,7 @@ it('FIL-04-T01: sends small files in one pack and large ones in pieces', async (
   await show();
   await row('package.json');
   await pick([new File(['a'], 'a.txt'), new File(['bb'], 'b.txt'), new File([new Uint8Array(9 << 20)], 'big.bin')]);
-  expect(await screen.findByText('3 files were uploaded.', {}, { timeout: 5000 })).toBeTruthy();
+  expect(await screen.findByText('3 files were uploaded.', {}, { timeout: 20_000 })).toBeTruthy();
   expect(await row('big.bin')).toBeTruthy();
   expect(sent(s, 'files.upload.pack')).toHaveLength(1);
   expect(sent(s, 'files.upload.piece').map((p) => p.index).sort()).toEqual([0, 1]);

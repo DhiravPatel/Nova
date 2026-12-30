@@ -258,7 +258,7 @@ func (m *module) join(rows []core.AuditEntry) Entry {
 	case a.Person == "" && a.PersonName == "NOVA":
 		e.Way = "nova"
 	case a.Person == "" && a.PersonName == "":
-		e.Way = "door" // before the sign-in
+		e.Way = "door"      // before the sign-in
 		if z.Person != "" { // who it was is known since then: a claim, a sign-in
 			e.Person, e.PersonName = z.Person, z.PersonName
 		}

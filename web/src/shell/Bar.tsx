@@ -133,12 +133,11 @@ export function FullBanner() {
   const c = useCore();
   const [full, setFull] = useState(() => session.get().hello?.diskFull === true);
   useEffect(() => {
-    let gone = false;
-    const ask = () => void live.greet().then((h) => { if (!gone) setFull(h.diskFull === true); }, () => undefined);
+    const ask = () => void live.greet().then((h) => setFull(h.diskFull === true), () => undefined);
     const off = onEvent(['disk.emergency', 'disk.cleaned'], ask);
-    const timer = setInterval(ask, full ? 15_000 : 60_000);
-    return () => { gone = true; off(); clearInterval(timer); };
-  }, [full]);
+    const timer = setInterval(ask, 20_000);
+    return () => { off(); clearInterval(timer); };
+  }, []);
   if (!full) return null;
   return (
     <div role="alert" className="drop relative z-(--z-bar) flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-raised px-3 py-1.5">
