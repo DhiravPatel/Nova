@@ -49,8 +49,6 @@ type JobInfo struct {
 	Person     string          `json:"person"`
 }
 
-func (j JobInfo) over() bool { return j.EndedAt != "" }
-
 type JobSpec struct {
 	Kind       string // for example files.copy
 	Title      string // a sentence for people
@@ -247,6 +245,7 @@ func (j *Job) end(res any, err error) {
 	if err != nil && j.js.k.ctx.Err() != nil {
 		return // Core is ending; the next start decides about this job.
 	}
+	err = ended(j.Ctx, err)
 	stopped := j.Info().State == "stopping" && (errors.Is(err, context.Canceled) || fault.From(err) != nil && fault.From(err).Code == "STOPPED")
 	b, merr := json.Marshal(res)
 	if err == nil {

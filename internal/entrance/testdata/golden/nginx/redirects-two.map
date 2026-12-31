@@ -1,0 +1,17 @@
+# Written by NOVA. Changes made here are lost; use the application Addresses.
+map $uri $nova_s1_q {
+	"~^/" 0;
+	default "";
+}
+map "$nova_s1_q:$request_uri" $nova_s1_w {
+	"~^0:(?:/|%2[Ff])+(?<nova_x>[^?]*)" "chttps://shop.example/$nova_x";
+	default "";
+}
+map "" $nova_s1_v {
+	default $nova_s1_w;
+}
+map $nova_s1_v $nova_s1_to {
+	"~^[ac](?<nova_x>.*)$" "$nova_x$is_args$args";
+	"~^[bd](?<nova_x>.*)$" "$nova_x$nova_and";
+	default "";
+}

@@ -22,7 +22,7 @@ func Inside(u *Unit) []string {
 		if d.Name() != "cgroup.procs" {
 			return nil
 		}
-		b, _ := os.ReadFile(p)
+		b, _ := os.ReadFile(p) //nolint:gosec // nobody without rights can change this tree
 		for id := range strings.FieldsSeq(string(b)) {
 			if n++; n > 200 {
 				break

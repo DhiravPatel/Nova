@@ -265,7 +265,7 @@ func end(pid int, waited <-chan error, wait bool) {
 	limit := time.After(polite)
 	for hard := false; left || wait; {
 		select {
-		case <-waited:
+		case <-waited: //nolint:errcheck // how it ended does not matter here
 			wait = false
 		case <-limit:
 			hard = true

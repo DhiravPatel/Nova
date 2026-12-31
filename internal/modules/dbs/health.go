@@ -103,7 +103,7 @@ func (m *Module) health(c *core.Ctx, in HealthIn) (HealthOut, error) {
 	h, err := m.measure(c, x, func(ctx context.Context, s *db.Session, d dialect.Dialect) error {
 		l, err := d.SlowQueries(ctx, s, 20)
 		if err != nil {
-			return nil // the statistics are switched off or not readable
+			return nil //nolint:nilerr // the statistics are switched off or not readable
 		}
 		for _, q := range l {
 			q.Text = short(judge.Cover(x.Kind, q.Text), 2000)

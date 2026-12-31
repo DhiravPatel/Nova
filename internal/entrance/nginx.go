@@ -2,6 +2,7 @@ package entrance
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -116,7 +117,9 @@ func nginxShared(p *page, s *State, l Layout, sites []*site, steps int) {
 		p.put(`default "";`)
 		p.put(`}`)
 	}
-	if s.Traffic != nil {
+	// The format names a variable that only a reporting site sets, and nginx
+	// refuses names that nobody sets.
+	if s.Traffic != nil && slices.ContainsFunc(s.Sites, func(x Site) bool { return x.Record && x.Certificate != "" }) {
 		nginxTraffic(p, s.Traffic)
 	}
 
@@ -586,10 +589,6 @@ func nginxTable(p *page, x *site) {
 	}
 	steps := 0
 	if len(groups) > 0 {
-		type node struct {
-			step int
-			key  string
-		}
 		ids := map[string]int{}
 		var lines [][]string
 		add := func(step int, key, value string) {

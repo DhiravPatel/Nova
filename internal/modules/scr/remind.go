@@ -3,6 +3,7 @@ package scr
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -156,7 +157,7 @@ func (m *Module) weekly(ctx context.Context) error {
 	var id string
 	before := core.FormatTime(m.now().Add(-7 * 24 * time.Hour))
 	err = m.k.DB().QueryRowContext(ctx, `SELECT DISTINCT s.project FROM scr_secrets s LEFT JOIN scr_searches f ON f.project=s.project WHERE s.project<>'' AND coalesce(f.at,'')<? ORDER BY coalesce(f.at,'') LIMIT 1`, before).Scan(&id)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
 	if err != nil {

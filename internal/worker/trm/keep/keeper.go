@@ -65,7 +65,6 @@ type viewer struct {
 	fresh    bool
 	queue    []item
 	inputAt  bool // the client has to be told
-	gone     bool
 }
 
 type keeper struct {
@@ -254,7 +253,7 @@ func (k *keeper) finish() {
 	}
 	k.log.Close()
 	k.over = true
-	k.save()
+	_ = k.save()
 	k.changed()
 }
 
@@ -524,7 +523,7 @@ func (k *keeper) handle(c *Conn) {
 		if r.KeepMs > 0 {
 			k.keep = time.Duration(r.KeepMs) * time.Millisecond
 		}
-		k.save()
+		_ = k.save()
 		k.changed()
 		k.mu.Unlock()
 	case "release":
@@ -803,7 +802,7 @@ func (k *keeper) minder() {
 			k.log.Flush()
 		}
 		if still >= restful && k.dirty {
-			k.save()
+			_ = k.save()
 		}
 		more := false
 		if still >= restful && !k.rested {
@@ -845,7 +844,7 @@ func (k *keeper) duties(now time.Time) time.Duration {
 			k.info.Sock = filepath.Join(k.dir, "sock")
 			_ = k.relisten()
 		}
-		k.save()
+		_ = k.save()
 	}
 	next := time.Minute
 	if len(k.viewers) > 0 {

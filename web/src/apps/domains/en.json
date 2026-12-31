@@ -174,6 +174,8 @@
     }
   },
   "found": {
+    "open": "Private keys can be reached through these folders",
+    "openBody": "This Caddy follows links, and others than root can put links into these folders. Whoever does so can publish the private keys of this server, also those of NOVA once NOVA adds its addresses here. Let only root change these folders, or let applications show them.",
     "title": "Found",
     "body": "Addresses of the web servers that were here before. Reading them changes nothing.",
     "again": "Look again",
@@ -276,7 +278,8 @@
       "container": "Container {name}, port {port}",
       "port": "Port {port}",
       "folder": "Folder {folder}",
-      "redirect": "Redirect to {to}"
+      "redirect": "Redirect to {to}",
+      "hidden": "Application of another project"
     },
     "app": "Application",
     "appName": "{service} of {project}",
@@ -383,6 +386,9 @@
     "signs": "A path has no spaces, question marks, quotes or “..”. Write other signs as in the address bar."
   },
   "routes": {
+    "shut": "This folder is not shown at the moment",
+    "shutBody": "Others than root can change “{where}”, or a link there leads elsewhere. This Caddy follows links, so its private keys could become public. Correct that, and the folder is shown again within minutes.",
+    "shutMissing": "The folder “{where}” does not exist any more.",
     "body": "A route says which part of the address leads where. The longest matching path wins.",
     "order": "Routes in the order in which they are tried",
     "count": "{count, plural, one {# route} other {# routes}}",
@@ -412,6 +418,19 @@
     "circleBody": "Then it does not know that the connection is encrypted. Common frameworks have a setting for it:",
     "lasting": "Lasting connections",
     "lastingBody": "Applications that send news without a reload (WebSocket and similar) need no setting. The entrance recognises these connections and keeps them open."
+  },
+  "ways": {
+    "add": "Add another target",
+    "one": "Target {number}",
+    "remove": "Remove target {number}",
+    "choose": "Choose another one",
+    "weight": "Weight",
+    "weightWrong": "A weight is a whole number from 1 to 100.",
+    "share": "Receives {share} of the requests",
+    "divided": "Each request is given to one of the targets, so give an application that keeps sign-ins in its own memory only one target.",
+    "more": "{target} and {count, number} more",
+    "silent": "{count, number} of {total, number} without an answer",
+    "all": "All targets"
   },
   "framework": {
     "express": "Express",

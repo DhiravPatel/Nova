@@ -127,13 +127,6 @@ func (p *pass) out() Open {
 	return Open{ID: p.ID, Origin: "http://" + p.Host, Port: p.Port, Path: p.Path, Where: p.Where, Name: p.Name, Kind: p.Kind, Silent: p.silent, At: core.FormatTime(p.at)}
 }
 
-func silent(port int) *fault.Fault {
-	f := fault.Spec("PRV-02-E1").With("port", port)
-	f.Message = fmt.Sprintf("Nothing answers on port %d yet.", port)
-	f.Next = "Start the program. The page tries again by itself."
-	return f
-}
-
 // refusal turns a reason of closed into words.
 func (m *Module) refusal(why string, port int, kind string) error {
 	switch why {

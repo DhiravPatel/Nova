@@ -213,10 +213,10 @@ func (x index) Remove(ctx context.Context, packs []string) error {
 		}
 		which := `(SELECT n FROM packs WHERE target=? AND name IN (?` + strings.Repeat(",?", n-1) + `))`
 		if err := x.s.Tx(ctx, func(tx *sql.Tx) error {
-			if _, err := tx.Exec(`DELETE FROM pieces WHERE pack IN `+which, args...); err != nil {
+			if _, err := tx.Exec(`DELETE FROM pieces WHERE pack IN `+which, args...); err != nil { //nolint:gosec // the names stand in this file
 				return err
 			}
-			_, err := tx.Exec(`DELETE FROM packs WHERE n IN `+which, args...)
+			_, err := tx.Exec(`DELETE FROM packs WHERE n IN `+which, args...) //nolint:gosec // the names stand in this file
 			return err
 		}); err != nil {
 			return err

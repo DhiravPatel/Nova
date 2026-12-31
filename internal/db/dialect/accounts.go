@@ -5,7 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/pbkdf2"
 	"crypto/rand"
-	"crypto/sha1"
+	"crypto/sha1" //nolint:gosec // the protocol demands it
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -137,8 +137,8 @@ func cachingSHA2(password, salt string) string {
 
 // nativeHash is what MariaDB stores for mysql_native_password.
 func nativeHash(password string) string {
-	a := sha1.Sum([]byte(password))
-	b := sha1.Sum(a[:])
+	a := sha1.Sum([]byte(password)) //nolint:gosec // the protocol demands it
+	b := sha1.Sum(a[:])             //nolint:gosec // the protocol demands it
 	return "*" + strings.ToUpper(hex.EncodeToString(b[:]))
 }
 

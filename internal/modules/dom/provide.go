@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -30,6 +31,10 @@ func (m *Module) Retarget(c *core.Ctx, project, service string, port int) error 
 	}
 	if m.projectName(project) == "" {
 		return fault.NotFound()
+	}
+	a := m.around()
+	if port != 0 && a.known && len(a.listen[port]) == 0 {
+		return m.quiet(nil, Target{Kind: "port", Port: port}, Seen{Address: ":" + strconv.Itoa(port)})
 	}
 	k := project + "/" + service
 	if err := m.exchange(c, func(d *draft) error {
@@ -62,7 +67,7 @@ func (m *Module) Retarget(c *core.Ctx, project, service string, port int) error 
 		}
 		for _, q := range r.Routes {
 			if leadsTo(q, project, service) {
-				c.EmitFor("route.changed", r.object(), core.Data{"name": r.name(), "path": q.Path, "target": m.see(m.around(), q.Target).Label})
+				c.EmitFor("route.changed", r.object(), core.Data{"name": r.name(), "path": q.Path, "target": m.label(m.around(), q)})
 				break
 			}
 		}
@@ -71,7 +76,9 @@ func (m *Module) Retarget(c *core.Ctx, project, service string, port int) error 
 }
 
 func leadsTo(q Route, project, service string) bool {
-	return q.Target.Kind == app && q.Target.Project == project && (service == "" || q.Target.Service == service)
+	return slices.ContainsFunc(q.ways(), func(w Way) bool {
+		return w.Target.Kind == app && w.Target.Project == project && (service == "" || w.Target.Service == service)
+	})
 }
 
 // Notice shows a page instead of the addresses of a project: Resting,
@@ -120,8 +127,10 @@ func (m *Module) Addresses(project string) []Of {
 	for _, r := range m.list() {
 		x := Of{ID: r.ID, Name: r.name(), Names: slices.Clone(r.Names), State: r.State}
 		for _, q := range r.Routes {
-			if leadsTo(q, project, "") && !slices.Contains(x.Services, q.Target.Service) {
-				x.Services = append(x.Services, q.Target.Service)
+			for _, w := range q.ways() {
+				if t := w.Target; t.Kind == app && t.Project == project && !slices.Contains(x.Services, t.Service) {
+					x.Services = append(x.Services, t.Service)
+				}
 			}
 		}
 		if r.State != off && project != "" && (r.Project == project || len(x.Services) > 0) {

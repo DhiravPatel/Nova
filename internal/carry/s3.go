@@ -3,7 +3,7 @@ package carry
 import (
 	"bytes"
 	"context"
-	"crypto/md5"
+	"crypto/md5" //nolint:gosec // the protocol demands it
 	"encoding/base64"
 	"encoding/xml"
 	"errors"
@@ -302,7 +302,7 @@ func (s *bucket) Put(ctx context.Context, name string, data []byte) error {
 	if data == nil {
 		data = []byte{}
 	}
-	sum := md5.Sum(data) // demanded by buckets with a lock
+	sum := md5.Sum(data) //nolint:gosec // demanded by buckets with a lock
 	return s.do(ctx, ask{method: http.MethodPut, key: s.key(name), body: data, header: func(h http.Header) {
 		h.Set("Content-Md5", base64.StdEncoding.EncodeToString(sum[:]))
 		h.Set("Content-Type", "application/octet-stream")

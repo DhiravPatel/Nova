@@ -272,7 +272,7 @@ func TestBKP02_SFTPFailures(t *testing.T) {
 	code(t, err, "BKP-TIMEOUT")
 	srv.mute.Store(false)
 
-	srv, p = shell(t, ssh.InsecureKeyExchangeDH14SHA1)
+	_, p = shell(t, ssh.InsecureKeyExchangeDH14SHA1)
 	_, err = Visit(t.Context(), serve(t, newCarrier(quick(nil).site)), p)
 	code(t, err, "BKP-OLD-SSH")
 }

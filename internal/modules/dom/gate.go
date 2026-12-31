@@ -176,12 +176,14 @@ func (m *Module) lookProtection(c *core.Ctx, in protectionLookIn) (ProtectionLoo
 	m.mu.RUnlock()
 	var l []names.Probe
 	for _, q := range r.Routes {
-		if s := m.see(a, q.Target); s.SideDoor != nil && !slices.Contains(out.SideDoors, *s.SideDoor) {
-			out.SideDoors = append(out.SideDoors, *s.SideDoor)
-		}
-		if q.Target.Kind == app || q.Target.Kind == port || q.Target.Kind == container {
-			if b := m.resolve(c, a, q.Target, over); b != nowhere && len(l) < 10 {
-				l = append(l, names.Probe{Address: b.Address, Port: b.Port, Name: r.name(), Path: "/"})
+		for _, w := range q.ways() {
+			if s := m.see(a, w.Target); s.SideDoor != nil && !slices.Contains(out.SideDoors, *s.SideDoor) {
+				out.SideDoors = append(out.SideDoors, *s.SideDoor)
+			}
+			if w.Target.Kind == app || w.Target.Kind == port || w.Target.Kind == container {
+				if b := m.resolve(c, a, w.Target, over); b != nowhere && len(l) < 10 {
+					l = append(l, names.Probe{Address: b.Address, Port: b.Port, Name: r.name(), Path: "/"})
+				}
 			}
 		}
 	}

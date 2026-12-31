@@ -95,7 +95,7 @@ func (l *line) retry(ctx context.Context, fn func() error) error {
 			return err
 		}
 		wait := l.pause << i
-		wait += rand.N(wait/2 + 1)
+		wait += rand.N(wait/2 + 1) //nolint:gosec // only spreads the load
 		if after := asked(err); after > longestWait {
 			return err
 		} else if after > wait {

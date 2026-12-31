@@ -6,7 +6,8 @@ import { display } from '@/shared/names';
 import { Button, Card, Dialog, Empty, FaultNotice, Form, JobProgress, KeyValue, Notice, Page, Section, State, Toolbar, View } from '@/ui';
 import { Holders, useRole } from './Entrance.tsx';
 import type { Address, Found, FoundSite, Overview, Server } from './types.ts';
-import { BrokenNotice, FilePlace, inContainer, reads, serverName, targetWords } from './work.tsx';
+import { waysWords } from './Ways.tsx';
+import { BrokenNotice, FilePlace, inContainer, OpenFolders, reads, serverName } from './work.tsx';
 
 /** What other web servers on this server answer (DOM-10). Reading changes nothing. */
 export function FoundPage({ o }: { o: Overview }) {
@@ -35,6 +36,7 @@ function OneServer({ s }: { s: Server }) {
       actions={may && !s.installed && s.kind !== 'traefik' && !where && s.role !== 'replace' ? <Button busy={role.busy} disabledReason={s.role === 'watch' && s.broken ? t('role.repair') : undefined} onClick={() => role.run({ kind: s.kind, role: s.role === 'watch' ? 'add' : 'watch' })}>{t(s.role === 'watch' ? 'role.add' : 'role.watch')}</Button> : undefined}>
       <div className="flex flex-col gap-3">
         {s.broken && <BrokenNotice server={s} broken={s.broken} />}
+        <OpenFolders s={s} />
         {role.fault && <FaultNotice fault={role.fault} />}
         {s.kind === 'traefik' && <Notice>{t('found.traefik')}</Notice>}
         {where && <p>{t('entrance.inContainer', { where: display(where) })}</p>}
@@ -65,7 +67,7 @@ function OneServer({ s }: { s: Server }) {
   );
 }
 
-const routeWords = (t: T, a: Address) => a.routes.map((r) => t('adopt.route', { path: display(r.path), target: targetWords(t, r.target, r.seen) }));
+const routeWords = (t: T, a: Address) => a.routes.map((r) => t('adopt.route', { path: display(r.path), target: waysWords(t, r) }));
 
 /** Before and after, side by side. All addresses of a file move together. */
 function Adopt({ s, site, onClose }: { s: Server; site: FoundSite; onClose: () => void }) {

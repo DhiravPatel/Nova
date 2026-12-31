@@ -1,6 +1,7 @@
 package dom
 
 import (
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -47,8 +48,9 @@ const (
 // the name servers, the authority and the programs of this server. It
 // outlives a restart of Core.
 type world struct {
-	mu  sync.Mutex
-	now time.Time
+	patience time.Duration // with a new state; short, unless a test needs the real one
+	mu       sync.Mutex
+	now      time.Time
 
 	server  *entry.Server
 	offers  []string
@@ -58,33 +60,39 @@ type world struct {
 	keys    map[string]*ecdsa.PrivateKey // requests
 	stored  map[string]*x509.Certificate // by id
 	parked  []string
+	aside   map[string]entrance.FoundSite
 	forgot  []string
 	files   []entrance.FoundSite
 	oldCert *x509.Certificate // of the present web server
 
 	// What goes wrong.
-	refuse  error        // the helper refuses the exchange
-	die     string       // "before" or "after" the yes the helper goes away
-	breaks  map[int]bool // ports that answer 502 through the web server only
-	blind   bool         // the part for names does not probe
-	deaf    bool         // the live mark stays old
+	open    map[string]string // folder -> why a present Caddy cannot show it
+	refuse  error             // the helper refuses the exchange
+	die     string            // "before" or "after" the yes the helper goes away
+	breaks  map[int]bool      // ports that answer 502 through the web server only
+	blind   bool              // the part for names does not probe
+	deaf    bool              // the live mark stays old
 	slowGet time.Duration
 
 	listen map[int]bool
 	signIn map[int]bool
+	wide   string // programs listen here
 
 	records map[string]names.Look
 	looks   map[string]int
 
-	ca       *ecdsa.PrivateKey
-	root     *x509.Certificate
-	life     time.Duration
-	serial   int64
-	orders   []names.OrderIn
-	fail     map[string]error // by main name
-	failTest error            // only the rehearsal
-	advice   names.Advice
-	accounts int
+	ca           *ecdsa.PrivateKey
+	root         *x509.Certificate
+	life         time.Duration
+	serial       int64
+	orders       []names.OrderIn
+	fail         map[string]error // by main name
+	failTest     error            // only the rehearsal
+	advice       names.Advice
+	accounts     int
+	contact, key map[string]string // of the account at each authority
+	bound        bool              // the authority wants a binding
+	far          map[int]bool      // ports in a network where nobody may look
 
 	projects []dbs.Project
 	entries  map[string][]prj.Entry
@@ -112,7 +120,7 @@ func newWorld(t testing.TB) *world {
 	return &world{now: now, ca: key, root: root, life: 90 * 24 * time.Hour, serial: 1,
 		server: &entry.Server{Kind: "nginx", Version: "1.24.0", Unit: "nginx.service", Running: true, Config: "/etc/nginx/nginx.conf", Role: entry.Add, Can: []string{"gate", "traffic"}},
 		keys:   map[string]*ecdsa.PrivateKey{}, stored: map[string]*x509.Certificate{}, breaks: map[int]bool{}, listen: map[int]bool{3000: true}, signIn: map[int]bool{},
-		records: map[string]names.Look{}, looks: map[string]int{}, fail: map[string]error{}, entries: map[string][]prj.Entry{}, hidden: map[string]bool{}, labels: map[string]map[string]string{}, inner: map[string]string{}, dead: map[string]bool{}}
+		records: map[string]names.Look{}, looks: map[string]int{}, fail: map[string]error{}, entries: map[string][]prj.Entry{}, hidden: map[string]bool{}, labels: map[string]map[string]string{}, inner: map[string]string{}, dead: map[string]bool{}, aside: map[string]entrance.FoundSite{}, contact: map[string]string{}, key: map[string]string{}}
 }
 
 func (w *world) do(fn func()) { w.mu.Lock(); defer w.mu.Unlock(); fn() }
@@ -210,13 +218,15 @@ func (w *world) helper(r *ops.Registry) {
 		return struct{}{}, nil
 	})
 	ops.Handle(r, entry.OpProbe, func(_ *ops.Call, in entry.FolderIn) (entry.FolderOut, error) {
-		return entry.FolderOut{Readable: in.Folder != "/srv/closed", Blocked: map[bool]string{true: "/srv/closed"}[in.Folder == "/srv/closed"]}, nil
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		return entry.FolderOut{Open: w.open[in.Folder], OpenAt: in.Folder, Readable: in.Folder != "/srv/closed", Blocked: map[bool]string{true: "/srv/closed"}[in.Folder == "/srv/closed"]}, nil
 	})
 	ops.Stream(r, entry.OpApply, w.apply)
 }
 
 func storedOf(id string, c *x509.Certificate) entry.Stored {
-	return entry.Stored{ID: id, Names: c.DNSNames, Issuer: "Test", Start: core.FormatTime(c.NotBefore), End: core.FormatTime(c.NotAfter), Leaf: pemOf(c.Raw)}
+	return entry.Stored{ID: id, Names: c.DNSNames, Issuer: "Test", Start: c.NotBefore.UTC().Format(time.RFC3339), End: c.NotAfter.UTC().Format(time.RFC3339), Leaf: pemOf(c.Raw)}
 }
 
 func pemOf(der []byte) string {
@@ -245,11 +255,30 @@ func (w *world) apply(_ *ops.Call, in entry.ApplyIn, s *rpc.Stream) error {
 	before, files, parked := w.state, w.files, w.parked
 	w.state = in.State
 	w.files = slices.DeleteFunc(slices.Clone(files), func(f entrance.FoundSite) bool { return slices.Contains(in.Park, f.File) })
+	for _, f := range files {
+		if slices.Contains(in.Park, f.File) {
+			w.aside[f.File] = f
+		}
+	}
 	w.parked = append(slices.Clone(parked), in.Park...)
+	for _, n := range in.Return {
+		w.parked = slices.DeleteFunc(w.parked, func(p string) bool { return p == n })
+		w.files = append(w.files, w.aside[n])
+	}
 	die := w.die
 	w.mu.Unlock()
 	back := func() { w.do(func() { w.state, w.files, w.parked = before, files, parked }) }
-	if err := s.Send(entry.Applied{Version: in.State.Version}); err != nil {
+	closed := []entry.Closed{}
+	w.do(func() {
+		for _, x := range in.State.Sites {
+			for _, r := range x.Routes {
+				if why := w.open[r.Target.Folder]; why != "" {
+					closed = append(closed, entry.Closed{Site: x.ID, Route: r.ID, Folder: r.Target.Folder, Where: r.Target.Folder, Why: why})
+				}
+			}
+		}
+	})
+	if err := s.Send(entry.Applied{Version: in.State.Version, Closed: closed}); err != nil {
 		back()
 		return err
 	}
@@ -290,6 +319,7 @@ func (w *world) handle(_ context.Context, _ rpc.Peer, r rpc.Request, s *rpc.Stre
 		if !ok {
 			l = names.Look{Zone: in.Name, Real: []names.Answer{answer("", 300)}, World: []names.Answer{answer("Google", 300)}}
 		}
+		l.Real, l.World = slices.Clone(l.Real), slices.Clone(l.World)
 		return l, nil
 	case names.OpAccount:
 		var in names.AccountIn
@@ -297,11 +327,20 @@ func (w *world) handle(_ context.Context, _ rpc.Peer, r rpc.Request, s *rpc.Stre
 		w.mu.Lock()
 		defer w.mu.Unlock()
 		w.accounts++
-		if in.Key == "" {
+		if w.bound && in.KeyID == "" {
+			return nil, fault.New(409, names.FaultRefused, "The authority refuses this.", "x").With("type", "externalAccountRequired")
+		}
+		// As the real part: a contact cannot be taken away from an account.
+		if in.Key == "" || in.Contact == "" && w.contact[in.Directory] != "" {
 			in.Key = "KEY-" + strconv.Itoa(w.accounts) + "-" + rand.Text()
 		}
+		w.contact[in.Directory], w.key[in.Directory] = in.Contact, in.Key
 		return names.AccountOut{Key: in.Key, Account: "https://ca.example/a/1"}, nil
 	case names.OpAdvice:
+		w.mu.Lock()
+		slow := w.slowGet
+		w.mu.Unlock()
+		time.Sleep(slow)
 		w.mu.Lock()
 		defer w.mu.Unlock()
 		return w.advice, nil
@@ -321,6 +360,9 @@ func (w *world) order(in names.OrderIn, s *rpc.Stream) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.orders = append(w.orders, in)
+	if in.Key != w.key[in.Directory] {
+		return fault.New(409, names.FaultRefused, "The authority refuses this.", "x").With("type", "accountDoesNotExist")
+	}
 	if err := s.Send(names.OrderStep{Step: "ready"}); err != nil {
 		return err
 	}
@@ -372,6 +414,9 @@ func (w *world) probe(in names.ProbeIn) (names.ProbeOut, error) {
 
 func (w *world) see(p names.Probe) names.Probed {
 	if p.Port != 80 && p.Port != 443 { // the program itself
+		if w.far[p.Port] {
+			return names.Probed{Failed: names.ProbeForbidden}
+		}
 		if !w.listen[p.Port] {
 			return names.Probed{Failed: names.ProbeClosed}
 		}
@@ -414,8 +459,12 @@ func (w *world) see(p names.Probe) names.Probed {
 			r.Status = a.Status
 		}
 		if a.Target != nil && a.Target.Kind == entrance.Ports {
-			if b := a.Target.Ports[0]; !w.listen[b.Port] || w.breaks[b.Port] {
-				r.Status = 502
+			// The web server goes on to the next one if a program is silent.
+			r.Status = 502
+			for _, b := range a.Target.Ports {
+				if w.listen[b.Port] && !w.breaks[b.Port] {
+					r.Status = 200
+				}
 			}
 		}
 		return r
@@ -488,7 +537,7 @@ func (w *world) listeners() ([]ports.Listener, error) {
 	var l []ports.Listener
 	for n, on := range w.listen {
 		if on {
-			l = append(l, ports.Listener{Address: netip.MustParseAddr("127.0.0.1"), Port: n})
+			l = append(l, ports.Listener{Address: netip.MustParseAddr(cmp.Or(w.wide, "127.0.0.1")), Port: n})
 		}
 	}
 	return l, nil
@@ -542,6 +591,9 @@ func startIn(t testing.TB, dir string, w *world) *bed {
 			return err
 		}
 		b.m.now, b.m.table, b.m.watchPause = w.clock, w.listeners, 5*time.Millisecond
+		if b.m.patience = 1500 * time.Millisecond; w.patience > 0 {
+			b.m.patience = w.patience
+		}
 		return nil
 	})
 	w.helper(b.Helper)

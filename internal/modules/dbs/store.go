@@ -308,7 +308,7 @@ func (m *Module) keep(ctx context.Context, person string, x *Connection, s secre
 	if err != nil {
 		return "", err
 	}
-	b, err := json.Marshal(s)
+	b, err := json.Marshal(s) //nolint:gosec // it goes sealed into the store or only into a checksum
 	if err != nil {
 		return "", err
 	}

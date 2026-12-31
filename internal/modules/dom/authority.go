@@ -213,15 +213,17 @@ func (m *Module) setAuthority(c *core.Ctx, in authorityIn) (AuthorityView, error
 	return a.view(), err
 }
 
-// signUp makes an account at an authority. With a key it changes the contact.
+// signUp makes an account at an authority. With a key it changes the contact,
+// and the key that comes back may be another one: an account cannot lose its
+// contact, so a new one takes its place. For that the binding is needed, too.
 func (m *Module) signUp(ctx context.Context, a authority, mac, key string) (newKey, account string, err error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	in := names.AccountIn{Authority: a.Authority, Contact: a.contact, Key: key}
-	if key == "" && a.keyID != "" {
+	if a.keyID != "" {
 		in.KeyID, in.KeyMAC = a.keyID, mac
 	}
-	out, err := ask[names.AccountOut](ctx, m, names.OpAccount, in)
+	out, err := m.names.Account(ctx, in)
 	return out.Key, out.Account, err
 }
 
@@ -263,7 +265,7 @@ func (m *Module) accountKey(ctx context.Context, a authority) (string, error) {
 		}
 	}
 	mac := ""
-	if key == "" && a.keyID != "" {
+	if a.keyID != "" {
 		if mac, err = s.Kept(ctx, a.keyMAC); err != nil {
 			return "", err
 		}

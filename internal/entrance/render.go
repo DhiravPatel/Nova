@@ -54,7 +54,11 @@ func Include(kind string, l Layout) []byte {
 		global := ""
 		if l.AdminSocket != "" {
 			// Requests for names that no site has would each become a line in the journal.
-			global = "{\n\tadmin unix/" + l.AdminSocket + "\n\tlog {\n\t\toutput stderr\n\t\texclude http.log.access\n\t}\n}\n"
+			global = "{\n"
+			if l.Global != "" {
+				global += "\timport " + l.Global + "\n"
+			}
+			global += "\tadmin unix/" + l.AdminSocket + "\n\tlog {\n\t\toutput stderr\n\t\texclude http.log.access\n\t}\n}\n"
 		}
 		return []byte(global + "import " + l.Glob(kind) + " # added by NOVA\n")
 	}

@@ -118,7 +118,7 @@ func (m *Module) forget(ctx context.Context, project string) error {
 	}
 	return m.k.Tx(ctx, func(tx *sql.Tx) error {
 		for _, t := range []string{"scr_secrets", "scr_uses", "scr_searches", "scr_files"} {
-			if _, err := tx.Exec(`DELETE FROM `+t+` WHERE project=?`, project); err != nil {
+			if _, err := tx.Exec(`DELETE FROM `+t+` WHERE project=?`, project); err != nil { //nolint:gosec // the names stand in this file
 				return err
 			}
 		}

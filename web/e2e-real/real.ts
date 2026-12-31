@@ -7,7 +7,7 @@ export const url = process.env['NOVA_URL'];
 export const ssh = (process.env['NOVA_SSH'] ?? '').split(' ').filter(Boolean);
 export const on = (cmd: string, input = '') => execFileSync(ssh[0]!, [...ssh.slice(1), cmd], { encoding: 'utf8', timeout: 60_000, input });
 
-interface Answer { data?: never; error?: { code: string; message: string } }
+interface Answer { data?: never; error?: { code: string; message: string; detail?: string } }
 
 /** Sends a wish as the page does; for critical ones the device says yes first. */
 export async function wish<T>(page: Page, action: string, input: unknown, confirm?: string): Promise<T> {
@@ -25,7 +25,7 @@ export async function wish<T>(page: Page, action: string, input: unknown, confir
     }
     return a;
   }, [action, input, confirm] as const) as Answer;
-  if (r.error) throw new Error(`${action}: ${r.error.code} ${r.error.message}`);
+  if (r.error) throw new Error(`${action}: ${r.error.code} ${r.error.message} ${r.error.detail ?? ''}`);
   return r.data as T;
 }
 

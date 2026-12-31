@@ -314,7 +314,6 @@ type Guess struct {
 	dmy, mdy, ymd             bool // still possible
 	clock, dayFirst           bool // dates whose order has to be known
 	numberU, dateU            *Unsure
-	zero                      bool
 }
 
 func newGuess(name string) *Guess {

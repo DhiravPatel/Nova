@@ -129,7 +129,7 @@ func (k *counter) entry(d *safefs.Dir, n, path Name, f *frame) error {
 	}
 	st, err := d.Lstat(n)
 	if err != nil {
-		return nil // gone in the meantime
+		return nil //nolint:nilerr // gone in the meantime
 	}
 	f.own++
 	if st.Kind != safefs.Folder {
@@ -164,7 +164,7 @@ func (k *counter) entry(d *safefs.Dir, n, path Name, f *frame) error {
 	case err != nil:
 		k.unread(at)
 		add(f, node, k.least)
-		return nil
+		return nil //nolint:nilerr // told as unread
 	}
 	in := &frame{node: node}
 	k.stack = append(k.stack, in)

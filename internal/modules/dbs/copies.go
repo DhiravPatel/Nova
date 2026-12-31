@@ -67,7 +67,7 @@ func (m *Module) before(c *core.Ctx, x *Connection, s *db.Session, one judge.Sta
 	}
 	t, err := d.Table(c, s, m.place(x, one.Targets[0]))
 	if err != nil || len(t.Unique) == 0 {
-		return nil, nil // the statement itself will say what is wrong
+		return nil, nil //nolint:nilerr // the statement itself will say what is wrong
 	}
 	r, err := s.All(c, db.Query{SQL: q, Args: args, Rows: limit + 1, Bytes: copyBytes, Whole: true, TimeoutMs: 60_000})
 	if err != nil {

@@ -650,6 +650,7 @@ func (k *Kernel) do(ctx context.Context, w Wish) (any, *Ctx, error) {
 			return nil, err
 		}
 		res, err := protect(k, e, func() (any, error) { return e.run(c, w.Input, nil) })
+		err = ended(tctx, err)
 		k.finish(e, c, err)
 		if err == nil && c.Session != nil && (e.Risk == Critical || (c.Session.Once && e.Fresh == Yes)) {
 			_ = k.IDs.UseConfirmation(base, c.Session.ID)
@@ -675,6 +676,17 @@ func (k *Kernel) do(ctx context.Context, w Wish) (any, *Ctx, error) {
 		res, err = k.idem.do(c.Session.ID+"\x00"+w.Idem, w.Action, w.Input, run)
 	}
 	return res, c, err
+}
+
+// ended names the true cause if work failed because its time was over or it was
+// stopped. Connections and transactions that end with it only report that they
+// are closed, which would reach a person as an unknown cause.
+func ended(ctx context.Context, err error) error {
+	why := ctx.Err()
+	if err == nil || why == nil || errors.Is(err, why) || errors.As(err, new(*fault.Fault)) {
+		return err
+	}
+	return fmt.Errorf("%w: %w", why, err)
 }
 
 func protect(k *Kernel, e *entry, fn func() (any, error)) (res any, err error) {
@@ -740,6 +752,7 @@ func (k *Kernel) DoStream(ctx context.Context, w Wish, s *rpc.Stream) error {
 		return err
 	}
 	_, err = protect(k, e, func() (any, error) { return e.run(c, w.Input, s) })
+	err = ended(sctx, err)
 	k.finish(e, c, err)
 	if f := new(fault.Fault); errors.As(context.Cause(sctx), &f) {
 		return f

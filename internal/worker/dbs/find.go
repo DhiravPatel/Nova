@@ -131,7 +131,7 @@ func (f *finder) folder(d *safefs.Dir, path safefs.Name, isCopy bool) (folders [
 			st, err := d.Lstat(e.Name)
 			// Every database has whole pages, so most files need not be opened.
 			if err != nil || st.Size < 512 || st.Size%512 != 0 || f.seen[st.Ident()] || !begins(d, e.Name) {
-				return nil
+				return nil //nolint:nilerr // gone, or no database
 			}
 			f.seen[st.Ident()] = true
 			f.out.Files = append(f.out.Files, FoundFile{Path: path.Join(e.Name), Size: st.Size, Modified: st.Modified, Copy: isCopy || likeCopy.MatchString(string(e.Name))})

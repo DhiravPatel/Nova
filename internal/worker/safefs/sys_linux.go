@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"strconv"
-	"syscall"
 
 	"golang.org/x/sys/unix"
 )
@@ -73,8 +72,6 @@ const (
 	seekData = unix.SEEK_DATA
 	seekHole = unix.SEEK_HOLE
 )
-
-var errNoAttr error = syscall.ENODATA
 
 func mkfifo(dir int, n string, mode uint32) error { return unix.Mkfifoat(dir, n, mode) }
 

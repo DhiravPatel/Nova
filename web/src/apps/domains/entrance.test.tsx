@@ -72,6 +72,13 @@ describe('found', () => {
     const b = screen.getByRole('button', { name: 'Let NOVA add files' });
     expect(b.getAttribute('aria-disabled') ?? String((b as HTMLButtonElement).disabled)).toBe('true');
   });
+  it('DOM10: warns of folders through which the keys of a present Caddy can be reached, before it is joined', async () => {
+    const open_ = over((o) => ({ servers: o.servers.map((x) => ({ ...x, kind: 'caddy', open: [{ folder: '/srv/shared', where: '/srv/shared', why: 'writable' }] })) }));
+    await open({}, 'watch', open_);
+    expect(await screen.findByText('Private keys can be reached through these folders')).toBeTruthy();
+    expect(screen.getByText('/srv/shared')).toBeTruthy();
+    expect(await problems()).toEqual([]);
+  });
   it('DOM10: offers no change for a web server in a container', async () => {
     await open({ tab: 'found' }, 'ready', over((o) => ({ servers: [{ ...o.servers[0]!, role: 'watch', config: 'container web-1', sites: [] }] })));
     expect(await screen.findByText(/^It runs in the container web-1/)).toBeTruthy();

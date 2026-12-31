@@ -148,7 +148,9 @@ func (m *Module) search(c *core.Ctx, q dsk.Query) ([]dsk.Found, error) {
 // addresses asks DOM, which offers "dom.names", under which names visitors
 // reach a part of a project, or with "" any part.
 func (m *Module) addresses(project, part string) []string {
-	if d, ok := core.Use[interface{ NamesOf(project, part string) []string }](m.k, "dom.names"); ok {
+	if d, ok := core.Use[interface {
+		NamesOf(project, part string) []string
+	}](m.k, "dom.names"); ok {
 		return d.NamesOf(project, part)
 	}
 	return nil

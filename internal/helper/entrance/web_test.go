@@ -6,12 +6,15 @@ import (
 	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -118,13 +121,14 @@ type fake struct {
 	seen    []string // the versions it read
 	refuse  bool     // its test fails
 	dies    bool     // it ends at the next reload
+	removed bool     // somebody removed the package
 	reloads int
 }
 
 func (f *fake) Unit(_ context.Context, name string) (*units.Unit, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if name != "nginx.service" {
+	if name != "nginx.service" || f.removed {
 		return nil, units.ErrNoUnit
 	}
 	u := &units.Unit{Name: name, Load: "loaded", Active: "inactive"}
@@ -212,7 +216,7 @@ func world(t *testing.T) (*helper, *fake) {
 			}
 			return map[string][]byte{"a.conf": []byte(text)}, nil
 		},
-		include: func(string, entrance.Layout) []byte { return []byte("include nova;\n") },
+		include: func(_ string, l entrance.Layout) []byte { return []byte("include " + l.Root + "/current/*;\n") },
 		read: func(_, _ string, f fs.FS) (l []entrance.FoundSite, err error) {
 			files, _ := fs.Glob(f, strings.TrimPrefix(tree, "/")+"/sites/*")
 			for _, n := range files {
@@ -295,7 +299,7 @@ func TestDOM10_T01_JoinAndPartLeaveNothing(t *testing.T) {
 		t.Fatalf("%+v %v", s, err)
 	}
 	after := contents(t, tree)
-	if len(after) != len(before)+1 || after[filepath.Join(tree, "sites/zz-nova-entrance.conf")] != "include nova;\n" {
+	if len(after) != len(before)+1 || after[filepath.Join(tree, "sites/zz-nova-entrance.conf")] != "include "+h.layout.Root+"/current/*;\n" {
 		t.Fatal(after)
 	}
 	// Twice is the same as once.
@@ -566,12 +570,12 @@ func TestDOM03_StoreChecksEverything(t *testing.T) {
 	if err != nil || s.Issuer != "Test CA" || len(s.Names) != 2 || s.Leaf != string(onePEM(good)) || len(s.Fingerprint) != 64 {
 		t.Fatal(s, err)
 	}
-	for _, p := range []string{h.at("certificates/one/current/key.pem"), h.at("certificates/one/current/chain.pem")} {
+	for _, p := range []string{h.at(h.vault(), "one/current/key.pem"), h.at(h.vault(), "one/current/chain.pem")} {
 		if st, err := os.Stat(p); err != nil || st.Mode().Perm() != 0o600 {
 			t.Fatal(p, st, err)
 		}
 	}
-	if exists(h.at("certificates/one/request")) {
+	if exists(h.at(h.vault(), "one/request")) {
 		t.Fatal("the request stayed")
 	}
 	for _, id := range []string{"", "..", "a/b", ".x", "a\x00", strings.Repeat("a", 65)} {
@@ -593,7 +597,7 @@ func TestDOM03_T_FormerCertificateComesBack(t *testing.T) {
 		_, err := do[api.Stored](c, api.OpStore, api.StoreIn{ID: "one", Chain: string(chainPEM(l))})
 		return err
 	}
-	now := func() string { s, _ := os.Readlink(h.at("certificates/one/current")); return s }
+	now := func() string { s, _ := os.Readlink(h.at(h.vault(), "one/current")); return s }
 	first := a.issue(t, c, "one", "shop.example")
 	if err := put(first, a.cert); err != nil {
 		t.Fatal(err)
@@ -624,7 +628,7 @@ func TestDOM03_T_FormerCertificateComesBack(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if l, _ := os.ReadDir(h.at("certificates/one")); len(l) > keepCertificates+2 || !exists(h.at("certificates/one", folderOf(first))) {
+	if l, _ := os.ReadDir(h.at(h.vault(), "one")); len(l) > keepCertificates+2 || !exists(h.at(h.vault(), "one", folderOf(first))) {
 		t.Fatal(len(l), "or the one in force was removed")
 	}
 	if _, err := do[struct{}](c, api.OpForget, forgetIn{"one"}); code(err) != "DOM-IN-USE" {
@@ -633,7 +637,7 @@ func TestDOM03_T_FormerCertificateComesBack(t *testing.T) {
 	if _, _, err := c.exchangeWith(state(3), yes); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := do[struct{}](c, api.OpForget, forgetIn{"one"}); err != nil || exists(h.at("certificates/one")) {
+	if _, err := do[struct{}](c, api.OpForget, forgetIn{"one"}); err != nil || exists(h.at(h.vault(), "one")) {
 		t.Fatal(err)
 	}
 }
@@ -648,7 +652,7 @@ func TestDOM10_TakeReadsThePlacesItself(t *testing.T) {
 	write(t, filepath.Join(filepath.Dir(tree), "crt"), string(chainPEM([]*x509.Certificate{leaf, a.cert})))
 	keyFile := write(t, filepath.Join(filepath.Dir(tree), "key"), string(kp))
 	in := api.TakeIn{ID: "t", Kind: entrance.Nginx, File: filepath.Join(tree, "sites/shop.conf"), Name: "shop.example"}
-	if s, err := do[api.Stored](c, api.OpTake, in); err != nil || s.Leaf != string(onePEM(leaf)) || !exists(h.at("certificates/t/current/key.pem")) {
+	if s, err := do[api.Stored](c, api.OpTake, in); err != nil || s.Leaf != string(onePEM(leaf)) || !exists(h.at(h.vault(), "t/current/key.pem")) {
 		t.Fatal(s, err)
 	}
 	for _, bad := range []api.TakeIn{{ID: "t", Kind: in.Kind, File: "/etc/shadow", Name: in.Name}, {ID: "t", Kind: in.Kind, File: in.File, Name: "other.example"}, {ID: "t", Kind: "x", File: in.File, Name: in.Name}} {
@@ -683,7 +687,7 @@ func TestDOM02_FoldersOfSites(t *testing.T) {
 		}
 	}
 	in := entrance.State{Version: 1, Sites: []entrance.Site{{ID: "s", Routes: []entrance.Route{{Target: entrance.Target{Kind: entrance.Folder, Folder: www + "/link"}}}}}}
-	if _, err := h.render(h.table[entrance.Nginx], &in, h.layout); code(err) != "DOM-FOLDER" {
+	if _, _, err := h.render(h.table[entrance.Nginx], &in, h.layout); code(err) != "DOM-FOLDER" {
 		t.Fatal(err)
 	}
 }
@@ -733,10 +737,241 @@ func TestDOM10_ListenLinesOfApache(t *testing.T) {
 	}
 }
 
+func TestDOM02_AnswerOfSELinux(t *testing.T) {
+	if n, err := granted("120001 ffffffff 0 0 12 0"); err != nil || n != 0x120001 {
+		t.Fatal(n, err)
+	}
+	for _, s := range []string{"", "x 1 2 3 4", "1 2"} {
+		if _, err := granted(s); err == nil {
+			t.Errorf("%q", s)
+		}
+	}
+	if l := parts("/srv/a/b"); !slices.Equal(l, []string{"/srv", "/srv/a", "/srv/a/b"}) {
+		t.Fatal(l)
+	}
+}
+
+// A Caddy that was here before follows links to its own keys.
+func TestDOM10_FoldersOfAPresentCaddy(t *testing.T) {
+	h, _ := world(t)
+	bad := map[string]string{}
+	h.sealed = func(p string) (string, string, error) { return p, bad[filepath.Base(p)], nil }
+	in := func(names ...string) *entrance.State {
+		s := &entrance.State{Version: 2}
+		for _, n := range names {
+			s.Sites = append(s.Sites, entrance.Site{ID: n, Routes: []entrance.Route{{ID: "r", Target: entrance.Target{Kind: entrance.Folder, Folder: "/srv/" + n}}}})
+		}
+		return s
+	}
+	bad["b"] = "writable"
+	if _, _, err := h.close(in("a", "b")); code(err) != "DOM-FOLDER-OPEN" || !strings.Contains(err.Error(), "/srv/b") {
+		t.Fatal(err)
+	}
+	if err := errors.Join(os.MkdirAll(h.at("current"), 0o755), func() error {
+		b, _ := json.Marshal(in("a", "b"))
+		return os.WriteFile(h.at("current", stateFile), b, 0o600)
+	}()); err != nil {
+		t.Fatal(err)
+	}
+	wish := in("a", "b", "c")
+	out, closed, err := h.close(wish)
+	if err != nil || len(closed) != 1 || closed[0].Site != "b" || closed[0].Why != "writable" {
+		t.Fatal(closed, err)
+	}
+	if out.Sites[0].Routes[0].Target.Folder != "/srv/a" || out.Sites[1].Routes[0].Target.Folder != h.at("closed") || out.Sites[2].Routes[0].Target.Folder != "/srv/c" {
+		t.Fatal(out)
+	}
+	if wish.Sites[1].Routes[0].Target.Folder != "/srv/b" {
+		t.Fatal("the wish itself was changed, so the folder would never come back")
+	}
+	bad["c"] = "large"
+	if _, _, err := h.close(wish); code(err) != "DOM-FOLDER-OPEN" {
+		t.Fatal("a new folder was not refused beside a closed one", err)
+	}
+}
+
+func TestDOM10_OwnFoldersOfAPresentCaddy(t *testing.T) {
+	h, _ := world(t)
+	asked := 0
+	h.sealed = func(p string) (string, string, error) {
+		asked++
+		return p, map[string]string{"/srv/open": "writable"}[p], nil
+	}
+	sites := []entrance.FoundSite{{Targets: []string{"/srv/open", "127.0.0.1:3000"}}, {Targets: []string{"/srv/shut", "/srv/open"}}}
+	for range 2 {
+		if l := h.exposes(sites); len(l) != 1 || l[0].Folder != "/srv/open" || l[0].Why != "writable" || asked != 2 {
+			t.Fatal(l, asked)
+		}
+	}
+	if l := h.exposes(nil); l == nil || len(l) != 0 {
+		t.Fatal(l)
+	}
+}
+
 func TestDOM10_Offers(t *testing.T) {
 	for s, want := range map[string]bool{"[epel]\nname=x\nenabled=1\n": true, "[epel]\nenabled = 0\n[epel-testing]\nenabled=1\n": false, "[epel]\nname=x\n": true, "[other]\nenabled=1\n": false, "": false} {
 		if epel([]byte(s)) != want {
 			t.Errorf("%q", s)
+		}
+	}
+}
+
+// Somebody removes the web server with the tools of the system. NOVA must not
+// insist on it for ever, and must not lose what belongs to somebody else.
+func TestDOM10_WebServerRemovedByHand(t *testing.T) {
+	h, f, c := joined(t)
+	a := newAuthority(t)
+	leaf := a.issue(t, c, "one", "shop.example")
+	if _, err := do[api.Stored](c, api.OpStore, api.StoreIn{ID: "one", Chain: string(chainPEM([]*x509.Certificate{leaf, a.cert}))}); err != nil {
+		t.Fatal(err)
+	}
+	in := state(1)
+	in.State.Sites = []entrance.Site{{ID: "s", Names: []string{"shop.example"}, Certificate: "one"}}
+	if _, _, err := c.exchangeWith(in, yes); err != nil {
+		t.Fatal(err)
+	}
+	n, err := h.note()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.vacate(t.Context(), n); code(err) != "DOM-JOINED" {
+		t.Fatal(err)
+	}
+	f.set(func() { f.removed = true })
+	n.Parked = []string{"/etc/nginx/sites-enabled/mine"}
+	if err := h.vacate(t.Context(), n); code(err) != "DOM-GONE" || h.current() != 1 {
+		t.Fatal(err, h.current())
+	}
+	n.Parked = nil
+	var out strings.Builder
+	if err := h.farewell(t.Context(), true, &out); err != nil || !strings.Contains(out.String(), "nobody shows them") {
+		t.Fatal(err, out.String())
+	}
+	if err := h.vacate(t.Context(), n); err != nil {
+		t.Fatal(err)
+	}
+	if exists(n.Added) || exists(h.at(noteFile)) || h.current() != 0 || !exists(h.at(h.vault(), "one")) {
+		t.Fatal(contents(t, h.layout.Root))
+	}
+	f.set(func() { f.removed = false })
+	if _, err := do[api.Server](c, api.OpJoin, api.JoinIn{Kind: entrance.Nginx}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := c.exchangeWith(in, yes); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Whoever installs nginx anew, or tidies its folders, takes NOVA's line away.
+func TestDOM10_LineLost(t *testing.T) {
+	h, f, c := joined(t)
+	in := state(1)
+	in.State.Sites = []entrance.Site{{ID: "s", Names: []string{"shop.example"}}}
+	if _, _, err := c.exchangeWith(in, yes); err != nil {
+		t.Fatal(err)
+	}
+	n, _ := h.note()
+	line := text(n.Added)
+	if err := os.Remove(n.Added); err != nil {
+		t.Fatal(err)
+	}
+	role := func() string {
+		l, err := do[api.Look](c, api.OpLook, struct{}{})
+		if err != nil || len(l.Servers) != 1 {
+			t.Fatal(l, err)
+		}
+		return l.Servers[0].Role
+	}
+	if r := role(); r != api.Watch {
+		t.Fatal(r)
+	}
+	// Joining again brings the line and with it all addresses.
+	f.set(func() { f.refuse = true })
+	if _, err := do[api.Server](c, api.OpJoin, api.JoinIn{Kind: entrance.Nginx}); err == nil || exists(n.Added) || h.current() != 1 {
+		t.Fatal(err)
+	}
+	f.set(func() { f.refuse = false })
+	s, err := do[api.Server](c, api.OpJoin, api.JoinIn{Kind: entrance.Nginx})
+	if err != nil || s.Role != api.Add || s.State != 1 || text(n.Added) != line || role() != api.Add {
+		t.Fatalf("%+v %v", s, err)
+	}
+}
+
+func TestINS16_FarewellWithoutAddresses(t *testing.T) {
+	h, f := world(t)
+	c := serve(t, h)
+	was := contents(t, filepath.Dir(h.table[entrance.Nginx].first))
+	if _, err := do[api.Server](c, api.OpJoin, api.JoinIn{Kind: entrance.Nginx}); err != nil {
+		t.Fatal(err)
+	}
+	reloads := f.reloads
+	if err := h.farewell(t.Context(), true, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if now := contents(t, filepath.Dir(h.table[entrance.Nginx].first)); !maps.Equal(was, now) || exists(h.at(noteFile)) || f.reloads != reloads+1 {
+		t.Fatal(now, f.reloads)
+	}
+	// Somebody's own file is never removed with the folder.
+	if err := os.MkdirAll(h.at("parked"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	mine := write(t, h.at("parked", "mine"), "x")
+	if err := h.nothing(); err != nil || !exists(mine) {
+		t.Fatal(err)
+	}
+	_ = os.Remove(mine)
+	if err := h.nothing(); err != nil || exists(h.layout.Root) {
+		t.Fatal(err, contents(t, h.layout.Root))
+	}
+}
+
+// Caddy finds the present certificates as its own, and a link of its account
+// leads nowhere.
+func TestINS16_LendToCaddy(t *testing.T) {
+	h, _, c := joined(t)
+	a := newAuthority(t)
+	leaf := a.issue(t, c, "one", "shop.example", "www.shop.example")
+	if _, err := do[api.Stored](c, api.OpStore, api.StoreIn{ID: "one", Chain: string(chainPEM([]*x509.Certificate{leaf, a.cert}))}); err != nil {
+		t.Fatal(err)
+	}
+	s := entrance.State{Sites: []entrance.Site{{ID: "s", Names: []string{"shop.example", "www.shop.example", "other.example"}, Certificate: "one"}, {ID: "w", Names: []string{"waits.example"}}}}
+	home := t.TempDir()
+	at := filepath.Join(home, "store", "certificates")
+	if err := os.MkdirAll(filepath.Join(at, "own", "www.shop.example"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	mine := write(t, filepath.Join(at, "own", "www.shop.example", "www.shop.example.crt"), "mine")
+	if err := h.lendTo(home, filepath.Join(home, "store"), os.Getuid(), os.Getgid(), s); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(at, issuerKey, "shop.example", "shop.example")
+	if _, err := tls.LoadX509KeyPair(p+".crt", p+".key"); err != nil || !strings.Contains(text(p+".json"), `"sans":["shop.example","www.shop.example"]`) {
+		t.Fatal(err, text(p+".json"))
+	}
+	if st, _ := os.Stat(p + ".key"); st.Mode().Perm() != 0o600 {
+		t.Fatal(st.Mode())
+	}
+	if text(mine) != "mine" || exists(filepath.Join(at, issuerKey, "www.shop.example")) || exists(filepath.Join(at, issuerKey, "other.example")) {
+		t.Fatal(contents(t, home))
+	}
+	away := t.TempDir()
+	trap := t.TempDir()
+	if err := os.Symlink(away, filepath.Join(trap, "store")); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.lendTo(trap, filepath.Join(trap, "store"), os.Getuid(), os.Getgid(), s); err == nil || len(contents(t, away)) != 0 {
+		t.Fatal("a link was followed", contents(t, away))
+	}
+	if err := h.lendTo(home, "/etc/keys", 0, 0, s); err == nil {
+		t.Fatal("a place outside of the home of the account")
+	}
+	for text, want := range map[string]string{"storage file_system /x/y\n": "/x/y", "{\n\tstorage file_system {\n\t\troot \"/z\"\n\t}\n}": "/z", "# storage /no\n": "", "storage redis {\n}\n": "error", "storage file_system {$DIR}\n": "error"} {
+		got, err := storageIn([]byte(text))
+		if err != nil {
+			got = "error"
+		}
+		if got != want {
+			t.Errorf("%q: %q", text, got)
 		}
 	}
 }
@@ -749,7 +984,8 @@ func TestINS16_FarewellToNginx(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := state(1)
-	in.State.Sites = []entrance.Site{{ID: "s", Names: []string{"shop.example"}, Certificate: "one", Gate: &entrance.Gate{}}}
+	in.State.Sites = []entrance.Site{{ID: "s", Names: []string{"shop.example"}, Certificate: "one", Gate: &entrance.Gate{}, Record: true}}
+	in.State.Traffic = &entrance.Traffic{Port: 8445, Key: "k3y-k3y-k3y-k3y-k3y", Visitors: entrance.Shortened}
 	if _, _, err := c.exchangeWith(in, yes); err != nil {
 		t.Fatal(err)
 	}
@@ -761,7 +997,11 @@ func TestINS16_FarewellToNginx(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := out.String()
-	if !strings.Contains(s, "shop.example ("+leaf.NotAfter.Format("2 January 2006")+")") || !strings.Contains(s, "stay closed") || h.current() != 1 || !exists(away) || exists(filepath.Join(h.layout.Proof, "link")) {
-		t.Fatal(s)
+	if !strings.Contains(s, "shop.example ("+leaf.NotAfter.Format("2 January 2006")+")") || !strings.Contains(s, "stay closed") || h.current() != 2 || !exists(away) || exists(filepath.Join(h.layout.Proof, "link")) {
+		t.Fatal(s, h.current())
+	}
+	// Nobody takes the reports any more, so nginx must not send them.
+	if now, err := h.state(); err != nil || now.Traffic != nil || now.Sites[0].Record || now.Sites[0].Gate == nil || now.Sites[0].Certificate != "one" {
+		t.Fatal(now, err)
 	}
 }

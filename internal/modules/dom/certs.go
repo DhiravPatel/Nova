@@ -148,10 +148,14 @@ func latest(start, end time.Time) time.Time {
 }
 
 func (q *cert) plan() {
-	t := latest(core.ParseTime(q.Start), core.ParseTime(q.End))
-	if q.Advised != "" {
-		if a := core.ParseTime(q.Advised); a.Before(t) {
-			t = a
+	start, end := core.ParseTime(q.Start), core.ParseTime(q.End)
+	t := latest(start, end)
+	if a := core.ParseTime(q.Advised); !a.IsZero() && a.Before(t) {
+		// Advice that has already passed when a certificate comes would order
+		// the next one at once, and so on without an end.
+		t = a
+		if first := start.Add(min(24*time.Hour, end.Sub(start)/3)); t.Before(first) {
+			t = first
 		}
 	}
 	q.Next = core.FormatTime(t)
@@ -196,7 +200,7 @@ func (m *Module) advise(c *core.Ctx, q *cert) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(c, 40*time.Second)
-	a, err := ask[names.Advice](ctx, m, names.OpAdvice, names.AdviceIn{Authority: who, Leaf: q.Leaf})
+	a, err := m.names.Advice(ctx, names.AdviceIn{Authority: who, Leaf: q.Leaf})
 	cancel()
 	if c.Err() != nil {
 		return
@@ -210,7 +214,7 @@ func (m *Module) advise(c *core.Ctx, q *cert) {
 	// A short lifetime needs the question more often.
 	again = clamp(again, now.Add(time.Hour), now.Add(24*time.Hour))
 	window := ""
-	if err == nil && a.Known {
+	if err == nil && a.Known && !core.ParseTime(a.Start).IsZero() && !core.ParseTime(a.End).IsZero() {
 		window = a.Start + " " + a.End
 	}
 	err = m.remember(c, func(d *draft) error {
@@ -245,7 +249,7 @@ func moment(from, to time.Time) time.Time {
 	if !to.After(from) {
 		return from
 	}
-	return from.Add(time.Duration(rand.Int64N(int64(to.Sub(from)))))
+	return from.Add(time.Duration(rand.Int64N(int64(to.Sub(from))))) //nolint:gosec // only spreads the load
 }
 
 // ---- which one is next -------------------------------------------------------------
@@ -350,7 +354,11 @@ func (m *Module) renewDue(ctx context.Context) {
 		}
 	}
 	for _, r := range m.list() {
-		if q := m.certOf(r); q != nil && r.State != off && ctx.Err() == nil {
+		// An answer can take seconds, and somebody may wait for a new address.
+		if len(m.busy) > 0 || ctx.Err() != nil {
+			return
+		}
+		if q := m.certOf(r); q != nil && r.State != off {
 			m.advise(c, q)
 		}
 	}

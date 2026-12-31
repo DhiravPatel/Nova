@@ -603,7 +603,7 @@ func (m *Module) clean(ctx context.Context) error {
 func (m *Module) erase(ctx context.Context, id string) error {
 	return m.k.Tx(ctx, func(tx *sql.Tx) error {
 		for _, t := range []string{"dbs_connections WHERE id", "dbs_drafts WHERE connection", "dbs_history WHERE connection", "dbs_copies WHERE connection", "dbs_passes WHERE connection"} {
-			if _, err := tx.Exec(`DELETE FROM `+t+`=?`, id); err != nil {
+			if _, err := tx.Exec(`DELETE FROM `+t+`=?`, id); err != nil { //nolint:gosec // the names stand in this file
 				return err
 			}
 		}

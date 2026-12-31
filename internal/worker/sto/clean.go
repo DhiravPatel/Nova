@@ -61,7 +61,7 @@ func (s *Service) size(ctx context.Context, d *safefs.Dir, depth int) (bytes, fi
 		}
 		st, err := d.Lstat(e.Name)
 		if err != nil {
-			return nil
+			return nil //nolint:nilerr // gone in the meantime
 		}
 		if st.Kind != safefs.Folder {
 			if st.Links <= 1 { // otherwise another name keeps the content

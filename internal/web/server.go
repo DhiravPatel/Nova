@@ -272,7 +272,7 @@ func (s *Server) wish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) setCookie(w http.ResponseWriter, name, v string, age int) {
-	http.SetCookie(w, &http.Cookie{Name: name, Value: v, Path: "/", MaxAge: age, HttpOnly: true, Secure: s.TLS, SameSite: http.SameSiteStrictMode})
+	http.SetCookie(w, &http.Cookie{Name: name, Value: v, Path: "/", MaxAge: age, HttpOnly: true, Secure: s.TLS, SameSite: http.SameSiteStrictMode}) //nolint:gosec // every flag is set; Secure follows the connection
 }
 
 func (s *Server) openStream(ctx context.Context, w core.Wish) (*rpc.Call, error) {
@@ -342,7 +342,7 @@ func (s *Server) up(w http.ResponseWriter, r *http.Request) {
 			// away.
 			c.Close()
 			select {
-			case <-sent:
+			case <-sent: //nolint:errcheck // only waits; the fault is known already
 			case <-time.After(5 * time.Second):
 			}
 			_, _ = io.CopyN(io.Discard, r.Body, drainUp)

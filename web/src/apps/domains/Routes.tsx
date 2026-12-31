@@ -4,12 +4,13 @@ import { useT, type T } from '@/i18n';
 import { can, useAction, useWish, type Fault } from '@/sdk';
 import { display } from '@/shared/names';
 import { Badge, Button, Checkbox, Code, CodeBlock, Dialog, Disclosure, FaultNotice, Field, Form, IconButton, KeyValue, Notice, Section, TextInput } from '@/ui';
-import { cleanTarget, firstTarget, TargetFields, useTargets } from './Target.tsx';
-import type { Address, Problem, Route, RoutesLook, Target } from './types.ts';
-import { back, live, pathProblem, reads, SeenMark, targetWords, tidyPath, useCalm } from './work.tsx';
+import { firstTarget, useTargets } from './Target.tsx';
+import type { Address, Problem, Route, RoutesLook } from './types.ts';
+import { allWays, draftsOf, plainWays, RouteTarget, WaysFields, WaysList, weightOk, type Draft } from './Ways.tsx';
+import { back, live, pathProblem, reads, tidyPath, useCalm } from './work.tsx';
 
 /** As the server takes it: how a target is seen is its own answer. */
-const plain = (r: Route) => ({ id: r.id, path: r.path, strip: r.strip, target: r.target });
+const plain = (r: Route) => ({ id: r.id, path: r.path, strip: r.strip, ...plainWays(allWays(r)) });
 interface SetIn { id: string; name: string; routes: ReturnType<typeof plain>[]; anyway?: boolean }
 /** Without an answer of the server: the longest beginning first. */
 const byLength = (l: Route[]) => l.toSorted((a, b) => b.path.length - a.path.length);
@@ -44,7 +45,9 @@ export function RoutesPage({ a }: { a: Address }) {
                 <span className="w-5 shrink-0 text-end text-soft tabular-nums">{i + 1}</span>
                 <div className="min-w-0 flex-1 basis-48">
                   <p className="flex flex-wrap items-center gap-2"><span className="font-mono font-semibold [overflow-wrap:anywhere]">{display(r.path)}</span>{r.path === '/' && <span className="text-soft">{t('routes.rest')}</span>}{r.strip && <Badge>{t('routes.strip')}</Badge>}</p>
-                  <p className="flex flex-wrap items-center gap-x-3 [overflow-wrap:anywhere]">{targetWords(t, r.target, r.seen)} {r.target.kind !== 'redirect' && <SeenMark seen={r.seen} />}</p>
+                  <p><RouteTarget r={r} /></p>
+                  {r.more.length > 0 && <Disclosure title={t('ways.all')}><WaysList r={r} /></Disclosure>}
+                  {r.seen.shut && <Notice tone="warning" title={t('routes.shut')}>{t(r.seen.shut.why === 'missing' ? 'routes.shutMissing' : 'routes.shutBody', { where: display(r.seen.shut.where) })}</Notice>}
                   {r.seen.state === 'silent' && r.target.kind === 'port' && r.seen.projectName && <p className="text-small text-soft">{t('routes.reserved', { project: display(r.seen.projectName) })}</p>}
                 </div>
                 {may && <span className="flex shrink-0 gap-1"><IconButton icon={Pencil} label={t('routes.edit', { path: r.path })} onClick={() => setEdit(r)} />
@@ -94,14 +97,15 @@ function RouteDialog({ a, route, onClose }: { a: Address; route?: Route; onClose
   const targets = useTargets();
   const [path, setPath] = useState(route?.path ?? '');
   const [strip, setStrip] = useState(route?.strip ?? false);
-  const [chosen, setTarget] = useState<Target | undefined>(route?.target);
-  const target = chosen ?? (targets.data ? firstTarget(targets.data, { project: a.project || undefined }) : { kind: 'app' as const });
+  const [chosen, setWays] = useState<Draft[] | undefined>(route && draftsOf(route));
+  const ways = chosen ?? [{ key: 0, weight: 1, target: targets.data ? firstTarget(targets.data, { project: a.project || undefined }) : { kind: 'app' as const } }];
+  const target = ways[0]!.target;
   const clean = tidyPath(path) || '/';
   const pattern = clean.includes('*');
   const problem = path.trim() ? pathProblem(clean) : null;
   const id = route?.id ?? 'new';
-  const next = [...a.routes.filter((r) => r.id !== id).map(plain), { id, path: clean, strip: strip && !pattern && clean !== '/', target: cleanTarget(target) }];
-  const text = problem || !path.trim() ? '' : JSON.stringify(next);
+  const next = [...a.routes.filter((r) => r.id !== id).map(plain), { id, path: clean, strip: strip && !pattern && clean !== '/', ...plainWays(ways) }];
+  const text = problem || !path.trim() || ways.length > 1 && !ways.every((w) => weightOk(w.weight)) ? '' : JSON.stringify(next);
   const calm = useCalm(text);
   const look = useWish<RoutesLook>('domains.routes.look', { id: a.id, routes: calm ? JSON.parse(calm) as unknown : [] }, { enabled: !!calm && calm === text });
   // What was said about an earlier text does not count for this one.
@@ -113,7 +117,7 @@ function RouteDialog({ a, route, onClose }: { a: Address; route?: Route; onClose
     <Dialog open sticky onClose={onClose} title={route ? t('routes.edit', { path: route.path }) : t('routes.add')}>
       <Form submit={t('routes.save')} busy={save.busy} onCancel={onClose} onSubmit={() => send()}>
         <Field label={t('routes.path')} required hint={t('routes.pathHint')} check={() => (problem ? t(problem) : null)}><TextInput mono autoFocus={!route} value={path} onChange={setPath} maxLength={500} /></Field>
-        <TargetFields value={target} onChange={setTarget} />
+        <WaysFields value={ways} onChange={setWays} />
         {!pattern && clean !== '/' && !problem && ['app', 'container', 'port', 'folder'].includes(target.kind) && (
           <div className="flex flex-col gap-2">
             <Checkbox label={t('routes.stripLabel')} hint={t('routes.stripHint')} checked={strip} onChange={setStrip} />

@@ -88,7 +88,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	defer ws.CloseNow()
+	defer func() { _ = ws.CloseNow() }()
 	ws.SetReadLimit(liveBudget)
 	ctx, stop := context.WithCancel(r.Context())
 	defer stop()

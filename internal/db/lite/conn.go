@@ -2,6 +2,7 @@ package lite
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -47,10 +48,10 @@ var conns sync.Map // by the handle of the library
 
 // function is the address by which the library calls f, which has to be a
 // declared function.
-func function[T any](f T) uintptr { return *(*uintptr)(unsafe.Pointer(&struct{ f T }{f})) }
+func function[T any](f T) uintptr { return *(*uintptr)(unsafe.Pointer(&struct{ f T }{f})) } //nolint:gosec // the interface of the library or the kernel
 
 // at reads memory of the library, which the garbage collector does not know.
-func at[T any](p uintptr) T { return *(*T)(*(*unsafe.Pointer)(unsafe.Pointer(&p))) }
+func at[T any](p uintptr) T { return *(*T)(*(*unsafe.Pointer)(unsafe.Pointer(&p))) } //nolint:gosec // the interface of the library or the kernel
 
 func cstring(p uintptr) string { return strings.ToValidUTF8(libc.GoString(p), "?") }
 
@@ -209,7 +210,8 @@ func (c *conn) guard(ctx context.Context, fn func() error) error {
 	if !release() {
 		<-done // it must not meet the next statement
 		c.stop.Store(false)
-		if f, ok := err.(*failure); ok && f.code&0xff == sqlite3.SQLITE_INTERRUPT || ok && f.code&0xff == sqlite3.SQLITE_BUSY {
+		var f *failure
+		if errors.As(err, &f) && (f.code&0xff == sqlite3.SQLITE_INTERRUPT || f.code&0xff == sqlite3.SQLITE_BUSY) {
 			return ctx.Err()
 		}
 	}

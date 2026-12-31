@@ -52,6 +52,8 @@ export const serverName = (t: T, k: string | undefined) => (k && t.has(`server.$
 /** "Application web of shop", "Folder /srv/www": what a target is, in words. */
 export function targetWords(t: T, x: Target, seen?: Seen): string {
   const v = { name: display(x.service || x.container || ''), project: display(seen?.projectName || x.project || ''), port: String(x.port ?? ''), folder: display(x.folder ?? ''), to: display(x.to ?? '') };
+  // The server leaves out the names of projects that this person may not see.
+  if (x.kind === 'app' && !x.project) return t('target.words.hidden');
   return t(`target.words.${x.kind}`, v);
 }
 
@@ -81,6 +83,18 @@ export function BrokenNotice({ server, broken }: { server: Pick<Server, 'kind'>;
       <p>{t('broken.body')}</p>
       <p className="my-1 font-mono text-small [overflow-wrap:anywhere]">{display(broken.text)}</p>
       <FilePlace file={broken.file} line={broken.line} />
+    </Notice>
+  );
+}
+
+/** A Caddy that was here before follows links, so whoever may write in a folder that it shows can reach its private keys. */
+export function OpenFolders({ s }: { s: Pick<Server, 'open'> }) {
+  const t = useT('dom');
+  if (!s.open?.length) return null;
+  return (
+    <Notice tone="warning" title={t('found.open')}>
+      <p>{t('found.openBody')}</p>
+      <ul className="mt-1 font-mono text-small [overflow-wrap:anywhere]">{s.open.map((x) => <li key={x.folder}>{display(x.folder)}</li>)}</ul>
     </Notice>
   );
 }

@@ -1,6 +1,7 @@
 package gate
 
 import (
+	"bufio"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -114,6 +115,15 @@ func real1(t *testing.T, root, kind, bin, version string) {
 		t.Fatal(err)
 	}
 	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Upgrade") == "websocket" {
+			c, rw, _ := w.(http.Hijacker).Hijack()
+			defer c.Close()
+			fmt.Fprintf(rw, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nX-Saw: %s|%s\r\n\r\n", r.Header.Get("Nova-User"), r.Header.Get("Cookie"))
+			_ = rw.Flush()
+			line, _ := rw.ReadString('\n')
+			_, _ = c.Write([]byte("echo " + line))
+			return
+		}
 		fmt.Fprintf(w, "app %s user=%q cookie=%q", r.RequestURI, r.Header.Get("Nova-User"), r.Header.Get("Cookie"))
 		for n := range r.Header {
 			if strings.HasPrefix(strings.ToLower(strings.ReplaceAll(n, "_", "-")), "nova-gate") {
@@ -179,7 +189,11 @@ func real1(t *testing.T, root, kind, bin, version string) {
 	r, body := get("GET", siteA+"/deep?x=1&y=2", "")
 	expect("stranger", r, body, 302, "/.nova-gate/start?to=%2Fdeep%3Fx%3D1%26y%3D2", "")
 	r, body = get("GET", siteA+r.Header.Get("Location"), "")
-	expect("start", r, body, 302, "https://nova.example/gate/s1?to=%2Fdeep%3Fx%3D1%26y%3D2", "")
+	mark := markOf(r)
+	expect("start", r, body, 302, "https://nova.example/gate/s1?to="+url.QueryEscape("/deep?x=1&y=2"+markSign+mark), "")
+	f.mu.Lock() // NOVA gives a pass for exactly this path
+	f.passes[passA] = Entered{Token: tokenA, Until: time.Now().Add(time.Hour).Format(time.RFC3339), To: "/deep?x=1&y=2" + markSign + mark}
+	f.mu.Unlock()
 	r, body = get("GET", siteA+"/data", "", "Sec-Fetch-Mode: cors")
 	expect("script", r, body, 401, "", "")
 	r, body = get("POST", siteA+"/data", "x=1")
@@ -196,6 +210,34 @@ func real1(t *testing.T, root, kind, bin, version string) {
 	expect("signed in", r, body, 200, "", `app /deep?x=1&y=2 user="ann"`)
 	if strings.Contains(body, "nova-gate") || !strings.Contains(body, "mine=1") {
 		t.Fatal(body)
+	}
+	// A live connection needs the same token.
+	live := func(cookie string) (string, *http.Response) {
+		t.Helper()
+		c, err := tls.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", realHTTPS), &tls.Config{InsecureSkipVerify: true, ServerName: "a.example", NextProtos: []string{"http/1.1"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		_ = c.SetDeadline(time.Now().Add(10 * time.Second))
+		fmt.Fprintf(c, "GET /live HTTP/1.1\r\nHost: %s\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nAccept: text/html\r\nCookie: %s\r\n\r\n", strings.TrimPrefix(siteA, "https://"), cookie)
+		b := bufio.NewReader(c)
+		r, err := http.ReadResponse(b, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.StatusCode != 101 {
+			return "", r
+		}
+		fmt.Fprint(c, "hello\n")
+		line, _ := b.ReadString('\n')
+		return line, r
+	}
+	if _, r := live("mine=1"); r.StatusCode != 401 {
+		t.Fatal("live connection of a stranger:", r.StatusCode)
+	}
+	if line, r := live("mine=1; " + entrance.GateCookie + "=" + tokenA); line != "echo hello\n" || r.Header.Get("X-Saw") != "ann|mine=1" {
+		t.Fatalf("live connection: %q %v", line, r)
 	}
 	// The same token at another site, and a program.
 	r, body = get("GET", siteB+"/", "", "Cookie: "+entrance.GateCookie+"="+tokenA)
@@ -266,12 +308,28 @@ func real1(t *testing.T, root, kind, bin, version string) {
 	expect("out", r, body, 200, "", "signed out")
 	r, body = get("GET", siteA+"/", "")
 	expect("after leaving", r, body, 302, "/.nova-gate/start?to=%2F", "")
+	// Core goes away: closed when the last answer is five seconds old.
+	f.stop()
+	away := time.Now()
+	for {
+		if r, body = get("GET", siteB+"/page", ""); r.StatusCode != 200 {
+			break
+		}
+		if time.Since(away) > 5500*time.Millisecond {
+			t.Fatal("open without Core")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if r.StatusCode < 500 || strings.Contains(body, "app ") {
+		t.Fatal("without Core:", r.StatusCode, body)
+	}
+	t.Logf("%s: %d after %v without Core", kind, r.StatusCode, time.Since(away).Round(10*time.Millisecond))
 	cancel()
 	wg.Wait()
 	if r, body = get("GET", siteB+"/page", ""); r.StatusCode < 500 || strings.Contains(body, "app ") {
 		t.Fatal("open without the gate:", r.StatusCode, body)
 	}
-	if r, body = get("GET", siteB+"/hooks/x", ""); r.StatusCode != 200 {
+	if r, _ = get("GET", siteB+"/hooks/x", ""); r.StatusCode != 200 {
 		t.Fatal("an open path needs no gate", r.StatusCode)
 	}
 	u, _ := url.Parse(siteA)

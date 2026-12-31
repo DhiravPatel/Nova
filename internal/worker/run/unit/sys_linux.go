@@ -233,7 +233,7 @@ func confine(s Sandbox) error {
 		attr.Scoped = unix.LANDLOCK_SCOPE_SIGNAL | unix.LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET
 		size = unsafe.Offsetof(attr.Scoped) + unsafe.Sizeof(attr.Scoped)
 	}
-	fd, _, e := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, uintptr(unsafe.Pointer(&attr)), size, 0)
+	fd, _, e := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, uintptr(unsafe.Pointer(&attr)), size, 0) //nolint:gosec // the interface of the library or the kernel
 	if e != 0 {
 		return e
 	}
@@ -255,7 +255,7 @@ func confine(s Sandbox) error {
 			rights &= file &^ unix.LANDLOCK_ACCESS_FS_READ_DIR
 		}
 		r := unix.LandlockPathBeneathAttr{Allowed_access: rights, Parent_fd: int32(d)}
-		if _, _, e := unix.Syscall6(unix.SYS_LANDLOCK_ADD_RULE, fd, unix.LANDLOCK_RULE_PATH_BENEATH, uintptr(unsafe.Pointer(&r)), 0, 0, 0); e != 0 {
+		if _, _, e := unix.Syscall6(unix.SYS_LANDLOCK_ADD_RULE, fd, unix.LANDLOCK_RULE_PATH_BENEATH, uintptr(unsafe.Pointer(&r)), 0, 0, 0); e != 0 { //nolint:gosec // the interface of the library or the kernel
 			return fmt.Errorf("%s: %w", p, e)
 		}
 		return nil
@@ -311,5 +311,5 @@ func noSockets() error {
 		{Code: ret, K: deny},
 	}
 	f := unix.SockFprog{Len: uint16(len(p)), Filter: &p[0]}
-	return unix.Prctl(unix.PR_SET_SECCOMP, unix.SECCOMP_MODE_FILTER, uintptr(unsafe.Pointer(&f)), 0, 0)
+	return unix.Prctl(unix.PR_SET_SECCOMP, unix.SECCOMP_MODE_FILTER, uintptr(unsafe.Pointer(&f)), 0, 0) //nolint:gosec // the interface of the library or the kernel
 }

@@ -56,7 +56,7 @@ type Image struct {
 
 // Where files of NOVA lie inside a container.
 const (
-	SecretFile = "/etc/nova/password"
+	SecretFile = "/etc/nova/password" //nolint:gosec // a name, not a secret
 	ServerFile = "/etc/nova/server.conf"
 )
 

@@ -462,7 +462,7 @@ func (m *Module) proceed(c *core.Ctx, id string, dns DNS) {
 		return
 	}
 	r = m.get(id)
-	c.EmitFor("route.changed", r.object(), core.Data{"name": r.name(), "path": "/", "target": m.see(m.around(), mainRoute(r).Target).Label, "state": r.State})
+	c.EmitFor("route.changed", r.object(), core.Data{"name": r.name(), "path": "/", "target": mainLabel(m, r), "state": r.State})
 	if moved {
 		m.hurry()
 	}

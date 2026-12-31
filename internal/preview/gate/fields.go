@@ -34,7 +34,7 @@ const (
 	FieldAddress = "Nova-Gate-Address" // of the visitor, without port
 
 	// FieldToken comes from a program instead of the cookie.
-	FieldToken = "Nova-Gate-Token"
+	FieldToken = "Nova-Gate-Token" //nolint:gosec // a name, not a secret
 
 	AnswerName = entrance.UserField
 	AnswerTo   = "Nova-Gate-To" // path on the same site, in ASCII, safe in a Location

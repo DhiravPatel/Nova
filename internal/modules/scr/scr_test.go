@@ -63,8 +63,6 @@ func (b *bed) file(name string) string {
 	return string(x)
 }
 
-const report = `printf "%s" "$PAY_KEY" | wc -c > got; echo "log $PAY_KEY"; exec sleep 100`
-
 func TestSCR01_Store(t *testing.T) {
 	b := start(t, "exec sleep 100")
 	v := b.Plant("password")

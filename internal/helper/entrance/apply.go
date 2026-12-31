@@ -83,7 +83,7 @@ func (h *helper) apply(c *ops.Call, in api.ApplyIn, s *rpc.Stream) error {
 	if err != nil {
 		return err
 	}
-	files, err := h.render(srv, &in.State, l)
+	files, closed, err := h.render(srv, &in.State, l)
 	if err != nil {
 		return err
 	}
@@ -94,6 +94,10 @@ func (h *helper) apply(c *ops.Call, in api.ApplyIn, s *rpc.Stream) error {
 	if err != nil {
 		return err
 	}
+	if err := h.selinuxGate(c, &n, &in.State); err != nil {
+		return err
+	}
+	x.Before = n
 	if err := h.version(x.To, files, gid); err != nil {
 		return err
 	}
@@ -115,7 +119,7 @@ func (h *helper) apply(c *ops.Call, in api.ApplyIn, s *rpc.Stream) error {
 		}
 		return err
 	}
-	if s.Send(api.Applied{Version: x.To, TookMs: time.Since(began).Milliseconds()}) == nil && h.kept(s) && h.runs(ctx, srv) == nil {
+	if s.Send(api.Applied{Version: x.To, TookMs: time.Since(began).Milliseconds(), Closed: closed}) == nil && h.kept(s) && h.runs(ctx, srv) == nil {
 		if err := h.commit(after); err != nil {
 			return broken(err, h.back(ctx, true))
 		}
@@ -136,17 +140,17 @@ func broken(cause, left error) error {
 }
 
 // render checks the wish with the helper's own rules and writes it down.
-func (h *helper) render(srv server, s *entrance.State, l entrance.Layout) (map[string][]byte, error) {
+func (h *helper) render(srv server, s *entrance.State, l entrance.Layout) (files map[string][]byte, closed []api.Closed, err error) {
 	own, err := h.ownPorts(srv.kind)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	have, err := h.certificates()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := h.lang.check(s, entrance.Rules{OwnPorts: own, Folders: h.roots(), Certificates: have}); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, x := range s.Sites {
 		for _, r := range x.Routes {
@@ -154,20 +158,26 @@ func (h *helper) render(srv server, s *entrance.State, l entrance.Layout) (map[s
 				if d, err := h.open(r.Target.Folder); err == nil {
 					d.Close()
 				} else if !errors.Is(err, fs.ErrNotExist) { // a missing one shows a 404
-					return nil, err
+					return nil, nil, err
 				}
 			}
 		}
 	}
-	files, err := h.lang.render(srv.kind, s, l)
-	if err != nil {
-		return nil, err
+	shown := *s
+	closed = []api.Closed{}
+	if srv.kind == entrance.Caddy && l.AdminSocket == "" { // it was here before
+		if shown, closed, err = h.close(s); err != nil {
+			return nil, nil, err
+		}
+	}
+	if files, err = h.lang.render(srv.kind, &shown, l); err != nil {
+		return nil, nil, err
 	}
 	// The state itself is kept beside, for the day when NOVA is removed.
 	if files[stateFile], err = json.Marshal(s); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return files, nil
+	return files, closed, nil
 }
 
 const stateFile = "state.json"
@@ -194,6 +204,9 @@ func (h *helper) version(v int64, files map[string][]byte, gid int) error {
 		m, g := mode(gid, 0o640, 0o600), gid
 		if name == stateFile {
 			m, g = 0o600, 0
+		}
+		if stem, ok := strings.CutSuffix(name, ".caddy"); ok {
+			name = stem + "-" + secret() + ".caddy" // see ops.go
 		}
 		if err := put(filepath.Join(dir, name), b, m, g); err != nil {
 			return err
@@ -372,8 +385,8 @@ func (h *helper) back(ctx context.Context, reload bool) error {
 	}
 	err = errors.Join(err, h.point(x.From), h.write(noteFile, x.Before))
 	for id, dir := range x.Before.Certificates {
-		if exists(h.at("certificates", id, dir)) {
-			err = errors.Join(err, link(h.at("certificates", id, "current"), dir))
+		if exists(h.at(h.vault(), id, dir)) {
+			err = errors.Join(err, link(h.at(h.vault(), id, "current"), dir))
 		}
 	}
 	if err != nil {

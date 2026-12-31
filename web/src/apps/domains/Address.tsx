@@ -13,7 +13,8 @@ import { RoutesPage } from './Routes.tsx';
 import { TrafficPage } from './Traffic.tsx';
 import type { Address, Details } from './types.ts';
 import { VersionsPage } from './Versions.tsx';
-import { CertificateMark, gateName, has, live, OpenAddress, parts, ProblemNotice, reads, SeenMark, serverName, StateMark, targetWords, useParams, type Part } from './work.tsx';
+import { RouteTarget } from './Ways.tsx';
+import { CertificateMark, gateName, has, live, OpenAddress, parts, ProblemNotice, reads, serverName, StateMark, useParams, type Part } from './work.tsx';
 
 export function AddressPage({ id }: { id: string }) {
   const t = useT('dom');
@@ -60,7 +61,7 @@ function Summary({ d }: { d: Details }) {
       {a.state === 'works' && a.notice === 'none' && !a.problem && <div className="mb-6"><Notice tone="success" title={t('address.works', { name: a.shown })}>{t(a.certificate ? 'address.padlock' : 'address.noPadlock')}</Notice></div>}
       <Section title={t('part.overview')}>
         <KeyValue items={[
-          { label: t('col.target'), value: main ? <span className="flex flex-wrap items-center gap-x-3">{targetWords(t, main.target, main.seen)} <SeenMark seen={main.seen} /></span> : display(a.target) },
+          { label: t('col.target'), value: main ? <RouteTarget r={main} /> : display(a.target) },
           ...(a.names.length > 1 ? [{ label: t('address.names'), value: a.toMain ? t('address.toMain', { others: a.names.filter((n) => n !== a.name).join(', '), name: a.name }) : a.names.join(', ') }] : []),
           ...(a.name !== a.shown ? [{ label: t('address.ascii'), value: a.name, copy: a.name }] : []),
           { label: t('col.certificate'), value: <CertificateMark c={a.certificate} /> },

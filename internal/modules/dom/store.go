@@ -266,5 +266,5 @@ func (m *Module) readVersion(ctx context.Context, id string, version int64) (rou
 	if err != nil {
 		return nil, nil, err
 	}
-	return routes, l, json.Unmarshal(all, &l)
+	return cloneRoutes(routes), l, json.Unmarshal(all, &l)
 }

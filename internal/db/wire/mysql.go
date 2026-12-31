@@ -534,7 +534,7 @@ func (e *mysql) run(q db.Query, out db.Sink, d *db.Done) (changed bool, err erro
 	v := make([]driver.Value, len(names))
 	for {
 		err := r.Next(v)
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {

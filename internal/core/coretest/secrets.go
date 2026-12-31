@@ -125,7 +125,7 @@ func (k *Kit) Leaks() []string {
 		if err != nil || !d.Type().IsRegular() {
 			return nil //nolint:nilerr // a file may vanish meanwhile
 		}
-		b, err := os.ReadFile(p)
+		b, err := os.ReadFile(p) //nolint:gosec // nobody without rights can change this tree
 		if err != nil {
 			return nil //nolint:nilerr // as above
 		}
@@ -247,7 +247,7 @@ func (k *Kit) fill(v reflect.Value, action, name string, depth int, n *int) {
 	case reflect.Struct:
 		for i := range v.NumField() {
 			f := v.Type().Field(i)
-			if !f.IsExported() {
+			if !f.IsExported() && !f.Anonymous { // JSON fills what an embedded struct brings
 				continue
 			}
 			tag, _, _ := strings.Cut(f.Tag.Get("json"), ",")

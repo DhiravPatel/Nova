@@ -25,8 +25,6 @@ type Service struct {
 	uid   uint32
 	nova  []Name
 	names nameCache
-	// sizes of trash entries that are being counted
-	counting sync.Mutex
 }
 
 func New() *Service {

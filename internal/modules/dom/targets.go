@@ -307,6 +307,9 @@ func (m *Module) see(a *around, t Target) Seen {
 				s.State = answers
 			}
 		}
+		if x, ok := m.shut[t.Folder]; ok {
+			s.State, s.Shut = silent, &x
+		}
 		m.mu.RUnlock()
 	case redirect:
 		s.Label, s.State = t.To, answers
@@ -456,6 +459,7 @@ type AppChoice struct {
 	Service     string `json:"service"`
 	Port        int    `json:"port"`
 	Running     bool   `json:"running"`
+	Suggest     string `json:"suggest,omitempty"` // a free name
 }
 type ContainerChoice struct {
 	Name    string `json:"name"`
@@ -490,7 +494,11 @@ func (m *Module) targets(c *core.Ctx, _ struct{}) (Targets, error) {
 					n = e.Actual
 				}
 				taken[n] = true
-				out.Apps = append(out.Apps, AppChoice{p.ID, p.Name, e.Part, n, e.Running})
+				one := AppChoice{Project: p.ID, ProjectName: p.Name, Service: e.Part, Port: n, Running: e.Running}
+				if l := m.suggest(c.Person, p.Name, ""); len(l) > 0 {
+					one.Suggest = l[0]
+				}
+				out.Apps = append(out.Apps, one)
 			}
 			out.Folders = append(out.Folders, p.Dir)
 		}

@@ -724,7 +724,7 @@ func files(c context.Context, in FilesIn) (FilesOut, error) {
 			return nil
 		})
 		d.Close()
-		out.Partial = err == full
+		out.Partial = errors.Is(err, full)
 	}
 	return out, nil
 }

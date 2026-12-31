@@ -1,0 +1,196 @@
+# Written by NOVA. Changes made here are lost; use the application Addresses.
+http://two.example:80, http://zwei.example:80, http://a-very-long-name-that-does-not-fit-into-the-table-of-nginx.two.example:80 {
+	route {
+		@shape not vars_regexp {http.request.orig_uri} `^/[][A-Za-z0-9._~!$&'()*+,;=:@%/-]*(?:[?]|$)`
+		respond @shape 400
+		@evil vars_regexp {http.request.orig_uri} `^[^?]*(?:%[01]|%7[Ff]|(?:/|%2[Ff])(?:[.]|%2[Ee])(?:[.]|%2[Ee])?(?:/|;|[?]|%2[Ff]|%3[Bb]|$))`
+		respond @evil 400
+		header Location "https://{http.request.host}{http.request.orig_uri}"
+		respond 301
+	}
+}
+https://two.example:443, https://zwei.example:443, https://a-very-long-name-that-does-not-fit-into-the-table-of-nginx.two.example:443 {
+	tls {
+		protocols tls1.2 tls1.3
+	}
+	route {
+		@shape not vars_regexp {http.request.orig_uri} `^/[][A-Za-z0-9._~!$&'()*+,;=:@%/-]*(?:[?]|$)`
+		respond @shape 400
+		@evil vars_regexp {http.request.orig_uri} `^[^?]*(?:%[01]|%7[Ff]|(?:/|%2[Ff])(?:[.]|%2[Ee])(?:[.]|%2[Ee])?(?:/|;|[?]|%2[Ff]|%3[Bb]|$))`
+		respond @evil 400
+		header ?X-Content-Type-Options "nosniff"
+		header ?Referrer-Policy "strict-origin-when-cross-origin"
+		header ?X-Frame-Options "SAMEORIGIN"
+		header ?Strict-Transport-Security "max-age=15768000"
+		header ?Cross-Origin-Opener-Policy "same-origin"
+		header ?Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+		header ?X-Permitted-Cross-Domain-Policies "none"
+		request_header -Nova-User
+		request_header -Nova_User
+		request_header -X-Forwarded-For
+		request_header -X-Forwarded_For
+		request_header -X_Forwarded-For
+		request_header -X_Forwarded_For
+		request_header -X-Forwarded-Host
+		request_header -X-Forwarded_Host
+		request_header -X_Forwarded-Host
+		request_header -X_Forwarded_Host
+		request_header -X-Forwarded-Proto
+		request_header -X-Forwarded_Proto
+		request_header -X_Forwarded-Proto
+		request_header -X_Forwarded_Proto
+		request_header -X-Real-IP
+		request_header -X-Real_IP
+		request_header -X_Real-IP
+		request_header -X_Real_IP
+		request_header -Forwarded
+		request_header -X-Forwarded-Port
+		request_header -X-Forwarded_Port
+		request_header -X_Forwarded-Port
+		request_header -X_Forwarded_Port
+		request_header -X-Forwarded-Server
+		request_header -X-Forwarded_Server
+		request_header -X_Forwarded-Server
+		request_header -X_Forwarded_Server
+		request_header -X-Forwarded-Scheme
+		request_header -X-Forwarded_Scheme
+		request_header -X_Forwarded-Scheme
+		request_header -X_Forwarded_Scheme
+		request_header -X-Forwarded-Ssl
+		request_header -X-Forwarded_Ssl
+		request_header -X_Forwarded-Ssl
+		request_header -X_Forwarded_Ssl
+		request_header -X-Forwarded-Prefix
+		request_header -X-Forwarded_Prefix
+		request_header -X_Forwarded-Prefix
+		request_header -X_Forwarded_Prefix
+		request_header -X-Forwarded-Uri
+		request_header -X-Forwarded_Uri
+		request_header -X_Forwarded-Uri
+		request_header -X_Forwarded_Uri
+		request_header -X-Forwarded-Method
+		request_header -X-Forwarded_Method
+		request_header -X_Forwarded-Method
+		request_header -X_Forwarded_Method
+		request_header -X-Forwarded-User
+		request_header -X-Forwarded_User
+		request_header -X_Forwarded-User
+		request_header -X_Forwarded_User
+		request_header -X-Scheme
+		request_header -X_Scheme
+		request_header -X-Url-Scheme
+		request_header -X-Url_Scheme
+		request_header -X_Url-Scheme
+		request_header -X_Url_Scheme
+		request_header -Front-End-Https
+		request_header -Front-End_Https
+		request_header -Front_End-Https
+		request_header -Front_End_Https
+		request_header -X-Original-Forwarded-For
+		request_header -X-Original-Forwarded_For
+		request_header -X-Original_Forwarded-For
+		request_header -X-Original_Forwarded_For
+		request_header -X_Original-Forwarded-For
+		request_header -X_Original-Forwarded_For
+		request_header -X_Original_Forwarded-For
+		request_header -X_Original_Forwarded_For
+		request_header -X-Original-Host
+		request_header -X-Original_Host
+		request_header -X_Original-Host
+		request_header -X_Original_Host
+		request_header -X-Host
+		request_header -X_Host
+		request_header -Proxy
+		request_header -X-Original-URL
+		request_header -X-Original_URL
+		request_header -X_Original-URL
+		request_header -X_Original_URL
+		request_header -X-Original-URI
+		request_header -X-Original_URI
+		request_header -X_Original-URI
+		request_header -X_Original_URI
+		request_header -X-Rewrite-URL
+		request_header -X-Rewrite_URL
+		request_header -X_Rewrite-URL
+		request_header -X_Rewrite_URL
+		@tunnel not header_regexp Upgrade `^(?i:websocket)$`
+		request_header @tunnel -Upgrade
+		@nova path_regexp nova `^(.*)$`
+		vars @nova nova_seen 1
+		map {http.request.orig_uri} {nova_sent} {
+			`~^([^?]*)` "$1"
+			default ""
+		}
+		map {http.request.orig_uri} {nova_first} {nova_more} {
+			`~^[^?]*[?](.+)$` "?$1" "&$1"
+			default "" ""
+		}
+		@gate path_regexp `^/[.]nova-gate(?:/|$)`
+		route @gate {
+			respond 404
+		}
+		request_header -Nova-Gate-Site
+		request_header -Nova-Gate_Site
+		request_header -Nova_Gate-Site
+		request_header -Nova_Gate_Site
+		request_header -Nova-Gate-Method
+		request_header -Nova-Gate_Method
+		request_header -Nova_Gate-Method
+		request_header -Nova_Gate_Method
+		request_header -Nova-Gate-Uri
+		request_header -Nova-Gate_Uri
+		request_header -Nova_Gate-Uri
+		request_header -Nova_Gate_Uri
+		request_header -Nova-Gate-Address
+		request_header -Nova-Gate_Address
+		request_header -Nova_Gate-Address
+		request_header -Nova_Gate_Address
+		request_header -Nova-Gate-Token
+		request_header -Nova-Gate_Token
+		request_header -Nova_Gate-Token
+		request_header -Nova_Gate_Token
+		request_header -Nova-Gate-To
+		request_header -Nova-Gate_To
+		request_header -Nova_Gate-To
+		request_header -Nova_Gate_To
+		request_header -Nova-Gate-*
+		@some_0 path_regexp `^(?:/)`
+		route @some_0 {
+			@p0 path_regexp `^/`
+			route @p0 {
+				map {http.request.orig_uri} {nova_rest} {
+					`~^(?:/|%2[Ff])+([^?]*)` "$1"
+					default ""
+				}
+				header Location "https://shop.example/{nova_rest}{nova_first}"
+				respond 302
+			}
+		}
+		@r0 path_regexp `^/x/.*/end$`
+		route @r0 {
+			vars nova_stage app
+			reverse_proxy 127.0.0.1:18102 {
+				header_up X-Real-IP {http.request.remote.host}
+				transport http {
+					dial_timeout 10s
+				}
+			}
+		}
+		@r1 path_regexp `^/app(?:/|$)`
+		route @r1 {
+			vars nova_stage app
+			reverse_proxy 127.0.0.1:18101 {
+				header_up X-Real-IP {http.request.remote.host}
+				transport http {
+					dial_timeout 10s
+				}
+			}
+		}
+		respond 404
+	}
+	handle_errors {
+		route {
+			respond {http.error.status_code}
+		}
+	}
+}

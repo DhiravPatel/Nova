@@ -1,0 +1,44 @@
+# Written by NOVA. Changes made here are lost; use the application Addresses.
+map $nova_c1 $nova_s0_x1 {
+	default "";
+	"/old|" "/Old|a|/New|/old|c|/new|";
+	"/a/very/long/path/that/needs/mor" "1";
+	"/café bar|" "/café bar|b|/caf%C3%A9-bar%2Fx?y=2|";
+	"/old/page.html|" "/old/page.html|d|https://other.example/p?x=1|";
+}
+map "$nova_s0_x1:$nova_c2" $nova_s0_x2 {
+	"~^(?<nova_x>.*):$" $nova_x;
+	default "";
+	"1:|" "/a/very/long/path/that/needs/mor|c|/exact32|";
+	"1:e/than/one/step/in/the/tables/of" "2";
+}
+map "$nova_s0_x2:$nova_c3" $nova_s0_x3 {
+	"~^(?<nova_x>.*):$" $nova_x;
+	default "";
+	"2:/nginx/index.php|" "/a/very/long/path/that/needs/more/than/one/step/in/the/tables/of/nginx/index.php|c|/short|";
+}
+map "$nova_s0_x3#$uri" $nova_s0_e {
+	"~^(?:[^|#]*[|][^|#]*[|][^|#]*[|])*?(?<nova_x>/[^|#]*)[|](?<nova_y>[^|#]*)[|](?<nova_z>[^|#]*)[|][^#]*#(?P=nova_x)$" "$nova_y$nova_z";
+	default "";
+}
+map $uri $nova_s0_q {
+	"~^/blog/2012/" 0;
+	"~^/blog/" 1;
+	"~^/gone" 2;
+	default "";
+}
+map "$nova_s0_q:$request_uri" $nova_s0_w {
+	"~^0:(?:/|%2[Ff])+(?:b|%62)(?:l|%6[Cc])(?:o|%6[Ff])(?:g|%67)(?:/|%2[Ff])+(?:2|%32)(?:0|%30)(?:1|%31)(?:2|%32)(?:/|%2[Ff])+(?<nova_x>[^?]*)" "d/archive/$nova_x?old=1";
+	"~^1:(?:/|%2[Ff])+(?:b|%62)(?:l|%6[Cc])(?:o|%6[Ff])(?:g|%67)(?:/|%2[Ff])+(?<nova_x>[^?]*)" "ahttps://blog.example/$nova_x";
+	"~^2:" "c/sorry";
+	default "";
+}
+map $nova_s0_e $nova_s0_v {
+	"" $nova_s0_w;
+	default $nova_s0_e;
+}
+map $nova_s0_v $nova_s0_to {
+	"~^[ac](?<nova_x>.*)$" "$nova_x$is_args$args";
+	"~^[bd](?<nova_x>.*)$" "$nova_x$nova_and";
+	default "";
+}

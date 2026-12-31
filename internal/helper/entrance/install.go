@@ -26,7 +26,7 @@ const (
 	// every account of the server may use, and whoever uses it can replace all
 	// settings. Only Caddy's own account and root enter this folder.
 	adminSocket = "/run/caddy/admin.sock"
-	caddyUnit   = "# Written by NOVA: only Caddy itself and root reach its door for new settings.\n[Service]\nRuntimeDirectory=caddy\nRuntimeDirectoryMode=0700\n"
+	caddyUnit   = "# Written by NOVA: only Caddy itself and root reach its door for new settings.\n[Service]\nRuntimeDirectory=caddy\nRuntimeDirectoryMode=0700\n# No copy of all settings at a known place, where a link in a site could reach it.\nEnvironment=XDG_CONFIG_HOME=/dev/null\n"
 	// waitUnit keeps the package from starting the web server with its welcome
 	// page, before NOVA's settings are there.
 	waitUnit = "# Written by NOVA while it installs this web server.\n[Unit]\nConditionPathExists=/run/nova/web-server-may-start\n"
@@ -66,10 +66,7 @@ func (h *helper) install(c *ops.Call, in api.InstallIn, s *rpc.Stream) (err erro
 	if err != nil {
 		return err
 	}
-	if n.Ready {
-		return fault.New(409, "DOM-JOINED", "NOVA already works with a web server.", "Use the present one.").With("kind", n.Kind)
-	}
-	if err := h.unready(c, n); err != nil {
+	if err := h.vacate(c, n); err != nil {
 		return err
 	}
 	l, err := h.look(c, struct{}{})
@@ -116,7 +113,7 @@ func (h *helper) install(c *ops.Call, in api.InstallIn, s *rpc.Stream) (err erro
 	if err := h.welcome(c, srv, &n); err != nil {
 		return err
 	}
-	if err := h.selinux(c, srv, &n); err != nil {
+	if err := h.selinux(c, &n); err != nil {
 		return err
 	}
 	gid, err := h.group(c, srv)
@@ -204,6 +201,11 @@ func (h *helper) welcome(ctx context.Context, srv server, n *note) error {
 	if err != nil {
 		return err
 	}
+	if srv.kind == entrance.Caddy {
+		if err := h.storage(ctx, srv); err != nil {
+			return err
+		}
+	}
 	n.Start = srv.start
 	unit := ""
 	if srv.kind != entrance.Caddy {
@@ -228,6 +230,21 @@ func (h *helper) welcome(ctx context.Context, srv server, n *note) error {
 		err = errors.Join(err, safety.Place(n.Added, include, 0o644, -1, -1))
 	}
 	return errors.Join(err, h.dropIn(ctx, srv, unit))
+}
+
+// storage gives Caddy a place for its own keys that nobody can guess, for the
+// day when it gets certificates by itself. The Caddyfile can be read through a
+// link in a site, so it only names the folder with this file.
+func (h *helper) storage(ctx context.Context, srv server) error {
+	gid, err := h.group(ctx, srv)
+	if err != nil {
+		return err
+	}
+	if err := folder(h.at("global"), mode(gid, 0o750, 0o700), gid); err != nil {
+		return err
+	}
+	text := "# Written by NOVA. This name is secret: whoever knows it and may write in the\n# folder of a site can read the keys there through a link.\nstorage file_system /var/lib/caddy/nova-" + secret() + "\n"
+	return errors.Join(put(h.at("global", "storage-"+secret()+".caddy"), []byte(text), mode(gid, 0o640, 0o600), gid), safety.SyncDir(h.at("global")))
 }
 
 // uninstall takes an installation back that did not become ready. The
@@ -261,7 +278,7 @@ func (h *helper) uninstall(ctx context.Context, srv server, n note, packages boo
 		return err
 	}
 	_ = os.Remove(h.at("parked")) // empty now
-	return os.Remove(h.at(noteFile))
+	return errors.Join(os.RemoveAll(h.at("global")), os.Remove(h.at(noteFile)))
 }
 
 // told turns the failure of a program into a fault with its last words.
@@ -277,32 +294,55 @@ func told(err error, code, message string) error {
 
 // On Red Hat, the web server may by default neither open connections to
 // applications nor speak with NOVA's gate. The first has a switch of the
-// system. The second needs one rule, which is installed as a module of its own.
+// system. The second needs a module of rules, which is installed with the first
+// state that has a gate.
+//
+// The module gives the gate's folder a type of its own, so that the web server
+// may write to this socket and to no other one in /run. The other half cannot
+// be so narrow: the gate has no domain of its own, but runs like every program
+// without rules (unconfined_service_t), so connecting to those is allowed too.
+// It counts only together with the right to write to the socket's file; what
+// remains are abstract sockets of such services, which have no file.
 const (
 	seSwitch = "httpd_can_network_connect"
 	seModule = "nova-entrance"
-	seRule   = "(allow httpd_t unconfined_service_t (unix_stream_socket (connectto)))\n(allow httpd_t init_t (unix_stream_socket (connectto)))\n(allow httpd_t var_run_t (sock_file (write getattr)))\n"
+	seRule   = `(type nova_gate_run_t)
+(roletype object_r nova_gate_run_t)
+(typeattributeset file_type (nova_gate_run_t))
+(filecon "/run/nova-gate(/.*)?" any (system_u object_r nova_gate_run_t ((s0) (s0))))
+(filecon "/var/run/nova-gate(/.*)?" any (system_u object_r nova_gate_run_t ((s0) (s0))))
+(allow httpd_t nova_gate_run_t (dir (getattr search)))
+(allow httpd_t nova_gate_run_t (sock_file (getattr write)))
+(allow httpd_t unconfined_service_t (unix_stream_socket (connectto)))
+`
 )
 
-func (h *helper) selinux(ctx context.Context, srv server, n *note) error {
-	b, err := os.ReadFile("/sys/fs/selinux/booleans/" + seSwitch)
-	if errors.Is(err, fs.ErrNotExist) || srv.kind == entrance.Caddy { // its package has no rules of its own there
+// selinux lets the web server reach applications.
+func (h *helper) selinux(ctx context.Context, n *note) error {
+	b, err := os.ReadFile(seFolder + "/booleans/" + seSwitch)
+	if errors.Is(err, fs.ErrNotExist) || strings.HasPrefix(string(b), "1") {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if !strings.HasPrefix(string(b), "1") {
-		n.SELinux = append(n.SELinux, seSwitch)
+	n.SELinux = append(n.SELinux, seSwitch)
+	if err := h.write(noteFile, n); err != nil {
+		return err
+	}
+	_, err = h.sys.Run(ctx, 2*time.Minute, outside.As{}, "/usr/sbin/setsebool", "-P", seSwitch, "on")
+	return err
+}
+
+// selinuxGate installs the module, once, if a site has a gate.
+func (h *helper) selinuxGate(ctx context.Context, n *note, s *entrance.State) error {
+	gate := slices.ContainsFunc(s.Sites, func(x entrance.Site) bool { return x.Gate != nil })
+	if !gate || slices.Contains(n.SELinux, seModule) || !exists(seFolder+"/enforce") {
+		return nil
 	}
 	n.SELinux = append(n.SELinux, seModule)
 	if err := h.write(noteFile, n); err != nil {
 		return err
-	}
-	if slices.Contains(n.SELinux, seSwitch) {
-		if _, err := h.sys.Run(ctx, 2*time.Minute, outside.As{}, "/usr/sbin/setsebool", "-P", seSwitch, "on"); err != nil {
-			return err
-		}
 	}
 	dir, err := os.MkdirTemp("/run", "nova-se-")
 	if err != nil {
@@ -313,7 +353,10 @@ func (h *helper) selinux(ctx context.Context, srv server, n *note) error {
 	if err := os.WriteFile(p, []byte(seRule), 0o600); err != nil {
 		return err
 	}
-	_, err = h.sys.Run(ctx, 2*time.Minute, outside.As{}, "/usr/sbin/semodule", "-i", p)
+	if _, err := h.sys.Run(ctx, 2*time.Minute, outside.As{}, "/usr/sbin/semodule", "-i", p); err != nil {
+		return err
+	}
+	_, err = h.sys.Run(ctx, time.Minute, outside.As{}, "/usr/sbin/restorecon", "-R", filepath.Dir(h.layout.GateSocket))
 	return err
 }
 

@@ -274,7 +274,7 @@ func size(ctx context.Context, dir string) (n int64) {
 		case d == nil:
 			return err // the folder itself
 		case err != nil || !d.Type().IsRegular():
-			return nil // a table that was removed meanwhile
+			return nil //nolint:nilerr // a table that was removed meanwhile
 		}
 		if i, err := d.Info(); err == nil {
 			n += i.Size()

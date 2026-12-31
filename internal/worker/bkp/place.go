@@ -426,7 +426,7 @@ func same(a, b *safefs.Dir, n Name, x, y safefs.Info) bool {
 			return false
 		}
 		if err1 != nil || err2 != nil {
-			return err1 == err2 && (err1 == io.EOF || err1 == io.ErrUnexpectedEOF)
+			return err1 == err2 && (errors.Is(err1, io.EOF) || errors.Is(err1, io.ErrUnexpectedEOF)) //nolint:errorlint // both ended the same way
 		}
 	}
 }

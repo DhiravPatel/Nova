@@ -56,6 +56,13 @@ describe('routes', () => {
     await confirm('Save routes');
     expect(await screen.findByText('The one that wins is shown.')).toBeTruthy();
   });
+  it('DOM10: says why a folder is not shown any more', async () => {
+    const shut = { where: '/srv/www/up', why: 'writable' };
+    await open({ address: 'shop', part: 'routes' }, 'ready', changed<Details>('domains.get', (d) => ({ ...d, address: { ...d.address, routes: d.address.routes.map((r, i) => (i ? r : { ...r, target: { kind: 'folder', folder: '/srv/www' }, seen: { label: '/srv/www', state: 'silent', shut } })) } })));
+    expect(await screen.findByText('This folder is not shown at the moment')).toBeTruthy();
+    expect(screen.getByText(/^Others than root can change “\/srv\/www\/up”/)).toBeTruthy();
+    expect(await problems()).toEqual([]);
+  });
   it('DOM02: refuses a path with signs that mean something to a web server', async () => {
     const { s } = await open({ address: 'shop', part: 'routes' });
     await click('Add route');
@@ -63,6 +70,99 @@ describe('routes', () => {
     await click('Save routes');
     expect(await screen.findByText(/^A path has no spaces/)).toBeTruthy();
     expect(sent(s, 'domains.routes.set')).toHaveLength(0);
+  });
+});
+
+describe('several targets', () => {
+  const group = (n: number) => within(screen.getByRole('group', { name: `Target ${n}` }));
+  const weight = async (n: number, v: string) => { const e = group(n).getByRole('spinbutton', { name: /^Weight/ }); await user.clear(e); if (v) await user.type(e, v); };
+  const two = (more: object[]) => changed<Details>('domains.get', (d) => ({ ...d, address: { ...d.address, routes: d.address.routes.map((r) => (r.path === '/' ? { ...r, weight: 3, more: more as never } : r)) } }));
+  const grafana = { target: { kind: 'container', container: 'grafana', port: 3000 }, weight: 1, seen: { label: 'grafana:3000', state: 'silent' } };
+
+  it('DOM02: a single target shows no weight; a second one shows shares and states', async () => {
+    const { s } = await open({ address: 'shop', part: 'routes' });
+    await click('Change the route /');
+    expect(screen.queryByText('Weight')).toBeNull();
+    await click('Add another target');
+    expect(group(1).getByText('Answers')).toBeTruthy();
+    expect(group(2).getByText('Does not answer')).toBeTruthy();
+    expect(group(1).getByText(/^Receives 50\s?% of the requests/)).toBeTruthy();
+    expect(screen.getByText(/^Each request is given to one of the targets/)).toBeTruthy();
+    await weight(1, '3');
+    expect(group(1).getByText(/^Receives 75\s?% of the requests/)).toBeTruthy();
+    expect(group(2).getByText(/^Receives 25\s?% of the requests/)).toBeTruthy();
+    expect(await problems()).toEqual([]);
+    await click('Save routes');
+    await confirm('Save routes');
+    await waitFor(() => expect((lastOf(s, 'domains.routes.set') as { routes: unknown[] }).routes.at(-1)).toEqual({ id: 'r/', path: '/', strip: false, target: { kind: 'app', project: 'shop', service: 'web' }, weight: 3, more: [{ target: { kind: 'app', project: 'shop', service: 'api' }, weight: 1 }] }));
+    expect(await screen.findByText('Application web of shop and 1 more')).toBeTruthy();
+    expect(screen.getByText('1 of 2 without an answer')).toBeTruthy();
+  });
+  it('DOM02: offers no folder beside another target, and no second target beside a folder', async () => {
+    await open({ address: 'shop', part: 'routes' });
+    await click('Change the route /');
+    await click('Add another target');
+    await user.click(group(2).getByRole('combobox', { name: /^Where does it lead/ }));
+    expect(screen.getAllByRole('option').map((x) => x.textContent)).toEqual(['Application', 'Container', 'Port']);
+    await click('Port', 'option');
+    await click('Remove target 2');
+    await click(/^Where does it lead/, 'combobox');
+    await click('Folder', 'option');
+    expect(screen.queryByRole('button', { name: 'Add another target' })).toBeNull();
+  });
+  it('DOM02: refuses a wrong weight and shows what the server says about a target that is there twice', async () => {
+    const { s } = await open({ address: 'shop', part: 'routes' });
+    await click('Change the route /');
+    await click('Add another target');
+    await weight(2, '101');
+    await click('Save routes');
+    expect(await screen.findByText('A weight is a whole number from 1 to 100.')).toBeTruthy();
+    expect(sent(s, 'domains.routes.set')).toHaveLength(0);
+    await weight(2, '1');
+    await user.click(group(2).getByRole('combobox', { name: /^Where does it lead/ }));
+    await click('Port', 'option');
+    const port = group(2).getByLabelText(/^Port on this server/, { selector: 'input' });
+    await user.clear(port);
+    await user.type(port, '3000');
+    expect(await screen.findByText('“Port 3000” is there twice. Give it a higher weight instead.')).toBeTruthy();
+  });
+  it('DOM02: takes at most ten targets', async () => {
+    await open({ address: 'shop', part: 'routes' });
+    await click('Change the route /');
+    for (let i = 0; i < 9; i++) await click('Add another target');
+    expect(screen.getAllByRole('group', { name: /^Target \d/ })).toHaveLength(10);
+    expect(screen.queryByRole('button', { name: 'Add another target' })).toBeNull();
+  });
+  it('DOM02: removing the first target keeps the others', async () => {
+    const { s } = await open({ address: 'shop', part: 'routes' }, 'ready', two([grafana]));
+    await click('Change the route /');
+    await click('Remove target 1');
+    expect(screen.queryByText('Weight')).toBeNull();
+    await click('Save routes');
+    await confirm('Save routes');
+    await waitFor(() => expect((lastOf(s, 'domains.routes.set') as { routes: unknown[] }).routes.at(-1)).toMatchObject({ target: grafana.target, weight: 1, more: [] }));
+  });
+  it('DOM02: a target of a hidden project has no name and goes back unchanged', async () => {
+    const { s } = await open({ address: 'shop', part: 'routes' }, 'ready', two([{ target: { kind: 'app' }, weight: 2, seen: { label: 'another project', state: 'answers' } }]));
+    await click('All targets');
+    expect(screen.getByText(/Application of another project/)).toBeTruthy();
+    await click('Change the route /');
+    expect(group(2).getByText('Application of another project')).toBeTruthy();
+    await weight(1, '4');
+    await click('Save routes');
+    await confirm('Save routes');
+    await waitFor(() => expect((lastOf(s, 'domains.routes.set') as { routes: unknown[] }).routes.at(-1)).toMatchObject({ weight: 4, more: [{ target: { kind: 'app' }, weight: 2 }] }));
+  });
+  it('DOM02: the mock refuses what the server refuses', async () => {
+    const { s } = await open({ address: 'shop', part: 'routes' });
+    const web = { kind: 'app', project: 'shop', service: 'web' };
+    const look = async (more: object[], target: object = web) => (await s.answer('domains.routes.look', { id: 'shop', routes: [{ id: 'x', path: '/', strip: false, target, weight: 1, more: more.map((y) => ({ target: y, weight: 1 })) }] }, undefined, undefined, 'live') as { problems: { code: string }[] }).problems.map((p) => p.code);
+    expect(await look([{ kind: 'port', port: 8090 }])).toEqual([]);
+    expect(await look([{ kind: 'folder', folder: '/srv/www' }])).toEqual(['INVALID']);
+    expect(await look([web], { kind: 'redirect', to: '/x' })).toEqual(['INVALID']);
+    expect(await look([web])).toEqual(['INVALID']);
+    expect(await look([{ kind: 'port', port: 3000 }])).toEqual(['INVALID']);
+    expect(await look(Array.from({ length: 10 }, (_, i) => ({ kind: 'port', port: 9000 + i })))).toEqual(['INVALID']);
   });
 });
 

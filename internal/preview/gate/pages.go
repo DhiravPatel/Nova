@@ -1,6 +1,8 @@
 package gate
 
 import (
+	"crypto/rand"
+	"crypto/subtle"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -74,7 +76,8 @@ func redirect(w http.ResponseWriter, status int, to string) {
 
 // start is where a visitor without a valid cookie arrives.
 func (g *Gate) start(w http.ResponseWriter, r *http.Request, s *Site) {
-	to := onSite(query(r, "to"))
+	way, _, _ := strings.Cut(query(r, "to"), "#")
+	to := onSite(way)
 	switch {
 	case s.Kind == kindPassword && r.Method == http.MethodPost:
 		g.password(w, r, s, to)
@@ -89,7 +92,12 @@ func (g *Gate) start(w http.ResponseWriter, r *http.Request, s *Site) {
 	case s.Kind == kindPassword:
 		show(w, r, http.StatusOK, view{Kind: "password", To: to, Ask: true})
 	case s.Kind == kindPeople && homeLike(s.Home):
-		redirect(w, http.StatusFound, strings.TrimSuffix(s.Home, "/")+"/gate/"+url.PathEscape(s.ID)+"?to="+url.QueryEscape(to))
+		// NOVA sends people back to the main name, and the mark belongs to one name.
+		if !strings.EqualFold(hostOf(r), s.Names[0]) {
+			redirect(w, http.StatusFound, "https://"+s.Names[0]+startAt(to))
+			return
+		}
+		redirect(w, http.StatusFound, strings.TrimSuffix(s.Home, "/")+"/gate/"+url.PathEscape(s.ID)+"?to="+url.QueryEscape(to+markSign+begin(w, r)))
 	default:
 		g.log.Error("a protected address has no way to sign in", "site", s.ID, "kind", s.Kind)
 		show(w, r, http.StatusServiceUnavailable, view{Kind: "core"})
@@ -175,7 +183,63 @@ func (g *Gate) in(w http.ResponseWriter, r *http.Request, s *Site) {
 		}
 		return
 	}
-	g.admit(w, r, e, onSite(e.To))
+	way, mark, marked := strings.Cut(e.To, markSign)
+	to, own := onSite(way), cookieOf(r.Header, markCookie)
+	if marked && markLike(own) && subtle.ConstantTimeCompare([]byte(mark), []byte(own)) == 1 {
+		setMark(w, "", -1)
+		g.admit(w, r, e, to)
+		return
+	}
+	// This browser did not begin this sign-in. The pass may be that of
+	// somebody who wants the person to work under a foreign account, so
+	// nobody gets what it was exchanged for.
+	if tokenLike(e.Token) {
+		if _, err := ask[struct{}](r.Context(), g, patience, OpLeave, LeaveIn{Token: e.Token}); err != nil {
+			g.log.Warn("a sign-in that was not used could not be ended", "site", s.ID, "err", err)
+		}
+	}
+	if t := cookie(r.Header); tokenLike(t) {
+		if v, err := g.ask(r.Context(), s.ID, t, false, address(r)); err == nil && v.Pass {
+			redirect(w, http.StatusSeeOther, to) // signed in already, for example in another tab
+			return
+		}
+	}
+	switch {
+	case own != "":
+		show(w, r, http.StatusUnauthorized, view{Kind: "used", To: to})
+	case marked:
+		show(w, r, http.StatusUnauthorized, view{Kind: "blocked", To: to})
+	default:
+		// The person came by a link of NOVA itself. The way begins here now
+		// and needs no further click, as NOVA knows the person.
+		redirect(w, http.StatusSeeOther, startAt(to))
+	}
+}
+
+// A mark ties a sign-in to the browser that began it: start sets it as a
+// cookie and hangs it on the path that travels through NOVA and comes back with
+// the pass, where in compares both. The cookie must not contain the name of the
+// other one, by which the web servers cut.
+const (
+	markCookie = "__Host-nova-begin"
+	markSign   = "#nova-begin="
+	markFor    = 3600 // seconds to sign in at NOVA
+)
+
+func markLike(s string) bool { return len(s) == 26 && tokenLike(s) }
+
+// begin returns the mark of this browser. Several tabs share one.
+func begin(w http.ResponseWriter, r *http.Request) string {
+	m := cookieOf(r.Header, markCookie)
+	if !markLike(m) {
+		m = rand.Text()
+	}
+	setMark(w, m, markFor)
+	return m
+}
+
+func setMark(w http.ResponseWriter, value string, age int) {
+	http.SetCookie(w, &http.Cookie{Name: markCookie, Value: value, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: age})
 }
 
 func (g *Gate) admit(w http.ResponseWriter, r *http.Request, e Entered, to string) {
@@ -184,7 +248,7 @@ func (g *Gate) admit(w http.ResponseWriter, r *http.Request, e Entered, to strin
 		show(w, r, http.StatusServiceUnavailable, view{Kind: "core"})
 		return
 	}
-	c := http.Cookie{Name: entrance.GateCookie, Value: e.Token, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode}
+	c := http.Cookie{Name: entrance.GateCookie, Value: e.Token, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode} //nolint:gosec // every flag is set; Secure follows the connection
 	if t, err := time.Parse(time.RFC3339, e.Until); err == nil {
 		c.MaxAge = int(min(time.Until(t), maxStay) / time.Second)
 		if c.MaxAge <= 0 {

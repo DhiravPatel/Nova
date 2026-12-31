@@ -1,8 +1,14 @@
 version: "2"
 linters:
   default: standard
-  enable: [bodyclose, errorlint, gosec, misspell, nilerr, sqlclosecheck, unconvert, wastedassign]
+  enable: [bodyclose, errorlint, gosec, misspell, nilerr, sqlclosecheck]
   settings:
+    staticcheck:
+      # QF are suggestions for another style, ST1013 wants names for numbers that everybody knows,
+      # and errors that people read are sentences (ST1005).
+      checks: ["all", "-ST1000", "-ST1003", "-ST1005", "-ST1013", "-ST1016", "-ST1020", "-ST1021", "-ST1022", "-QF*"]
+    misspell:
+      ignore-rules: [doub, nmae]
     errcheck:
       # Closing something that was only read, and printing to a console.
       exclude-functions: ["(*os.File).Close", "(io.Closer).Close", "(net.Conn).Close", "(net.Listener).Close", "(io.ReadCloser).Close", "(*database/sql.Rows).Close", "(*database/sql.DB).Close", "(*database/sql.Tx).Rollback", "os.Remove", "os.RemoveAll", "fmt.Fprint", "fmt.Fprintf", "fmt.Fprintln"]
@@ -15,6 +21,12 @@ linters:
     presets: [std-error-handling]
     rules:
       - path: _test\.go
-        linters: [gosec, errcheck, bodyclose]
+        linters: [gosec, errcheck, bodyclose, errorlint]
+      # Calls of the kernel return bare numbers.
+      - linters: [errorlint]
+        source: 'unix\.E[A-Z]+'
+      # Closed before the next statement on purpose; what is never closed is still found.
+      - linters: [sqlclosecheck]
+        text: "should use defer"
 formatters:
   enable: [gofmt]

@@ -25,6 +25,10 @@ type Layout struct {
 	Modules []string
 	// AdminSocket is Caddy's own control socket, written only if NOVA installed it.
 	AdminSocket string
+	// Global names the files that Caddy reads inside of its global block, only if
+	// NOVA installed it: they hold what must not stand in the Caddyfile, because
+	// whoever puts a link in a site's folder can read that one.
+	Global string
 	// Automatic: Caddy gets and renews the certificates of sites that have one by
 	// itself, with their names; no file of a certificate is named. The helper sets
 	// it when NOVA is removed.
@@ -37,9 +41,14 @@ type Layout struct {
 	// does not start then with a line for them).
 	NoIPv6 bool
 	// Addresses for which present sites have lines of their own, with the port
-	// ("192.0.2.7:443", "[2001:db8::1]:443"; see FoundSite.Listens). nginx and Apache look only at sites with the same line
-	// for requests that arrive there, so NOVA's sites need them, too.
+	// ("192.0.2.7:443", "[2001:db8::1]:443"; see FoundSite.Listens). nginx and
+	// Apache look only at sites with the same line for requests that arrive
+	// there, so NOVA's sites need them, too.
 	Addresses []string
+	// Vault is the folder in Root with the certificates; "" is "certificates". The
+	// helper gives it a name that nobody can guess: Caddy follows links in the
+	// folders of sites, and would serve its own keys to whoever knows their path.
+	Vault string
 	// Listen are the ports for which Apache has no Listen line yet. A second
 	// one for the same port would stop it from starting.
 	Listen []int
@@ -61,11 +70,18 @@ func (l Layout) Glob(kind string) string {
 	return path.Join(l.Current(), "*.conf")
 }
 
-// Chain and Key of a certificate: Root/certificates/<id>/current/{chain,key}.pem.
+func (l Layout) vault() string {
+	if l.Vault == "" {
+		return "certificates"
+	}
+	return l.Vault
+}
+
+// Chain and Key of a certificate: Root/<Vault>/<id>/current/{chain,key}.pem.
 // "current" is a link to the folder of the newest or chosen certificate.
 func (l Layout) Chain(id string) string {
-	return path.Join(l.Root, "certificates", id, "current", "chain.pem")
+	return path.Join(l.Root, l.vault(), id, "current", "chain.pem")
 }
 func (l Layout) Key(id string) string {
-	return path.Join(l.Root, "certificates", id, "current", "key.pem")
+	return path.Join(l.Root, l.vault(), id, "current", "key.pem")
 }

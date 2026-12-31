@@ -57,6 +57,10 @@ type Server struct {
 	Sites  []entrance.FoundSite `json:"sites"` // without those that NOVA wrote
 	// Version of the state in force, 0 without one.
 	State int64 `json:"state"`
+	// Open are folders of its own sites that a present Caddy shows although
+	// others than root can put links into them. Such a link reaches its
+	// private keys, and those of NOVA once NOVA adds addresses there.
+	Open []Closed `json:"open"`
 	// Can: gate, traffic. Older or other kinds lack some.
 	Can []string `json:"can"`
 }
@@ -96,6 +100,16 @@ type ApplyIn struct {
 type Applied struct {
 	Version int64 `json:"version"`
 	TookMs  int64 `json:"tookMs"`
+	// Closed are folders that were shown before and now answer with "not found",
+	// because somebody else than root can put links into them by now (Open below).
+	Closed []Closed `json:"closed"`
+}
+type Closed struct {
+	Site   string `json:"site"`
+	Route  string `json:"route"`
+	Folder string `json:"folder"`
+	Where  string `json:"where"`
+	Why    string `json:"why"` // as FolderOut.Open, or missing
 }
 type Keep struct {
 	Keep bool `json:"keep"`
@@ -143,6 +157,14 @@ type FolderIn struct {
 type FolderOut struct {
 	Readable bool   `json:"readable"`
 	Blocked  string `json:"blocked,omitempty"` // the folder on the way that is closed
-	Index    bool   `json:"index"`             // index.html is there
-	Hidden   int    `json:"hidden"`            // entries that begin with a dot, which are not served
+	// By is what closes it: rights, or selinux (then other rights do not help).
+	By     string `json:"by,omitempty"`
+	Index  bool   `json:"index"`  // index.html is there
+	Hidden int    `json:"hidden"` // entries that begin with a dot, which are not served
+	// Open is only there with a Caddy that NOVA did not install, which cannot show
+	// this folder (DOM-FOLDER-OPEN): writable (others than root can change OpenAt),
+	// link (OpenAt leads out of the folder), large (too much to look through),
+	// disk (a kind of disk whose rights NOVA cannot judge).
+	Open   string `json:"open,omitempty"`
+	OpenAt string `json:"openAt,omitempty"`
 }

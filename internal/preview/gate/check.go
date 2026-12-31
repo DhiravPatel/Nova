@@ -85,12 +85,15 @@ func tokenOf(r *http.Request) (token string, program, ok bool) {
 	return t, false, tokenLike(t)
 }
 
-// cookie reads the first cookie of the gate. Browsers let nobody else set a
+// cookie reads the cookie with the token.
+func cookie(h http.Header) string { return cookieOf(h, entrance.GateCookie) }
+
+// cookieOf reads the first cookie with a name. Browsers let nobody else set a
 // name with __Host-, so there is only one.
-func cookie(h http.Header) string {
+func cookieOf(h http.Header, name string) string {
 	for _, line := range h["Cookie"] {
 		for part := range strings.SplitSeq(line, ";") {
-			if n, v, ok := strings.Cut(strings.TrimSpace(part), "="); ok && n == entrance.GateCookie {
+			if n, v, ok := strings.Cut(strings.TrimSpace(part), "="); ok && n == name {
 				return v
 			}
 		}
@@ -123,7 +126,8 @@ func address(r *http.Request) string {
 // pageView tells whether a person would see the answer. Everything else gets
 // a plain 401, because a page would be taken for data there.
 func pageView(method string, h http.Header) bool {
-	if method != http.MethodGet && method != http.MethodHead || h.Get("Upgrade") != "" || h.Get("X-Requested-With") != "" || len(h[FieldToken]) > 0 {
+	// nginx keeps Upgrade to itself, but not the key of a WebSocket.
+	if method != http.MethodGet && method != http.MethodHead || h.Get("Upgrade") != "" || h.Get("Sec-WebSocket-Key") != "" || h.Get("X-Requested-With") != "" || len(h[FieldToken]) > 0 {
 		return false
 	}
 	if m := h.Get("Sec-Fetch-Mode"); m != "" {
@@ -254,7 +258,7 @@ func (g *Gate) ask(ctx context.Context, site, token string, program bool, addres
 		}
 		// Not in this request: a visitor who leaves must not spoil the
 		// answer for the others who wait for it.
-		go g.fly(f, id, k.age, slots, AskIn{Site: site, Token: token, Program: program, Address: address})
+		go g.fly(f, id, k.age, slots, AskIn{Site: site, Token: token, Program: program, Address: address}) //nolint:gosec // see above
 	}
 	k.mu.Unlock()
 	select {

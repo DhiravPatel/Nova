@@ -197,8 +197,8 @@ func (h *helper) server(ctx context.Context, kind string) (*api.Server, error) {
 		return nil, err
 	}
 	b := h.build(ctx, srv)
-	s := &api.Server{Kind: kind, Version: b.version, Unit: srv.unit, Running: u.Active == "active", Config: srv.first, Role: api.Watch, Sites: []entrance.FoundSite{}, Can: b.can}
-	ours := n.Kind == kind && n.Ready
+	s := &api.Server{Kind: kind, Version: b.version, Unit: srv.unit, Running: u.Active == "active", Config: srv.first, Role: api.Watch, Sites: []entrance.FoundSite{}, Open: []api.Closed{}, Can: b.can}
+	ours := n.Kind == kind && n.Ready && h.intact(srv, n)
 	if ours {
 		s.Role, s.Installed, s.State = n.Role, n.Installed, h.current()
 	}
@@ -216,11 +216,17 @@ func (h *helper) server(ctx context.Context, kind string) (*api.Server, error) {
 		}
 	}
 	found, err := read(kind, s.Config)
+	if err != nil && fault.From(err).Code == "UNSUPPORTED" { // Traefik: found, but its addresses cannot be listed
+		return s, ctx.Err()
+	}
 	if err != nil && s.Broken == nil {
 		// A file that nobody can read is the same for people as one with an error.
 		s.Broken = &api.Broken{File: s.Config, Text: fault.From(err).Message}
 	}
 	s.Sites = append(s.Sites, found...)
+	if kind == entrance.Caddy && !s.Installed {
+		s.Open = h.exposes(s.Sites)
+	}
 	return s, ctx.Err()
 }
 
@@ -340,7 +346,7 @@ func fingerprint(dirs ...string) uint64 {
 				return fs.SkipAll
 			}
 			if err != nil {
-				return nil
+				return nil //nolint:nilerr // what cannot be read is left out
 			}
 			if i, err := e.Info(); err == nil {
 				f.Write([]byte(p))
@@ -374,7 +380,8 @@ func (h *helper) test(ctx context.Context, srv server, u *units.Unit) (*api.Brok
 		}
 	}
 	file, line, text := svc.Where(words.String())
-	b := &api.Broken{File: file, Text: text}
+	// These words go to people and into logs, where secret names do not belong.
+	b := &api.Broken{File: secretPart.ReplaceAllString(file, ""), Text: secretPart.ReplaceAllString(text, "")}
 	b.Line, _ = strconv.Atoi(line)
 	return b, nil
 }
@@ -485,8 +492,9 @@ func (h *helper) layoutOf(ctx context.Context, srv server, n note) (entrance.Lay
 	l := h.layout
 	l.Version, l.NoIPv6 = h.build(ctx, srv).version, !exists("/proc/net/if_inet6")
 	if n.Installed && srv.kind == entrance.Caddy {
-		l.AdminSocket = adminSocket
+		l.AdminSocket, l.Global = adminSocket, h.at("global", "*.caddy")
 	}
+	l.Vault = h.vault()
 	found, err := h.foreign(srv.kind, srv.first)
 	if err != nil {
 		return l, err
@@ -500,12 +508,12 @@ func (h *helper) layoutOf(ctx context.Context, srv server, n note) (entrance.Lay
 		}
 	}
 	if srv.kind == entrance.Apache {
-		if l.Modules, err = h.modules(ctx, srv); err != nil {
+		said, err := h.dump(ctx, srv)
+		if err != nil {
 			return l, err
 		}
-		if l.Listen, err = h.unheard(ctx, srv, l.Modules); err != nil {
-			return l, err
-		}
+		l.Modules = loaded(said)
+		l.Listen = h.unheard(said, l.Modules)
 	}
 	return l, nil
 }

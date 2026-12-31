@@ -63,12 +63,26 @@ func jobID(t *testing.T, k *coretest.Kit) string {
 	return l[0].ID
 }
 
+type base struct {
+	ID    string `json:"id"`
+	Token string `json:"token"`
+}
+
+type embeds struct {
+	base
+	Name string `json:"name"`
+}
+
 func TestPlantInput(t *testing.T) {
 	k := coretest.New(t, func(k *core.Kernel) error {
 		core.Handle(k, core.Action{Name: "t.do", Feature: "FIL-08"}, func(*core.Ctx, in) (struct{}, error) { return struct{}{}, nil })
+		core.Handle(k, core.Action{Name: "t.embeds", Feature: "FIL-08"}, func(*core.Ctx, embeds) (struct{}, error) { return struct{}{}, nil })
 		return nil
 	})
 	if b, n := k.PlantInput("t.do"); n != 1 || !strings.Contains(string(b), `"password":"Plant-`) || !strings.Contains(string(b), `"name":"x"`) {
+		t.Fatal(string(b), n)
+	}
+	if b, n := k.PlantInput("t.embeds"); n != 1 || !strings.Contains(string(b), `"token":"Plant-`) || !strings.Contains(string(b), `"id":"x"`) {
 		t.Fatal(string(b), n)
 	}
 }

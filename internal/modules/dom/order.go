@@ -3,10 +3,8 @@ package dom
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"time"
 
 	"github.com/nova-desktop/nova/internal/core"
@@ -194,37 +192,15 @@ func (m *Module) request(c *core.Ctx, who authority, in names.OrderIn, step func
 	}
 }
 
-func (m *Module) stream(ctx context.Context, in names.OrderIn, step func(string)) (last names.OrderStep, err error) {
-	call, err := m.openNames(ctx, names.OpOrder, in)
-	if err != nil {
-		return last, err
-	}
-	defer call.Close()
-	for {
-		f, err := call.Recv()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			if ctx.Err() != nil {
-				err = ctx.Err()
-			}
-			return last, err
-		}
-		if err := json.Unmarshal(f.Message, &last); err != nil {
-			return last, err
-		}
-		switch last.Step {
+func (m *Module) stream(ctx context.Context, in names.OrderIn, step func(string)) (names.OrderStep, error) {
+	return m.names.Order(ctx, in, func(s names.OrderStep) {
+		switch s.Step {
 		case "proof":
-			step("Proving " + shown(last.Name))
+			step("Proving " + shown(s.Name))
 		case "issuing":
 			step("Waiting for the certificate")
 		}
-	}
-	if in.Rehearse && last.Rehearsed || last.Chain != "" {
-		return last, nil
-	}
-	return last, fault.Unavailable(namesPart)
+	})
 }
 
 // install puts a stored certificate into use. Only after the web server shows
@@ -275,15 +251,7 @@ func (m *Module) install(c *core.Ctx, r *record, s entry.Stored, chain string, w
 	if err != nil {
 		return err
 	}
-	c.Note("names", s.Names)
-	c.Note("authority", who.label())
-	c.Note("method", "web")
-	c.Note("end", s.End)
-	if c.Person == nil {
-		if err := m.k.Audit.System(c, "domains.certificate.renew", "DOM-03", r.object(), core.Data{"names": s.Names, "authority": who.label(), "method": "web", "end": s.End}); err != nil {
-			m.k.Log.Error("a renewed certificate was not recorded", "err", err)
-		}
-	}
+	m.recordOrder(c, r, core.Data{"names": s.Names, "authority": who.label(), "method": "web", "end": s.End})
 	c.EmitFor("certificate.renewed", r.object(), core.Data{"names": s.Names, "end": s.End})
 	if before != works {
 		c.EmitFor("domain.connected", r.object(), m.connectedData(r, valid))
@@ -292,10 +260,21 @@ func (m *Module) install(c *core.Ctx, r *record, s entry.Stored, chain string, w
 	return nil
 }
 
+// recordOrder writes the result down (DOM-03-T11). The entry of the person who
+// asked for it ended when the job began, so it cannot tell.
+func (m *Module) recordOrder(c *core.Ctx, r *record, d core.Data) {
+	if c.Person != nil {
+		d["by"] = c.Person.Name
+	}
+	if err := m.k.Audit.System(c, "domains.certificate.renew", "DOM-03", r.object(), d); err != nil {
+		m.k.Log.Error("the result of a certificate was not recorded", "err", err)
+	}
+}
+
 func (m *Module) connectedData(r *record, state string) core.Data {
 	t := ""
 	if len(r.Routes) > 0 {
-		t = m.see(m.around(), mainRoute(r).Target).Label
+		t = mainLabel(m, r)
 	}
 	return core.Data{"name": r.name(), "target": t, "certificate": state}
 }
@@ -357,11 +336,11 @@ func (m *Module) missed(c *core.Ctx, r *record, cause error) error {
 	if q.ID == "" {
 		return f
 	}
-	if c.Person == nil {
-		if err := m.k.Audit.System(c, "domains.certificate.renew", "DOM-03", r.object(), core.Data{"names": r.Names, "method": "web", "error": f.Code, "again": q.Next}); err != nil {
-			m.k.Log.Error("a failed certificate was not recorded", "err", err)
-		}
+	label := ""
+	if who, err := m.authority(c); err == nil {
+		label = who.label()
 	}
+	m.recordOrder(c, r, core.Data{"names": r.Names, "authority": label, "method": "web", "error": f.Code, "again": q.Next})
 	if news || fatal {
 		c.EmitFor("certificate.failing", r.object(), core.Data{"names": r.Names, "code": f.Code, "end": q.End, "again": q.Next})
 		person := r.Person

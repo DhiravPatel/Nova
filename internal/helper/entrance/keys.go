@@ -29,9 +29,9 @@ import (
 	"github.com/nova-desktop/nova/internal/ops"
 )
 
-// A certificate lies in certificates/<id>/<fingerprint>/ with chain.pem and
+// A certificate lies in <vault>/<id>/<fingerprint>/ with chain.pem and
 // key.pem. Such a folder never changes; the link current chooses one. The key
-// of a request waits in certificates/<id>/request/ until the chain comes.
+// of a request waits in <vault>/<id>/request/ until the chain comes.
 
 const (
 	keepCertificates = 3
@@ -45,16 +45,15 @@ var (
 	hostName   = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
 )
 
-func (h *helper) certificate(id string) (string, error) {
+func checkID(id string) error {
 	if !certID.MatchString(id) {
-		return "", fault.Invalid("id", "This is not the number of a certificate.")
+		return fault.Invalid("id", "This is not the number of a certificate.")
 	}
-	return h.at("certificates", id), nil
+	return nil
 }
 
 func (h *helper) key(c *ops.Call, in api.KeyIn) (out api.KeyOut, err error) {
-	dir, err := h.certificate(in.ID)
-	if err != nil {
+	if err := checkID(in.ID); err != nil {
 		return out, err
 	}
 	if len(in.Names) == 0 || len(in.Names) > mostNames {
@@ -65,7 +64,7 @@ func (h *helper) key(c *ops.Call, in api.KeyIn) (out api.KeyOut, err error) {
 			return out, fault.Invalid("names", "One of the names is not a full name in small letters.").With("name", n)
 		}
 	}
-	free, gid, err := h.keeping(c)
+	free, dir, gid, err := h.keeping(c, in.ID)
 	if err != nil {
 		return out, err
 	}
@@ -87,22 +86,23 @@ func (h *helper) key(c *ops.Call, in api.KeyIn) (out api.KeyOut, err error) {
 	return out, h.whole(filepath.Join(dir, "request"), 0, map[string][]byte{"key.pem": b, "request.der": out.Request})
 }
 
-// keeping opens the folder of certificates for a change.
-func (h *helper) keeping(ctx context.Context) (free func(), gid int, err error) {
+// keeping opens the folder of certificates for a change. dir is the one of id.
+func (h *helper) keeping(ctx context.Context, id string) (free func(), dir string, gid int, err error) {
 	if free, err = h.settled(ctx); err != nil {
-		return nil, 0, err
+		return nil, "", 0, err
 	}
+	vault := h.at(h.vault())
 	_, srv, err := h.ready()
 	if err == nil {
 		if gid, err = h.group(ctx, srv); err == nil {
-			err = folder(h.at("certificates"), mode(gid, 0o750, 0o700), gid)
+			err = folder(vault, mode(gid, 0o750, 0o700), gid)
 		}
 	}
 	if err != nil {
 		free()
-		return nil, 0, err
+		return nil, "", 0, err
 	}
-	return free, gid, nil
+	return free, filepath.Join(vault, id), gid, nil
 }
 
 // whole puts a folder of files in place in one step.
@@ -128,15 +128,14 @@ func (h *helper) whole(dir string, gid int, files map[string][]byte) error {
 // store takes the chain for the last request. A chain that was stored before
 // becomes the present one again, for which its first certificate is enough.
 func (h *helper) store(c *ops.Call, in api.StoreIn) (out api.Stored, err error) {
-	dir, err := h.certificate(in.ID)
-	if err != nil {
+	if err := checkID(in.ID); err != nil {
 		return out, err
 	}
 	chain, err := parseChain([]byte(in.Chain))
 	if err != nil {
 		return out, err
 	}
-	free, gid, err := h.keeping(c)
+	free, dir, gid, err := h.keeping(c, in.ID)
 	if err != nil {
 		return out, err
 	}
@@ -212,8 +211,7 @@ func (h *helper) choose(dir, name string) error {
 // take copies the certificate of a present site. The caller names the site;
 // where the files are is read from the settings of the web server.
 func (h *helper) take(c *ops.Call, in api.TakeIn) (out api.Stored, err error) {
-	dir, err := h.certificate(in.ID)
-	if err != nil {
+	if err := checkID(in.ID); err != nil {
 		return out, err
 	}
 	srv, ok := h.table[in.Kind]
@@ -268,7 +266,7 @@ func (h *helper) take(c *ops.Call, in api.TakeIn) (out api.Stored, err error) {
 	if err := errors.Join(lasting(chain[0]), fits(chain, key, []string{in.Name})); err != nil {
 		return out, err
 	}
-	free, gid, err := h.keeping(c)
+	free, dir, gid, err := h.keeping(c, in.ID)
 	if err != nil {
 		return out, err
 	}
@@ -307,8 +305,7 @@ type forgetIn struct {
 }
 
 func (h *helper) forget(c *ops.Call, in forgetIn) (out struct{}, err error) {
-	dir, err := h.certificate(in.ID)
-	if err != nil {
+	if err := checkID(in.ID); err != nil {
 		return out, err
 	}
 	free, err := h.settled(c)
@@ -325,7 +322,7 @@ func (h *helper) forget(c *ops.Call, in forgetIn) (out struct{}, err error) {
 			return out, fault.New(409, "DOM-IN-USE", "This certificate is in use.", "Remove it from its address first.").With("site", x.ID)
 		}
 	}
-	return out, os.RemoveAll(dir)
+	return out, os.RemoveAll(h.at(h.vault(), in.ID))
 }
 
 // state is the one in force, or an empty one.
@@ -343,13 +340,14 @@ func (h *helper) state() (s entrance.State, err error) {
 // inForce is the chosen folder of each certificate.
 func (h *helper) inForce() (map[string]string, error) {
 	out := map[string]string{}
-	l, err := os.ReadDir(h.at("certificates"))
+	vault := h.vault()
+	l, err := os.ReadDir(h.at(vault))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
 	for _, e := range l {
-		t, err := os.Readlink(h.at("certificates", e.Name(), "current"))
-		if err == nil && certID.MatchString(e.Name()) && certFolder.MatchString(t) && exists(h.at("certificates", e.Name(), t, "key.pem")) {
+		t, err := os.Readlink(h.at(vault, e.Name(), "current"))
+		if err == nil && certID.MatchString(e.Name()) && certFolder.MatchString(t) && exists(h.at(vault, e.Name(), t, "key.pem")) {
 			out[e.Name()] = t
 		}
 	}
@@ -367,7 +365,7 @@ func (h *helper) certificates() (map[string]bool, error) {
 
 // regroup gives the certificates to the group of another web server.
 func (h *helper) regroup(gid int) error {
-	top := h.at("certificates")
+	top := h.at(h.vault())
 	if !exists(top) {
 		return nil
 	}
@@ -379,13 +377,13 @@ func (h *helper) regroup(gid int) error {
 			return fs.SkipDir
 		}
 		if os.Getuid() == 0 {
-			err = os.Lchown(p, 0, gid)
+			err = os.Lchown(p, 0, gid) //nolint:gosec // nobody without rights can change this tree
 		}
 		switch {
 		case e.IsDir():
-			return errors.Join(err, os.Chmod(p, mode(gid, 0o750, 0o700)))
+			return errors.Join(err, os.Chmod(p, mode(gid, 0o750, 0o700))) //nolint:gosec // nobody without rights can change this tree
 		case e.Type().IsRegular():
-			return errors.Join(err, os.Chmod(p, mode(gid, 0o640, 0o600)))
+			return errors.Join(err, os.Chmod(p, mode(gid, 0o640, 0o600))) //nolint:gosec // nobody without rights can change this tree
 		}
 		return err
 	})

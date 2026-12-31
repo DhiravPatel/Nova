@@ -87,15 +87,20 @@ func (m *Module) view(c *core.Ctx, r *record, a *around) Address {
 		_ = m.k.DB().QueryRowContext(c, `SELECT count(*) FROM dom_token WHERE address=? AND until>?`, r.ID, core.FormatTime(m.now())).Scan(&x.Protection.Tokens)
 	}
 	for _, q := range r.Routes {
-		seen := m.see(a, q.Target)
-		if c.Person != nil {
-			q.Target, seen = m.hide(c.Person, q.Target, seen)
+		l := q.ways()
+		for i, w := range l {
+			w.Seen = m.see(a, w.Target)
+			if c.Person != nil {
+				w.Target, w.Seen = m.hide(c.Person, w.Target, w.Seen)
+			}
+			l[i] = w
 		}
-		q.Seen = seen
+		q.setWays(l)
 		x.Routes = append(x.Routes, q)
 	}
 	if len(x.Routes) > 0 {
-		x.Target = mainRoute(&record{Routes: x.Routes}).Seen.Label
+		q := mainRoute(&record{Routes: x.Routes})
+		x.Target = q.Seen.Label + others(q)
 	}
 	return x
 }

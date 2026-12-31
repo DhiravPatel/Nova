@@ -295,8 +295,6 @@ func (j *judge) volumesFrom(s, v string) {
 	j.critical(HostFolder, s, v, "volumes-from")
 }
 
-type mount struct{ kind, source string }
-
 func (j *judge) mounts(s string, l []json.RawMessage) {
 	for _, raw := range l {
 		var m struct {

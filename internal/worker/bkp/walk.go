@@ -80,7 +80,7 @@ func (w *walker) folder(d *safefs.Dir, names []safefs.Entry, broken error, rel, 
 	st, err := d.Stat()
 	if err != nil {
 		w.leave(rel, "denied", 0, 0)
-		return nil
+		return nil //nolint:nilerr // told in the list of what is left out
 	}
 	if err := w.see(Entry{Path: rel, Kind: "folder", Mode: st.Mode & 0o777, MTime: st.Modified.UnixNano()}); err != nil {
 		return err

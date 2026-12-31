@@ -159,8 +159,10 @@ func (m *Module) add(ctx context.Context, b *gate.Batch) error {
 	m.mu.RLock()
 	keeps := func(id string) bool { r := m.all[id]; return r != nil && r.Record && r.State != off }
 	minutes := slices.DeleteFunc(slices.Clone(b.Minutes), func(x gate.Minute) bool { return !keeps(x.Site) })
-	pages := slices.DeleteFunc(slices.Clone(b.Pages), func(x gate.Page) bool { return !keeps(x.Site) })
-	origins := slices.DeleteFunc(slices.Clone(b.Origins), func(x gate.Origin) bool { return !keeps(x.Site) })
+	pages := slices.DeleteFunc(slices.Clone(b.Pages), func(x gate.Page) bool {
+		return !keeps(x.Site) || min(x.Count, x.Missing, x.Failed, x.TotalMs, x.MaxMs) < 0
+	})
+	origins := slices.DeleteFunc(slices.Clone(b.Origins), func(x gate.Origin) bool { return !keeps(x.Site) || x.Count < 0 })
 	m.mu.RUnlock()
 	if len(minutes)+len(pages)+len(origins) == 0 {
 		return nil
@@ -182,7 +184,7 @@ func (m *Module) add(ctx context.Context, b *gate.Batch) error {
 		defer put.Close()
 		for _, x := range minutes {
 			// A wrong clock must not make entries that never go away.
-			if x.At > now+300 || x.At < now-int64(minutesKept/time.Second) || x.People < 0 || x.Robots < 0 || x.Bytes < 0 {
+			if x.At > now+300 || x.At < now-int64(minutesKept/time.Second) || min(x.People, x.Robots, x.Bytes, x.Visitors, x.Status[3], x.Status[4]) < 0 {
 				continue
 			}
 			for _, step := range []int64{minuteStep, hourStep, dayStep} {
@@ -250,7 +252,7 @@ func (n *counting) fits(ctx context.Context, tx *sql.Tx, table, column string, s
 			clear(n.seen) // steps that are over; the present ones are read again
 		}
 		s = map[string]bool{}
-		rows, err := tx.QueryContext(ctx, `SELECT `+column+` FROM `+table+` WHERE step=? AND site=? AND at=?`, step, site, at)
+		rows, err := tx.QueryContext(ctx, `SELECT `+column+` FROM `+table+` WHERE step=? AND site=? AND at=?`, step, site, at) //nolint:gosec // the names stand in this file
 		if err != nil {
 			return "", err
 		}
@@ -556,7 +558,7 @@ func (m *Module) tidyTraffic(ctx context.Context) {
 				x.keep = min(x.keep, minutesKept)
 			}
 			for _, t := range []string{"dom_page", "dom_origin"} {
-				if _, err := tx.Exec(`DELETE FROM `+t+` WHERE step=? AND at<?`, x.step, now.Add(-x.keep).Unix()); err != nil {
+				if _, err := tx.Exec(`DELETE FROM `+t+` WHERE step=? AND at<?`, x.step, now.Add(-x.keep).Unix()); err != nil { //nolint:gosec // the names stand in this file
 					return err
 				}
 			}

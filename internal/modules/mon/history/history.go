@@ -254,7 +254,7 @@ func (s *Store) resume() {
 		}
 		_ = fine.scan(from, fine.next, func(w *row) bool {
 			if k := w.clock / s.step[t]; w.seg == s.cur.ID && k > after {
-				s.join(t, k, &w.cells)
+				_ = s.join(t, k, &w.cells)
 			}
 			return true
 		})

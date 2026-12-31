@@ -14,12 +14,31 @@
 //	entrance.json          what NOVA did to the web server (note)
 //	open.json              only while an exchange is not finished (exchange)
 //	versions/<number>/     states; current is a link to the one in force
-//	certificates/<id>/     request/, one folder for each certificate, current
+//	certificates-<x>/<id>/ request/, one folder for each certificate, current
 //	parked/                files of the web server that were taken over
+//	global/                for a Caddy that NOVA installed: where it keeps its own keys
+//
+// Caddy reads keys and shows files with the same account, and it follows links
+// in the folders of sites. So whoever may write there can have it serve its
+// own files, if they know their paths. Two locks are on this door:
+//
+// A Caddy that NOVA installed has no key at a path that can be guessed. This
+// folder cannot be listed; the certificates' folder, the files with the sites
+// and Caddy's own storage have names with a secret part, and nothing that a
+// link reaches tells them.
+//
+// A Caddy that was here before keeps a copy of all settings and its own keys
+// at known places, and NOVA does not change that. There, a site only shows
+// folders into which nobody but root can put a link (sealed_linux.go).
+//
+// nginx and Apache read keys as root, show files with another account, and
+// need none of this.
 package web
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -27,6 +46,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sync"
 	"syscall"
 	"time"
@@ -44,11 +64,13 @@ type helper struct {
 	sys      system
 	lang     language
 	roots    func() []string // folders below which sites may lie
+	sealed   func(string) (where, why string, err error)
 	patience time.Duration
 
-	mu     sync.Mutex
-	tests  map[string]tested
-	builds map[string]build
+	mu      sync.Mutex
+	tests   map[string]tested
+	builds  map[string]build
+	exposed exposed
 }
 
 // language is package entrance; tests replace it to see broken settings.
@@ -62,7 +84,7 @@ type language struct {
 var spoken = language{entrance.Check, entrance.Render, entrance.Include, entrance.Read}
 
 func here() *helper {
-	return &helper{layout: entrance.System(""), table: table(), sys: linux{}, lang: spoken, roots: roots, patience: api.Patience}
+	return &helper{layout: entrance.System(""), table: table(), sys: linux{}, lang: spoken, roots: roots, sealed: sealed, patience: api.Patience}
 }
 
 // Register adds the operations, after an exchange that was cut off has been
@@ -120,6 +142,27 @@ func (h *helper) at(l ...string) string {
 	return filepath.Join(append([]string{h.layout.Root}, l...)...)
 }
 
+var vaultName = regexp.MustCompile(`^certificates-[0-9a-f]{32}$`)
+
+// vault is the folder of the certificates. Its name is made once.
+func (h *helper) vault() string {
+	l, _ := os.ReadDir(h.layout.Root)
+	for _, e := range l {
+		if e.IsDir() && vaultName.MatchString(e.Name()) {
+			return e.Name()
+		}
+	}
+	return "certificates-" + secret()
+}
+
+var secretPart = regexp.MustCompile(`-[0-9a-f]{32}`)
+
+func secret() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b) // never fails
+	return hex.EncodeToString(b)
+}
+
 func (h *helper) read(name string, v any) (there bool, err error) {
 	b, err := os.ReadFile(h.at(name))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -162,7 +205,7 @@ func (h *helper) ready() (note, server, error) {
 // lock keeps everybody else out who changes something, also another process:
 // one exchange at a time. It gives up after wait.
 func (h *helper) lock(ctx context.Context, wait time.Duration) (func(), error) {
-	if err := folder(h.layout.Root, 0o755, 0); err != nil {
+	if err := folder(h.layout.Root, 0o711, 0); err != nil {
 		return nil, err
 	}
 	f, err := os.OpenFile(h.at(lockFile), os.O_CREATE|os.O_RDWR|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0o600)

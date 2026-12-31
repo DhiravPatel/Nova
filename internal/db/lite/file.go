@@ -2,6 +2,7 @@ package lite
 
 import (
 	"encoding/binary"
+	"errors"
 	"io"
 	"net/url"
 	"os"
@@ -56,7 +57,7 @@ func ReadHeader(path string) (h Header, ok bool, err error) {
 	defer f.Close()
 	b := make([]byte, headerSize)
 	n, err := io.ReadFull(f, b)
-	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
 		return h, false, err
 	}
 	h, ok = ParseHeader(b[:n])

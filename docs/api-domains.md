@@ -6,7 +6,7 @@ Module `internal/modules/dom`, app `web/src/apps/domains` (id `domains`, module 
 
 `Target = {kind: app|container|port|folder|redirect, project?, service?, container?, port?, folder?, whole?, to?, permanent?}`. `app` is a program of a project (`project` + `service`, its reserved port); `container` is a name + the port inside; `port` is on this server.
 `Seen = {label, address?, state: answers|silent|unknown, project?, projectName?, sideDoor?: {address, port, why}}`: how the server sees a target now.
-`why` of a side door: `program` (it listens on all addresses) or `container` (its port is published on all addresses). `Route = {id, path, strip, target: Target, seen: Seen}`, `Redirect = entrance.Redirect`.
+`why` of a side door: `program` (it listens on all addresses) or `container` (its port is published on all addresses). `Route = {id, path, strip, target: Target, seen: Seen, weight: number, more: [{target: Target, weight, seen: Seen}]}`: with `more` (at most 9) the visitors are spread over all targets by weight (1 to 100). In inputs `weight` (1) and `more` ([]) may be left out; in answers `more` is never null. Spread targets are of kind app, container or port, and none is there twice; anything else is `INVALID` with data `route`. `DOM-02-E1` names the one that does not answer. One that falls silent later keeps its place and shows it in its own `seen`. `Redirect = entrance.Redirect`.
 
 `Address = {id, name, shown, names[], toMain, project, projectName, state: waiting|preparing|works|failing|off, problem?: Fault, target: string, routes: Route[], redirects: number, certificate?: Certificate, protection: {kind: none|password|people, roles[], people[], open[], passName, tokens}, record, notice: none|resting|maintenance, traffic?: {requests, failed, series[24]}, file?, kind?, at, by}`. `file` is set if the address was taken over from a present web server (`kind`) and can be given back. `name` is ASCII, `shown` readable. `waiting`: the DNS record is not right yet; NOVA goes on by itself.
 `Certificate = {id, names[], authority, method: web, start, end, state: requested|valid|due|failing|expired|replaced, next?, attempts, problem?: Fault, own: boolean, former?: {id, end}}`.
@@ -41,10 +41,10 @@ Module `internal/modules/dom`, app `web/src/apps/domains` (id `domains`, module 
 | `domains.redirects.find` | read | `{id, text?, after?, limit?}` → `{redirects[], total}` |
 | `domains.redirects.read` | manage, upload | a table (CSV or lines "from to") with input `{id}` → `{redirects: count, problems[{line, text}], loops[], sample[], token}`; `domains.redirects.set` with `{id, name, token}` replaces all with it; the token lives 30 minutes |
 | `domains.versions` | read | `{id}` → `{versions[{version, at, by, what}]}` |
-| `domains.versions.back` | manage, Disrupt, object = name | `{id, name, version}` → `{address}`. A version holds routes and redirects; protection and names stay as they are |
+| `domains.versions.back` | manage, Disrupt, object = name | `{id, name, version}` → `{address}`. A version holds routes and redirects; protection and names stay as they are. What it leads to is checked like a new choice |
 | `domains.notice.set` | manage, Disrupt, object = name | `{id, name, notice: none\|maintenance, text?}` → `{address}` |
 
-Faults: `DOM-01-E1` to `E3`, `DOM-02-E1` (data `project`), `DOM-02-E2` (data `routes[], wins`), `DOM-06-E1` (data `from[]`), `DOM-NO-ENTRANCE` (nothing receives visitors yet), `DOM-NAME`, `DOM-USED` (data as `used`; with `by: found` the way is `domains.entrance.adopt`, `move` only moves between addresses of NOVA), `DOM-OWN` (a target of NOVA itself), `DOM-UNHEALTHY` (the web server was not well, so the former state is back; `detail` is its answer).
+Faults: `DOM-01-E1` to `E3`, `DOM-02-E1` (data `project`), `DOM-02-E2` (data `routes[], wins`), `DOM-06-E1` (data `from[]`), `DOM-NO-ENTRANCE` (nothing receives visitors yet), `DOM-GONE` (the web server whose sites were taken over was removed by hand; its former files are kept), `DOM-NAME`, `DOM-USED` (data as `used`; with `by: found` the way is `domains.entrance.adopt`, `move` only moves between addresses of NOVA), `DOM-OWN` (a target of NOVA itself), `DOM-UNHEALTHY` (the web server was not well, so the former state is back; `detail` is its answer).
 
 ## Certificates (DOM-03)
 
@@ -68,3 +68,7 @@ Faults: `DOM-01-E1` to `E3`, `DOM-02-E1` (data `project`), `DOM-02-E2` (data `ro
 ## Traffic (DOM-12)
 
 `domains.traffic {id, period: hour|day|week|month|quarter}` (read) → `{from, step (milliseconds), points[{at, people, robots, failed, bytes, p50, p95}], total{requests, people, robots, visitors, failed, bytes, p50, p95}, pages[], slow[], missing[], origins[], releases[{at, name}], shield, visitors: full|shortened|none}`. Different visitors are only known for each minute, so for longer steps and in `total` the number is that of the busiest minute; `DOM-12-E1` if recording is off. `domains.record.set {id, on}` (manage).
+
+## Folders beside a present Caddy
+
+A Caddy that was here before NOVA follows links, also to private keys. The helper lets it show only folders into which nobody but root can put a link (`DOM-FOLDER-OPEN` otherwise, with `path`, `where`, `why`). Core looks every two minutes; a folder that became open is closed, and `seen.shut` of its target holds `{where, why}` (writable, link, large, disk, missing) until it is corrected. `servers[].open` lists folders `{folder, where, why}` that the own sites of such a Caddy show although others can write there; the interface warns of them before NOVA joins.

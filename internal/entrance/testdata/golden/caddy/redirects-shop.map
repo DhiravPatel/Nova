@@ -1,0 +1,9 @@
+# Written by NOVA. Changes made here are lost; use the application Addresses.
+map {re.nova.1} {nova_to} {
+	"/Old" "a/New"
+	"/a/very/long/path/that/needs/mor" "c/exact32"
+	"/a/very/long/path/that/needs/more/than/one/step/in/the/tables/of/nginx/index.php" "c/short"
+	"/café bar" "b/caf%C3%A9-bar%2Fx?y=2"
+	"/old" "c/new"
+	"/old/page.html" "dhttps://other.example/p?x=1"
+}

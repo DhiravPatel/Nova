@@ -123,7 +123,7 @@ func (p *parts) place(s string) error {
 	h, port, err := net.SplitHostPort(s)
 	if err != nil {
 		p.Host = strings.Trim(s, "[]")
-		return nil
+		return nil //nolint:nilerr // without a port
 	}
 	p.Host = h
 	if port == "" {

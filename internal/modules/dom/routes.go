@@ -1,6 +1,9 @@
 package dom
 
 import (
+	"errors"
+	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -107,7 +110,17 @@ func (m *Module) putNotice(c *core.Ctx, r *record, kind, text string) (out addre
 	return out, nil
 }
 
-func mainLabel(m *Module, r *record) string { return m.see(m.around(), mainRoute(r).Target).Label }
+func mainLabel(m *Module, r *record) string { return m.label(m.around(), mainRoute(r)) }
+
+// label is the short name of what a route leads to.
+func (m *Module) label(a *around, q Route) string { return m.see(a, q.Target).Label + others(q) }
+
+func others(q Route) string {
+	if len(q.More) == 0 {
+		return ""
+	}
+	return fmt.Sprintf(" and %d more", len(q.More))
+}
 
 // forWeb are routes in the form of the web server, only to compare paths.
 func forWeb(l []Route) []entrance.Route {
@@ -123,38 +136,76 @@ func forWeb(l []Route) []entrance.Route {
 
 // wanted completes the routes that came from the interface: what a person may
 // not see comes back empty and stays as it is; everything else that is new is
-// checked. fresh are the routes with a new target.
-func (m *Module) wanted(c *core.Ctx, r *record, l []Route) (out []Route, fresh map[string]bool, err error) {
-	fresh = map[string]bool{}
+// checked. fresh are the new targets of each route.
+func (m *Module) wanted(c *core.Ctx, r *record, l []Route) (out []Route, fresh map[string][]Target, err error) {
+	fresh = map[string][]Target{}
 	if len(l) == 0 || len(l) > entrance.MaxRoutes {
 		return nil, nil, fault.Invalid("routes", "An address needs at least one route.")
 	}
-	old := map[string]Route{}
+	old := map[string][]Way{}
 	for _, q := range r.Routes {
-		old[q.ID] = q
+		old[q.ID] = q.ways()
 	}
 	for _, q := range l {
-		q.Path, q.Seen = strings.TrimSpace(q.Path), Seen{}
+		q.Path = strings.TrimSpace(q.Path)
 		if len(q.ID) > 64 {
 			return nil, nil, fault.Invalid("routes", "The id of a route is not valid.")
 		}
-		o, had := old[q.ID]
-		hidden := false
-		if had {
-			t, _ := m.hide(c.Person, o.Target, Seen{Project: o.Target.Project})
-			hidden = t == q.Target
+		bad := func(m string) error { return fault.Invalid("routes", m).With("route", q.ID) }
+		ways, left := q.ways(), slices.Clone(old[q.ID])
+		if len(ways) > waysMax {
+			return nil, nil, bad(fmt.Sprintf("A route can lead to at most %d targets.", waysMax))
 		}
-		if hidden || had && o.Target == q.Target {
-			q.Target = o.Target
-		} else {
-			if err := m.permitted(c, &q.Target); err != nil {
-				return nil, nil, fault.From(err).With("route", q.ID)
+		for i := range ways {
+			w := &ways[i]
+			if w.Seen = (Seen{}); w.Weight == 0 {
+				w.Weight = 1
 			}
-			fresh[q.ID] = true
+			if w.Weight < 1 || w.Weight > 100 {
+				return nil, nil, bad("A weight is a number from 1 to 100.")
+			}
+			if k := slices.IndexFunc(left, func(o Way) bool {
+				t, _ := m.hide(c.Person, o.Target, Seen{Project: o.Target.Project})
+				return t == w.Target || o.Target == w.Target
+			}); k >= 0 {
+				w.Target = left[k].Target
+				left = slices.Delete(left, k, k+1) // each hidden one stands for itself
+			} else {
+				if err := m.permitted(c, &w.Target); err != nil {
+					return nil, nil, fault.From(err).With("route", q.ID)
+				}
+				fresh[q.ID] = append(fresh[q.ID], w.Target)
+			}
 		}
+		if len(ways) == 1 {
+			ways[0].Weight = 1 // it would mean nothing
+		} else if err := m.several(c, ways); err != nil {
+			return nil, nil, fault.From(err).With("route", q.ID)
+		}
+		q.setWays(ways)
 		out = append(out, q)
 	}
 	return out, fresh, nil
+}
+
+// several checks targets that share the visitors of one route.
+func (m *Module) several(c *core.Ctx, l []Way) error {
+	a := m.around()
+	m.mu.RLock()
+	over := maps.Clone(m.ports)
+	m.mu.RUnlock()
+	targets, places := map[Target]bool{}, map[backend]bool{}
+	for _, w := range l {
+		if w.Target.Kind != app && w.Target.Kind != container && w.Target.Kind != port {
+			return fault.Invalid("routes", "Visitors can only be spread over applications, containers and ports. A folder or a redirect needs a route of its own.")
+		}
+		b := m.resolve(c, a, w.Target, over)
+		if targets[w.Target] || b != nowhere && places[b] {
+			return fault.Invalid("routes", "“"+m.see(a, w.Target).Label+"” is there twice. Give it a higher weight instead.")
+		}
+		targets[w.Target], places[b] = true, true
+	}
+	return nil
 }
 
 func (m *Module) lookRoutes(c *core.Ctx, in lookIn) (looked, error) {
@@ -198,8 +249,10 @@ func (m *Module) lookRoutes(c *core.Ctx, in lookIn) (looked, error) {
 	}
 	a := m.around()
 	for _, q := range l {
-		if s := m.see(a, q.Target); fresh[q.ID] && s.State == silent {
-			trouble(m.quiet(c.Person, q.Target, s), q.ID)
+		for _, t := range fresh[q.ID] {
+			if s := m.see(a, t); s.State == silent {
+				trouble(m.quiet(c.Person, t, s), q.ID)
+			}
 		}
 	}
 	x := r.clone()
@@ -259,7 +312,7 @@ func (m *Module) tried(c *core.Ctx, a *around, r *record, w entrance.Answer) *Tr
 		i := slices.IndexFunc(r.Routes, func(q Route) bool { return q.ID == w.Rule })
 		q := r.Routes[i]
 		target, seen := m.hide(c.Person, q.Target, m.see(a, q.Target))
-		t.Rule, t.Kind, t.Target = q.Path, target.Kind, seen.Label
+		t.Rule, t.Kind, t.Target = q.Path, target.Kind, seen.Label+others(q)
 		switch {
 		case w.Target.Kind == entrance.Leads:
 			t.Kind = "leads"
@@ -300,8 +353,10 @@ func (m *Module) setRoutes(c *core.Ctx, in routesIn) (out routesOut, err error) 
 	a := m.around()
 	if !in.Anyway {
 		for _, q := range l {
-			if s := m.see(a, q.Target); fresh[q.ID] && s.State == silent {
-				return out, m.quiet(c.Person, q.Target, s).With("route", q.ID)
+			for _, t := range fresh[q.ID] {
+				if s := m.see(a, t); s.State == silent {
+					return out, m.quiet(c.Person, t, s).With("route", q.ID)
+				}
 			}
 		}
 	}
@@ -324,7 +379,7 @@ func (m *Module) setRoutes(c *core.Ctx, in routesIn) (out routesOut, err error) 
 		if err != nil {
 			return err
 		}
-		x.Routes = slices.Clone(l)
+		x.Routes = cloneRoutes(l)
 		d.versions[r.ID] = clip(strings.Join(diff, "; "), 300)
 		return nil
 	}); err != nil {
@@ -333,8 +388,8 @@ func (m *Module) setRoutes(c *core.Ctx, in routesIn) (out routesOut, err error) 
 	out.TookMs = time.Since(began).Milliseconds()
 	c.Note("changes", diff)
 	for _, q := range l {
-		if fresh[q.ID] || len(l) == 1 {
-			c.EmitFor("route.changed", r.object(), core.Data{"name": r.name(), "path": q.Path, "target": m.see(a, q.Target).Label})
+		if len(fresh[q.ID]) > 0 || len(l) == 1 {
+			c.EmitFor("route.changed", r.object(), core.Data{"name": r.name(), "path": q.Path, "target": m.label(a, q)})
 			break
 		}
 	}
@@ -349,7 +404,15 @@ func (m *Module) setRoutes(c *core.Ctx, in routesIn) (out routesOut, err error) 
 func (m *Module) compare(a *around, before, after []Route) []string {
 	out := []string{}
 	words := func(q Route) string {
-		s := q.Path + " → " + m.see(a, q.Target).Label
+		s := q.Path + " → "
+		for i, w := range q.ways() {
+			if i > 0 {
+				s += ", "
+			}
+			if s += m.see(a, w.Target).Label; len(q.More) > 0 {
+				s += fmt.Sprintf(" (weight %d)", w.Weight)
+			}
+		}
 		if q.Strip {
 			s += " without the beginning"
 		}
@@ -357,17 +420,15 @@ func (m *Module) compare(a *around, before, after []Route) []string {
 	}
 	old := map[string]Route{}
 	for _, q := range before {
-		q.Seen = Seen{}
 		old[q.ID] = q
 	}
 	for _, q := range after {
-		q.Seen = Seen{}
 		o, had := old[q.ID]
 		delete(old, q.ID)
 		switch {
 		case !had:
 			out = append(out, "added "+words(q))
-		case o != q:
+		case !o.same(q):
 			out = append(out, "changed "+words(o)+" to "+words(q))
 		}
 	}
@@ -391,17 +452,19 @@ func (m *Module) versionBack(c *core.Ctx, in versionIn) (out addressOut, err err
 	if err != nil {
 		return out, err
 	}
-	for _, q := range routes {
-		if q.Target.Kind == app && !m.sees(c.Person, q.Target.Project) {
-			return out, fault.New(409, "DOM-VERSION-TARGET", "That version leads to a project that no longer exists, or that you may not see.", "Choose another version, or change the routes by hand.")
-		}
+	// What an old version leads to may belong to somebody else by now, so it
+	// is checked like a new choice. What is in use at present stays.
+	if routes, _, err = m.wanted(c, r, routes); errors.Is(err, fault.NotFound()) {
+		return out, fault.New(409, "DOM-VERSION-TARGET", "That version leads to a project that no longer exists, or that you may not see.", "Choose another version, or change the routes by hand.")
+	} else if err != nil {
+		return out, err
 	}
 	if err := m.exchange(c, func(d *draft) error {
 		x, err := d.edit(r.ID)
 		if err != nil {
 			return err
 		}
-		x.Routes, d.redirects[r.ID] = slices.Clone(routes), l
+		x.Routes, d.redirects[r.ID] = cloneRoutes(routes), l
 		d.versions[r.ID] = "Back to version " + strconv.FormatInt(in.Version, 10)
 		return nil
 	}); err != nil {

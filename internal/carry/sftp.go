@@ -173,7 +173,7 @@ func (r *remote) prepare() error {
 	if len(r.conf.Auth) == 0 {
 		return fault.Invalid("password", "Enter a password or a private key.")
 	}
-	b, err := json.Marshal(r.p)
+	b, err := json.Marshal(r.p) //nolint:gosec // it goes sealed into the store or only into a checksum
 	sum := sha256.Sum256(b)
 	r.id = hex.EncodeToString(sum[:])
 	return err

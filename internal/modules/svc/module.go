@@ -81,7 +81,7 @@ func register(k *core.Kernel) (*Module, error) {
 	k.Provide("svc.labels", m)
 	k.OnStart(func(context.Context) error {
 		if _, err := os.Stat("/run/systemd/system"); err != nil {
-			return nil // development on another system
+			return nil //nolint:nilerr // development on another system
 		}
 		if a, ok := core.Use[*alr.Module](k, "alerts"); ok {
 			a.AddSource([]string{"service-failed"}, m.conditions)

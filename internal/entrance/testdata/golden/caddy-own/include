@@ -1,0 +1,9 @@
+{
+	import /etc/x/*.global
+	admin unix//run/x/admin.sock
+	log {
+		output stderr
+		exclude http.log.access
+	}
+}
+import /etc/nova-entrance/current/*.caddy # added by NOVA

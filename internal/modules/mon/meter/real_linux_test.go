@@ -30,7 +30,7 @@ func TestMON01_T01_RealMachine(t *testing.T) {
 			select {
 			case <-stop:
 				return
-			default:
+			default: //nolint:staticcheck // it shall burn time
 			}
 		}
 	}()

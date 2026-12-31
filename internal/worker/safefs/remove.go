@@ -68,7 +68,7 @@ func (r *Remover) remove(d *Dir, n, rel Name, depth int) (gone bool, err error) 
 			// was chosen; if it is a link, only the link goes.
 			if st, err = d.Lstat(n); err != nil || st.Kind == Folder {
 				r.keep(rel, ErrChanged)
-				return false, nil
+				return false, nil //nolint:nilerr // told in the list of what is kept
 			}
 		case errors.Is(err, fs.ErrPermission) && d.Rmdir(n) == nil:
 			r.gone(rel, st)

@@ -345,7 +345,7 @@ func (m *Module) setTarget(c *core.Ctx, in PlaceIn) (*Target, error) {
 		if err != nil {
 			return nil, err
 		}
-		b, _ := json.Marshal(h)
+		b, _ := json.Marshal(h) //nolint:gosec // it goes sealed into the store or only into a checksum
 		if t.secret, err = s.Keep(c, c.Person.ID, t.secret, "BACKUP_TARGET_"+strings.ToUpper(t.ID), "Access to the backup target “"+t.Name+"”", string(b)); err != nil {
 			return nil, err
 		}

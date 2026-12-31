@@ -194,7 +194,10 @@ func (m *Module) exchange(c *core.Ctx, fn func(*draft) error) error {
 	return w.err
 }
 
-const exchangeTime = 50 * time.Second
+const (
+	exchangeTime = 50 * time.Second
+	recordTime   = 30 * time.Second
+)
 
 func (m *Module) draft() *draft {
 	m.mu.RLock()
@@ -256,7 +259,16 @@ func (m *Module) carryOut(c *core.Ctx, d *draft) error {
 		return m.commit(c, d, 0, "")
 	}
 	s.Version = version
-	if err := entrance.Check(s, m.rules()); err != nil {
+	// Long tables that stay as they are were checked when they came, and the
+	// helper reads everything again before it changes anything.
+	quick := *s
+	quick.Sites = slices.Clone(s.Sites)
+	for i, x := range quick.Sites {
+		if _, new := d.redirects[x.ID]; !new {
+			quick.Sites[i].Redirects = nil
+		}
+	}
+	if err := entrance.Check(&quick, m.rules()); err != nil {
 		return err
 	}
 	m.announce(d)
@@ -266,7 +278,10 @@ func (m *Module) carryOut(c *core.Ctx, d *draft) error {
 		m.stir() // the yes may have arrived although the answer did not
 		return err
 	}
-	if err := m.commit(c, d, version, content); err != nil {
+	// A slow exchange does not take the time for its own record.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(c), recordTime)
+	defer cancel()
+	if err := m.commit(c.With(ctx), d, version, content); err != nil {
 		// Visitors already get the new state, but the records do not tell of
 		// it. The records win.
 		m.forgetEntrance()
@@ -399,7 +414,7 @@ type place struct {
 	tls     bool
 	path    string
 	strip   bool
-	target  backend
+	targets [waysMax]backend // without those that are gone
 	kind    string
 	covered bool // the gate or a notice answers instead of the target
 	notice  bool
@@ -437,8 +452,10 @@ func (m *Module) state(ctx context.Context, d *draft, a *around, e *entry.Server
 			case redirect:
 				o.Target = entrance.Target{Kind: entrance.Leads, To: q.Target.To, Permanent: q.Target.Permanent}
 			default:
-				p.target = m.resolve(ctx, a, q.Target, d.ports)
-				o.Target.Ports = []entrance.Backend{{Address: p.target.Address, Port: p.target.Port, Weight: 1}}
+				o.Target.Ports = m.backends(ctx, a, q, d.ports)
+				for i, b := range o.Target.Ports {
+					p.targets[i] = backend{b.Address, b.Port}
+				}
 			}
 			x.Routes = append(x.Routes, o)
 			places = append(places, p)
@@ -456,6 +473,28 @@ func (m *Module) state(ctx context.Context, d *draft, a *around, e *entry.Server
 		s.Traffic = &entrance.Traffic{Port: trafficPort(), Key: m.trafficKey, Visitors: m.k.Settings.String(setVisitors)}
 	}
 	return s, places, nil
+}
+
+// backends are the places of all targets of a route. One that is gone gets no
+// visitors as long as another one remains, and two that have come to the same
+// place are one with both shares.
+func (m *Module) backends(ctx context.Context, a *around, q Route, over map[string]int) []entrance.Backend {
+	var out []entrance.Backend
+	for _, w := range q.ways() {
+		b := m.resolve(ctx, a, w.Target, over)
+		if b == nowhere {
+			continue
+		}
+		if i := slices.IndexFunc(out, func(o entrance.Backend) bool { return o.Address == b.Address && o.Port == b.Port }); i >= 0 {
+			out[i].Weight = min(100, out[i].Weight+w.Weight)
+			continue
+		}
+		out = append(out, entrance.Backend{Address: b.Address, Port: b.Port, Weight: w.Weight})
+	}
+	if len(out) == 0 {
+		out = append(out, entrance.Backend{Address: nowhere.Address, Port: nowhere.Port, Weight: 1})
+	}
+	return out
 }
 
 // soften keeps one address whose target is not allowed any more, such as the
@@ -501,14 +540,14 @@ func notice(r *record) *entrance.Notice {
 type view struct {
 	probe names.Probe
 	what  string
-	// direct is the target itself, asked without the web server. It decides
-	// for a new or changed target what "works" means.
-	direct *names.Probe
+	// direct are the targets themselves, asked without the web server. They
+	// decide for a new or changed target what "works" means.
+	direct []names.Probe
 	fresh  bool // did not exist before
 	notice bool // answers with an error on purpose
 	strict bool // goes over to or from another web server, so even a missing page is worse
 	before names.Probed
-	told   names.Probed // by the target itself
+	told   []names.Probed // by the targets themselves
 }
 
 // Unchanged sites are only greeted, because a page of an application may take
@@ -560,12 +599,16 @@ func (m *Module) views(d *draft, s *entrance.State, places []place, e *entry.Ser
 			v.probe.Port, v.probe.TLS = 443, true
 		}
 		o, had := old[p.site+"\x00"+p.path]
-		if p.tls && p.target.Port > 0 && !p.covered && (!had || o.target != p.target || o.strip != p.strip || o.covered) {
+		if p.tls && p.targets[0].Port > 0 && !p.covered && (!had || o.targets != p.targets || o.strip != p.strip || o.covered) {
 			in := at
 			if p.strip && p.path != "/" {
 				in = "/" + strings.TrimPrefix(strings.TrimPrefix(at, strings.TrimSuffix(p.path, "/")), "/")
 			}
-			v.direct = &names.Probe{Address: p.target.Address, Port: p.target.Port, Name: p.name, Path: in}
+			for _, b := range p.targets {
+				if b.Port > 0 {
+					v.direct = append(v.direct, names.Probe{Address: b.Address, Port: b.Port, Name: p.name, Path: in})
+				}
+			}
 		}
 		near = append(near, v)
 	}
@@ -611,7 +654,7 @@ func (m *Module) probe(ctx context.Context, l []names.Probe) ([]names.Probed, er
 		c := make(chan part, 1)
 		parts = append(parts, c)
 		go func() {
-			x, err := ask[names.ProbeOut](ctx, m, names.OpProbe, names.ProbeIn{Probes: some})
+			x, err := m.names.Probe(ctx, names.ProbeIn{Probes: some})
 			if err == nil && len(x.Results) != len(some) {
 				err = errors.New("the part for names left out an answer")
 			}
@@ -640,9 +683,7 @@ func (m *Module) apply(c *core.Ctx, d *draft, s *entrance.State, places []place,
 		l = append(l, v.probe)
 	}
 	for _, v := range views {
-		if v.direct != nil {
-			l = append(l, *v.direct)
-		}
+		l = append(l, v.direct...)
 	}
 	res, err := m.probe(c, l)
 	if err != nil {
@@ -651,10 +692,8 @@ func (m *Module) apply(c *core.Ctx, d *draft, s *entrance.State, places []place,
 	n := len(views)
 	for i := range views {
 		views[i].before = res[i]
-		if views[i].direct != nil {
-			views[i].told = res[n]
-			n++
-		}
+		views[i].told = res[n : n+len(views[i].direct)]
+		n += len(views[i].direct)
 	}
 	in := entry.ApplyIn{State: *s, Park: append([]string{}, d.park...), Return: append([]string{}, d.back...)}
 	call, err := core.Open(c, c.Helper(), entry.OpApply, in)
@@ -666,7 +705,7 @@ func (m *Module) apply(c *core.Ctx, d *draft, s *entrance.State, places []place,
 	if err := receive(call, &done); err != nil {
 		return err
 	}
-	limit, cancel := context.WithTimeout(c, entry.Patience-4*time.Second)
+	limit, cancel := context.WithTimeout(c, m.patience)
 	why := m.healthy(limit, s.Version, views)
 	cancel()
 	if err := call.Send(entry.Keep{Keep: why == nil}); err != nil {
@@ -682,6 +721,7 @@ func (m *Module) apply(c *core.Ctx, d *draft, s *entrance.State, places []place,
 	if kept.Version != s.Version {
 		return unhealthy("The helper did not keep the new state.")
 	}
+	m.closed(c, d, done.Closed)
 	m.mu.Lock()
 	m.places = places
 	m.mu.Unlock()
@@ -751,7 +791,7 @@ func (v *view) worse(now names.Probed) string {
 	if v.strict && now.Status >= 400 && v.before.Status > 0 && v.before.Status < 400 {
 		return fmt.Sprintf("it answered with %d before and with the error %d now.", v.before.Status, now.Status)
 	}
-	if !broken(now) || v.notice && now.Open {
+	if !broken(now) || now.Failed == names.ProbeForbidden || v.notice && now.Open {
 		return ""
 	}
 	said := "it does not answer."
@@ -770,8 +810,10 @@ func (v *view) worse(now names.Probed) string {
 			return ""
 		}
 	case v.direct != nil:
-		if broken(v.told) {
-			return "" // the target itself is silent, and the person knows
+		if slices.ContainsFunc(v.told, broken) {
+			// A target itself is silent, and the person knows. Or it stands in
+			// a network where nobody may look, so nothing is known.
+			return ""
 		}
 	case broken(v.before) || v.fresh:
 		return ""

@@ -502,7 +502,8 @@ func (m *Module) measured(c *core.Ctx, s *spot) (n int64) {
 	ctx, cancel := context.WithTimeout(c, 10*time.Second)
 	defer cancel()
 	_ = m.visit(c.With(ctx), s, s.database, true, func(ctx context.Context, q *db.Session) error {
-		l, err := [][]string{}, error(nil)
+		var l [][]string
+		var err error
 		if s.kind == db.Postgres {
 			l, err = do(ctx, q, sizeOf)
 		} else {

@@ -53,8 +53,6 @@ const (
 	seekData = 4
 )
 
-var errNoAttr error = syscall.ENOATTR
-
 func forget(*os.File) {}
 
 // SyncDisk writes everything of the file system of d.

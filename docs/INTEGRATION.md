@@ -33,6 +33,7 @@ Collected from the reports of the module work. Closed points are removed, not ti
 - PRJ-06: a separate right for values of production comes with PRM; the editor does not yet point out missing variables.
 - GIT: content of LFS is only counted; no signed commits; merge conflicts are solved in a terminal.
 - `internal/worker/git` tests take 81 s on a Mac (rule: 60 s).
+- DOM: one certificate for each address; side doors are shown, not closed; NOVA's own address and certificate (INS-08, DOM-03-T13) are not connected; nothing sends `project.archived` yet; an entrance state is refused above 7 MB; no action uninstalls a web server that NOVA installed; `dom.standard-protection-headers` is fixed.
 
 ## To verify when everything is joined
 - Memory of core after a password sign-in (83 MB seen; 47 MB after a passkey sign-in on the installed package). A shell's keeper needs 2.6 MB of its own (budget 3 MB), the keeper of a project part 4 MB.
@@ -48,6 +49,8 @@ Collected from the reports of the module work. Closed points are removed, not ti
 - Backups: storage of a real provider and its object locks, NFS, SMB, btrfs, disks of many gigabytes. On an installed package they pass against an S3 server, OpenSSH and a second disk: `web/e2e-real/backups.spec.ts`, also for a lost server.
 
 - Podman: tested only with recorded answers, never with a real Podman. Rootless engines cannot be reached.
+- Domains: the budgets of 1 % of a core for the counter and 3 ms for the gate need the reference server (seen: 0.4 to 1 % quiet, below 1 ms median). A change takes 1.0 to 1.6 s with Apache (budget 1 s), and a test of the settings 5 to 7 s with 50,000 redirects in Caddy. Not tried: SELinux enforcing, `dnf`, the unit `nova-entrance-return.service` after a real power cut, live connections while Caddy reloads, AlmaLinux. An app that leads to another origin right after the password form may be stopped by Chrome (`form-action 'self'`).
+- Domains run against an internet of its own (`test/linux/outside/outside.sh`, `web/e2e-real/domains.spec.ts`), never against a real authority. The first real certificate is a step for a person: rehearsal directory first.
 
 ## Known limits, to be stated in the documentation
 - Container guard: somebody who may write in a project folder can exchange a link between the check and the moment the engine opens the path (note in `guard.Facts`). Creating containers for others (Beta) must mount by volume.
@@ -64,6 +67,7 @@ Collected from the reports of the module work. Closed points are removed, not ti
 - Secrets: a program can read what it was given, and so can every other program of the same Linux account. A secret that a program prints is hidden by NOVA, but not by other readers of the program's output. Terminals receive no secrets.
 
 - Backups: whoever has all rights on the server can delete copies where the access data allow it. Lost words and a lost server together mean lost copies. See `decisions/backups.md`.
+- Domains: Apache cannot ask the gate and gives no numbers; Traefik and web servers in containers are only looked at. After NOVA is removed nobody checks any longer whether folders shown by a Caddy that was there before got links in them. Lines the kernel drops are missing in the number of lost lines.
 
 ## For people, not for tools
 - Databases, line by line: `internal/db/judge/*`, `internal/db/wire/{settings,postgres,mysql,way,ssh,tls}.go`, `internal/db/{serve,session}.go`, `internal/db/dialect/{text,accounts*}.go`, `internal/db/recipe/*`, `internal/helper/dbs/*` and `internal/broker/{databases,copies,exec}.go` (two people), `internal/modules/dbs/{sessions,connect,accounts,places,restored}.go`, `packaging/systemd/nova-data.*`.
@@ -76,3 +80,4 @@ Collected from the reports of the module work. Closed points are removed, not ti
 - Line-by-line examination of sign-in, tickets, helper, guard, preview gate, updater (lists in the module reports).
 - Final name, domain, code host, release keys, security contact.
 - Real delivery of an alert by email and webhook; physical security keys; Safari on a Mac and a phone.
+- Domains, line by line: `internal/helper/entrance/{sealed_linux,folder,apply,keys,install,join,leave,lend}.go` and `internal/helper/outside/*` (two people), `internal/entrance/{path,check,read,render,nginx,caddy,apache}.go`, `internal/preview/gate/{gate,check,pages}.go`, `internal/names/wire/{guard,order,authority}.go`, `internal/modules/dom/{planner,targets,gate,folders}.go`, `packaging/systemd/nova-{names,helper,preview}.service`.

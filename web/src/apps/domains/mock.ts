@@ -15,7 +15,7 @@ const targets: Targets = {
 };
 const label = (x: Target) => ({ app: `${x.service} of ${x.project}`, container: `${x.container}:${x.port}`, port: `Port ${x.port}`, folder: x.folder, redirect: x.to })[x.kind] ?? '';
 const seen = (x: Target): Route['seen'] => (x.kind === 'app' && x.service === 'api' ? { label: label(x), state: 'silent', project: 'shop', projectName: 'shop' } : { label: label(x), address: '127.0.0.1:3000', state: 'answers', ...(x.kind === 'app' && { project: x.project, projectName: x.project === 'website1' ? 'website' : x.project }) });
-const route = (path: string, target: Target, strip = false): Route => ({ id: `r${path}`, path, strip, target, seen: seen(target) });
+const route = (path: string, target: Target, strip = false): Route => ({ id: `r${path}`, path, strip, target, weight: 1, seen: seen(target), more: [] });
 const web: Target = { kind: 'app', project: 'shop', service: 'web' };
 
 const certificate = (names: string[], more: Partial<Certificate> = {}): Certificate => ({ id: `c-${names[0]}`, names, authority: 'Let’s Encrypt', method: 'web', start: at(-24 * 20), end: at(24 * 70), state: 'valid', next: at(24 * 40), attempts: 0, own: false, former: { id: 'old', end: at(24 * 12) }, ...more });
@@ -80,6 +80,19 @@ export const domains = (how: 'ready' | 'none' | 'watch' = 'ready') => defineMock
   let authority: Authority = { authority: 'default', contact: 'robin@example.org' };
 
   const none = () => fault('NOT-FOUND', 'This does not exist, or you do not have access to it.', { status: 404 });
+  const waysOf = (r: Route) => [{ target: r.target, weight: r.weight ?? 1 }, ...(r.more ?? [])];
+  /** What the server refuses in a route with several targets, as a sentence. */
+  const wrongWays = (r: Route) => {
+    const l = waysOf(r);
+    if (l.length === 1) return '';
+    if (l.length > 10) return 'A route can lead to at most 10 targets.';
+    if (l.some((w) => w.weight < 1 || w.weight > 100)) return 'A weight is a number from 1 to 100.';
+    if (l.some((w) => w.target.kind === 'folder' || w.target.kind === 'redirect')) return 'Visitors can only be spread over applications, containers and ports. A folder or a redirect needs a route of its own.';
+    // A project and its port are the same place.
+    const place = (x: Target) => (x.kind === 'container' ? label(x) : String(x.kind === 'port' ? x.port : targets.apps.find((a) => a.project === x.project && a.service === x.service)?.port));
+    const twice = l.find((w, n) => l.findIndex((y) => place(y.target) === place(w.target)) !== n);
+    return twice ? `“${label(twice.target)}” is there twice. Give it a higher weight instead.` : '';
+  };
   const find = (id: string): Address => { const a = addresses.find((x) => x.id === id); if (!a) throw none(); return a; };
   const change = (id: string, more: Partial<Address>, event = 'route.changed'): Address => {
     const a = { ...find(id), ...more };
@@ -154,6 +167,8 @@ export const domains = (how: 'ready' | 'none' | 'watch' = 'ready') => defineMock
   handle('domains.routes.look', (i: { id: string; routes: Route[]; url?: string }) => {
     const l = i.routes.toSorted((x, y) => y.path.length - x.path.length);
     const twice = l.filter((r, n) => l.some((x, m) => m !== n && x.path === r.path));
+    const wrong = i.routes.find(wrongWays);
+    if (wrong) return { order: [], problems: [{ code: 'INVALID', message: wrongWays(wrong), ids: [wrong.id] }] };
     const path = i.url ? new URL(i.url).pathname : '';
     const hit = path ? l.find((r) => r.path === '/' || path === r.path || path.startsWith(`${r.path}/`)) : undefined;
     return {
@@ -165,9 +180,11 @@ export const domains = (how: 'ready' | 'none' | 'watch' = 'ready') => defineMock
     c.confirm('Disrupt', i.name);
     const twice = i.routes.filter((r, n) => i.routes.some((x, m) => m !== n && x.path === r.path));
     if (twice.length) throw fault('DOM-02-E2', 'These two rules match the same addresses.', { next: 'The one that wins is shown.', data: { routes: twice.map((r) => r.id), wins: twice[0]!.id } });
-    if (!i.anyway && i.routes.some((r) => r.target.port === 4000)) throw fault('DOM-02-E1', 'Nothing answers on port 4000.', { next: 'Start the application, or save it anyway.', data: { project: 'website1', name: 'website' } });
+    const wrong = i.routes.find(wrongWays);
+    if (wrong) throw fault('INVALID', wrongWays(wrong), { status: 422, next: 'Correct the value and try again.', data: { field: 'routes', route: wrong.id } });
+    if (!i.anyway && i.routes.some((r) => waysOf(r).some((w) => w.target.port === 4000))) throw fault('DOM-02-E1', 'Nothing answers on port 4000.', { next: 'Start the application, or save it anyway.', data: { project: 'website1', name: 'website' } });
     note('Routes changed');
-    return { address: change(i.id, { routes: i.routes.map((r) => ({ ...r, id: r.id === 'new' ? `r${r.path}${Date.now()}` : r.id, seen: seen(r.target) })) }), tookMs: 120 };
+    return { address: change(i.id, { routes: i.routes.map((r) => ({ ...r, id: r.id === 'new' ? `r${r.path}${Date.now()}` : r.id, weight: r.weight ?? 1, seen: seen(r.target), more: (r.more ?? []).map((w) => ({ ...w, seen: seen(w.target) })) })) }), tookMs: 120 };
   });
   handle('domains.redirects.find', (i: { id: string; text?: string; limit?: number }) => {
     const all = find(i.id).redirects ? redirects.filter((r) => `${r.from} ${r.to}`.includes(i.text ?? '')) : [];

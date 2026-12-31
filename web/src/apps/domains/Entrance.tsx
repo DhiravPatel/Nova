@@ -5,7 +5,7 @@ import { can, invalidate, openApp, useAction, useRun } from '@/sdk';
 import { display } from '@/shared/names';
 import { Button, Choice, Form, JobProgress, Notice, Section, State } from '@/ui';
 import type { Entrance, Holder, Overview, Server } from './types.ts';
-import { BrokenNotice, has, inContainer, reads, serverName } from './work.tsx';
+import { BrokenNotice, has, inContainer, OpenFolders, reads, serverName } from './work.tsx';
 
 /** True if NOVA can lead visitors: some web server takes its addresses. */
 export const ready = (e: Entrance) => !!e.kind && e.role !== 'watch';
@@ -86,6 +86,7 @@ function Beside({ server: s, may }: { server: Server; may: boolean }) {
     <div className="flex flex-col gap-4 rounded-md border border-line bg-raised p-4">
       <h3 className="flex flex-wrap items-center gap-2 font-semibold"><DoorOpen size={18} aria-hidden className="text-soft" />{t('role.present', { server: name, version: s.version })} <State tone={s.running ? 'success' : 'warning'}>{t(s.running ? 'server.runs' : 'server.stands')}</State></h3>
       {s.broken && <BrokenNotice server={s} broken={s.broken} />}
+      <OpenFolders s={s} />
       {may ? (
         <Form submit={t(role === 'add' ? 'role.add' : 'role.watch')} busy={set.busy} fault={set.fault} disabledReason={role === 'watch' ? t('role.already') : s.broken ? t('role.repair') : undefined} onSubmit={() => set.run({ kind: s.kind, role })}>
           <Choice<'watch' | 'add'> label={t('role.label')} value={role} onChange={setRole} options={(['watch', 'add'] as const).map((value) => ({ value, label: t(`role.${value}Name`), hint: t(`role.${value}Hint`, { server: name }) }))} />

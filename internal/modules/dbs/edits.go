@@ -361,11 +361,11 @@ func (m *Module) beforeRemoval(ctx context.Context, s *db.Session, d dialect.Dia
 func (m *Module) stepFiles(c *core.Ctx, x *Connection) (*dbs.StepsLook, error) {
 	p, err := m.project(c.Person, x.Project)
 	if err != nil || c.Person.Account != p.Account {
-		return nil, nil
+		return nil, nil //nolint:nilerr // without a project there are no files
 	}
 	l, err := core.Call[dbs.StepsLook](c, c.Worker(), dbs.OpStepsLook, dbs.StepsIn{Dir: safefs.Name(p.Dir)})
 	if err != nil || l.Tool == "" {
-		return nil, nil // not knowing it stops nobody
+		return nil, nil //nolint:nilerr // not knowing it stops nobody
 	}
 	return &l, nil
 }

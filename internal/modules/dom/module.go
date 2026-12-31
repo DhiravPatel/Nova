@@ -15,10 +15,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"net"
 	"slices"
 	"sync"
 	"time"
@@ -50,8 +47,10 @@ const (
 type Module struct {
 	k     *core.Kernel
 	now   func() time.Time
-	dial  rpc.Dialer // to the part for names
-	table func() ([]ports.Listener, error)
+	names names.Client // the part for names
+	// patience with a new state, less than the helper waits for the yes
+	patience time.Duration
+	table    func() ([]ports.Listener, error)
 	// Addresses of the default authority and its rehearsal room.
 	standard, rehearsal string
 
@@ -61,6 +60,7 @@ type Module struct {
 	ports      map[string]int // project/service -> port chosen by a release
 	doors      map[doorKey]backend
 	folders    map[string]entry.FolderOut
+	shut       map[string]Shut // folders that the web server had to stop showing
 	version    int64
 	content    string
 	trafficKey string
@@ -105,11 +105,11 @@ func Register(k *core.Kernel) error {
 
 // New is Register for tests, which bring their own part for names.
 func New(k *core.Kernel, dial rpc.Dialer) (*Module, error) {
-	m := &Module{k: k, now: time.Now, dial: dial, table: ports.Table,
+	m := &Module{k: k, now: time.Now, names: names.Client{Dial: dial}, table: ports.Table,
 		standard: "https://acme-v02.api.letsencrypt.org/directory", rehearsal: "https://acme-staging-v02.api.letsencrypt.org/directory",
-		all: map[string]*record{}, certs: map[string]*cert{}, ports: map[string]int{}, doors: map[doorKey]backend{}, folders: map[string]entry.FolderOut{}, watching: map[string]time.Time{},
+		all: map[string]*record{}, certs: map[string]*cert{}, ports: map[string]int{}, doors: map[doorKey]backend{}, folders: map[string]entry.FolderOut{}, shut: map[string]Shut{}, watching: map[string]time.Time{},
 		looks: map[string]*lookedUp{}, wake: make(chan struct{}, 1), busy: make(chan struct{}, 1), passes: map[string]pass{}, ears: map[chan struct{}]struct{}{}, tables: map[string]*table{},
-		count: newCounting(), ordering: make(chan struct{}, 1), watchPause: 5 * time.Second}
+		count: newCounting(), ordering: make(chan struct{}, 1), watchPause: 5 * time.Second, patience: entry.Patience - 4*time.Second}
 	again := func(context.Context) { m.stir() }
 	err := errors.Join(
 		k.Migrate("DOM", schema),
@@ -168,7 +168,7 @@ func (m *Module) keep(ctx context.Context) {
 	t := time.NewTicker(2 * time.Minute)
 	defer t.Stop()
 	for {
-		if err := m.settle(ctx); err != nil && ctx.Err() == nil {
+		if err := errors.Join(m.settle(ctx), m.watchFolders(ctx)); err != nil && ctx.Err() == nil {
 			if s := err.Error(); s != said {
 				m.k.Log.Warn("the web server could not be compared with the records", "err", err)
 				said = s
@@ -194,46 +194,6 @@ func (m *Module) keep(ctx context.Context) {
 
 // ---- other parts ---------------------------------------------------------------
 
-const namesPart = "The part for names and certificates"
-
-// openNames begins a question to `nova names`. It has no ticket: its socket
-// accepts only Core.
-func (m *Module) openNames(ctx context.Context, op string, in any) (*rpc.Call, error) {
-	b, err := json.Marshal(in)
-	if err != nil {
-		return nil, err
-	}
-	c, err := rpc.Open(ctx, m.dial, rpc.Request{Op: op, Params: b})
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		var n net.Error
-		_ = errors.As(err, &n)
-		return nil, fault.Unavailable(namesPart).WithDetail(err.Error())
-	}
-	return c, nil
-}
-
-func ask[Out any](ctx context.Context, m *Module, op string, in any) (out Out, err error) {
-	c, err := m.openNames(ctx, op, in)
-	if err != nil {
-		return out, err
-	}
-	defer c.Close()
-	raw, err := c.Result()
-	if err != nil {
-		if ctx.Err() != nil {
-			err = ctx.Err()
-		}
-		return out, err
-	}
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return out, fmt.Errorf("answer of %s: %w", op, err)
-	}
-	return out, nil
-}
-
 const seenFor = time.Minute
 
 // lookAt asks the helper about the web servers of this machine.
@@ -251,6 +211,7 @@ func (m *Module) lookAt(c *core.Ctx, anew bool) (entry.Look, error) {
 	for i := range l.Servers {
 		s := &l.Servers[i]
 		s.Can = append([]string{}, s.Can...)
+		s.Open = append([]entry.Closed{}, s.Open...)
 		s.Sites = append([]entrance.FoundSite{}, s.Sites...)
 		for j := range s.Sites {
 			f := &s.Sites[j]

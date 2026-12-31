@@ -38,14 +38,19 @@ func (h *helper) join(c *ops.Call, in api.JoinIn) (out api.Server, err error) {
 	if err != nil {
 		return out, err
 	}
-	switch {
-	case n.Ready && n.Kind == in.Kind:
-		return h.answer(c, in.Kind)
-	case n.Ready:
-		return out, fault.New(409, "DOM-JOINED", "NOVA already works with another web server.", "Take NOVA out of that one first.").With("kind", n.Kind)
-	}
-	if err := h.unready(c, n); err != nil {
+	again := false
+	if gone, err := h.vanished(c, n); err != nil {
 		return out, err
+	} else if n.Ready && !gone && n.Kind == in.Kind {
+		if h.intact(srv, n) {
+			return h.answer(c, in.Kind)
+		}
+		again = true // only NOVA's line is missing: the addresses are still there
+	}
+	if !again {
+		if err := h.vacate(c, n); err != nil {
+			return out, err
+		}
 	}
 	u, err := h.sys.Unit(c, srv.unit)
 	if units.Missing(err) || err == nil && (u.Load != "loaded" || srv.program() == "") {
@@ -66,6 +71,12 @@ func (h *helper) join(c *ops.Call, in api.JoinIn) (out api.Server, err error) {
 		return out, err
 	}
 	ctx := context.WithoutCancel(c)
+	if again {
+		if err := h.enter(ctx, srv, u, &n); err != nil {
+			return out, broken(err, h.unread(srv, n))
+		}
+		return h.answer(c, in.Kind)
+	}
 	n = note{Kind: in.Kind, Role: api.Add, Certificates: map[string]string{}}
 	if err = h.enter(ctx, srv, u, &n); err == nil {
 		if n.Certificates, err = h.inForce(); err == nil {
@@ -129,7 +140,7 @@ func (h *helper) enter(ctx context.Context, srv server, u *units.Unit, n *note) 
 			return err
 		}
 	}
-	if err := h.selinux(ctx, srv, n); err != nil {
+	if err := h.selinux(ctx, n); err != nil {
 		return err
 	}
 	gid, err := h.group(ctx, srv)
@@ -155,23 +166,52 @@ func (h *helper) enter(ctx context.Context, srv server, u *units.Unit, n *note) 
 	return nil
 }
 
+// intact tells whether the web server still reads NOVA's folder. Whoever
+// installs it anew, or tidies its settings, takes the line for that away.
+func (h *helper) intact(srv server, n note) bool {
+	if srv.kind != entrance.Caddy {
+		b, err := small(n.Added, 1<<20)
+		return err == nil && strings.Contains(string(b), h.layout.Root)
+	}
+	b, err := small(srv.first, 16<<20)
+	if n.Installed {
+		return err == nil && strings.Contains(string(b), h.layout.Root)
+	}
+	_, there := without(b, n.Added)
+	return err == nil && n.Added != "" && there
+}
+
+// unread takes the line away that lets the web server read NOVA's folder.
+func (h *helper) unread(srv server, n note) error {
+	if n.Added == "" {
+		return nil
+	}
+	if srv.kind != entrance.Caddy {
+		if !slices.Contains(srv.drops, n.Added) {
+			return errors.New("the note about the added file is damaged")
+		}
+		if err := os.Remove(n.Added); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	b, err := small(srv.first, 16<<20)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if rest, there := without(b, n.Added); there {
+		return rewrite(srv.first, rest)
+	}
+	return nil
+}
+
 // leave undoes enter, as far as it came. The packages stay.
 func (h *helper) leave(ctx context.Context, srv server, n note, reload bool) error {
-	if n.Added != "" {
-		if srv.kind != entrance.Caddy {
-			if !slices.Contains(srv.drops, n.Added) {
-				return errors.New("the note about the added file is damaged")
-			}
-			if err := os.Remove(n.Added); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return err
-			}
-		} else if b, err := small(srv.first, 16<<20); err != nil {
-			return err
-		} else if rest, there := without(b, n.Added); there {
-			if err := rewrite(srv.first, rest); err != nil {
-				return err
-			}
-		}
+	if err := h.unread(srv, n); err != nil {
+		return err
 	}
 	if len(n.Modules) > 0 {
 		if _, err := h.sys.Run(ctx, time.Minute, outside.As{}, append([]string{"/usr/sbin/a2dismod", "--quiet", "--force"}, n.Modules...)...); err != nil {
@@ -219,6 +259,52 @@ func (h *helper) part(c *ops.Call, _ struct{}) (out struct{}, err error) {
 		return out, fault.New(409, "DOM-IN-USE", "NOVA is responsible for this web server, so it cannot only watch it.", "Give the addresses that were taken over back first.").With("files", n.Parked)
 	}
 	return out, h.leave(context.WithoutCancel(c), srv, n, true)
+}
+
+// vanished says that somebody removed the web server NOVA works with, or
+// put another installation in the place of the one that NOVA had made.
+func (h *helper) vanished(ctx context.Context, n note) (bool, error) {
+	srv, ok := h.table[n.Kind]
+	if !n.Ready || !ok {
+		return false, nil
+	}
+	u, err := h.sys.Unit(ctx, srv.unit)
+	if units.Missing(err) || err == nil && u.Load == "not-found" {
+		return true, nil
+	}
+	return err == nil && n.Installed && !h.intact(srv, n), err
+}
+
+// vacate makes room for a web server: NOVA works with one at a time. One that
+// somebody removed is forgotten; Core sends its addresses to the next one.
+func (h *helper) vacate(ctx context.Context, n note) error {
+	if !n.Ready {
+		return h.unready(ctx, n)
+	}
+	gone, err := h.vanished(ctx, n)
+	switch {
+	case err != nil:
+		return err
+	case !gone:
+		return fault.New(409, "DOM-JOINED", "NOVA already works with a web server.", "Use the present one, or take NOVA out of it first.").With("kind", n.Kind)
+	case len(n.Parked) > 0:
+		// These files belong to somebody, and only that web server reads them.
+		return fault.New(409, "DOM-GONE", "The web server whose addresses NOVA took over was removed from this server.", "Install it again. Its former files are kept in "+h.at("parked")+".").With("kind", n.Kind).With("files", n.Parked)
+	}
+	ctx, srv := context.WithoutCancel(ctx), h.table[n.Kind]
+	if err := h.unread(srv, n); err != nil {
+		return err
+	}
+	if n.Start != "" && (!exists(filepath.Dir(n.Start)) || exists(n.Start) && !h.intact(srv, n)) {
+		// The file of the package went with the package, or a new one is there.
+		if err := os.Remove(h.parked(n.Start)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	if err := errors.Join(link(h.at("current"), ""), os.RemoveAll(h.at("versions"))); err != nil {
+		return err
+	}
+	return h.uninstall(ctx, srv, n, false)
 }
 
 // unready clears away what an interrupted attempt left.
@@ -388,21 +474,32 @@ func httpIncludes(s string) (l []string) {
 	return l
 }
 
-// needed are the modules of Apache for what NOVA writes.
-var needed = []string{"proxy", "proxy_http", "proxy_wstunnel", "ssl", "rewrite", "headers", "http2"}
+// needed are the modules of Apache for what NOVA writes. It uses HTTP/2 only if
+// that is there.
+var needed = append(slices.Clone(entrance.ApacheModules), "http2")
 
 var moduleLine = regexp.MustCompile(`(?m)^\s*([a-z0-9_]+)_module \((?:static|shared)\)`)
 
 func (h *helper) modules(ctx context.Context, srv server) (l []string, err error) {
-	argv := []string{srv.test[0], "-M"}
-	said, err := h.sys.Run(ctx, 30*time.Second, outside.As{Like: srv.unit}, argv...)
+	said, err := h.dump(ctx, srv)
+	return loaded(said), err
+}
+
+// dump has Apache list its modules and the files that it reads, in one go,
+// because each start of it takes a small server a quarter of a second.
+func (h *helper) dump(ctx context.Context, srv server) (string, error) {
+	said, err := h.sys.Run(ctx, 30*time.Second, outside.As{Like: srv.unit}, srv.test[0], "-t", "-D", "DUMP_MODULES", "-D", "DUMP_INCLUDES")
 	if err != nil {
-		return nil, fmt.Errorf("the modules of Apache could not be read: %w", err)
+		return "", fmt.Errorf("the modules and files of Apache could not be listed: %w", err)
 	}
+	return said, nil
+}
+
+func loaded(said string) (l []string) {
 	for _, m := range moduleLine.FindAllStringSubmatch(said, -1) {
 		l = append(l, m[1])
 	}
-	return l, nil
+	return l
 }
 
 // switchModules switches missing modules on, by the means of Debian. Elsewhere
@@ -418,7 +515,7 @@ func (h *helper) switchModules(ctx context.Context, srv server, n *note) error {
 	var missing []string
 	for _, m := range needed {
 		// The oldest way of working cannot speak HTTP/2.
-		if !slices.Contains(have, m) && (m != "http2" || !slices.Contains(have, "mpm_prefork")) {
+		if !slices.Contains(have, m) && (m != "http2" || !slices.Contains(have, "mpm_prefork") && exists("/etc/apache2/mods-available/http2.load")) {
 			missing = append(missing, m)
 		}
 	}
@@ -461,7 +558,7 @@ var moduleName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,60}$`)
 
 // included asks Apache whether it really reads the file.
 func (h *helper) included(ctx context.Context, srv server, p string) error {
-	said, err := h.sys.Run(ctx, 30*time.Second, outside.As{Like: srv.unit}, srv.test[0], "-t", "-D", "DUMP_INCLUDES")
+	said, err := h.dump(ctx, srv)
 	if err != nil {
 		return err
 	}
@@ -478,11 +575,7 @@ var (
 
 // unheard are the two ports of the web for which no file but NOVA's own has a
 // Listen line.
-func (h *helper) unheard(ctx context.Context, srv server, modules []string) ([]int, error) {
-	said, err := h.sys.Run(ctx, 30*time.Second, outside.As{Like: srv.unit}, srv.test[0], "-t", "-D", "DUMP_INCLUDES")
-	if err != nil {
-		return nil, fmt.Errorf("the files of Apache could not be listed: %w", err)
-	}
+func (h *helper) unheard(said string, modules []string) (out []int) {
 	heard := []string{}
 	for _, m := range includedFile.FindAllStringSubmatch(said, -1) {
 		if p := strings.TrimSpace(m[1]); !strings.HasPrefix(p, h.layout.Root+"/") {
@@ -491,13 +584,12 @@ func (h *helper) unheard(ctx context.Context, srv server, modules []string) ([]i
 			}
 		}
 	}
-	var out []int
 	for _, p := range []int{h.layout.HTTP, h.layout.HTTPS} {
 		if !slices.Contains(heard, strconv.Itoa(p)) {
 			out = append(out, p)
 		}
 	}
-	return out, nil
+	return out
 }
 
 // listens reads the ports of Listen lines that count with these modules.

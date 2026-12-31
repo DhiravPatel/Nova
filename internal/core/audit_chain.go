@@ -83,7 +83,7 @@ func (a *Audit) lastAnchor(ctx context.Context, q rowQuery) (n *anchor, why stri
 		return n, "the key is not readable", nil //nolint:nilerr // told in the result of the check
 	}
 	if v, err := box.Open(sealed); err != nil || string(v) != string(n.text()) {
-		return n, "the seal does not fit", nil
+		return n, "the seal does not fit", nil //nolint:nilerr // told in the result of the check
 	}
 	return n, "", nil
 }

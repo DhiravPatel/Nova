@@ -36,7 +36,7 @@ func (w *walker) walk(d *safefs.Dir, n, rel Name) error {
 	}
 	st, err := d.Lstat(n)
 	if err == nil {
-		if err = w.see(d, n, rel, st); err == errSkip {
+		if err = w.see(d, n, rel, st); errors.Is(err, errSkip) {
 			return nil
 		} else if err != nil {
 			return err

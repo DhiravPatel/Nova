@@ -629,7 +629,7 @@ func (m *module) close(c *core.Ctx, u session, state string) (*uploadEnd, error)
 func (m *module) drop(c *core.Ctx, id, state string) error {
 	u, err := m.session(c, id, c.Person.ID)
 	if err != nil {
-		return nil // ended in the meantime
+		return nil //nolint:nilerr // ended in the meantime
 	}
 	if _, err := m.close(c, u, state); err != nil {
 		return err

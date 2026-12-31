@@ -213,7 +213,7 @@ func entry(r *bufio.Reader) (logline.Raw, error) {
 		case p == 7:
 			l.Level = logline.Debug
 		}
-		return l, nil
+		return l, nil //nolint:nilerr // what was read so far
 	}
 }
 

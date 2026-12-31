@@ -121,7 +121,7 @@ func (r *ring) writeHead() error {
 
 func (r *ring) readHead() (rows, next uint64, err error) {
 	var b [headSize]byte
-	n, err := r.f.ReadAt(b[:], 0)
+	n, _ := r.f.ReadAt(b[:], 0) // what is missing shows in n
 	if n == 0 {
 		return 0, 0, io.EOF
 	}

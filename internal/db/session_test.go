@@ -22,7 +22,6 @@ type toy struct {
 	open   bool
 	back   int
 	closed chan struct{}
-	loaded int
 }
 
 func (t *toy) Hello() Hello { return Hello{Kind: Postgres, Version: "16.4", Number: 160004} }

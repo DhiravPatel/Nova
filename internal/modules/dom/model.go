@@ -1,6 +1,8 @@
 package dom
 
 import (
+	"slices"
+
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/entrance"
 	"github.com/nova-desktop/nova/internal/fault"
@@ -56,6 +58,13 @@ type SideDoor struct {
 	Why     string `json:"why"` // program, container
 }
 
+// Shut says why a folder is not shown any more, although a route leads there
+// (see watchFolders).
+type Shut struct {
+	Where string `json:"where"`
+	Why   string `json:"why"` // writable, link, large, disk, missing
+}
+
 // States of a target.
 const (
 	answers = "answers"
@@ -71,6 +80,7 @@ type Seen struct {
 	Project     string    `json:"project,omitempty"`
 	ProjectName string    `json:"projectName,omitempty"`
 	SideDoor    *SideDoor `json:"sideDoor,omitempty"`
+	Shut        *Shut     `json:"shut,omitempty"`
 }
 
 type Route struct {
@@ -79,6 +89,32 @@ type Route struct {
 	Strip  bool   `json:"strip"`
 	Target Target `json:"target"`
 	Seen   Seen   `json:"seen"` // only in answers
+	// Weight is the share of Target if visitors are spread over More.
+	Weight int   `json:"weight"`
+	More   []Way `json:"more"`
+}
+
+// Way is one of several targets of a route.
+type Way struct {
+	Target Target `json:"target"`
+	Weight int    `json:"weight"`
+	Seen   Seen   `json:"seen"` // only in answers
+}
+
+const waysMax = 10 // targets of one route
+
+// ways are all targets of a route, the first one included.
+func (q Route) ways() []Way {
+	return append([]Way{{q.Target, max(q.Weight, 1), q.Seen}}, q.More...)
+}
+
+func (q *Route) setWays(l []Way) {
+	q.Target, q.Weight, q.Seen, q.More = l[0].Target, l[0].Weight, l[0].Seen, append([]Way{}, l[1:]...)
+}
+
+// same compares what people have chosen, not how it looks now.
+func (q Route) same(o Route) bool {
+	return q.ID == o.ID && q.Path == o.Path && q.Strip == o.Strip && slices.EqualFunc(q.ways(), o.ways(), func(a, b Way) bool { return a.Target == b.Target && a.Weight == b.Weight })
 }
 
 type Redirect = entrance.Redirect
@@ -133,11 +169,19 @@ func (r *record) object() core.Object {
 func (r *record) clone() *record {
 	x := *r
 	x.Names = append([]string{}, r.Names...)
-	x.Routes = append([]Route{}, r.Routes...)
+	x.Routes = cloneRoutes(r.Routes)
 	x.Protection.Roles = append([]string{}, r.Protection.Roles...)
 	x.Protection.People = append([]string{}, r.Protection.People...)
 	x.Protection.Open = append([]string{}, r.Protection.Open...)
 	return &x
+}
+
+func cloneRoutes(l []Route) []Route {
+	out := append([]Route{}, l...)
+	for i := range out {
+		out[i].setWays(out[i].ways())
+	}
+	return out
 }
 
 func (r *record) become(state string, why *fault.Fault) {

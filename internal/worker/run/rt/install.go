@@ -441,7 +441,7 @@ func bare(path string) []string {
 func ask(ctx context.Context, path, program string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	c := exec.CommandContext(ctx, program, args...)
+	c := exec.CommandContext(ctx, program, args...) //nolint:gosec // the program was chosen here and checked
 	c.Dir, c.Env = "/", bare(path)
 	var out, bad bytes.Buffer
 	c.Stdout, c.Stderr = &out, &bad

@@ -1,0 +1,7 @@
+# Written by NOVA. Changes made here are lost; use the application Addresses.
+RewriteRule "^/Old$" "https://%{SERVER_NAME}/New" [R=301,NE,L]
+RewriteRule "^/a/very/long/path/that/needs/mor$" "https://%{SERVER_NAME}/exact32" [R=302,NE,L]
+RewriteRule "^/a/very/long/path/that/needs/more/than/one/step/in/the/tables/of/nginx/index[.]php$" "https://%{SERVER_NAME}/short" [R=302,NE,L]
+RewriteRule "^/café bar$" "https://%{SERVER_NAME}/caf\%C3\%A9-bar\%2Fx?y=2" [R=301,NE,QSA,L]
+RewriteRule "^/old$" "https://%{SERVER_NAME}/new" [R=302,NE,L]
+RewriteRule "^/old/page[.]html$" "https://other.example/p?x=1" [R=302,NE,QSA,L]

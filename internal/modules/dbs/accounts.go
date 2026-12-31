@@ -264,7 +264,7 @@ func (m *Module) accountMake(c *core.Ctx, in AccountMakeIn) (AccountMakeOut, err
 			// The account exists. Without its password it would be of no use.
 			out.Password = pass
 			out.Notes = append(out.Notes, "not-stored")
-			return out, nil
+			return out, nil //nolint:nilerr // told in the notes
 		}
 		out.Variable = k.Variable
 		return out, nil

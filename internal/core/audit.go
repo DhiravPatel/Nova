@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"sync"
 	"time"
 
@@ -184,7 +185,7 @@ func (a *Audit) insert(group []*auditWish) error {
 	return a.s.Tx(ctx, func(tx *sql.Tx) error {
 		prev := ""
 		err := tx.QueryRow(`SELECT hash FROM audit ORDER BY seq DESC LIMIT 1`).Scan(&prev)
-		if err != nil && err != sql.ErrNoRows {
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		for _, w := range group {

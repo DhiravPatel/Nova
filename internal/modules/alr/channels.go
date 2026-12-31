@@ -305,7 +305,7 @@ func (m *Module) saveChannel(c *core.Ctx, in channelIn) (*Channel, error) {
 		}
 		id = core.NewID()
 	}
-	b, err := json.Marshal(sec)
+	b, err := json.Marshal(sec) //nolint:gosec // it goes sealed into the store or only into a checksum
 	if err != nil {
 		return nil, err
 	}

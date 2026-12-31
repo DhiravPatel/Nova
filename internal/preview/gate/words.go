@@ -78,6 +78,6 @@ func show(w http.ResponseWriter, r *http.Request, status int, v view) {
 		h.Set("Retry-After", "5")
 	}
 	w.WriteHeader(status)
-	_ = page.Execute(w, map[string]any{"Title": t.title, "Body": t.body, "Link": t.link, "Action": template.URL(startAt(v.To)), "Ask": v.Ask, "Leave": v.Leave,
+	_ = page.Execute(w, map[string]any{"Title": t.title, "Body": t.body, "Link": t.link, "Action": template.URL(startAt(v.To)), "Ask": v.Ask, "Leave": v.Leave, //nolint:gosec // made here, not by visitors
 		"Wrong": v.Wrong, "Error": textErrors, "Label": textLabel, "Enter": textEnter, "LeaveText": textLeave})
 }

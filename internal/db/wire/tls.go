@@ -30,7 +30,7 @@ func (s *seen) config(a db.Address) (*tls.Config, error) {
 		return nil, nil
 	}
 	c := &tls.Config{ServerName: a.Host, MinVersion: tls.VersionTLS12,
-		InsecureSkipVerify: true} // VerifyConnection does it
+		InsecureSkipVerify: true} //nolint:gosec // VerifyConnection does it
 	var own []*x509.Certificate
 	switch a.TLS {
 	case db.Encrypted:

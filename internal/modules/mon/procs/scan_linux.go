@@ -41,7 +41,6 @@ type Scanner struct {
 	round uint64
 	at    time.Duration
 	names map[uint32]string
-	units map[string]Unit
 }
 
 func NewScanner() *Scanner {

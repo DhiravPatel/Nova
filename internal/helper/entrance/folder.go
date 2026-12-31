@@ -11,7 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
+	"github.com/nova-desktop/nova/internal/entrance"
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/helper/entrance/api"
 	"github.com/nova-desktop/nova/internal/helper/outside"
@@ -125,20 +127,105 @@ func (h *helper) probe(c *ops.Call, in api.FolderIn) (out api.FolderOut, err err
 		return out, err
 	}
 	out.Blocked, err = blocked(c, cred, string(real))
-	out.Readable = err == nil && out.Blocked == ""
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	if out.By = "rights"; out.Blocked == "" {
+		if out.Blocked, err = h.confined(c, string(real)); err != nil {
+			return out, err
+		}
+		out.By = "selinux"
+	}
+	if out.Readable = out.Blocked == ""; out.Readable {
+		out.By = ""
+	}
+	if n, err := h.note(); err != nil {
+		return out, err
+	} else if n.Ready && n.Kind == entrance.Caddy && !n.Installed {
+		out.OpenAt, out.Open, err = h.sealed(in.Folder)
+		return out, err
+	}
+	return out, nil
+}
+
+// close takes the folders out of a state that a present Caddy must not show (see
+// ops.go). A new one is refused. One that was in the state in force, and into
+// which somebody else can write by now, shows nothing any more; it does not
+// keep the others from being changed.
+func (h *helper) close(s *entrance.State) (entrance.State, []api.Closed, error) {
+	out, closed := *s, []api.Closed{}
+	was, err := h.state()
+	if err != nil {
+		return out, nil, err
+	}
+	had := map[string]bool{}
+	for _, x := range was.Sites {
+		for _, r := range x.Routes {
+			had[x.ID+"/"+r.Target.Folder] = r.Target.Kind == entrance.Folder
+		}
+	}
+	type answer struct{ where, why string }
+	asked := map[string]answer{}
+	out.Sites = slices.Clone(s.Sites)
+	for i, x := range out.Sites {
+		out.Sites[i].Routes = slices.Clone(x.Routes)
+		for j, r := range x.Routes {
+			p := r.Target.Folder
+			if r.Target.Kind != entrance.Folder {
+				continue
+			}
+			a, ok := asked[p]
+			if !ok {
+				if a.where, a.why, err = h.sealed(p); err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR) {
+					return out, nil, err
+				} else if err != nil {
+					a.why = "missing" // somebody could make it
+				}
+				asked[p] = a
+			}
+			if a.why == "" {
+				continue
+			}
+			if !had[x.ID+"/"+p] {
+				return out, nil, refusal(p, a.where, a.why)
+			}
+			out.Sites[i].Routes[j].Target.Folder = h.at("closed") // does not exist
+			closed = append(closed, api.Closed{Site: x.ID, Route: r.ID, Folder: p, Where: a.where, Why: a.why})
+		}
+	}
+	return out, closed, nil
+}
+
+func refusal(p, where, why string) error {
+	if why == "missing" {
+		return fault.New(404, "DOM-NO-FOLDER", "This folder does not exist.", "Choose another folder.").With("path", p)
+	}
+	what := map[string]string{
+		"writable": "Others than root can change “" + where + "”. The Caddy of this server follows links, so they could make it publish its private keys.",
+		"link":     "The link “" + where + "” leads out of the folder. The Caddy of this server would publish what is there.",
+		"large":    "The folder has too many files to make sure that no link in it leads to the private keys of this server's Caddy.",
+		"disk":     "“" + where + "” is on a disk where NOVA cannot see who may write. The Caddy of this server follows links, so somebody could make it publish its private keys.",
+	}[why]
+	return fault.New(409, "DOM-FOLDER-OPEN", what, "Choose a folder that only root can change, or an application or a port instead. With nginx, or with a Caddy that NOVA installed, this folder can be shown.").With("path", p).With("where", where).With("why", why)
+}
+
+// parts are the folders on the way to p, and p itself.
+func parts(p string) (l []string) {
+	for i := 1; i <= len(p); i++ {
+		if i == len(p) || p[i] == '/' {
+			l = append(l, p[:i])
+		}
+	}
+	return l
 }
 
 // blocked asks the kernel, through a program with the rights of the web
 // server, which folder on the way is the first that it may not enter. Rights,
 // groups and lists of access are all part of the answer.
 func blocked(ctx context.Context, cred *syscall.Credential, p string) (string, error) {
-	for i := 1; i <= len(p); i++ {
-		if i < len(p) && p[i] != '/' {
-			continue
-		}
-		part, args := p[:i], []string{"-x", p[:i]}
-		if i == len(p) {
+	for _, part := range parts(p) {
+		args := []string{"-x", part}
+		if part == p {
 			args = []string{"-r", part, "-a", "-x", part}
 		}
 		err := outside.Child(ctx, cred, outside.Command{Path: "/usr/bin/test", Args: args}, nil, nil)
@@ -245,4 +332,42 @@ func homeOf(account string) string {
 		return u.HomeDir
 	}
 	return "/root"
+}
+
+type exposed struct {
+	of  string
+	at  time.Time
+	out []api.Closed
+}
+
+// exposes finds the folders that a present Caddy shows on its own sites
+// although others than root can put links into them. That is so without NOVA,
+// too, but people should know it before NOVA's keys lie there as well. It is
+// looked up again when the folders change, or after ten minutes.
+func (h *helper) exposes(sites []entrance.FoundSite) []api.Closed {
+	var l []string
+	for _, x := range sites {
+		for _, t := range x.Targets {
+			if filepath.IsAbs(t) && !slices.Contains(l, t) && len(l) < 20 {
+				l = append(l, t)
+			}
+		}
+	}
+	of := strings.Join(l, "\x00")
+	h.mu.Lock()
+	had := h.exposed
+	h.mu.Unlock()
+	if had.of == of && time.Since(had.at) < 10*time.Minute && had.out != nil {
+		return had.out
+	}
+	out := []api.Closed{}
+	for _, p := range l {
+		if where, why, err := h.sealed(p); err == nil && why != "" {
+			out = append(out, api.Closed{Folder: p, Where: where, Why: why})
+		}
+	}
+	h.mu.Lock()
+	h.exposed = exposed{of, time.Now(), out}
+	h.mu.Unlock()
+	return out
 }

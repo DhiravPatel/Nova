@@ -288,6 +288,14 @@ func TestPRJ04_T01_T02_T10_Parts(t *testing.T) {
 	if string(b) != "hello" {
 		t.Fatalf("%s", b)
 	}
+	for ready := false; !ready; {
+		select {
+		case x := <-seen:
+			ready = slices.ContainsFunc(x.States, func(s State) bool { return s.Phase == unit.Ready })
+		case <-ctx.Done():
+			t.Fatal("the change was not announced")
+		}
+	}
 	// Another project wants the same port.
 	in.Project = "bcdefghi"
 	if _, err := m.Start(ctx, in); code(err) != "PRJ-04-E1" || fault.From(err).Data["project"] != "abcdefgh" {
@@ -298,15 +306,6 @@ func TestPRJ04_T01_T02_T10_Parts(t *testing.T) {
 	}
 	if Look(port) != nil {
 		t.Fatal("the port is still taken")
-	}
-	ready := false
-	for len(seen) > 0 {
-		for _, s := range (<-seen).States {
-			ready = ready || s.Phase == unit.Ready
-		}
-	}
-	if !ready {
-		t.Fatal("the change was not announced")
 	}
 }
 

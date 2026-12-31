@@ -41,6 +41,9 @@ RemoveIPC=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
+# A link in the folder of proofs would let a web server show a file that this
+# part cannot read itself. @aio is there because io_uring can make links, too.
+SystemCallFilter=~symlink symlinkat link linkat @aio
 SystemCallErrorNumber=EPERM
 CapabilityBoundingSet=
 AmbientCapabilities=

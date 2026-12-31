@@ -120,5 +120,5 @@ func (g *Gate) border(w http.ResponseWriter, p Pass) {
 	h.Set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; script-src 'nonce-"+n+"'; connect-src *; worker-src 'self'; form-action 'none'; frame-ancestors "+p.Desktop)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Type", "text/html; charset=utf-8")
-	_ = borderT.Execute(w, map[string]any{"Nonce": n, "Desktop": p.Desktop, "ID": p.ID, "Canary": p.Canary, "Script": template.JS(borderJS)})
+	_ = borderT.Execute(w, map[string]any{"Nonce": n, "Desktop": p.Desktop, "ID": p.ID, "Canary": p.Canary, "Script": template.JS(borderJS)}) //nolint:gosec // made here, not by visitors
 }

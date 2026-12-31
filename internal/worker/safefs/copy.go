@@ -191,7 +191,7 @@ func (c *Copier) replace(sd *Dir, sn Name, dd *Dir, dn, rel Name, st Info) error
 		err2 := c.left(rel, st, err)
 		err = err2
 	}
-	(&Remover{Ctx: context.WithoutCancel(c.Ctx)}).Remove(dd, tmp)
+	_ = (&Remover{Ctx: context.WithoutCancel(c.Ctx)}).Remove(dd, tmp)
 	return err
 }
 

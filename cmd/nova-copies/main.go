@@ -212,7 +212,7 @@ func run(ctx context.Context, o options, args []string, out io.Writer, ask func(
 		}
 		return nil
 	}
-	id := args[1]
+	id := args[1] //nolint:gosec // the length was checked before
 	if id == "latest" {
 		id = ids[len(ids)-1]
 	}
@@ -231,7 +231,7 @@ func run(ctx context.Context, o options, args []string, out io.Writer, ask func(
 	}
 	var part *vault.Part
 	for i := range c.Parts {
-		if args[2] == fmt.Sprint(i+1) || args[2] == c.Parts[i].Name {
+		if args[2] == fmt.Sprint(i+1) || args[2] == c.Parts[i].Name { //nolint:gosec // the length was checked before
 			part = &c.Parts[i]
 			break
 		}

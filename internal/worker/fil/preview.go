@@ -84,7 +84,7 @@ func (s *Service) preview(c *ops.Call, in filapi.PreviewIn) (*filapi.Preview, er
 	// Files of the kernel say 0 although they have content.
 	head := make([]byte, 4096)
 	n, err := io.ReadFull(f, head)
-	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
 		return nil, safefs.Fault(err, in.Path.Base())
 	}
 	head = head[:n]
@@ -108,7 +108,7 @@ func (s *Service) preview(c *ops.Call, in filapi.PreviewIn) (*filapi.Preview, er
 	}
 	buf := make([]byte, in.Limit)
 	n, err = f.ReadAt(buf, in.Offset)
-	if err != nil && err != io.EOF {
+	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, safefs.Fault(err, in.Path.Base())
 	}
 	buf = buf[:n]
@@ -218,9 +218,9 @@ func decode(b []byte, enc string, first, last bool) (string, int) {
 		u := make([]uint16, 0, n/2)
 		for i := 0; i < n; i += 2 {
 			if enc == "utf-16le" {
-				u = append(u, uint16(b[i])|uint16(b[i+1])<<8)
+				u = append(u, uint16(b[i])|uint16(b[i+1])<<8) //nolint:gosec // the length was checked before
 			} else {
-				u = append(u, uint16(b[i+1])|uint16(b[i])<<8)
+				u = append(u, uint16(b[i+1])|uint16(b[i])<<8) //nolint:gosec // the length was checked before
 			}
 		}
 		if first && len(u) > 0 && u[0] == 0xfeff {

@@ -168,7 +168,7 @@ func Resolve(path Name) (*Dir, Name, error) {
 		}
 		st, err := d.Lstat(base)
 		if err != nil || st.Kind != Link {
-			return d, base, nil // a missing target may be created by the caller
+			return d, base, nil //nolint:nilerr // a missing target may be created by the caller
 		}
 		to, err := d.Readlink(base)
 		if err != nil {
@@ -384,7 +384,7 @@ func (d *Dir) Each(fn func(Entry) error) error {
 func (d *Dir) Empty() (bool, error) {
 	stop := errors.New("stop")
 	err := d.Each(func(Entry) error { return stop })
-	if err == stop {
+	if errors.Is(err, stop) {
 		return false, nil
 	}
 	return err == nil, err

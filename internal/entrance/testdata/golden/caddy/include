@@ -1,0 +1,1 @@
+import /etc/nova-entrance/current/*.caddy # added by NOVA

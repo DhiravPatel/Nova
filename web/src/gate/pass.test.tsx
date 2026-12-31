@@ -20,6 +20,8 @@ const show = async (answer: MockApi['handle'] extends (a: string, f: infer F) =>
 it('DOM08: takes only a path of the address itself from the outside', () => {
   const at = (pathname: string, search = '') => gateWish({ pathname, search });
   expect(at('/gate/shop1', '?to=%2Fa%3Fb%3D1')).toEqual({ site: 'shop1', to: '/a?b=1' });
+  // The gate hangs its mark behind #; without it nobody could come in.
+  expect(at('/gate/shop1', '?to=%2Fa%23nova-begin%3DX')).toEqual({ site: 'shop1', to: '/a#nova-begin=X' });
   expect(at('/gate/shop1/')).toEqual({ site: 'shop1', to: '/' });
   for (const to of ['https://evil.example', '//evil.example', '/\\evil.example', script, '']) expect(at('/gate/shop1', `?to=${encodeURIComponent(to)}`), to).toEqual({ site: 'shop1', to: '/' });
   for (const p of ['/', '/gate', '/gate/', '/gate/a/b', '/gate/%2e%2e', '/gatex/a']) expect(at(p), p).toBeNull();

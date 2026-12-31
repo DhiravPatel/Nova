@@ -81,6 +81,8 @@ func Where(out string) (file, line, text string) {
 		}
 		if text == "" {
 			text = l
+		} else if line != "" && strings.HasSuffix(text, ":") { // Apache gives the reason on the next line
+			text += " " + l
 		}
 		for i, r := range lineForms {
 			if m := r.FindStringSubmatch(l); m != nil && line == "" {

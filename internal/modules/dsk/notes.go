@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -203,7 +204,7 @@ func (d *Desk) put(ctx context.Context, person string, n Note) error {
 		if n.Cause != "" {
 			var event int64
 			err := tx.QueryRow(`SELECT id,event FROM dsk_note WHERE person=? AND cause=? AND settled_at=''`, person, n.Cause).Scan(&id, &event)
-			if err != nil && err != sql.ErrNoRows {
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
 			if err == nil {

@@ -117,9 +117,8 @@ func (m *module) memoryNow() MemoryOut {
 		f.Message = replaceSize(f.Message, o.Available/mib)
 		o.Short = f.With("available", o.Available)
 	}
-	normal := 5
 	if d, ok := m.k.Settings.Def("mon.measuring-interval"); ok {
-		normal = m.k.Settings.Int(d.Key)
+		normal := m.k.Settings.Int(d.Key)
 		slow := normal
 		if _, chosen := m.k.Settings.Get("", d.Key); !chosen {
 			slow = 15

@@ -79,7 +79,7 @@ func (s forDatabases) Store(c *core.Ctx, project, env, name, value string) error
 	}
 	// Every program of the project may need its database.
 	use := []string{}
-	for _, a := range (forSecrets{s.m}).Programs(p.ID) {
+	for _, a := range forSecrets(s).Programs(p.ID) {
 		use = append(use, a.ID)
 	}
 	_, err = x.Store(c, scr.StoreIn{ValueIn: scr.ValueIn{Value: value, Anyway: true}, Project: p.ID, Envs: []string{env}, Name: name, Note: "Address of its database", Use: use, Replace: true})

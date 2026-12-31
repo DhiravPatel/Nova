@@ -182,4 +182,7 @@ const TimeFormat = "2006-01-02T15:04:05.000Z"
 
 func FormatTime(t time.Time) string { return t.UTC().Format(TimeFormat) }
 func Now() string                   { return FormatTime(time.Now()) }
-func ParseTime(s string) time.Time  { t, _ := time.Parse(TimeFormat, s); return t }
+
+// ParseTime also reads the times of the other parts, which have no
+// milliseconds. What is no time is the zero time.
+func ParseTime(s string) time.Time { t, _ := time.Parse(time.RFC3339, s); return t.UTC() }

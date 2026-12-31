@@ -80,7 +80,7 @@ func place(parts []string) []byte {
 
 // Seal encrypts a value for a place, for example the identity of its row.
 func (b *Box) Seal(value []byte, at ...string) []byte {
-	return b.aead.Seal([]byte{version}, nil, value, place(at))
+	return b.aead.Seal([]byte{version}, nil, value, place(at)) //nolint:gosec // this cipher makes a random nonce itself
 }
 
 // Open returns the value if it was sealed for the same purpose and place.

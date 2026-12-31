@@ -190,8 +190,8 @@ func TestRealDBS03_Cancelled(t *testing.T) {
 		}
 	}
 	call.Close()
-	c.h.one.Lock() // free when it is finished
-	c.h.one.Unlock()
+	c.h.one.Lock()   // free when it is finished
+	c.h.one.Unlock() //nolint:staticcheck // only waits
 	unit := here()[recipe.Redis].unit
 	if exec.Command("systemctl", "is-active", unit).Run() == nil || c.h.installed(recipe.Redis) != "" || !slices.Contains(c.h.offers(), recipe.Redis) {
 		m, _ := c.h.notes()

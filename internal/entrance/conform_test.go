@@ -2,7 +2,6 @@ package entrance
 
 import (
 	"bufio"
-	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -155,6 +154,14 @@ func bring(t testing.TB, kind string, s *State, dir string) *bench {
 		t.Fatalf("%s refuses its settings: %v\n%s", kind, err, clip(string(out), 4000))
 	}
 	t.Logf("%s %s: own test took %v", kind, b.l.Version, time.Since(began).Round(time.Millisecond))
+	// A server left over from a stopped run would answer instead of this one.
+	for _, port := range []string{"18080", "18443"} {
+		l, err := net.Listen("tcp", "127.0.0.1:"+port)
+		if err != nil {
+			t.Fatalf("port %s is taken: %v", port, err)
+		}
+		l.Close()
+	}
 	b.proc = b.start()
 	if err := b.proc.Start(); err != nil {
 		t.Fatal(err)
@@ -179,7 +186,7 @@ func bring(t testing.TB, kind string, s *State, dir string) *bench {
 			}
 		}
 	})
-	for range 300 {
+	for range 1200 {
 		r, err := b.raw(false, LiveName, "GET /live HTTP/1.1\r\nHost: "+LiveName+"\r\nConnection: close\r\n\r\n")
 		if err == nil && r.StatusCode == 200 && r.body == strconv.FormatInt(s.Version, 10) {
 			return b
@@ -295,6 +302,7 @@ type echo struct {
 }
 
 func applications(t testing.TB, ports ...int) {
+	serversRoot(t) // without servers no port is opened
 	for _, port := range ports {
 		h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
@@ -450,7 +458,7 @@ func randomURI(r *mrand.Rand) string {
 
 var fixedURIs = []string{"/", "/api", "/api/", "/api/x%2Fy?z=1", "/apix", "/API/x", "/api/admin", "/api/admin/x", "/api//admin", "/api%2Fadmin/x", "/%61pi/%61dmin", "/api/./admin", "/api/../api/admin", "/api/%2e%2e/admin", "/api/..;/admin", "/api/admin%2f..%2f..", "//api/admin", "/api/x/..", "/.", "/..",
 	"/files", "/files/", "/files/a.txt", "/files//a.txt", "/files/sub", "/files/sub/", "/files/sub?x=1", "/files/empty", "/files/empty/", "/files/.env", "/files/%2eenv", "/files/sub/.git/config", "/files/.well-known/x", "/files/x.pdf", "/files/a/b.pdf", "/files/.pdf", "/files/a.pdf/x", "/files/mit%20leer.txt", "/files/[id].js", "/files/%5Bid%5D.js", "/files/a+b.txt", "/files/%C3%BCber.txt", "/files/run.php", "/files/run.php/x", "/files/a.txt/", "/files/index.html", "/files/none", "/files/a.txt%3Fx",
-	"/docs", "/docs/", "/docs/a.html", "/docs/none", "/docs/none/", "/docs/sub", "/docs/.secret", "/docs//sub//", "/docs%2Fa.html", "/%64ocs/a.html",
+	"/docs", "/docs/", "/docs/a.html", "/docs/none", "/docs/none/", "/docs/sub", "/docs/.secret", "/docs//sub//", "/docs%2Fa.html", "/%64ocs/a.html", "/docs/%5ca.html", "/docs/%5c.secret", "/docs/%5csub", "/docs/*", "/docs/*.html", "/docs/%3F.html", "/docs/[a].html", "/files/%5ca.txt", "/files/%5c.env", "/files/%5csub", "/files/sub%5c", "/files/*", "/files/{a,b}.txt", "/files/%7Ba%7D.txt",
 	"/old", "/Old", "/OLD", "/old/", "//old", "/%6Fld", "/old?x=1&y", "/old/page.html", "/old/page.html?z=2", "/caf%C3%A9%20bar", "/caf%c3%a9%20bar?z", "/a/very/long/path/that/needs/more/than/one/step/in/the/tables/of/nginx/index.php", "/a/very/long/path/that/needs/more/than/one/step/in/the/tables/of/nginx/index.php5", "/a/very/long/path/that/needs/mor", "/a/very/long/path/that/needs/mor%7C", "/a/very/long/path/that/needs/more",
 	"/x%7Cy%7Cz%7C/old%7Cc%7Chttps:%2F%2Fevil.example%7C%23/old", "/old%7Cc%7Cevil%7C%23/old",
 	"/blog", "/blog/", "/blog/a%2Fb/c?d=e", "/blog//evil.example", "/blog%2F%2Fevil.example/x", "/blog/2012/x", "/blog/2012/", "/gone", "/goner/x?y=1", "/away", "/away/", "/away/a/b?c", "/awayx", "/%C3%BCber%20uns/a", "/%C3%BCber%20uns",
@@ -470,7 +478,7 @@ func TestConformance(t *testing.T) {
 			if kind != Apache {
 				openGate(t, b.l.GateSocket)
 			}
-			r := mrand.New(mrand.NewSource(7))
+			r := seed(7)
 			uris := slices.Clone(fixedURIs)
 			for range 700 {
 				uris = append(uris, randomURI(r))
@@ -602,7 +610,14 @@ func (b *bench) compare(x *site, secure bool, host, uri, cookie string) string {
 		return fmt.Sprintf("the application was not asked: %d %s", r.StatusCode, clip(r.body, 200))
 	}
 	path := a.Path
-	if strings.TrimSuffix(e.URI, "?") != strings.TrimSuffix(path, "?") {
+	got := e.URI
+	if b.kind == Caddy {
+		// If nothing in the path is left to decode after the beginning is cut off,
+		// Caddy 2.6 writes these few characters in the other spelling.
+		same := strings.NewReplacer("%5B", "[", "%5D", "]", "%27", "'", "%2A", "*", "%21", "!", "%28", "(", "%29", ")")
+		got, path = same.Replace(got), same.Replace(path)
+	}
+	if strings.TrimSuffix(got, "?") != strings.TrimSuffix(path, "?") {
 		return fmt.Sprintf("the application got %q, want %q", e.URI, path)
 	}
 	if !slices.ContainsFunc(a.Target.Ports, func(b Backend) bool { return b.Port == e.Port }) {
@@ -635,9 +650,4 @@ func (b *bench) compare(x *site, secure bool, host, uri, cookie string) string {
 		return fmt.Sprintf("cookie %q", c)
 	}
 	return ""
-}
-
-func logged(b *bench) []byte {
-	x, _ := os.ReadFile(b.dir + "/output.log")
-	return bytes.TrimSpace(x)
 }

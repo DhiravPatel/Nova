@@ -1,0 +1,26 @@
+# Written by NOVA. Changes made here are lost; use the application Addresses.
+map $nova_c1 $nova_s4_x1 {
+	default "";
+	"/was|" "/was|c|/is|";
+}
+map "$nova_s4_x1#$uri" $nova_s4_e {
+	"~^(?:[^|#]*[|][^|#]*[|][^|#]*[|])*?(?<nova_x>/[^|#]*)[|](?<nova_y>[^|#]*)[|](?<nova_z>[^|#]*)[|][^#]*#(?P=nova_x)$" "$nova_y$nova_z";
+	default "";
+}
+map $uri $nova_s4_q {
+	"~^/hooks/old/" 0;
+	default "";
+}
+map "$nova_s4_q:$request_uri" $nova_s4_w {
+	"~^0:(?:/|%2[Ff])+(?:h|%68)(?:o|%6[Ff])(?:o|%6[Ff])(?:k|%6[Bb])(?:s|%73)(?:/|%2[Ff])+(?:o|%6[Ff])(?:l|%6[Cc])(?:d|%64)(?:/|%2[Ff])+(?<nova_x>[^?]*)" "c/hooks/$nova_x";
+	default "";
+}
+map $nova_s4_e $nova_s4_v {
+	"" $nova_s4_w;
+	default $nova_s4_e;
+}
+map $nova_s4_v $nova_s4_to {
+	"~^[ac](?<nova_x>.*)$" "$nova_x$is_args$args";
+	"~^[bd](?<nova_x>.*)$" "$nova_x$nova_and";
+	default "";
+}

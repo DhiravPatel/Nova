@@ -6,6 +6,8 @@ import { Checkbox, Combobox, Field, Notice, NumberInput, Select, State, Switch, 
 import type { Target, TargetKind, Targets } from './types.ts';
 
 const kinds = ['app', 'container', 'port', 'folder', 'redirect'] as const;
+/** Kinds that can share the requests of a route. */
+export const spreadable = (k: TargetKind) => k === 'app' || k === 'container' || k === 'port';
 const icons = { app: AppWindow, container: Box, port: Plug, folder: Folder, redirect: ArrowRightLeft };
 export const useTargets = () => useWish<Targets>('domains.targets', {}, { on: ['project.*', 'container.*', 'service.*'], keep: true });
 
@@ -32,7 +34,7 @@ export function firstTarget(d: Targets, wish: Partial<Target> & { project?: stri
 }
 
 /** Where visitors are led, with what the server knows about it now. */
-export function TargetFields({ value: x, onChange }: { value: Target; onChange: (t: Target) => void }) {
+export function TargetFields({ value: x, several, onChange }: { value: Target; several?: boolean; onChange: (t: Target) => void }) {
   const t = useT('dom');
   const state = useTargets();
   const kindOf = (kind: TargetKind, d: Targets): Target => {
@@ -50,7 +52,7 @@ export function TargetFields({ value: x, onChange }: { value: Target; onChange: 
         return (
           <div className="flex flex-col gap-4">
             <Field label={t('target.label')} required hint={t(`target.kind.${x.kind}Hint`)}>
-              <Select<TargetKind> label={t('target.label')} value={x.kind} onChange={(kind) => onChange(kindOf(kind, d))} options={kinds.map((value) => ({ value, label: t(`target.kind.${value}`), icon: icons[value] }))} />
+              <Select<TargetKind> label={t('target.label')} value={x.kind} onChange={(kind) => onChange(kindOf(kind, d))} options={kinds.filter((k) => !several || spreadable(k)).map((value) => ({ value, label: t(`target.kind.${value}`), icon: icons[value] }))} />
             </Field>
             {x.kind === 'app' && (d.apps.length ? (
               <Field label={t('target.app')} required hint={app && <State tone={app.running ? 'success' : 'warning'}>{t(app.running ? 'target.appRuns' : 'target.appStopped', { port: String(app.port) })}</State>}>

@@ -286,7 +286,7 @@ func (m *Module) look(ctx context.Context, name string) (names.Look, error) {
 	if m.now().Sub(x.at) < lookEvery {
 		return x.look, x.err
 	}
-	l, err := ask[names.Look](ctx, m, names.OpLook, names.LookIn{Name: name})
+	l, err := m.names.Look(ctx, names.LookIn{Name: name})
 	if err == nil {
 		l = whole(l)
 	} else if ctx.Err() != nil {
@@ -318,7 +318,7 @@ func (m *Module) selfs(ctx context.Context) (names.Self, error) {
 	if age := m.now().Sub(at); age < selfEvery && len(s.V4)+len(s.V6) > 0 || age < lookEvery && age >= 0 && !at.IsZero() {
 		return s, nil
 	}
-	x, err := ask[names.Self](ctx, m, names.OpSelf, struct{}{})
+	x, err := m.names.Self(ctx)
 	if err != nil {
 		if len(s.V4)+len(s.V6) > 0 {
 			return s, nil

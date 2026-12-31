@@ -41,7 +41,6 @@ type verdict struct {
 	state, reason string
 	value         float64
 	object        core.Object
-	unusual       bool
 }
 
 // judge keeps the sentence calm: worse only if it lasts, better only if it

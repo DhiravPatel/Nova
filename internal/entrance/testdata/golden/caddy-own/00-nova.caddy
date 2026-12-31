@@ -1,0 +1,6 @@
+# Written by NOVA. Changes made here are lost; use the application Addresses.
+http://nova-entrance.invalid:80 {
+	@live path_regexp ^/live$
+	respond @live "42" 200
+	respond 404
+}

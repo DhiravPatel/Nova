@@ -1,6 +1,7 @@
 package dom
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -45,7 +46,7 @@ func TestDOM03_LifeCycle(t *testing.T) {
 func TestDOM03_T02_T03_T04_Failures(t *testing.T) {
 	b := start(t)
 	b.w.leads("shop.example", ownV4)
-	again := core.FormatTime(b.w.clock().Add(50 * time.Hour))
+	again := b.w.clock().Add(50 * time.Hour).UTC().Format(time.RFC3339)
 	b.w.do(func() {
 		b.w.fail["shop.example"] = fault.New(409, names.FaultProof, "x", "y").With("name", "shop.example").With("cause", "closed")
 	})
@@ -60,10 +61,10 @@ func TestDOM03_T02_T03_T04_Failures(t *testing.T) {
 	b.w.do(func() {
 		b.w.fail["shop.example"] = fault.New(429, names.FaultLimit, "x", "y").With("again", again)
 	})
-	if j := b.renew(id); j.State != "failed" || j.Error.Code != "DOM-03-E2" || j.Error.Data["again"] != again {
+	if j := b.renew(id); j.State != "failed" || j.Error.Code != "DOM-03-E2" || j.Error.Data["again"] != core.FormatTime(core.ParseTime(again)) {
 		t.Fatalf("%+v", j.Error)
 	}
-	if q := b.address(id).Certificate; q.Next != again {
+	if q := b.address(id).Certificate; q.Next != core.FormatTime(core.ParseTime(again)) {
 		t.Fatalf("%+v", q)
 	}
 	// Asking again would only make it longer.
@@ -194,7 +195,7 @@ func TestDOM03_Advice(t *testing.T) {
 	now := b.w.clock()
 	from, to := now.Add(48*time.Hour), now.Add(72*time.Hour)
 	b.w.do(func() {
-		b.w.advice = names.Advice{Known: true, Start: core.FormatTime(from), End: core.FormatTime(to), Again: core.FormatTime(now.Add(6 * time.Hour))}
+		b.w.advice = names.Advice{Known: true, Start: from.UTC().Format(time.RFC3339), End: to.UTC().Format(time.RFC3339), Again: now.Add(6 * time.Hour).UTC().Format(time.RFC3339)}
 	})
 	b.w.pass(25 * time.Hour)
 	b.m.hurry()
@@ -205,6 +206,29 @@ func TestDOM03_Advice(t *testing.T) {
 	b.w.pass(48 * time.Hour)
 	b.m.hurry()
 	b.until("exchanged early", func() bool { return b.address(a.ID).Certificate.ID != a.Certificate.ID })
+}
+
+// An authority whose advice has always passed already must not get one order
+// after the other.
+func TestDOM03_AdviceInThePast(t *testing.T) {
+	b := start(t)
+	now := b.w.clock()
+	b.w.do(func() {
+		b.w.advice = names.Advice{Known: true, Start: now.Add(-48 * time.Hour).UTC().Format(time.RFC3339), End: now.Add(-24 * time.Hour).UTC().Format(time.RFC3339)}
+	})
+	a := b.connected("shop.example")
+	b.until("advised", func() bool {
+		b.m.hurry()
+		q := b.m.certOf(b.m.get(a.ID))
+		return q.Advised != ""
+	})
+	first := b.m.certOf(b.m.get(a.ID))
+	if n := core.ParseTime(first.Next).Sub(core.ParseTime(first.Start)); n != 24*time.Hour || first.ID != a.Certificate.ID {
+		t.Fatal(n, first.ID)
+	}
+	if len(b.m.dueNow(t.Context())) != 0 {
+		t.Fatal("the next order is due at once")
+	}
 }
 
 func TestDOM03_T12_Alert(t *testing.T) {
@@ -265,4 +289,51 @@ func TestDOM03_T07_Authority(t *testing.T) {
 	})
 	b.own.Do("domains.authority.set", M{"authority": "default", "contact": ""}, "", &v)
 	b.NoLeaks()
+}
+
+// The key of the account may change with each question about it, and an order
+// with another key would be refused.
+func TestDOM03_AccountKeyIsAlwaysTheLast(t *testing.T) {
+	b := start(t)
+	b.w.do(func() { b.w.bound = true })
+	mac := b.Plant("binding")
+	n := 0
+	look := func(directory string, in M) {
+		t.Helper()
+		b.own.Do("domains.authority.set", in, "", nil)
+		old := b.w.key[directory]
+		if n++; in["contact"] == "" { // the account is asked for with the next order
+			b.connected(fmt.Sprintf("s%d.example", n))
+			if b.w.key[directory] == old && in["authority"] == "default" {
+				t.Fatal("the bed does not test what it should")
+			}
+		} else {
+			b.connected(fmt.Sprintf("s%d.example", n))
+		}
+		b.PlantValue("account key", b.w.key[directory])
+	}
+	own := "https://ca.example/d"
+	look(own, M{"authority": "own", "directory": own, "keyId": "id", "keyMac": mac, "contact": "a@b.example"})
+	look(own, M{"authority": "own", "directory": own, "keyId": "id", "contact": ""})
+	b.w.do(func() { b.w.bound = false })
+	look(b.m.standard, M{"authority": "default", "contact": "a@b.example"})
+	look(b.m.standard, M{"authority": "default", "contact": ""})
+	b.NoLeaks()
+}
+
+// A new address does not wait until the authority has given advice for all others.
+func TestDOM03_AdviceKeepsNobodyWaiting(t *testing.T) {
+	b := start(t)
+	for i := range 4 {
+		b.connected(string(rune('a'+i)) + "x.example")
+	}
+	b.w.do(func() { b.w.slowGet = 700 * time.Millisecond })
+	b.w.pass(25 * time.Hour)
+	b.m.hurry()
+	time.Sleep(50 * time.Millisecond)
+	began := time.Now()
+	b.connected("new.example")
+	if d := time.Since(began); d > 1800*time.Millisecond {
+		t.Fatal("waited for", d)
+	}
 }

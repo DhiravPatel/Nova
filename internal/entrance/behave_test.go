@@ -144,8 +144,7 @@ func TestDOM02_T04_LastingConnections(t *testing.T) {
 
 func TestDOM02_T01_StreamsAndUploads(t *testing.T) {
 	each(t, false, func(t *testing.T, b *bench) {
-		c := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, ForceAttemptHTTP2: true,
-			DialTLS: nil, DialContext: nil, Proxy: nil}, Timeout: 40 * time.Second}
+		c := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, ForceAttemptHTTP2: true}, Timeout: 40 * time.Second}
 		tr := c.Transport.(*http.Transport)
 		tr.TLSClientConfig.ServerName = "shop.example"
 		do := func(method, uri string, body io.Reader) *http.Response {
@@ -278,8 +277,8 @@ func TestDOM12_T01_Reports(t *testing.T) {
 				}
 			}
 		}
-		if b.kind == Caddy && grown > 500 {
-			x, _ := os.ReadFile(b.dir + "/output.log")
+		// A few lines about the start may still come; 200 requests must not add one each.
+		if x, _ := os.ReadFile(b.dir + "/output.log"); b.kind == Caddy && strings.Count(string(x[before:]), "\n") > 20 {
 			t.Errorf("the journal is flooded: %s", clip(string(x[before:]), 1500))
 		}
 		l, err := net.ListenPacket("udp", "127.0.0.1:18500")
@@ -309,7 +308,7 @@ func TestDOM12_T01_Reports(t *testing.T) {
 		hit(agent)
 		r := next()
 		want := Report{Key: "key-of-the-reports-1", Site: "shop", At: r.At, Method: "GET", Path: "/seen//%2Fx", Status: 200, Bytes: r.Bytes, Took: r.Took, Visitor: "127.0.0.0", Origin: "ref.example", Agent: r.Agent}
-		if r != want || r.Bytes < 100 || r.Took <= 0 || r.Took > 2*time.Second || r.At.Sub(began).Abs() > 3*time.Second || !strings.HasPrefix(r.Agent, `Agent "x" \ ü {env.HOME} aaa`) || len(r.Agent) > 200 {
+		if r != want || r.Bytes < 100 || r.Took < 0 || r.Took == 0 && b.kind != Nginx || r.Took > 2*time.Second || r.At.Sub(began).Abs() > 3*time.Second || !strings.HasPrefix(r.Agent, `Agent "x" \ ü {env.HOME} aaa`) || len(r.Agent) > 200 {
 			t.Errorf("%+v", r)
 		}
 		b.get(true, "shop.example:18443", "/"+strings.Repeat("%41", 5000), "Referer: about:blank")

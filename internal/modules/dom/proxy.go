@@ -138,7 +138,7 @@ func (m *Module) entranceView(l entry.Look) Entrance {
 
 // ---- web servers in containers ------------------------------------------------------------
 
-var hostRule = regexp.MustCompile("(?i)\\bHost\\(([^)]*)\\)")
+var hostRule = regexp.MustCompile(`(?i)\bHost\(([^)]*)\)`)
 var hostName = regexp.MustCompile("[`\"']([^`\"']{1,253})[`\"']")
 
 // withContainers adds web servers in containers that hold the public ports.
@@ -168,7 +168,7 @@ func (m *Module) withContainers(c *core.Ctx, l []entry.Server) []entry.Server {
 		if kind == "" {
 			continue
 		}
-		s := entry.Server{Kind: kind, Unit: d.Name, Running: true, Config: "container " + d.Name, Role: entry.Watch, Sites: []entrance.FoundSite{}, Can: []string{}}
+		s := entry.Server{Kind: kind, Unit: d.Name, Running: true, Config: "container " + d.Name, Role: entry.Watch, Sites: []entrance.FoundSite{}, Open: []entry.Closed{}, Can: []string{}}
 		if kind == entrance.Traefik {
 			s.Sites = m.labelled(c, x, doors)
 		}
@@ -218,8 +218,9 @@ func traefikSites(name string, labels map[string]string) []entrance.FoundSite {
 	}
 	slices.Sort(keys)
 	for _, k := range keys {
-		router, ok := strings.CutPrefix(k, "traefik.http.routers.")
-		if router, ok = strings.CutSuffix(router, ".rule"); !ok || !strings.HasPrefix(k, "traefik.http.routers.") {
+		router, ours := strings.CutPrefix(k, "traefik.http.routers.")
+		router, rule := strings.CutSuffix(router, ".rule")
+		if !ours || !rule {
 			continue
 		}
 		f := entrance.FoundSite{File: "container " + name, Names: []string{}, Ports: []int{80}, Targets: []string{name + inside},
@@ -446,11 +447,13 @@ func (m *Module) translate(c *core.Ctx, in compareIn) (l []*record, sites []entr
 			return nil, nil, nil, special(in.File, f.Line, "")
 		}
 		for _, q := range f.As.Routes {
-			t, ok := fromWeb(q.Target)
+			x := Route{ID: core.NewID(), Path: q.Path, Strip: q.Strip}
+			ways, ok := fromWeb(q.Target)
 			if !ok {
 				return nil, nil, nil, special(in.File, f.Line, strings.Join(f.Targets, ", "))
 			}
-			r.Routes = append(r.Routes, Route{ID: core.NewID(), Path: q.Path, Strip: q.Strip, Target: t})
+			x.setWays(ways)
+			r.Routes = append(r.Routes, x)
 		}
 		if len(r.Routes) == 0 {
 			return nil, nil, nil, special(in.File, f.Line, "")
@@ -469,20 +472,24 @@ func first(l []string) string {
 
 // fromWeb turns a target of the web server into one that people choose. What
 // NOVA could not keep exactly is not translated.
-func fromWeb(t entrance.Target) (Target, bool) {
+func fromWeb(t entrance.Target) ([]Way, bool) {
 	switch t.Kind {
 	case entrance.Folder:
-		return Target{Kind: folder, Folder: t.Folder, Whole: t.Whole}, true
+		return []Way{{Target: Target{Kind: folder, Folder: t.Folder, Whole: t.Whole}, Weight: 1}}, true
 	case entrance.Leads:
-		return Target{Kind: redirect, To: t.To, Permanent: t.Permanent}, true
+		return []Way{{Target: Target{Kind: redirect, To: t.To, Permanent: t.Permanent}, Weight: 1}}, true
 	case entrance.Ports:
-		if len(t.Ports) != 1 {
-			return Target{}, false
+		var out []Way
+		for _, b := range t.Ports {
+			ip, err := netip.ParseAddr(b.Address)
+			if err != nil || !ip.IsLoopback() {
+				return nil, false
+			}
+			out = append(out, Way{Target: Target{Kind: port, Port: b.Port}, Weight: max(b.Weight, 1)})
 		}
-		ip, err := netip.ParseAddr(t.Ports[0].Address)
-		return Target{Kind: port, Port: t.Ports[0].Port}, err == nil && ip.IsLoopback()
+		return out, len(out) > 0 && len(out) <= waysMax
 	}
-	return Target{}, false
+	return nil, false
 }
 
 func (m *Module) adopt(c *core.Ctx, in adoptIn) (core.JobInfo, error) {
@@ -500,7 +507,7 @@ func (m *Module) adopt(c *core.Ctx, in adoptIn) (core.JobInfo, error) {
 		}
 	}
 	want := slices.Compact(slices.Sorted(slices.Values(in.Names)))
-	if in.Names[0] != sites[0].Names[0] || !slices.Equal(want, slices.Sorted(slices.Values(all))) {
+	if len(all) == 0 || len(want) == 0 || !slices.Contains(all, in.Names[0]) || !slices.Equal(want, slices.Sorted(slices.Values(all))) {
 		return none, fault.New(409, "CHANGED", "The addresses in this file have changed meanwhile.", "Look at them again.").With("names", all)
 	}
 	for _, r := range l {
@@ -517,7 +524,13 @@ func (m *Module) adopt(c *core.Ctx, in adoptIn) (core.JobInfo, error) {
 	c.Note("file", in.File)
 	c.Note("names", all)
 	return m.k.Jobs.Start(c, core.JobSpec{Kind: "domains.entrance.adopt", Title: "Take over " + shown(in.Names[0]), Object: in.Object(), Locks: []string{"entrance"}}, func(j *core.Job) (any, error) {
-		return m.runAdopt(j, in, l, sites)
+		out, err := m.runAdopt(j, in, l, sites)
+		if err != nil {
+			if err := m.k.Audit.System(j, "domains.entrance.adopt", "DOM-10", in.Object(), core.Data{"file": in.File, "names": all, "by": j.Person.Name, "error": fault.From(err).Code}); err != nil {
+				m.k.Log.Error("a failed take-over was not recorded", "err", err)
+			}
+		}
+		return out, err
 	})
 }
 

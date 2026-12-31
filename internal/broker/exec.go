@@ -160,7 +160,7 @@ func (e *engine) line(ctx context.Context, run string) (*net.UnixConn, *bufio.Re
 	r := bufio.NewReaderSize(conn, 64<<10)
 	var res *http.Response
 	if err == nil {
-		res, err = http.ReadResponse(r, nil)
+		res, err = http.ReadResponse(r, nil) //nolint:bodyclose // the body is the connection, which goes on
 	}
 	if err == nil && res.StatusCode != http.StatusSwitchingProtocols && res.StatusCode != http.StatusOK {
 		var m struct{ Message string }

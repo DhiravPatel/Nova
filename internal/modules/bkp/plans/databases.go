@@ -175,7 +175,7 @@ func (m *Module) tryDatabase(j *core.Job, r *vault.Reader, p vault.Part, out *Te
 	if !ok || json.Unmarshal(p.Detail, &info) != nil {
 		c.Why = "absent"
 		out.Checks = append(out.Checks, c)
-		return nil
+		return nil //nolint:nilerr // told in the result of the check
 	}
 	d, there := m.databases()
 	if !there || f.Size > tryMax || f.Size > *left {

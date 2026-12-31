@@ -1,0 +1,2 @@
+# Written by NOVA. It reads the addresses that are managed there.
+include /etc/nova-entrance/current/*.conf;

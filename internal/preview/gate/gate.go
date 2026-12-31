@@ -245,6 +245,14 @@ func one(h http.Header, name string) (string, bool) {
 	return v[0], true
 }
 
+// hostOf is the name that the visitor called, without the port.
+func hostOf(r *http.Request) string {
+	if i := strings.LastIndexByte(r.Host, ':'); i >= 0 {
+		return r.Host[:i]
+	}
+	return r.Host
+}
+
 // site finds the site that the web server named and compares the name that
 // the visitor called. The status is 0 if all is well.
 func (g *Gate) site(r *http.Request) (*Site, int) {
@@ -257,10 +265,7 @@ func (g *Gate) site(r *http.Request) (*Site, int) {
 	if s == nil {
 		return nil, http.StatusNotFound
 	}
-	host := r.Host
-	if i := strings.LastIndexByte(host, ':'); i >= 0 {
-		host = host[:i]
-	}
+	host := hostOf(r)
 	for _, n := range s.Names {
 		if strings.EqualFold(n, host) {
 			return s, 0

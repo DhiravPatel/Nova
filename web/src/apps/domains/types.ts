@@ -4,8 +4,10 @@ export type TargetKind = 'app' | 'container' | 'port' | 'folder' | 'redirect';
 export interface Target { kind: TargetKind; project?: string; service?: string; container?: string; port?: number; folder?: string; whole?: boolean; to?: string; permanent?: boolean }
 export interface SideDoor { address: string; port: number; why: string }
 /** How the server sees a target now. */
-export interface Seen { label: string; address?: string; state: 'answers' | 'silent' | 'unknown'; project?: string; projectName?: string; sideDoor?: SideDoor }
-export interface Route { id: string; path: string; strip: boolean; target: Target; seen: Seen }
+export interface Seen { label: string; address?: string; state: 'answers' | 'silent' | 'unknown'; shut?: { where: string; why: string }; project?: string; projectName?: string; sideDoor?: SideDoor }
+export interface Way { target: Target; weight: number; seen: Seen }
+/** With `more`, the requests are spread over all targets by weight. */
+export interface Route extends Way { id: string; path: string; strip: boolean; more: Way[] }
 export interface Redirect { from: string; to: string; permanent: boolean }
 
 export type AddressState = 'waiting' | 'preparing' | 'works' | 'failing' | 'off';
@@ -27,7 +29,7 @@ export interface Broken { file: string; line: number; text: string }
 export type Role = 'watch' | 'add' | 'replace';
 export interface Entrance { kind?: string; name: string; version: string; role: Role; running: boolean; installed: boolean; can: string[]; broken?: Broken; elsewhere?: { what: string; where: string } }
 export interface FoundSite { file: string; line: number; names: string[]; ports: number[]; targets: string[]; certificate?: string; as?: unknown; special?: Broken }
-export interface Server { kind: string; version: string; unit: string; running: boolean; config: string; role: Role; installed: boolean; broken?: Broken; sites: FoundSite[]; state: number; can: string[] }
+export interface Server { kind: string; version: string; unit: string; running: boolean; config: string; role: Role; installed: boolean; broken?: Broken; sites: FoundSite[]; open?: { folder: string; where: string; why: string }[]; state: number; can: string[] }
 export interface Holder { port: number; address: string; program: string; unit?: string; container?: string }
 export interface Self { v4: string[]; v6: string[]; behind: boolean }
 export interface Found { servers: Server[]; holders: Holder[]; offers: string[] }

@@ -596,9 +596,8 @@ func (m *Module) runInstall(j *core.Job, in InstallIn, img recipe.Image, engine 
 	}
 	if in.Project != "" && in.Variable != "" {
 		j.Step("Giving the address to the project")
-		ps, ok := m.projects()
-		if err := error(fault.NotFound()); ok {
-			if err = ps.Store(c, in.Project, in.Env, in.Variable, lineOf(in.Kind, i, app)); err == nil {
+		if ps, ok := m.projects(); ok {
+			if err := ps.Store(c, in.Project, in.Env, in.Variable, lineOf(in.Kind, i, app)); err == nil {
 				out.Variable = in.Variable
 			} else {
 				m.k.Log.Warn("the address was not given to the project", "err", err)
@@ -621,7 +620,7 @@ func (m *Module) keepAdmin(c *core.Ctx, i *Installed, a adminSecret) error {
 	if err != nil {
 		return err
 	}
-	b, err := json.Marshal(a)
+	b, err := json.Marshal(a) //nolint:gosec // it goes sealed into the store or only into a checksum
 	if err != nil {
 		return err
 	}

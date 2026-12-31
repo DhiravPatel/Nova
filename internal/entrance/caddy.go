@@ -371,7 +371,9 @@ func caddyRoute(p *page, l Layout, i int, r lane) {
 		p.put(`root * %s`, p.q(t.Folder))
 		strip()
 		p.put(`@folder {`)
-		p.put("not path_regexp `/$`")
+		// Caddy takes the path for a pattern in which "\" hides the next character,
+		// so it would find a.html for "\a.html".
+		p.put("not path_regexp `/$|[\\\\]`")
 		p.put(`file {`)
 		p.put(`try_files {http.request.uri.path}/`)
 		p.put(`}`)
@@ -381,7 +383,10 @@ func caddyRoute(p *page, l Layout, i int, r lane) {
 		p.put(`respond 301`)
 		p.put(`}`)
 		p.put("uri path_regexp `%s$` /index.html", slashExpr)
-		p.put(`@there file {http.request.uri.path}`)
+		p.put(`@there {`)
+		p.put("not path_regexp `[\\\\]`")
+		p.put(`file {http.request.uri.path}`)
+		p.put(`}`)
 		serve := func() {
 			p.put(`file_server {`)
 			p.put(`disable_canonical_uris`)
