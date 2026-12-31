@@ -22,6 +22,8 @@ type Plan struct {
 	// Entry: what is always removed.
 	Parts []string `json:"parts"` // programs that are stopped
 	Ports []int    `json:"ports"` // reservations that are released
+	// Addresses that lead to it. They are disconnected.
+	Addresses []string `json:"addresses,omitempty"`
 	// Folder can be removed too, if CanFolder.
 	Folder    safefs.Name `json:"folder"`
 	CanFolder bool        `json:"canFolder"`
@@ -43,7 +45,7 @@ type PlanGit struct {
 }
 
 func (m *Module) plan(c *core.Ctx, p *Project) Plan {
-	out := Plan{Project: p.ID, Name: p.Name, Parts: []string{}, Ports: []int{}, Folder: p.Dir, With: []string{}}
+	out := Plan{Project: p.ID, Name: p.Name, Parts: []string{}, Ports: []int{}, Folder: p.Dir, With: []string{}, Addresses: m.addresses(p.ID, "")}
 	for _, x := range p.Parts {
 		if x.Now != nil && x.Now.Running() {
 			out.Parts = append(out.Parts, x.Name)

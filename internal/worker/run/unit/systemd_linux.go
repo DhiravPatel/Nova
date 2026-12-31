@@ -70,7 +70,7 @@ func manager(ctx context.Context) (*dbus.Conn, dbus.BusObject, error) {
 }
 
 // systemd starts the keeper as a transient unit of the account's own manager.
-func (u *Units) systemd(s Spec, dir string) (string, error) {
+func (u *Units) systemd(s Spec, dir, hand string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	if err := linger(ctx); err != nil {
@@ -88,7 +88,7 @@ func (u *Units) systemd(s Spec, dir string) (string, error) {
 		v("Description", "NOVA: "+s.Title),
 		v("Type", "exec"),
 		v("ExecStart", []command{{p[0], p, false}}),
-		v("Environment", append(keepEnv(), "NOVA_UNIT="+name)),
+		v("Environment", append(keepEnv(), "NOVA_UNIT="+name, handVar+"="+hand)),
 		v("WorkingDirectory", "/"),
 		v("KillMode", "mixed"),
 		v("TimeoutStopUSec", uint64((polite+3*time.Second)/time.Microsecond)),

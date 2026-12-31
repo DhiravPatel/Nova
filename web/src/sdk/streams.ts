@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Fault } from './fault.ts';
+import { localFault, type Fault } from './fault.ts';
 import { live, type StreamHandlers, type Subscription } from './live.ts';
 import { fits, stable } from './store.ts';
 import { useWindow } from './window.ts';
@@ -218,4 +218,31 @@ export function openChannel(stream: string, input: unknown | (() => unknown), h:
   const s = live.subscribe(stream, input, { onBinary: (b) => h.onBytes(b), onMessage: (d) => h.onMessage?.(d), onOpen: (a) => h.onOpen?.(a), onEnd: (f) => h.onEnd?.(f), onGap: () => h.onGap?.() });
   const text = new TextEncoder();
   return { write: (b) => s.sendBinary(typeof b === 'string' ? text.encode(b) : b), send: (d) => s.send(d), close: () => s.close() };
+}
+
+/**
+ * A stream that is started once and never again by itself. After a break an
+ * ordinary stream is asked anew; a statement for a database would then run a
+ * second time. This one ends with a fault instead.
+ */
+export function openOnce(stream: string, input: unknown, h: { onMessage(data: unknown): void; onEnd(fault: Fault | null): void }): { close(): void } {
+  let over = false;
+  const end = (f: Fault | null) => {
+    if (over) return;
+    over = true;
+    leave();
+    s.close();
+    h.onEnd(f);
+  };
+  const s = live.subscribe(stream, input, { onMessage: (d) => !over && h.onMessage(d), onEnd: end });
+  // The state changes to "lost" before anything is asked again.
+  const leave = live.state.on(() => !['live', 'slow'].includes(live.state.get().phase) && end(localFault('unknown')));
+  if (!s.open) queueMicrotask(() => end(localFault('offline')));
+  return {
+    close() {
+      over = true;
+      leave();
+      s.close();
+    },
+  };
 }

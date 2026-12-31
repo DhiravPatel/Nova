@@ -1,5 +1,5 @@
 [Unit]
-Description=NOVA sender: brings messages to the outside, started on demand
+Description=NOVA sender: brings messages and copies to the outside, started on demand
 ConditionPathExists=/var/lib/nova/keys/ticket.key
 Requires=nova-sender.socket
 After=nova-sender.socket network.target
@@ -42,4 +42,5 @@ SystemCallErrorNumber=EPERM
 CapabilityBoundingSet=
 AmbientCapabilities=
 UMask=0077
-RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+# The addresses of this machine, which are never a target, are asked by netlink.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK

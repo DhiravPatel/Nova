@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useT } from '@/i18n';
-import { can, format, useAction, useWish } from '@/sdk';
+import { can, format, useAction, useRun, useWish } from '@/sdk';
 import { display } from '@/shared/names';
 import { Badge, Button, Checkbox, Code, Dialog, Disclosure, Notice, Page, Section, Select, State as Mark, Table, View } from '@/ui';
 import type { DepSet, DepsOut, Need, Needs, Project, Runtimes } from './types.ts';
-import { useRun } from './work.tsx';
 
 /** The versions of the languages and the packages of a project. */
 export function Dependencies({ p }: { p: Project }) {
@@ -16,7 +15,7 @@ export function Dependencies({ p }: { p: Project }) {
         {(n) => (
           <>
             {n.needs.length > 0 && <Section title={t('deps.languages')} description={t('deps.languagesBody')}><div className="flex flex-col gap-3">{n.needs.map((x) => <Language key={x.lang} p={p} need={x} />)}</div></Section>}
-            {n.sets.map((x) => <Packages key={x.manager} p={p} set={x} last={n.last[x.manager]} retry={state.retry} />)}
+            {n.sets.map((x) => <Packages key={x.manager} p={p} set={x} last={n.last[x.manager]} confined={n.confined} retry={state.retry} />)}
           </>
         )}
       </View>
@@ -51,7 +50,7 @@ function Language({ p, need: n }: { p: Project; need: Need }) {
 type In = { project: string; manager: string; mode?: string; plan?: string; allow?: string[]; gentle?: boolean };
 interface Change { name: string; from?: string; to?: string }
 
-function Packages({ p, set, last, retry }: { p: Project; set: DepSet; last: DepsOut | undefined; retry: () => void }) {
+function Packages({ p, set, last, confined, retry }: { p: Project; set: DepSet; last: DepsOut | undefined; confined: boolean; retry: () => void }) {
   const t = useT('prj');
   const run = useRun<In, DepsOut>('projects.dependencies.install', retry);
   const [updates, setUpdates] = useState<{ plan: string; changes: Change[] }>();
@@ -72,6 +71,7 @@ function Packages({ p, set, last, retry }: { p: Project; set: DepSet; last: Deps
       <div className="flex flex-col gap-3">
         <Mark tone={set.state === 'ok' ? 'success' : 'warning'}>{t(`deps.state.${set.state}`, { manager: set.manager })}</Mark>
         {!set.works && <Notice title={t('deps.byHand', { manager: set.manager })}>{t('deps.byHandBody')}</Notice>}
+        {!confined && set.works && <Notice tone="warning" title={t('deps.open')}>{t('deps.openBody')}</Notice>}
         {!p.trusted && <Notice tone="warning" title={t('trust.first')}>{t('deps.foreign')}</Notice>}
         {f && (
           <Notice tone="danger" title={f.message} onClose={run.clear} action={f.code === 'RUN-03-E2' ? { label: t('deps.gentle'), run: () => { setGentle(true); void go({ gentle: true }); } } : f.code === 'RUN-03-E1' ? { label: t('deps.updates'), run: () => look.run({ ...base, mode: 'update' }) } : { label: t('again'), run: () => go() }}>

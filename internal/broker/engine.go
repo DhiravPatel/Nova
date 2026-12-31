@@ -179,16 +179,25 @@ type refusal struct {
 
 func (r *refusal) Error() string { return strconv.Itoa(r.status) + " " + r.message }
 
-// send is the only place where a request leaves NOVA for the engine. path is
-// always put together from fixed words and an identity that valid() checked.
+// send and carry are, beside the open line in exec.go, the only places where a
+// request leaves NOVA for the engine. path is always put together from fixed words and an identity that valid() checked.
 func (e *engine) send(ctx context.Context, method, path string, q url.Values) (*http.Response, error) {
+	return e.carry(ctx, method, path, q, "", nil)
+}
+
+// carry sends a body as well. Only databases.go uses it, with bodies that are
+// built there.
+func (e *engine) carry(ctx context.Context, method, path string, q url.Values, kind string, body io.Reader) (*http.Response, error) {
 	u := url.URL{Scheme: "http", Host: "engine", Path: path, RawQuery: q.Encode()}
 	if e.minor != 0 {
 		u.Path = "/v1." + strconv.Itoa(e.minor) + path
 	}
-	req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), body)
 	if err != nil {
 		return nil, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", kind)
 	}
 	res, err := e.c.Do(req)
 	if err != nil {

@@ -76,7 +76,7 @@ var Parts = []string{"nova-core.service", "nova-web.service", "nova-preview.serv
 // wait instead of failing, and shells live on in their keepers. between runs
 // while no part uses the records.
 func Restart(ctx context.Context, between func() error) error {
-	stop := append([]string{"stop", "nova-helper.service", "nova-broker.service", "nova-sender.service"}, Parts...)
+	stop := append([]string{"stop", "nova-helper.service", "nova-broker.service", "nova-sender.service", "nova-data.service", "nova-names.service"}, Parts...)
 	if _, err := Systemctl(ctx, stop...); err != nil {
 		return err
 	}

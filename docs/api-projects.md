@@ -19,7 +19,10 @@ Why programs run the way they do: `decisions/projects-run.md`. "job" means that 
 | `projects.trust` | `projects.edit` | `{project, trusted}` → Project |
 | `projects.detect` | `projects.read` | `{project}` → `{apps[]}` |
 | `projects.edit` | `projects.edit` | `{project, name?, language?, framework?, parts?, autoStart?, detected?}` → Project |
-| `projects.variables`, `.set` | `.read`, `.edit` | → `[{name, set, needed, file?, line?}]`, never a value; `{project, name, value}` |
+| `projects.variables` | `projects.read` | → `[{name, set, needed, file?, line?}]`: what the files of the project ask for, never a value |
+| `projects.environment` | `projects.read` | `{project, env?}` → `{env, rows[{name, from: nova\|secret\|file\|"", value?, secret?, off?, needed, asked, file?, line?, hint?, private?}], stale[], counts}`; `value` only of values that are not secret |
+| `projects.variables.set` | `projects.edit`; for secrets also `secrets.write` | `{project, envs?, name, value, secret?, remove?}` → Project with `before`, `stored`, `hint` for the undo |
+| `projects.variables.file` | `projects.edit` | `{project, env?, file}` → `{file, count, absent[]}`; writes a new file `.env…`, ignored by Git, without secrets |
 | `projects.start`, `.continue` | `projects.run` | `{project, parts?, freePorts?}` → job |
 | `projects.stop`, `.restart` | `projects.run`, Disrupt, confirmation = name | `{project, name, parts?}` → Project, job |
 | `projects.log` (stream) | `projects.read` | `{project, part, speed?, text?, levels?}` → messages for `<LogView>`; secrets are hidden |

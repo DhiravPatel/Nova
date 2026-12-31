@@ -1,7 +1,7 @@
 package core
 
 import (
-	"bytes"
+	"crypto/sha256"
 	"sync"
 	"time"
 
@@ -16,7 +16,7 @@ const (
 type idemEntry struct {
 	at     time.Time
 	action string
-	input  []byte
+	input  [32]byte // only a fingerprint, because an input may hold a password
 	done   chan struct{}
 	res    any
 	err    error
@@ -30,13 +30,14 @@ type idemCache struct {
 }
 
 func (c *idemCache) do(key, action string, input []byte, run func() (any, error)) (any, error) {
+	sum := sha256.Sum256(input)
 	c.mu.Lock()
 	if c.m == nil {
 		c.m = map[string]*idemEntry{}
 	}
 	if e, ok := c.m[key]; ok {
 		c.mu.Unlock()
-		if e.action != action || !bytes.Equal(e.input, input) {
+		if e.action != action || e.input != sum {
 			return nil, fault.New(422, "IDEM", "This mark was already used for a different wish.", "Reload the page and try again.")
 		}
 		<-e.done
@@ -52,7 +53,7 @@ func (c *idemCache) do(key, action string, input []byte, run func() (any, error)
 		default:
 		}
 	}
-	e := &idemEntry{at: now, action: action, input: bytes.Clone(input), done: make(chan struct{})}
+	e := &idemEntry{at: now, action: action, input: sum, done: make(chan struct{})}
 	c.m[key] = e
 	c.mu.Unlock()
 	defer close(e.done)

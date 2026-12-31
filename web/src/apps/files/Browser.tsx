@@ -1,6 +1,4 @@
-import {
-  ArrowUp, ClipboardPaste, Copy, Download, ExternalLink, Eye, File, FileArchive, FileImage, FileText, Folder, FolderInput, FolderSymlink, Link2, Lock, Pencil, Plus, Scissors, ShieldCheck, SquareTerminal, TextCursorInput, Trash2, Upload, View as ViewIcon, type LucideIcon,
-} from 'lucide-react';
+import { ArrowUp, ClipboardPaste, Copy, Database, Download, ExternalLink, Eye, File, FileArchive, FileImage, FileText, Folder, FolderInput, FolderSymlink, History, Link2, Lock, Pencil, Plus, Scissors, ShieldCheck, SquareTerminal, TextCursorInput, Trash2, type LucideIcon, Upload, View as ViewIcon } from 'lucide-react';
 import { createElement, useCallback, useEffect, useMemo, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { useT } from '@/i18n';
 import { can, copyText, downloadUrl, format, notify, notifyFault, openApp, useShortcut, useWindow, useWish, wish } from '@/sdk';
@@ -124,6 +122,8 @@ export function Browser({ work, open, busy, isNew, closeNew, made, setMade }: { 
         ...(isFolder(one) && has('terminal') && can('terminal.use') ? [{ label: t('do.terminal'), icon: SquareTerminal, run: () => work.terminal(full(one)) }] : []),
       ] as MenuItem[] : []),
       { label: t('do.download'), icon: Download, run: () => work.fetch(paths) },
+      ...(one && !isFolder(one) && /\.(db|db3|sqlite3?)$/i.test(one.name) && has('databases') && can('databases.read') ? [{ label: t('do.database'), icon: Database, run: () => openApp('databases', { file: full(one), db: undefined, query: undefined, restore: undefined, admit: undefined, connect: undefined, install: undefined, tab: undefined, schema: undefined, table: undefined }) }] : []),
+      ...(one && has('backups') && can('backups.read') ? [{ label: t('do.versions'), icon: History, run: () => openApp('backups', { file: full(one), copy: undefined, kind: undefined, part: undefined, path: undefined, plan: undefined, project: undefined, start: undefined }) }] : []),
       ...change,
       'divider',
       ...(write ? [

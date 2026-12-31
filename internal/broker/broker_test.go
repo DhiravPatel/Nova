@@ -111,6 +111,7 @@ type fake struct {
 	events   chan string
 	b        *broker
 	stop     func()
+	more     func(w http.ResponseWriter, r *http.Request, path string) bool // answers first
 }
 
 func id(c string) string { return strings.Repeat(c, 64) }
@@ -157,6 +158,9 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, p, _ = strings.Cut(strings.TrimPrefix(p, "/"), "/")
+	if f.more != nil && f.more(w, r, p) {
+		return
+	}
 	switch parts := strings.Split(p, "/"); {
 	case p == "info":
 		say(map[string]any{"Driver": "overlay2", "LoggingDriver": "json-file", "SecurityOptions": []string{"name=seccomp,profile=builtin"}, "Warnings": []string{"WARNING: API is accessible on http://0.0.0.0:2375 without encryption."}})
@@ -226,7 +230,7 @@ func ref(c, name string) api.Ref { return api.Ref{Engine: api.Docker, ID: id(c),
 
 func TestCTR01_T01_ClosedList(t *testing.T) {
 	c := serve(t, newFake(t).b)
-	want := []string{"containers.act", "containers.changes", "containers.inspect", "containers.list", "containers.logs", "containers.reveal", "engine.events", "engine.look"}
+	want := []string{"containers.act", "containers.changes", "containers.inspect", "containers.list", "containers.logs", "containers.reveal", "databases.dump", "databases.install", "databases.load", "databases.look", "databases.offer", "databases.remove", "engine.events", "engine.look"}
 	if got := c.reg.Names(); !slices.Equal(got, want) {
 		t.Errorf("%v", got)
 	}

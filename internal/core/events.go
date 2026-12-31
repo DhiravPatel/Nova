@@ -90,7 +90,7 @@ func (e *Events) emit(ctx context.Context, ev Event) {
 	def, ok := catalog.Events[ev.Name]
 	if !ok {
 		e.log.Error("event is not in the catalogue", "event", ev.Name)
-		if testingMode {
+		if testingMode.Load() {
 			panic("event is not in the catalogue: " + ev.Name)
 		}
 		return

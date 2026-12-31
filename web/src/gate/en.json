@@ -97,5 +97,16 @@
     "signOut": "Sign out instead"
   },
   "commandClaim": "Command for a new code",
-  "commandRecover": "Command for the recovery"
+  "commandRecover": "Command for the recovery",
+  "pass": {
+    "title": "Back to the application",
+    "going": "You are signed in. Taking you back.",
+    "refused": "You may not open this address",
+    "refusedBody": "You are signed in to NOVA, but this address is only open to certain people or roles. Ask an Owner or an Administrator of this server to let you in.",
+    "circle": "Your browser comes back again and again.",
+    "circleBody": "It does not keep the proof that you are signed in. Allow cookies for the address that you want to open, then try again.",
+    "again": "Try again",
+    "other": "Sign in as somebody else",
+    "nova": "Open NOVA"
+  }
 }

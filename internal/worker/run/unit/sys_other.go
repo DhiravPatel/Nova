@@ -36,6 +36,6 @@ func CanConfine() bool { return false }
 
 func confine(Sandbox) error { return errors.New("only on Linux") }
 
-func (u *Units) systemd(Spec, string) (string, error) { return "", errors.New("only on Linux") }
+func (u *Units) systemd(Spec, string, string) (string, error) { return "", errors.New("only on Linux") }
 
 func stopUnit(string) error { return nil }

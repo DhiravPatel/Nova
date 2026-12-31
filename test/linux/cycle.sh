@@ -68,9 +68,9 @@ is "INS-R1 nothing listens outside of the inner address" "" "$outside"
 echo "== separation of the parts"
 python3 - <<'PY'
 import os, pwd, socket, sys
-may = {"core": "nova-web", "helper": "nova-core", "broker": "nova-core", "sender": "nova-core"}
+may = {"core": "nova-web", "helper": "nova-core", "broker": "nova-core", "sender": "nova-core", "data": "nova-core", "names": "nova-core"}
 bad = 0
-for a in ["nova-web", "nova-core", "nova-engine", "nova-sender", "nova-ext", "nobody"]:
+for a in ["nova-web", "nova-core", "nova-engine", "nova-sender", "nova-data", "nova-names", "nova-ext", "nobody"]:
     for s, who in may.items():
         pid = os.fork()
         if pid == 0:

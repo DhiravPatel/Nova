@@ -83,6 +83,9 @@ type Folders interface {
 }
 
 // facts are what only Core knows. The broker needs them for its judgement.
+// Facts are the rules of the guard for containers that other modules create.
+func (m *Module) Facts(ctx context.Context) api.Rules { return m.facts(ctx) }
+
 func (m *Module) facts(ctx context.Context) api.Rules {
 	m.mu.Lock()
 	r := api.Rules{Policy: m.rules.policy, Cloud: m.cloud()}

@@ -3,7 +3,8 @@
 Binding for everyone who writes code here. The product specification decides *what*; this file decides *how the pieces fit*.
 Read your module with `python3 tools/specgen.py slice FIL` (Alpha features, settings, events, life cycles, checks).
 
-Scope is **Stage Alpha: 89 features**. Do not build 1.0 features. Do not leave stubs or "coming soon" in the interface: a choice that does nothing must not be visible.
+Stage Alpha (89 features) is built. The scope is now **Stage Beta** (chapter 10.4), in this order: secrets (SCR, PRJ-06), backups (BKP),
+databases (DBS), domains (DOM), releases (DEP); people and roles (PRM) alongside. Features of later stages are not built. Do not leave stubs or "coming soon" in the interface: a choice that does nothing must not be visible.
 
 ## 1. Parts and processes
 
@@ -16,6 +17,9 @@ One binary, `nova <role>`. Unix sockets only, except the Front Door and the Prev
 | `worker` | the person's account | `worker-<account>.sock` (peer: nova-core) | `internal/worker/*` |
 | `helper` | root, on demand | `helper.sock` (peer: nova-core) | `internal/helper` |
 | `broker` | nova-engine | `broker.sock` (peer: nova-core) | `internal/broker` |
+| `sender` | nova-sender, on demand | `sender.sock` (peer: nova-core) | `internal/modules/alr/sender`, `internal/carry` |
+| `data` | nova-data, on demand | `data.sock` (peer: nova-core) | `internal/db`, `internal/db/wire` |
+| `names` | nova-names, on demand | `names.sock` (peer: nova-core) | `internal/names`, `internal/names/wire` |
 | `preview` | nova-web | TCP 127.0.0.1:8444 | `internal/preview` |
 | `updater` | root, on demand | none | `internal/updater` |
 | `ctl` | whoever calls it | talks to core.sock as root | `internal/ctl` |

@@ -180,6 +180,15 @@ func TestCookieAndHeaders(t *testing.T) {
 	}
 }
 
+// A protected address sends its visitors to /gate/<site>?to=<path> (DOM-08).
+func TestDOM08_PageForReturningVisitors(t *testing.T) {
+	h := start(t)
+	res, b := do(t, "GET", h.URL+"/gate/shop1?to=%2Freports%2Fyear.html%3Fpage%3D2", "", map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"})
+	if res.StatusCode != 200 || !strings.Contains(b, "nova") || res.Header.Get("Referrer-Policy") != "no-referrer" {
+		t.Error(res.Status, b)
+	}
+}
+
 func TestDownloadsCannotBecomePages(t *testing.T) {
 	h := start(t)
 	res, b := do(t, "GET", h.URL+"/api/v1/down/html", "", nil)

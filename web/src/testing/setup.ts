@@ -22,6 +22,8 @@ Element.prototype.scrollTo ??= () => {};
 Element.prototype.hasPointerCapture ??= () => false;
 Element.prototype.setPointerCapture ??= () => {};
 Element.prototype.releasePointerCapture ??= () => {};
+// CodeMirror measures its text.
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
 
 afterEach(cleanup);

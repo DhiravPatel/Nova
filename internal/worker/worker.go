@@ -3,6 +3,8 @@ package worker
 
 import (
 	"github.com/nova-desktop/nova/internal/ops"
+	"github.com/nova-desktop/nova/internal/worker/bkp"
+	"github.com/nova-desktop/nova/internal/worker/dbs"
 	"github.com/nova-desktop/nova/internal/worker/edt"
 	"github.com/nova-desktop/nova/internal/worker/fil"
 	"github.com/nova-desktop/nova/internal/worker/git"
@@ -11,6 +13,7 @@ import (
 	"github.com/nova-desktop/nova/internal/worker/prj"
 	"github.com/nova-desktop/nova/internal/worker/prv"
 	"github.com/nova-desktop/nova/internal/worker/run"
+	"github.com/nova-desktop/nova/internal/worker/scr"
 	"github.com/nova-desktop/nova/internal/worker/sto"
 	"github.com/nova-desktop/nova/internal/worker/trm"
 )
@@ -28,5 +31,8 @@ func Registry() *ops.Registry {
 	logs.Register(r)
 	sto.Register(r)
 	prv.Register(r)
+	scr.Register(r)
+	bkp.Register(r)
+	dbs.Register(r)
 	return r
 }

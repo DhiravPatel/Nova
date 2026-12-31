@@ -2,7 +2,8 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fault } from '@/mock';
-import { mock, onlyPermissions, problems, renderApp, startFeeds } from '@/testing';
+import type { AppDef } from '@/sdk';
+import { mock, onlyPermissions, problems, renderApp, startFeeds, setDesktop } from '@/testing';
 import texts from './en.json';
 import app from './index.ts';
 import filesMock from './mock.ts';
@@ -295,4 +296,14 @@ it('shows only what the person may do', async () => {
   await user.click(await screen.findByRole('button', { name: 'Actions for README.md' }));
   expect((await screen.findAllByRole('menuitem')).map((m) => m.textContent)).toEqual(['OpenEnter', 'Download', 'Copy path']);
   expect(screen.queryByRole('button', { name: 'Upload' })).toBeNull();
+});
+
+it('DBS-21: opens a SQLite file as a database', async () => {
+  await mock(filesMock);
+  const open = vi.fn(() => true);
+  setDesktop({ open, app: () => undefined, apps: () => [{ id: 'databases' } as AppDef], pin() {} });
+  await show({ path: '/srv/website' });
+  await act('data.db', 'Open as database');
+  expect(open).toHaveBeenCalledWith('databases', expect.objectContaining({ file: '/srv/website/data.db' }), undefined);
+  setDesktop({ open: () => false, app: () => undefined, apps: () => [], pin() {} });
 });

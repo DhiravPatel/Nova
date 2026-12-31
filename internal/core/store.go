@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -50,6 +51,21 @@ func OpenStore(path string) (*Store, error) {
 	r.SetMaxOpenConns(4)
 	r.SetMaxIdleConns(2)
 	return &Store{r: r, w: w, path: path}, nil
+}
+
+// OpenSpare is OpenStore for what NOVA can do without or make again: a damaged
+// file is set aside and a new one begun.
+func OpenSpare(path string, log *slog.Logger) (*Store, error) {
+	s, err := OpenStore(path)
+	if err == nil {
+		return s, nil
+	}
+	log.Error("a file cannot be opened, starting with a new one", "file", filepath.Base(path), "err", err)
+	_ = os.Rename(path, path+".damaged")
+	for _, x := range []string{"-wal", "-shm"} { // they would be read into the new file
+		_ = os.Remove(path + x)
+	}
+	return OpenStore(path)
 }
 
 func (s *Store) Path() string { return s.path }

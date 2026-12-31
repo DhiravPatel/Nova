@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useT } from '@/i18n';
-import { isCancelled, isOver, openApp, toFault, useAction, useJob, useStream, wish, type Fault, type Job } from '@/sdk';
+import { openApp, useAction, useStream, type Fault, type Job } from '@/sdk';
 import { Button, Dialog, JobProgress, Notice, State as Mark, streamState } from '@/ui';
 import type { LivePart, Project } from './types.ts';
 
@@ -9,42 +9,6 @@ export function useProjects() {
   const [list, setList] = useState<Project[]>();
   const live = useStream<{ projects: Project[] }>('projects.watch', {}, (m) => setList(m.projects), { shared: true });
   return streamState(live, list);
-}
-
-export interface Run<In> { go(input: In): Promise<void>; job?: Job; fault: Fault | null; busy: boolean; clear(): void }
-
-/** An action that begins a job, followed until its end. */
-export function useRun<In, Out = unknown>(action: string, done?: (out: Out, job: Job) => void): Run<In> {
-  const [first, setFirst] = useState<Job>();
-  const [fault, setFault] = useState<Fault | null>(null);
-  const [asking, setAsking] = useState(false);
-  const live = useJob(first?.id);
-  const job = live ?? first;
-  const over = !!job && isOver(job);
-  const told = useRef('');
-  const latest = useRef(done);
-  latest.current = done;
-  useEffect(() => {
-    if (!over || told.current === job.id) return;
-    told.current = job.id;
-    if (job.error) setFault(job.error);
-    else if (job.state === 'succeeded') latest.current?.(job.result as Out, job);
-    setFirst(undefined);
-  }, [over, job]);
-  const go = useCallback(async (input: In) => {
-    setFault(null);
-    setAsking(true);
-    try {
-      const out = await wish<Job & { job?: Job }>(action, input);
-      setFirst(out.job ?? out);
-    } catch (e) {
-      const f = toFault(e);
-      if (!isCancelled(f)) setFault(f);
-    } finally {
-      setAsking(false);
-    }
-  }, [action]);
-  return { go, job: over ? undefined : job, fault, busy: asking || (!!job && !over), clear: useCallback(() => setFault(null), []) };
 }
 
 /** Why a part does not run, or that it does, in one word with its symbol. */

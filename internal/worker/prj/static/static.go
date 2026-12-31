@@ -1,4 +1,5 @@
-package prj
+// Package static is the program behind a static part of a project.
+package static
 
 import (
 	"context"
@@ -15,10 +16,10 @@ import (
 	"time"
 )
 
-// Static serves the files of a folder on this server only. It is the program
+// Serve serves the files of a folder on this server only. It is the program
 // behind a static part: files whose name begins with a dot are not there, no
 // folder is listed, and no link leads out.
-func Static(ctx context.Context, dir string, port int) error {
+func Serve(ctx context.Context, dir string, port int) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return err

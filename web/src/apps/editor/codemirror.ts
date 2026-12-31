@@ -6,7 +6,7 @@ import { json } from '@codemirror/lang-json';
 import { markdown } from '@codemirror/lang-markdown';
 import { python } from '@codemirror/lang-python';
 import { yaml } from '@codemirror/lang-yaml';
-import { bracketMatching, defaultHighlightStyle, HighlightStyle, indentUnit, StreamLanguage, syntaxHighlighting } from '@codemirror/language';
+import { bracketMatching, indentUnit, StreamLanguage } from '@codemirror/language';
 import { dockerFile } from '@codemirror/legacy-modes/mode/dockerfile';
 import { go } from '@codemirror/legacy-modes/mode/go';
 import { nginx } from '@codemirror/legacy-modes/mode/nginx';
@@ -19,7 +19,7 @@ import { unifiedMergeView } from '@codemirror/merge';
 import { gotoLine, highlightSelectionMatches, openSearchPanel, search, searchKeymap } from '@codemirror/search';
 import { Compartment, EditorSelection, EditorState, Transaction, type Extension, type TransactionSpec } from '@codemirror/state';
 import { drawSelection, EditorView, highlightActiveLine, highlightSpecialChars, keymap, lineNumbers } from '@codemirror/view';
-import { tags } from '@lezer/highlight';
+import { theme, highlighting } from '@/shared/code';
 import type { Compare, Engine, Look } from './engine.ts';
 
 function language(lang: string): Extension {
@@ -44,27 +44,6 @@ function language(lang: string): Extension {
   }
 }
 
-// The colours are the variables of the desktop, so a new look needs nothing here.
-const theme = EditorView.theme({
-  '&': { height: '100%', backgroundColor: 'var(--panel)', color: 'var(--ink)' },
-  '&.cm-focused': { outline: 'none' },
-  '.cm-scroller': { fontFamily: 'var(--font-mono, "Atkinson Hyperlegible Mono Variable"), ui-monospace, monospace', lineHeight: '1.5' },
-  '.cm-content': { caretColor: 'var(--accent)' },
-  '.cm-cursor': { borderLeftColor: 'var(--accent)', borderLeftWidth: '2px' },
-  '.cm-gutters': { backgroundColor: 'var(--panel)', color: 'var(--soft)', border: 'none' },
-  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--sunken)' },
-  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: 'var(--tint)' },
-  '.cm-panels': { backgroundColor: 'var(--raised)', color: 'var(--ink)', borderColor: 'var(--line)' },
-  '.cm-textfield': { fontSize: '16px', backgroundColor: 'var(--panel)', color: 'var(--ink)', border: '1px solid var(--edge)' },
-  '.cm-button': { backgroundImage: 'none', backgroundColor: 'var(--raised)', color: 'var(--ink)', border: '1px solid var(--edge)', minHeight: '36px' },
-  '.cm-deletedChunk .cm-chunkButtons': { position: 'static', textAlign: 'right', padding: '2px 0' },
-  '.cm-chunkButtons .nova-merge': { backgroundColor: 'var(--raised)', color: 'var(--ink)', border: '1px solid var(--edge)', borderRadius: '6px', minHeight: '36px', padding: '0 8px', marginLeft: '4px', fontFamily: 'inherit', cursor: 'pointer' },
-});
-const colours = HighlightStyle.define([
-  { tag: tags.comment, color: 'var(--soft)', fontStyle: 'italic' }, { tag: [tags.string, tags.special(tags.string)], color: 'var(--success)' }, { tag: [tags.number, tags.bool, tags.null], color: 'var(--warning)' },
-  { tag: [tags.keyword, tags.tagName, tags.heading], color: 'var(--accent)' }, { tag: [tags.typeName, tags.propertyName, tags.attributeName, tags.variableName], color: 'var(--info)' },
-]);
-
 export function create(): Engine {
   const node = document.createElement('div');
   node.style.cssText = 'position:absolute;inset:0';
@@ -77,7 +56,7 @@ export function create(): Engine {
   const lockOf = (on: boolean): Extension => [EditorState.readOnly.of(on), EditorView.editable.of(!on)];
   const base: Extension = [
     lineNumbers(), highlightSpecialChars(), history(), drawSelection(), EditorState.allowMultipleSelections.of(true), bracketMatching(), highlightActiveLine(), highlightSelectionMatches(), search({ top: true }),
-    keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]), theme, syntaxHighlighting(colours), syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+    keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]), theme, highlighting,
     EditorView.contentAttributes.of({ autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false' }),
   ];
   const states = new Map<string, EditorState>();

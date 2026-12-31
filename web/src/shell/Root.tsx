@@ -1,16 +1,18 @@
-import { lazy, StrictMode, Suspense, useEffect, useLayoutEffect } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { useLook } from '@/sdk/look.ts';
 import { me } from '@/sdk/me.ts';
 import { completeSignIn, session, startSession } from '@/sdk/session.ts';
 import { useStore } from '@/sdk/store.ts';
 import { useCore } from '@/ui/base.ts';
 import { Button, useLate } from '@/ui';
+import { gateWish } from '@/gate/wish.ts';
 import { Notices, Questions } from './Hosts.tsx';
 import { colourOf } from './ServerMark.tsx';
 import { Shell } from './Shell.tsx';
 
 const Gate = lazy(() => import('@/gate/index.tsx'));
 const MustChange = lazy(() => import('@/gate/must.tsx'));
+const Pass = lazy(() => import('@/gate/pass.tsx'));
 const Reminder = lazy(() => import('@/gate/reminder.tsx'));
 
 /** Theme, density and text size stand on the root element, so that dialogs follow them as well. */
@@ -43,18 +45,20 @@ export function Root() {
   useAppearance();
   useEffect(() => void startSession(), []);
   const must = useStore(me, (m) => m?.must);
+  // Somebody who comes from a protected address sees no desktop.
+  const [guest] = useState(() => gateWish());
   const inside = s.state === 'in' || s.state === 'expired';
   return (
     <>
       {/* After the end of a session the desktop stays loaded but unreachable, so that typed text is kept. */}
-      {inside && <div hidden={s.state === 'expired'} inert={s.state === 'expired'} className="h-full">{must && s.hello ? <Suspense fallback={<Starting />}><MustChange hello={s.hello} /></Suspense> : <Shell />}</div>}
+      {inside && <div hidden={s.state === 'expired'} inert={s.state === 'expired'} className="h-full">{must && s.hello ? <Suspense fallback={<Starting />}><MustChange hello={s.hello} /></Suspense> : guest && s.hello ? <Suspense fallback={<Starting />}><Pass hello={s.hello} {...guest} /></Suspense> : <Shell />}</div>}
       {(s.state === 'out' || s.state === 'expired') && s.hello && (
         <Suspense fallback={<Starting />}><Gate hello={s.hello} reason={s.state === 'expired' ? 'expired' : s.hello.claimed ? 'signIn' : 'claim'} onSignedIn={completeSignIn} /></Suspense>
       )}
       {s.state === 'starting' && <Starting />}
       {s.state === 'unreachable' && <Unreachable />}
       {s.state === 'in' && <Questions />}
-      {s.state === 'in' && !must && <Suspense><Reminder /></Suspense>}
+      {s.state === 'in' && !must && !guest && <Suspense><Reminder /></Suspense>}
       <Notices />
     </>
   );

@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/worker/run/rt"
 	"github.com/nova-desktop/nova/internal/worker/run/unit"
 	"github.com/nova-desktop/nova/internal/worker/safefs"
@@ -151,60 +150,4 @@ func variables(ctx context.Context, d *safefs.Dir) []Variable {
 func source(n string) bool {
 	i := strings.LastIndexByte(n, '.')
 	return i > 0 && slices.Contains([]string{".js", ".mjs", ".cjs", ".ts", ".mts", ".tsx", ".jsx", ".vue", ".svelte", ".astro", ".py", ".go", ".rb", ".php"}, n[i:]) && !strings.HasSuffix(n, ".min.js") && !strings.Contains(n, ".test.")
-}
-
-type SetVariableIn struct {
-	Dir   safefs.Name `json:"dir"`
-	Name  string      `json:"name"`
-	Value string      `json:"value"`
-}
-
-// setVariable writes one line of the project's .env file and leaves the others
-// as they are.
-func setVariable(in SetVariableIn) error {
-	if !unit.EnvName(in.Name) {
-		return fault.Invalid("name", "Use letters, digits and underscores.")
-	}
-	if len(in.Value) > 32<<10 || strings.ContainsRune(in.Value, 0) {
-		return fault.Invalid("value", "This value is too long.")
-	}
-	d, err := safefs.Open(in.Dir)
-	if err != nil {
-		return safefs.Fault(err, in.Dir)
-	}
-	defer d.Close()
-	o := safefs.WriteOptions{Mode: 0o600}
-	old, err := rt.ReadFile(d, ".env", unit.EnvMax)
-	if err == nil {
-		if i, err := d.Lstat(".env"); err == nil {
-			o.IfVersion = i.Version()
-		}
-	} else if _, e := d.Lstat(".env"); e == nil {
-		return safefs.Fault(err, ".env")
-	} else {
-		o.New = true
-	}
-	v := in.Value
-	if v != "" && !regexp.MustCompile(`^[A-Za-z0-9_./:@%+,=-]+$`).MatchString(v) {
-		v = `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`).Replace(v) + `"`
-	}
-	line, done, out := in.Name+"="+v, false, []string{}
-	for l := range strings.Lines(string(old)) {
-		k, _, ok := strings.Cut(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "export ")), "=")
-		if ok && strings.TrimSpace(k) == in.Name {
-			if !done {
-				out, done = append(out, line), true
-			}
-			continue
-		}
-		out = append(out, strings.TrimSuffix(l, "\n"))
-	}
-	if !done {
-		out = append(out, line)
-	}
-	_, err = d.WriteFile(".env", strings.NewReader(strings.Join(out, "\n")+"\n"), o)
-	if err != nil {
-		return safefs.Fault(err, ".env")
-	}
-	return nil
 }

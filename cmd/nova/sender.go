@@ -6,14 +6,16 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/nova-desktop/nova/internal/carry"
 	"github.com/nova-desktop/nova/internal/modules/alr/sender"
 	"github.com/nova-desktop/nova/internal/paths"
 	"github.com/nova-desktop/nova/internal/rpc"
 	"github.com/nova-desktop/nova/internal/setup"
 )
 
-// The sender carries messages of alerts to foreign servers, because Core has
-// no contact with the network (docs/decisions/sender.md).
+// The sender carries messages of alerts and encrypted copies to foreign
+// servers, because Core has no contact with the network
+// (docs/decisions/sender.md).
 func init() {
 	extra["sender"] = func(ctx context.Context, d paths.Dirs, _ []string) error {
 		if os.Getuid() == 0 {
@@ -27,7 +29,9 @@ func init() {
 		if err != nil {
 			return err
 		}
+		s := sender.New()
+		s.More = carry.ForSender()
 		notifyReady()
-		return sender.Serve(ctx, l, sender.New(), core, slog.Default(), d.Dev)
+		return sender.Serve(ctx, l, s, core, slog.Default(), d.Dev)
 	}
 }

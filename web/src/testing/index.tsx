@@ -81,4 +81,7 @@ export async function problems(el: Element = document.body): Promise<string[]> {
 }
 /** Jobs and notifications as the desktop follows them, for applications that show the progress of jobs. Returns the end. */
 export { startFeeds } from '@/shell/feeds.ts';
+/** For what an application does with the desktop and with notices. */
+export { setDesktop } from '@/sdk/apps.ts';
+export { notices } from '@/sdk/notices.ts';
 export type { ReactElement };

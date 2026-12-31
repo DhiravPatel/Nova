@@ -3,6 +3,9 @@
 package helper
 
 import (
+	"github.com/nova-desktop/nova/internal/carry"
+	"github.com/nova-desktop/nova/internal/helper/dbs"
+	web "github.com/nova-desktop/nova/internal/helper/entrance"
 	"github.com/nova-desktop/nova/internal/helper/ins"
 	logs "github.com/nova-desktop/nova/internal/helper/log"
 	"github.com/nova-desktop/nova/internal/helper/mon"
@@ -25,5 +28,8 @@ func Registry() *ops.Registry {
 	mon.Register(r)
 	upd.Register(r)
 	ins.Register(r)
+	dbs.Register(r)
+	web.Register(r)
+	carry.Register(r)
 	return r
 }

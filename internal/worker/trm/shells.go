@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/nova-desktop/nova/internal/fault"
+	"github.com/nova-desktop/nova/internal/paths"
 	"github.com/nova-desktop/nova/internal/worker/trm/keep"
 )
 
@@ -334,7 +335,8 @@ func start(c keep.Config) error {
 	if err != nil {
 		return err
 	}
-	exe, args := keeperProgram()
+	small := paths.Small("")
+	exe, args := small[0], small[1:]
 	// The keeper has no part in the life of this process: own session, own
 	// folder, no open files. Its number of threads and its heap are kept small.
 	cmd := exec.Command(exe, append(args, c.ID)...)
@@ -365,22 +367,6 @@ func start(c keep.Config) error {
 	}
 	go func() { _ = cmd.Wait() }()
 	return nil
-}
-
-// keeperProgram is the small program beside nova, or nova itself.
-func keeperProgram() (string, []string) {
-	exe, err := os.Executable()
-	if err != nil {
-		exe = "/usr/bin/nova"
-	}
-	if r, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = r
-	}
-	small := filepath.Join(filepath.Dir(exe), "nova-keeper")
-	if st, err := os.Stat(small); err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
-		return small, nil
-	}
-	return exe, []string{"keeper"}
 }
 
 // socketPath prefers the runtime folder of the account. The length of the

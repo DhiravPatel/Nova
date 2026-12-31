@@ -11,6 +11,9 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -201,6 +204,9 @@ func (c Caller) Do(action string, in any, confirm string, out any) {
 	if err != nil {
 		c.kit.T.Fatalf("%s: %v", action, err)
 	}
+	if n := nulls(b); len(n) > 0 {
+		c.kit.T.Errorf("%s answers null at %s: an empty list has to be [], and what is absent has to be left out; the interface relies on it", action, strings.Join(n, ", "))
+	}
 	if out != nil {
 		if err := json.Unmarshal(b, out); err != nil {
 			c.kit.T.Fatal(err)
@@ -270,4 +276,37 @@ func (k *Kit) WaitJob(id string) core.JobInfo {
 	}
 	k.T.Fatal("job did not end")
 	return core.JobInfo{}
+}
+
+// meant are places where null says something or is the content of somebody else:
+// no value before a change, no default, a saved layout, the input of an action,
+// the signed list of versions as it was published, a value of a database.
+var meant = regexp.MustCompile(`^\.(before|layout|offer)\b|\.default$|\.input\b|\.rows\[\](\[\]|\.[^.]+)$|\.(next|prev)\[\]$|\.(key|old|new|now|values)\.[^.]+$`)
+
+// nulls finds the places of an answer that are null, each kind of place once.
+func nulls(raw []byte) (out []string) {
+	var v any
+	if json.Unmarshal(raw, &v) != nil {
+		return nil
+	}
+	var walk func(at string, v any)
+	walk = func(at string, v any) {
+		switch v := v.(type) {
+		case nil:
+			if at != "" && !meant.MatchString(at) && !slices.Contains(out, at) { // an action without an answer is null as a whole
+				out = append(out, at)
+			}
+		case map[string]any:
+			for k, x := range v {
+				walk(at+"."+k, x)
+			}
+		case []any:
+			for _, x := range v {
+				walk(at+"[]", x)
+			}
+		}
+	}
+	walk("", v)
+	slices.Sort(out)
+	return out
 }

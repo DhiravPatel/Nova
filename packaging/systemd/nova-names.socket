@@ -1,0 +1,12 @@
+[Unit]
+Description=NOVA names (socket)
+
+[Socket]
+ListenStream=/run/nova/names.sock
+# Only Core connects. The kernel confirms the account again.
+SocketUser=nova-core
+SocketGroup=nova-core
+SocketMode=0600
+
+[Install]
+WantedBy=sockets.target

@@ -175,6 +175,7 @@ func runPreview(ctx context.Context, d paths.Dirs, log *slog.Logger) error {
 		return err
 	}
 	notifyReady()
+	defer runGate(ctx, d, log)()
 	return preview.Serve(ctx, preview.Options{Core: rpc.Unix(d.CoreSocket()), Log: log}, ls...)
 }
 

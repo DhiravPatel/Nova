@@ -23,14 +23,18 @@ import (
 	"github.com/nova-desktop/nova/internal/modules/git"
 	"github.com/nova-desktop/nova/internal/modules/prj"
 	"github.com/nova-desktop/nova/internal/modules/run"
+	"github.com/nova-desktop/nova/internal/modules/scr"
 	"github.com/nova-desktop/nova/internal/ops"
 	"github.com/nova-desktop/nova/internal/rpc"
+	wbkp "github.com/nova-desktop/nova/internal/worker/bkp"
 	wfil "github.com/nova-desktop/nova/internal/worker/fil"
 	wgit "github.com/nova-desktop/nova/internal/worker/git"
 	wprj "github.com/nova-desktop/nova/internal/worker/prj"
+	"github.com/nova-desktop/nova/internal/worker/prj/static"
 	wrun "github.com/nova-desktop/nova/internal/worker/run"
 	"github.com/nova-desktop/nova/internal/worker/run/unit"
 	"github.com/nova-desktop/nova/internal/worker/safefs"
+	wscr "github.com/nova-desktop/nova/internal/worker/scr"
 )
 
 // M is a JSON object.
@@ -46,7 +50,7 @@ func Main(m *testing.M) {
 			err = unit.Run(ctx, os.Args[2])
 		} else {
 			p, _ := strconv.Atoi(os.Getenv("PORT"))
-			err = wprj.Static(ctx, os.Args[2], p)
+			err = static.Serve(ctx, os.Args[2], p)
 		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -93,13 +97,16 @@ func Start(t testing.TB, o Options) *Bed {
 	}
 	exe, _ := os.Executable()
 	b := &Bed{T: t, Home: home, Units: &unit.Units{Root: o.Units, Program: []string{exe, "part"}, Plain: !o.Real}}
-	b.Kit = coretest.NewIn(t, o.State, append([]func(*core.Kernel) error{run.Register, git.Register, prj.Register, fil.Register}, o.Also...)...)
+	b.Kit = coretest.NewIn(t, o.State, append([]func(*core.Kernel) error{run.Register, git.Register, scr.Register, prj.Register, fil.Register}, o.Also...)...)
 	b.Dev = b.As("Developer")
 	b.WorkerPrj = &wprj.Module{Home: home, Self: exe, Units: b.Units}
 	b.WorkerPrj.Register(b.Worker)
 	gitPath, _ := exec.LookPath("git")
 	(&wgit.Module{Git: gitPath, Self: exe, Home: home, State: filepath.Join(o.Units, "git"), Allow: "https:ssh", Env: []string{"GIT_CONFIG_NOSYSTEM=1"}}).Register(b.Worker)
-	wfil.NewFor(safefs.Name(home)).Register(b.Worker)
+	wscr.Register(b.Worker)
+	files := wfil.NewFor(safefs.Name(home))
+	files.Register(b.Worker)
+	wbkp.RegisterFor(b.Worker, files)
 	if o.Real {
 		r := wrun.Default()
 		r.State, r.Units = o.Units, b.Units

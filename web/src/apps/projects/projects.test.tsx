@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
-import { fault } from '@/mock';
+import { defineMock, fault } from '@/mock';
 import { mock, onlyPermissions, problems, renderApp } from '@/testing';
 import texts from './en.json';
 import app from './index.ts';
@@ -118,8 +118,8 @@ it('PRJ04 T02: shows the crash and starts on a free port', async () => {
   await waitFor(() => expect(s.log.filter((l) => l.action === 'projects.start').at(-1)?.input).toEqual({ project: 'shopapi1', freePorts: true }));
 });
 
-it('PRJ14 T02: says to whom a port belongs, and never shows a value of a variable', async () => {
-  const s = await mock(projects);
+it('PRJ14 T02: says to whom a port belongs', async () => {
+  await mock(projects);
   await renderApp(app, { texts, params: { project: 'shopapi1', tab: 'settings' } });
   await user.click(await screen.findByRole('button', { name: 'Change port' }));
   const d = await screen.findByRole('dialog');
@@ -129,14 +129,45 @@ it('PRJ14 T02: says to whom a port belongs, and never shows a value of a variabl
   expect(await within(d).findByText('Port 3000 belongs to the project “website”.')).toBeTruthy();
   await user.click(within(d).getByRole('button', { name: 'Choose a free one' }));
   expect(await screen.findByText('3042')).toBeTruthy();
-  await user.click(screen.getAllByRole('button', { name: 'Enter value' })[0]!);
-  const v = await screen.findByRole('dialog', { name: 'DATABASE_URL' });
-  const box = within(v).getByLabelText(/^Value/);
-  expect(box.getAttribute('type')).toBe('password');
-  await user.type(box, 'postgres://x');
-  await user.click(within(v).getByRole('button', { name: 'Save value' }));
-  await waitFor(() => expect(s.log.some((l) => l.action === 'projects.variables.set')).toBe(true));
   expect(await problems()).toEqual([]);
+});
+
+it('PRJ06 T01 T02 T08: sorts variables, hides secrets, and offers the way back', async () => {
+  const s = await mock(projects);
+  await renderApp(app, { texts, params: { project: 'shopapi1', tab: 'settings' } });
+  expect(await screen.findByText('DATABASE_URL')).toBeTruthy();
+  expect(screen.getByText('This address has no protocol part, such as https://.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Open secret: MAIL_TOKEN' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Enter value: DATABASE_URL' }));
+  const d = await screen.findByRole('dialog', { name: 'Variable of Development' });
+  await user.type(within(d).getByLabelText(/^Value/), 'postgres://x');
+  expect(await problems()).toEqual([]);
+  await user.click(within(d).getByRole('checkbox', { name: /This is a secret/ }));
+  expect(within(d).getByLabelText(/^Value/).getAttribute('type')).toBe('password');
+  await user.click(within(d).getByRole('button', { name: 'Save variable' }));
+  await waitFor(() => expect(s.log.find((l) => l.action === 'projects.variables.set')?.input).toMatchObject({ name: 'DATABASE_URL', envs: ['development'], secret: true, value: 'postgres://x' }));
+  await user.click(await screen.findByRole('button', { name: 'Change: API_URL' }));
+  const e = await screen.findByRole('dialog', { name: 'Variable of Development' });
+  const box = within(e).getByLabelText(/^Value/);
+  expect((box as HTMLInputElement).value).toBe('api.example/v1');
+  await user.clear(box);
+  await user.type(box, 'https://api.example');
+  await user.click(within(e).getByRole('button', { name: 'Save variable' }));
+  expect(await screen.findByText('web still uses the earlier values.')).toBeTruthy();
+  await user.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(s.log.filter((l) => l.action === 'projects.variables.set').at(-1)?.input).toMatchObject({ name: 'API_URL', value: 'api.example/v1' }));
+});
+
+it('PRJ06 T03: creates a local file and names what is not in it', async () => {
+  const s = await mock(projects);
+  await renderApp(app, { texts, params: { project: 'shopapi1', tab: 'settings' } });
+  await user.click(await screen.findByRole('button', { name: 'More about variables' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Create a local file' }));
+  const d = await screen.findByRole('dialog', { name: 'Create a local file' });
+  expect(await problems()).toEqual([]);
+  await user.click(within(d).getByRole('button', { name: 'Create file' }));
+  await waitFor(() => expect(s.log.find((l) => l.action === 'projects.variables.file')?.input).toEqual({ project: 'shopapi1', env: 'development', file: '.env.local' }));
+  expect(await screen.findByText(/because they are secret: MAIL_TOKEN/)).toBeTruthy();
 });
 
 it('PRJ12 T01: names what goes and what stays, and leaves the folder unless chosen', async () => {
@@ -171,6 +202,16 @@ it('RUN03 T03: asks for each package before its script runs, and shows updates b
   await waitFor(() => expect(s.log.filter((l) => l.action === 'projects.dependencies.install').at(-1)?.input).toMatchObject({ mode: 'update', plan: 'plan1' }));
 });
 
+it('RUN03: says before an installation that scripts run without a sandbox', async () => {
+  const s = await mock(projects);
+  const set = { manager: 'npm', file: 'package.json', lang: 'node', state: 'missing', works: true };
+  s.handle('projects.runtimes', () => ({ needs: [], sets: [set], confined: false, last: {} }));
+  await renderApp(app, { texts, params: { project: 'website1', tab: 'dependencies' } });
+  expect(await screen.findByText('Scripts of packages run without a sandbox here.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Install' })).toBeTruthy();
+  expect(await problems()).toEqual([]);
+});
+
 it('RUN01 T01: lists the installed versions and installs another beside them', async () => {
   const s = await mock(projects);
   await renderApp(app, { texts, params: { runtimes: true } });
@@ -179,4 +220,29 @@ it('RUN01 T01: lists the installed versions and installs another beside them', a
   await user.click(screen.getByRole('button', { name: 'Install 3.14.2' }));
   expect(await screen.findByText('Python 3.14.2')).toBeTruthy();
   expect(s.log.find((l) => l.action === 'runtimes.install')?.input).toEqual({ lang: 'python', version: '3.14.2' });
+});
+
+/** What the project page asks of the backups; the application has its own invented data. */
+const saves = defineMock(({ handle, job }) => {
+  const saved = new Date(Date.now() - 9 * 3600_000).toISOString();
+  handle('backups.overview', () => ({ plans: [{ name: 'Everything important', lastTest: { at: saved, ok: true }, covers: [{ kind: 'project', id: 'website1' }] }] }));
+  handle('backups.copies', ({ project }: { project: string }) => ({ copies: project === 'website1' ? [{ id: 'c1', at: saved, state: 'complete' }] : [] }));
+  handle('backups.run', ({ project }: { project: string }) => job({ id: 'backup1', kind: 'backups.run', title: 'Back up', object: { kind: 'project', id: project, name: project } }));
+});
+
+it('BKP05: shows the backups of a project and makes one, or offers nothing without the rights', async () => {
+  const s = await mock(projects, saves);
+  const r = await renderApp(app, { texts, params: { project: 'website1' } });
+  expect(await screen.findByText(/^Last copy/)).toBeTruthy();
+  expect(await screen.findByText(/^Restoring was tested/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Restore …' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Back up now' }));
+  await waitFor(() => expect(s.log.find((l) => l.action === 'backups.run')?.input).toEqual({ project: 'website1' }));
+  r.unmount();
+  const s2 = await mock(projects);
+  onlyPermissions(s2, ['projects.read']);
+  await renderApp(app, { texts, params: { project: 'website1' } });
+  expect(await screen.findByText('About this project')).toBeTruthy();
+  expect(screen.queryByText('Backup')).toBeNull();
+  expect(s2.log.some((l) => l.action.startsWith('backups.'))).toBe(false);
 });

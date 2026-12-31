@@ -22,7 +22,7 @@ const nova = {
             const to = resolve(dirname(ctx.filename), from);
             if (to !== own && !to.startsWith(own + sep)) ctx.report({ node, message: 'An application may only import its own files. Use openApp() or openObject() to reach another one.' });
           } else if (from.startsWith('@/')) {
-            const ok = ['@/sdk', '@/ui', '@/i18n', '@/shared/terminal', '@/shared/git', '@/shared/names', ...(test ? ['@/testing', '@/mock'] : [])];
+            const ok = ['@/sdk', '@/ui', '@/i18n', '@/shared/terminal', '@/shared/git', '@/shared/names', '@/shared/code', ...(test ? ['@/testing', '@/mock'] : [])];
             if (!ok.includes(from)) ctx.report({ node, message: `Applications use only ${ok.join(', ')}.` });
           } else if (/^(@radix-ui\/|radix-ui|@tanstack\/)/.test(from)) ctx.report({ node, message: 'Take the building block from @/ui, or add the missing one there.' });
         };

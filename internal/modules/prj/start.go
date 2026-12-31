@@ -11,6 +11,7 @@ import (
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/modules/run/follow"
+	"github.com/nova-desktop/nova/internal/modules/scr"
 	"github.com/nova-desktop/nova/internal/worker/prj"
 	"github.com/nova-desktop/nova/internal/worker/run/unit"
 )
@@ -201,6 +202,13 @@ func (m *Module) begin(c *core.Ctx, p *Project, h how, started *[]string) (first
 
 func (m *Module) begin1(c *core.Ctx, p *Project, x Part, bins []string, other bool) (int, error) {
 	in := prj.StartIn{Project: p.ID, Dir: p.Dir, Part: x.Part, Port: x.Number, Path: bins}
+	if x.Kind == "" {
+		h, err := m.hand(c, p.ID, scr.Development, x.ID)
+		if err != nil {
+			return 0, err
+		}
+		in.Hand = h
+	}
 	for range 3 {
 		s, err := core.Call[prj.State](c, c.Worker(), "prj.start", in)
 		if err == nil {

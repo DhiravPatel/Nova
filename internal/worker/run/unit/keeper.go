@@ -1,11 +1,12 @@
 package unit
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -30,6 +32,7 @@ type keeper struct {
 	dir  string
 	spec Spec
 	log  *logger
+	hand Hand
 
 	mu    sync.Mutex
 	state State
@@ -45,6 +48,7 @@ func (k *keeper) set(fn func(*State)) {
 // Run is the keeper. It ends when the program is over or ctx ends.
 func Run(ctx context.Context, dir string) error {
 	debug.SetGCPercent(50)
+	runtime.GOMAXPROCS(1)
 	lock, err := hold(dir)
 	if err != nil {
 		return fmt.Errorf("this unit runs already: %w", err)
@@ -54,6 +58,12 @@ func Run(ctx context.Context, dir string) error {
 	if err := readJSON(filepath.Join(dir, "spec.json"), &k.spec); err != nil {
 		return err
 	}
+	var lost error
+	if from := os.Getenv(handVar); k.spec.Handed && from != "" {
+		k.hand, lost = take(from)
+	} else if k.spec.Handed {
+		lost = errors.New("nothing was handed over")
+	}
 	adopt()
 	env := readEnv(k.spec.EnvFile)
 	prints := redact.NewPrints()
@@ -62,16 +72,32 @@ func Run(ctx context.Context, dir string) error {
 			prints.Add("variable", v)
 		}
 	}
+	for _, v := range k.hand.Hide {
+		prints.Add("secret", v)
+	}
 	if k.log, err = openLog(dir, redact.New(nil, *prints)); err != nil {
 		return err
 	}
 	k.state = State{ID: k.spec.ID, Phase: Starting, StartedAt: time.Now().UTC(), Keeper: os.Getpid(), Unit: os.Getenv("NOVA_UNIT")}
 	k.set(func(*State) {})
+	if lost != nil {
+		// Better than a program that starts and fails an hour later.
+		k.over(ByStart, -1, "The values for this program did not arrive.")
+		return nil
+	}
+	laid, files, err := k.hand.lay(k.spec.Hidden, k.spec.ID)
+	if err != nil {
+		k.over(ByStart, -1, "The files for this program could not be created in memory.")
+		return nil
+	}
+	if laid != "" {
+		defer os.RemoveAll(laid)
+	}
 
 	var ends []time.Time
 	for {
 		k.log.add("n", "started")
-		reason, code, detail := k.once(ctx, env)
+		reason, code, detail := k.once(ctx, env, files)
 		if k.spec.Once || reason != ByCrash && reason != ByMemory {
 			k.over(reason, code, detail)
 			return nil
@@ -107,10 +133,15 @@ func (k *keeper) over(reason string, code int, detail string) {
 }
 
 // once runs the program a single time, up to the end of its last descendant.
-func (k *keeper) once(ctx context.Context, file map[string]string) (reason string, code int, detail string) {
+func (k *keeper) once(ctx context.Context, file, laid map[string]string) (reason string, code int, detail string) {
 	env := map[string]string{}
 	for n, v := range file {
 		env[n] = v
+	}
+	for _, m := range []map[string]string{k.hand.Env, laid} {
+		for n, v := range m {
+			env[n] = v
+		}
 	}
 	for n, v := range k.spec.Env {
 		env[n] = v // what NOVA decides, such as the port, comes last
@@ -316,20 +347,50 @@ func answers(ctx context.Context, port int, path string) bool {
 	if path == "" {
 		return connects(port)
 	}
+	// By hand, because the client of net/http would be half of the memory of
+	// this small process. Only the first line of the answer matters.
+	if strings.ContainsFunc(path, func(r rune) bool { return r <= ' ' || r == 0x7f }) || path[0] != '/' {
+		return false
+	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	cl := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	for _, h := range []string{"127.0.0.1", "[::1]"} {
-		r, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+h+":"+strconv.Itoa(port)+path, nil)
-		if err != nil {
-			return false
-		}
-		r.Host = "localhost:" + strconv.Itoa(port)
-		a, err := cl.Do(r)
-		if err == nil {
-			a.Body.Close()
-			return a.StatusCode < 500
+	for _, h := range []string{"127.0.0.1", "::1"} {
+		if code := ask(ctx, net.JoinHostPort(h, strconv.Itoa(port)), "localhost:"+strconv.Itoa(port), path); code > 0 {
+			return code < 500
 		}
 	}
 	return false
+}
+
+func ask(ctx context.Context, at, host, path string) int {
+	var d net.Dialer
+	c, err := d.DialContext(ctx, "tcp", at)
+	if err != nil {
+		return 0
+	}
+	defer c.Close()
+	defer context.AfterFunc(ctx, func() { c.Close() })()
+	if _, err := io.WriteString(c, "GET "+path+" HTTP/1.1\r\nHost: "+host+"\r\nUser-Agent: NOVA\r\nAccept: */*\r\nConnection: close\r\n\r\n"); err != nil {
+		return 0
+	}
+	r := bufio.NewReaderSize(io.LimitReader(c, 64<<10), 512)
+	for {
+		l, err := r.ReadString('\n')
+		f := strings.Fields(l)
+		if err != nil || len(f) < 2 || !strings.HasPrefix(f[0], "HTTP/1.") {
+			return 0
+		}
+		code, err := strconv.Atoi(f[1])
+		if err != nil {
+			return 0
+		}
+		if code >= 200 || code == 101 {
+			return code
+		}
+		for l != "\r\n" && l != "\n" { // the end of an interim answer such as 103
+			if l, err = r.ReadString('\n'); err != nil {
+				return 0
+			}
+		}
+	}
 }

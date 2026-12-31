@@ -295,7 +295,7 @@ func (m *Module) label(u *Use) {
 // Top lists the units with the largest use.
 func (m *Module) Top(n int, less func(a, b Use) int) []Use {
 	m.mu.RLock()
-	l := slices.Clone(m.units.list)
+	l := append([]Use{}, m.units.list...)
 	m.mu.RUnlock()
 	slices.SortStableFunc(l, less)
 	l = l[:min(n, len(l))]

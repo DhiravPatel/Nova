@@ -114,8 +114,10 @@ func packArch(version, arch string, formats []string, out, overlay string, rel i
 	env := []string{"CGO_ENABLED=0", "GOOS=linux", "GOARCH=" + arch, "GOAMD64=v1", "GOARM64=v8.0", "GOFLAGS=-mod=readonly", "GOTOOLCHAIN=local"}
 	var files []content
 	// The keeper of a shell is a small program of its own, because one runs for
-	// every shell. Both are in one package, so they are only exchanged together.
-	for _, name := range []string{"nova", "nova-keeper"} {
+	// every shell. nova-copies reads backups without NOVA, also on a machine that
+	// has none; here it is at hand when Core does not start. All are in one
+	// package, so they are only exchanged together.
+	for _, name := range []string{"nova", "nova-keeper", "nova-copies"} {
 		bin := filepath.Join(stage, name)
 		if err := command(env, "go", append(slices.Clone(build), "-o", bin, "./cmd/"+name)...); err != nil {
 			return err

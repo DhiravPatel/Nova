@@ -1,6 +1,6 @@
 import type { Job } from '@/sdk';
 import { defineMock, fault, type MockStream } from '@/mock';
-import type { DepsOut, Look, LivePart, Needs, Plan, Project, Runtimes, Template, Variable } from './types.ts';
+import type { DepsOut, Env, Environment, Look, LivePart, Needs, Plan, Project, Runtimes, Row, Template, VariableSet } from './types.ts';
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 const home = '/home/robin/projects';
@@ -94,9 +94,25 @@ export default defineMock(({ handle, stream, emit, job }) => {
     const p = need(i);
     return put(p, { ...rest, ...(parts && { parts: parts.map((x) => ({ ...p.parts.find((y) => y.id === x.id), ...x, wanted: false })) }) });
   });
-  let variables: Variable[] = [{ name: 'DATABASE_URL', set: false, needed: true, file: '.env.example', line: 2 }, { name: 'LOG_LEVEL', set: true, needed: false, file: 'app.py', line: 9 }];
-  handle('projects.variables', (i) => (need(i).id === 'shopapi1' ? variables : []));
-  handle('projects.variables.set', (i) => { variables = variables.map((v) => (v.name === (i as { name: string }).name ? { ...v, set: true } : v)); return need(i); });
+  let rows: Row[] = [
+    { name: 'DATABASE_URL', needed: true, asked: true, file: '.env.example', line: 2 }, { name: 'API_URL', from: 'nova', value: 'api.example/v1', needed: false, asked: true, file: 'app.py', line: 4, hint: 'address' },
+    { name: 'LOG_LEVEL', from: 'file', needed: false, asked: true, file: 'app.py', line: 9 }, { name: 'MAIL_TOKEN', from: 'secret', secret: 's3', needed: false, asked: false, private: true },
+  ];
+  handle('projects.environment', (i): Environment => {
+    const env = (i as { env?: Env }).env ?? 'development';
+    const mine = need(i).id === 'shopapi1' && env === 'development' ? rows : [];
+    return { env, rows: mine, stale: mine.some((r) => r.name === 'API_URL' && r.value !== 'api.example/v1') ? ['web'] : [], counts: { development: mine.length && rows.filter((r) => r.from).length } };
+  });
+  handle('projects.variables.set', (i): VariableSet => {
+    const x = i as { name: string; value?: string; secret?: boolean; remove?: boolean };
+    const was = rows.find((r) => r.name === x.name);
+    const { value: _, ...rest } = was ?? { name: x.name, needed: false, asked: false };
+    rows = [...rows.filter((r) => r !== was), ...(x.remove ? [] : [{ ...rest, needed: false, ...(x.secret ? { from: 'secret' as const, secret: 's9' } : { from: 'nova' as const, value: x.value }) }])];
+    const p = need(i);
+    emit('project.variables-changed', { kind: 'project', id: p.id, name: p.name });
+    return x.secret ? { stored: [{ id: 's9', env: 'development', version: 1, new: true }] } : { before: { development: was?.value ?? null } };
+  });
+  handle('projects.variables.file', (i) => ({ file: (i as { file: string }).file, count: 1, absent: ['MAIL_TOKEN'] }));
   handle('projects.start', (i) => {
     const p = need(i);
     if (p.id === 'shopapi1' && !(i as { freePorts?: boolean }).freePorts) throw fault('PRJ-04-E1', 'Port 3001 is already used by “node”.', { next: 'Use another port, or end that program.', data: { port: 3001, part: 'web', project: p.id, free: 3003 } });
@@ -135,8 +151,8 @@ s.send({ seq: 1, live: true, entries: ['▲ Next.js 16', '✓ Ready in 1.2 s', '
   let use = '24.1.0';
   handle('projects.runtimes', (i): Needs => {
     const p = need(i);
-    if (p.language !== 'node') return { needs: [], sets: [], last: {} };
-    return { needs: [{ lang: 'node', name: 'Node.js', wish: '24', file: '.node-version', files: [{ lang: 'node', file: '.node-version', text: '24' }], clash: false, use }], sets: [{ manager: 'npm', file: 'package.json', lock: 'package-lock.json', lang: 'node', state: 'ok', works: true }], last: p.trusted ? { npm: last } : {} };
+    if (p.language !== 'node') return { needs: [], sets: [], confined: true, last: {} };
+    return { needs: [{ lang: 'node', name: 'Node.js', wish: '24', file: '.node-version', files: [{ lang: 'node', file: '.node-version', text: '24' }], clash: false, use }], sets: [{ manager: 'npm', file: 'package.json', lock: 'package-lock.json', lang: 'node', state: 'ok', works: true }], confined: true, last: p.trusted ? { npm: last } : {} };
   });
   handle('projects.runtimes.set', (i) => { use = (i as { version: string }).version; emit('project.changed', { kind: 'project', id: need(i).id, name: '' }); return { before: [] }; });
   handle('projects.dependencies.plan', () => ({ plan: 'plan1', changes: [{ name: 'next', from: '16.0.0', to: '16.1.2' }, { name: 'zod', to: '4.2.0' }] }));

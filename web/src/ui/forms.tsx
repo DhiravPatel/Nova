@@ -24,7 +24,7 @@ const FormContext = createContext<{ add(e: Entry): () => void; tried: boolean } 
  * A form that never switches its main button off. Pressed too early, it leads to
  * the first open field. What was typed stays after a fault.
  */
-export function Form({ onSubmit, submit, busy, fault, onCancel, cancel, danger, children }: {
+export function Form({ onSubmit, submit, busy, fault, onCancel, cancel, danger, disabledReason, children }: {
   onSubmit: () => unknown;
   /** Verb and object. */
   submit: string;
@@ -33,6 +33,8 @@ export function Form({ onSubmit, submit, busy, fault, onCancel, cancel, danger, 
   onCancel?: () => void;
   cancel?: string;
   danger?: boolean;
+  /** Why it cannot be sent at all, whatever is typed. */
+  disabledReason?: string;
   children: ReactNode;
 }) {
   const c = useCore();
@@ -42,7 +44,7 @@ export function Form({ onSubmit, submit, busy, fault, onCancel, cancel, danger, 
   const ctx = useMemo(() => ({ tried, add: (e: Entry) => { fields.current.add(e); return () => fields.current.delete(e); } }), [tried]);
   const send = (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || disabledReason) return;
     const open = new Set([...fields.current].filter((f) => f.problem()).map((f) => f.id));
     if (!open.size) return void onSubmit();
     setTried(true);
@@ -56,7 +58,7 @@ export function Form({ onSubmit, submit, busy, fault, onCancel, cancel, danger, 
         {fault && <FaultNotice fault={fault} />}
         <div className="flex flex-wrap justify-end gap-2 pt-2">
           {onCancel && <Button variant="quiet" onClick={onCancel}>{cancel ?? c('cancel')}</Button>}
-          <Button submit variant={danger ? 'danger' : 'primary'} busy={busy}>{submit}</Button>
+          <Button submit variant={danger ? 'danger' : 'primary'} busy={busy} disabledReason={disabledReason}>{submit}</Button>
         </div>
       </form>
     </FormContext>
@@ -139,7 +141,7 @@ interface TextBase {
   ref?: Ref<HTMLInputElement>;
 }
 export interface TextInputProps extends TextBase {
-  type?: 'text' | 'email' | 'url' | 'tel';
+  type?: 'text' | 'email' | 'url' | 'tel' | 'date';
   /** Equal widths, for paths, names and commands. Also switches off corrections. */
   mono?: boolean;
   inputMode?: 'text' | 'numeric' | 'decimal' | 'url' | 'email';
@@ -207,11 +209,15 @@ export interface Option<V extends string = string> {
   icon?: LucideIcon;
 }
 
+// The menu keeps the empty value for itself, so a choice with it needs a stand-in.
+const NONE = '*none*';
+
 /** One of a few known values. With more than about twelve use Combobox. */
 export function Select<V extends string>({ value, onChange, options, label, small }: { value: V; onChange: (v: V) => void; options: Option<V>[]; label?: string; small?: boolean }) {
-  const f = useField(!value, label);
+  const chosen = options.some((o) => o.value === value);
+  const f = useField(!chosen, label);
   return (
-    <S.Root value={value} onValueChange={(v) => onChange(v as V)}>
+    <S.Root value={chosen && value === '' ? NONE : value} onValueChange={(v) => onChange((v === NONE ? '' : v) as V)}>
       <S.Trigger {...f} className={cx(box, 'inline-flex items-center justify-between gap-2 text-start', small && 'w-auto!')}>
         <span className="truncate"><S.Value /></span><S.Icon><ChevronDown size={16} aria-hidden className="text-soft" /></S.Icon>
       </S.Trigger>
@@ -219,7 +225,7 @@ export function Select<V extends string>({ value, onChange, options, label, smal
         <S.Content position="popper" sideOffset={4} collisionPadding={8} className="drop z-(--z-menu) max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) rounded-md bg-raised p-1 shadow-layer">
           <S.Viewport>
             {options.map((o) => (
-              <S.Item key={o.value} value={o.value} className="flex min-h-8 items-center gap-2 rounded-sm px-2 py-1 outline-none select-none data-highlighted:bg-hover touch:min-h-11">
+              <S.Item key={o.value} value={o.value || NONE} className="flex min-h-8 items-center gap-2 rounded-sm px-2 py-1 outline-none select-none data-highlighted:bg-hover touch:min-h-11">
                 <span className="w-4"><S.ItemIndicator><Check size={16} aria-hidden /></S.ItemIndicator></span>
                 <span><S.ItemText>{o.label}</S.ItemText>{o.hint && <span className="block text-small text-soft">{o.hint}</span>}</span>
               </S.Item>

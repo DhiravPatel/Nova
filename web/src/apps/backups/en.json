@@ -1,0 +1,217 @@
+{
+  "app": {
+    "title": "Backups",
+    "command": {
+      "now": "Back up now", "nowWords": "backup, copy, save, snapshot, before a change",
+      "restore": "Restore from a backup", "restoreWords": "bring back, recover, undelete, lost file, earlier version, project",
+      "plan": "Create a backup plan", "planWords": "protect, schedule, nightly, retention, s3, sftp"
+    }
+  },
+  "tab": { "overview": "Plans", "copies": "Copies", "places": "Targets and key" },
+  "here": "this server", "formerTarget": "a former target", "never": "Never",
+  "back": { "all": "All plans" },
+  "unit": { "hours": "hours", "days": "days" },
+  "count": { "copies": "{count, plural, one {# copy} other {# copies}}" },
+  "col": { "name": "Name", "size": "Size", "changed": "Changed" },
+  "kind": { "records": "NOVA’s own settings and records" },
+  "health": { "untested": "Not proven yet", "healthy": "Healthy", "warning": "Needs attention", "failed": "Not protected", "paused": "Paused" },
+  "none": { "title": "Nothing is protected yet.", "ask": "Somebody who may manage backups can set up the first plan." },
+  "plans": { "title": "Plans", "add": "Create plan" },
+  "open": { "title": "Projects without a backup", "titleBoth": "Without a backup", "database": "Database {name}", "body": "No plan covers them. If they are lost, they are gone.", "plan": "Create a plan for them" },
+  "waiting": {
+    "title": "{count, plural, one {# copy waits on this server for its target.} other {# copies wait on this server for their target.}}",
+    "body": "A target did not answer. NOVA sends them as soon as it does. Until then, they do not help if this server is lost."
+  },
+  "works": "The last restore test, on {date}, succeeded: this backup works.",
+  "worksNot": "No restore test has succeeded yet, so nobody knows whether this backup works.",
+  "reason": {
+    "key": "The words of the backup key were not checked yet. Without them, nobody can open the copies if this server is lost.",
+    "no-copy": "There is no copy yet.",
+    "last-failed": "The last backup failed.",
+    "missing": "A backup should have been made by now, but there is none.",
+    "test-failed": "The last restore test failed. Do not rely on these copies until a test succeeds.",
+    "test-old": "The last restore test was a long time ago.",
+    "one-place": "All copies are in one place. A second place at another provider also helps when an account is closed.",
+    "same-disk": "The copies are on the same disk as the originals. They help after a mistake, but not if the disk fails.",
+    "target": "The target {name} did not answer last time.",
+    "unusual": "The last copy differs from the others far more than usual. NOVA keeps the older ones until somebody has looked at it.",
+    "chosen-missing": "Something that you chose does not exist any more.",
+    "other": "Something about this plan needs attention.",
+    "do": { "key": "Check the words", "again": "Try again", "place": "Add another place", "target": "Look at the target" }
+  },
+  "run": {
+    "now": "Back up now", "of": "Back up {name}", "note": "Back up with a note …", "title": "Back up now", "body": "The copy is made in addition to the timetable. You can go on working.",
+    "what": "What to copy", "plan": "Plan: {name}", "project": "Project: {name}", "why": "Note", "whyHint": "For example: before the update of the shop.",
+    "until": "Keep until", "untilHint": "Without a date, the keeping times of the plan apply.", "untilProject": "Without a date, the copy stays for 30 days.",
+    "close": "You can close this window. The work goes on and appears under the running jobs.", "other": "A backup is running already."
+  },
+  "pause": { "go": "Pause plan", "end": "Continue plan", "done": "{name} is paused. No backups are made until you continue it.", "over": "{name} makes backups again." },
+  "plan": {
+    "open": "Show plan", "last": "Last good copy", "next": "Next backup", "tested": "Last restore test", "when": "When", "where": "Where to", "copies": "Show copies ({count})",
+    "gone": "This plan does not exist any more", "edit": "Change plan", "editTitle": "Change {name}", "remove": "Delete plan", "removed": "{name} was deleted. Its copies are still there.",
+    "covers": "What it protects", "everything": "All projects, also those that are created later.", "coversNothing": "At the moment, it protects nothing that you may see.",
+    "coverLast": "last copied {time}", "coverNever": "not copied yet", "also": "Also protected by {list}",
+    "watch": "When NOVA reports", "missing": "Report a missing backup after", "missingHint": "Without a number, NOVA uses the value from the settings that fits the timetable.", "hours": "{count, plural, one {# hour} other {# hours}}",
+    "unusual": "Report an unusual copy from", "unusualHint": "If this share of the files is suddenly missing or different, NOVA protects the older copies and tells you.",
+    "first": "Everything important", "new": "What, where to, when", "newBody": "This is NOVA’s proposal. Change what does not fit. The first copy begins at once, and a restore test follows.",
+    "name": "Name of the plan", "more": "Tests and warnings", "create": "Create plan and begin", "save": "Save plan",
+    "saved": "{name} was changed.", "began": "{name} was created, and the first copy is being made.", "made": "{name} was created. The first copy follows shortly."
+  },
+  "start": {
+    "title": "Create a plan", "body": "Three steps, about two minutes. You can stop at any time and go on later.", "steps": "Steps", "target": "1. A place", "key": "2. A key", "plan": "3. A plan",
+    "others": "Another person has to do the next step.",
+    "other": { "target": "Somebody who may manage backup targets has to add a place for the copies.", "key": "Somebody who may manage backup targets has to create the backup key.", "plan": "The place and the key are ready. Somebody who may manage backups has to create the plan." }
+  },
+  "what": {
+    "title": "What", "all": "Everything important", "allHint": "All projects with their databases and settings, also those that are created later.",
+    "some": "Only what I choose", "someHint": "New projects are not protected by themselves.", "nothing": "Choose at least one thing.",
+    "database": "Database {name}", "databaseHint": "Databases of a chosen project are always included.",
+    "recordsHint": "People, roles, settings, and the key of the stored secrets. Needed to set up this server again."
+  },
+  "size": { "measuring": "Being measured …", "unknown": "Size unknown: {why}", "least": "at least {size}", "measure": "Measure sizes" },
+  "left": {
+    "title": "What is left out: {size}", "body": "These things can be created again or cannot be copied in a useful way.", "rest": "{name}: other small things", "more": "{count, plural, one {And # more thing.} other {And # more things.}}",
+    "dependencies": "packages, which can be installed again", "cache": "a cache", "build": "the result of a build", "environment": "a language environment, which can be created again", "chosen": "left out by you",
+    "disk": "on another disk", "special": "not a normal file", "denied": "the account may not read it", "deep": "the path is too long", "database": "a side file of a database, which is copied as a whole", "other": "not copied"
+  },
+  "folder": {
+    "add": "Add folder", "drop": "Leave out {name}", "body": "It is read with the rights of your account {account}.", "path": "Path of the folder", "pathHint": "For example /home/anna/pictures", "wrong": "Enter the whole path, beginning with a slash.",
+    "skip": "Leave out", "skipHint": "One path for each line, counted from this folder. For example videos/raw", "all": "Also copy what could be created again", "allHint": "Packages, caches, and results of builds. This can take much more space."
+  },
+  "where": { "two": "A second place at another provider also helps when an account is closed.", "nothing": "Choose at least one target." },
+  "when": {
+    "hint": "All times are those of the server.", "day": "Every day at {time}", "week": "Every {day} at {time}", "hour": "Every hour, {minute} minutes past",
+    "time": "Time", "quiet": "At night, when little happens"
+  },
+  "every": { "hour": "Every hour", "day": "Every day", "week": "Every week" },
+  "day": { "0": "Sunday", "1": "Monday", "2": "Tuesday", "3": "Wednesday", "4": "Thursday", "5": "Friday", "6": "Saturday" },
+  "often": { "week": "every week", "month": "every month", "quarter": "every three months", "never": "never", "usual": "as in the settings" },
+  "estimate": {
+    "first": "The first copy needs about {size} at each target.", "all": "After the whole keeping time, it will be about {size}. Later copies only add what has changed.", "time": "The first copy takes about {time}.",
+    "short": "{target} has room for {count, plural, =0 {less than one copy} one {about # day} other {about # days}}. Choose shorter keeping times or a larger place."
+  },
+  "keep": {
+    "title": "How long copies stay", "usual": "As in the settings", "own": "Choose", "change": "Change keeping times", "dialog": "Keeping times of {name}", "body": "Below you see what would happen to the present copies. Nothing changes before you save.",
+    "hourly": "Hours", "daily": "Days", "weekly": "Weeks", "monthly": "Months", "yearly": "Years", "atLeast": "Always at least",
+    "some": { "hourly": "{count, plural, one {hour} other {# hours}}", "daily": "{count, plural, one {day} other {# days}}", "weekly": "{count, plural, one {week} other {# weeks}}", "monthly": "{count, plural, one {month} other {# months}}", "yearly": "{count, plural, one {year} other {# years}}" },
+    "words": "For the last {list}, one copy of each stays. The newest {least, plural, one {good copy stays} other {# good copies stay}} in any case.",
+    "none": "Choose how many copies stay.",
+    "stays": "{stay} of {all} present copies stay.", "goes": "{count, plural, one {# copy that stays today would be removed with the next backup:} other {# copies that stay today would be removed with the next backup:}}",
+    "save": "Save keeping times", "loseVerb": "Save and remove copies", "keepAll": "Keep the copies", "ask": "Remove copies of {name}?", "askBody": "With the new keeping times, copies are removed that stay today. They cannot be brought back.", "done": "The keeping times were changed."
+  },
+  "test": {
+    "title": "Restore tests", "body": "{often, select, never {NOVA does not test this plan by itself, so it cannot count as healthy.} week {NOVA restores a copy for a trial every week and compares it.} month {NOVA restores a copy for a trial every month and compares it.} other {NOVA restores a copy for a trial every three months and compares it.}}", "now": "Test now", "noCopy": "There is no copy to test yet.", "began": "NOVA is restoring a copy for a trial. The result appears here.",
+    "none": "No test yet.", "noneBody": "The first one follows after the first copy.", "ok": "Succeeded", "bad": "Failed", "of": "Copy of {time} from {target}", "checks": "{count, plural, one {# check} other {# checks}}",
+    "often": "Restore test", "oftenHint": "NOVA restores a copy for a trial, compares every file, and opens the databases."
+  },
+  "check": {
+    "files": { "ok": "{part}: {count, plural, one {# file is} other {# files are}} the same as in the original.", "bad": "{part}: files are missing or damaged." },
+    "database": { "ok": "{part}: the database {name} opens, with {count, plural, one {# row} other {# rows}}.", "bad": "{part}: the database {name} is not in order." },
+    "server": { "ok": "The database {name} was loaded for a trial, with {count, plural, one {# table} other {# tables}}.", "bad": "The database {name} is not in order." },
+    "records": { "ok": "NOVA’s own records can be opened.", "bad": "NOVA’s own records are not in order." },
+    "why": { "absent": "It is not in the copy.", "damaged": "It is damaged.", "table": "A table is missing.", "list": "The list of the copy cannot be read.", "count": "The number does not match.", "key": "The key does not fit." }
+  },
+  "copies": {
+    "title": "Copies", "of": "Copies of", "all": "Everything", "none": "No copies yet.", "noneOf": "There is no copy of this project yet.", "noneBody": "Copies appear here as soon as the first backup is finished.",
+    "older": "Show older copies", "back": "All copies", "size": "{size}, of which {fresh} new"
+  },
+  "copy": {
+    "title": "Copy of {name}", "gone": "This copy does not exist any more", "goneBody": "It was removed, or it is older than the copies that are listed.", "contains": "What it contains", "empty": "This copy contains nothing that you may see.",
+    "state": { "running": "Being made", "complete": "Complete", "tested": "Complete and tested", "damaged": "Damaged", "removed": "Removed" },
+    "about": "About this copy", "plan": "Plan", "why": "Reason", "note": "Note", "size": "Size", "new": "{size} were new", "took": "Duration", "tested": "Restored for a trial", "fate": "How long it stays", "places": "Where it is",
+    "because": { "schedule": "The timetable", "person": "A person wanted it", "before": "Before a change", "failed-test": "A restore test failed before", "found": "Found at a target", "other": "Another reason" },
+    "remove": "Remove copy", "removeAsk": "Remove the copy of {name}?", "removeBody": "It is deleted at all targets and cannot be brought back. The other copies stay complete.", "keep": "Keep it", "removed": "The copy of {name} was removed."
+  },
+  "part": {
+    "database": "Database {name}", "version": "Version {version}", "restore": "Restore database",
+    "facts": "{count, plural, one {# file} other {# files}}, {size}", "databases": "{count, plural, one {# database.} other {# databases.}}", "missing": "Not in this copy: {why}",
+    "failed": "{count, plural, one {# file could not be read and is missing.} other {# files could not be read and are missing.}}", "changed": "{count, plural, one {# file changed while it was copied.} other {# files changed while they were copied.}}",
+    "records": "They are used when a server is set up again. This happens on its console with the program “nova-copies” and the words of the key."
+  },
+  "held": { "there": "Complete", "absent": "Not there yet", "gone": "Removed", "kept": "Cannot be deleted yet" },
+  "fate": {
+    "hourly": "Stays for its hour.", "daily": "Stays for its day.", "weekly": "Stays for its week.", "monthly": "Stays for its month.", "yearly": "Stays for its year.", "least": "Stays as one of the newest good copies.",
+    "until": "Stays until its own date.", "untilDate": "Stays until {date}.", "protected": "Stays until the protection ends.", "unproven": "Stays until a newer copy is proven to be good.", "rule": "Will be removed with the next backup.", "other": "Stays for now."
+  },
+  "protect": {
+    "go": "Protect copy", "end": "End protection", "first": "End the protection first.", "mark": "Protected", "done": "This copy stays until you end the protection.", "over": "The keeping times apply to this copy again.",
+    "attack": "Protected by NOVA, because a later copy was unusual.", "person": "Protected by a person.", "why": "Protected: {why}"
+  },
+  "unusual": {
+    "mark": "Unusual", "known": "I know why", "done": "NOVA counts these copies as expected.", "body": "This can be a large change that you made, or an attack that encrypts files. Look at the files before you say that all is well: only then may older copies be removed again.",
+    "small": "Something in this copy is {n} percent smaller than in the copy before.", "large": "Something in this copy has grown to {n} percent of its size in the copy before.", "changed": "{n} percent of the files changed since the copy before.", "slow": "This copy took {n} times as long as usual.", "other": "This copy differs from the ones before far more than usual."
+  },
+  "browse": {
+    "title": "Files in the copy", "open": "Show files", "back": "About this copy", "where": "Folder in the copy", "go": "Open", "look": "Look at it", "empty": "This folder is empty.", "partial": "This folder has more entries than can be shown.",
+    "failed": "{count, plural, one {# file could not be copied} other {# files could not be copied}}", "count": "{count, plural, one {# entry} other {# entries}}", "notThere": "Not in the copy", "changed": "Changed meanwhile"
+  },
+  "look": { "changed": "This file changed while it was copied. Its content may be a mixture.", "link": "A link to {to}", "binary": "This is not a text. Restore it to open it.", "empty": "This file is empty.", "cut": "Only the beginning is shown." },
+  "history": {
+    "open": "Earlier versions", "title": "Versions of {name}", "in": "In the folder {folder}", "list": "Versions", "none": "No copy contains this.", "noneBody": "Perhaps no plan covers it, or it is newer than the last copy.", "partial": "Older copies were not searched.",
+    "since": "In the copies since {time}", "gone": "It did not exist at {time}", "facts": "{size}, changed {time}"
+  },
+  "files": {
+    "open": "Restore …", "all": "Restore everything here", "some": "{count, plural, one {Restore # item} other {Restore # items}}", "one": "Restore {name}", "verb": "Restore", "ask": "Restore from the copy of {name}?", "askBody": "Nothing that exists now is replaced.", "leave": "Leave it as it is", "from": "From the copy of {name}.",
+    "how": "Where to", "beside": "Beside the present files", "besideHint": "Nothing is replaced. What exists already gets the date in its name.",
+    "replace": "Instead of the present files", "replaceHint": "The present files go to the trash first, so that you can undo this.", "other": "Into another folder", "otherHint": "Good for looking at them first.", "to": "Folder", "toHint": "For example /home/anna/restored",
+    "over": "Restored", "done": "{count, plural, one {# file is back} other {# files are back}}, {size}.", "partly": "{count, plural, one {# file did not come back.} other {# files did not come back.}}", "aside": "The files that were there before are in the trash.",
+    "failed": "{count, plural, one {# file could not be written} other {# files could not be written}}", "missing": "{count, plural, one {# file is missing in the copy} other {# files are missing in the copy}}",
+    "show": "Show folder", "undo": "Undo", "undone": "Everything is as it was before.", "close": "Finish"
+  },
+  "failed": {
+    "path": "the path is not allowed", "kind": "this kind of file cannot be written", "link": "the link is not allowed", "name": "the disk does not allow this name", "duplicate": "the copy has it twice", "incomplete": "the content is not complete",
+    "taken": "the name is in use", "aside": "the present file could not be put into the trash, so it stays", "denied": "the account may not write there", "gone": "the folder is gone", "unreadable": "the disk reports an error", "other": "it could not be written"
+  },
+  "project": {
+    "open": "Restore project", "title": "Restore {name}", "verb": "Restore project", "ask": "Restore {name} from the copy of {copy}?", "as": "How", "copy": "As a second project", "copyHint": "The present one stays as it is. Good for looking at it first.",
+    "place": "Instead of the present project", "placeHint": "It is stopped. Its present files go to the trash.", "what": "What comes back", "files": "Files and databases", "settings": "Settings of the project", "nothing": "Choose what comes back.",
+    "newName": "Name of the project", "secrets": "Passwords and keys", "today": "Use today’s values", "todayHint": "Fits if they were changed since then.", "old": "Use the values from the copy", "oldHint": "Fits if everything has to be as it was. Old values may not work at other services any more.",
+    "start": "Start it afterwards", "done": "{name} is restored.", "port": "It uses the port {port}.", "notStarted": "It was not started.", "go": "Open project",
+    "note": {
+      "secrets-today": "It uses today’s passwords and keys, not those of the copy.", "no-start": "It was not started, because something is still open.", "not-in-plan": "No backup plan covers the new project.",
+      "open": { "runtime": "Its programming language has to be installed.", "dependencies": "Its packages have to be installed.", "variables": "Some of its variables have no value.", "trust": "You have to say first that you trust its files.", "choice": "You have to choose what is started." },
+      "database": "The database {name} was not brought back. Restore it by itself from this copy.",
+      "other": "Something is still open. The page of the project says what."
+    }
+  },
+  "places": { "title": "Targets", "body": "Places for the copies. Everything is encrypted before it leaves this server.", "none": "There is no target yet." },
+  "rate": {
+    "yes": "Helps", "no": "Does not help", "unknown": "Not known",
+    "machine": { "yes": "The copies survive if this server is lost.", "no": "If this server is lost, the copies are lost, too.", "unknown": "NOVA cannot tell whether the copies survive the loss of this server." },
+    "provider": { "yes": "They survive if the account of this server is closed.", "no": "This server and the copies are both at {same}. If that account is closed, both are gone.", "unknown": "Check that the copies are not at the same provider as this server." },
+    "mistake": { "yes": "They survive if somebody deletes them by mistake here.", "no": "Somebody with rights on this server can delete them by mistake.", "unknown": "NOVA cannot tell whether they can be deleted from here." },
+    "attack": { "yes": "They survive an attacker who controls this server.", "no": "An attacker who controls this server can delete them, too.", "unknown": "NOVA cannot tell whether an attacker could delete them." }
+  },
+  "target": {
+    "first": "Where should the copies go?", "firstBody": "Best is a place that is neither at this provider nor on this server.", "add": "Add target", "edit": "Change", "editTitle": "Change {name}",
+    "kind": "Kind of place", "is": { "s3": "Object storage", "sftp": "Another server (SFTP)", "folder": "Folder or disk of this server" },
+    "hint": { "s3": "Storage of a provider that understands S3. Usually the best choice.", "sftp": "A storage box or a server of your own that you reach with SSH.", "folder": "A second disk or a mounted network share. Does not help if the whole server is lost." },
+    "usual": { "s3": "Object storage", "sftp": "Other server", "folder": "Backup folder" }, "name": "Name", "nameHint": "Without a name, it is called “{name}”.",
+    "endpoint": "Address", "endpointHint": "From your provider, for example https://s3.eu-central-1.amazonaws.com", "bucket": "Bucket", "region": "Region", "regionHint": "NOVA usually finds it by itself.", "accessKey": "Access key", "secretKey": "Secret key",
+    "host": "Address", "hostHint": "For example backup.example.org", "port": "Port", "user": "Name for the sign-in", "by": "Sign in with", "password": "Password", "privateKey": "Private key", "privateKeyHint": "The whole text, including the first and last line. It must not have a password.",
+    "folder": "Path of the folder", "folderHint": "For example /mnt/backup. NOVA uses only its own folder in it.", "stays": "Leave it empty to keep the present one.",
+    "more": "More settings", "prefix": "Folder at the target", "prefixHint": "For several servers in one place, for example web-1", "expires": "The storage deletes by itself after", "expiresHint": "Only if you have set such a rule at the provider.",
+    "expiresAfter": "{count, plural, one {The storage deletes everything after # day.} other {The storage deletes everything after # days.}}", "ownNetwork": "This place is in a private network", "ownNetworkHint": "For example a storage box at home or behind a VPN.",
+    "look": "Check connection", "same": "It is the same, continue", "save": "Save target", "anyway": "Use it as an additional place",
+    "compare": "Is this really your server?", "compareHow": "Compare this fingerprint with the one your provider shows, or run this command on the other server:", "compareNot": "If it differs, stop here: somebody may be between the two servers. No access data have been sent yet.",
+    "works": "The connection works. This is what the place means for your copies:", "speed": "Speed: {up} there, {down} back.", "free": "{size} free", "foreign": "{count, plural, one {There is # copy of another server or of an earlier key.} other {There are # copies of another server or of an earlier key.}}",
+    "sameDisk": "It helps after a mistake, but not if the disk fails. Use it only in addition to another place.", "ask": "Save the target {name}?", "askBody": "From now on, encrypted copies can be sent there.", "added": "{name} was added.", "changed": "{name} was changed.",
+    "answers": "Answers", "fails": "Does not answer", "drop": "Disconnect", "dropped": "{name} is not connected any more.", "dropAsk": "Disconnect {name}?", "dropKeep": "Keep it",
+    "dropBody": "{count, plural, =0 {There are no copies in this place.} one {The # copy there is not deleted, but NOVA cannot restore from it any more.} other {The # copies there are not deleted, but NOVA cannot restore from them any more.}}"
+  },
+  "key": {
+    "title": "Backup key", "body": "Twelve words open all copies. Whoever has them can read the copies; without them, nobody can.",
+    "know": { "why": "NOVA creates twelve words and shows them once.", "where": "Write them down and keep them outside of this server, for example in a safe or in your password manager.", "loss": "If this server is lost and the words are, too, the copies cannot be opened. Nobody can help then, not even the makers of NOVA." },
+    "make": "Create key", "makeAsk": "Create the backup key?", "makeBody": "The words appear next. Have paper or your password manager ready.", "more": "Use a password in addition",
+    "password": "Additional password", "passwordHint": "Then the words alone are not enough. You need both to open the copies.", "passwordShort": "Use at least 8 characters.", "passwordIf": "Only if one was chosen when the key was created.", "withPassword": "This key has an additional password",
+    "once": "Write these words down now.", "onceBody": "They are not shown again after the check. Their order matters.", "words": "Words of the backup key", "print": "Print", "copy": "Copy", "copied": "The words were copied. Paste them into your password manager, and copy something else afterwards.", "written": "I have written them down",
+    "check": "Check words", "checkBody": "Look at your note and enter these three words.", "word": "Word {n}", "showAgain": "Show the words again", "lost": "I do not have the words, create new ones", "confirmed": "The words are right. Keep them in a safe place.",
+    "created": "Created", "triedAt": "Words last checked", "opens": "Opens", "hasPassword": "Needed in addition to the words", "noPassword": "None", "unchecked": "The words were not checked yet.", "none": "There is no key yet.",
+    "time": "Do you still have the words of the backup key?", "timeBody": "It has been a while since somebody checked them. Trying them now takes a minute.", "tryOpen": "Try the words", "tryTitle": "Try the words of the backup key", "tryBody": "NOVA only checks whether they open the copies. Nothing changes.", "tried": "The words are right.",
+    "all": "Twelve words", "allHint": "In the right order, with spaces between them.", "count": "{count, plural, =0 {Enter all twelve words.} one {This is # word. Enter all twelve.} other {These are # words. Enter exactly twelve.}}",
+    "changeOpen": "Create new key", "changeTitle": "Create a new backup key", "changeAsk": "Replace the backup key?", "changeBody": "Do this if somebody has seen the words or if they are lost. New copies use the new key. The words of the old key are still needed for older copies.",
+    "enter": "Open the copies", "enterOpen": "Enter words of another server", "enterInstead": "I have words of an earlier server", "enterTitle": "Open copies of another server", "enterAsk": "Open the copies with these words?", "enterBody": "NOVA looks for copies at the target that these words open, and lists them here, so that you can restore from them.", "target": "Target with the copies",
+    "entered": "{count, plural, =0 {These words open no copy there.} one {# copy was found.} other {# copies were found.}}", "found": "{count, plural, one {There is a copy that this server cannot open.} other {There are # copies that this server cannot open.}}", "foundBody": "If they come from an earlier server, enter its words to restore from them.",
+    "old": "Earlier keys", "oldOne": "Created on {date}, opens {count, plural, one {# copy} other {# copies}}"
+  }
+}

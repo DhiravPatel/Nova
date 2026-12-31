@@ -10,6 +10,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/nova-desktop/nova/internal/paths"
 )
 
 // ErrRunning: a unit of this name is there already.
@@ -19,12 +21,7 @@ func (u *Units) program() []string {
 	if len(u.Program) > 0 {
 		return u.Program
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		exe = "/usr/bin/nova"
-	}
-	// After an update the running file has no name any more; the new one is used.
-	return []string{strings.TrimSuffix(exe, " (deleted)"), "part"}
+	return paths.Small("part")
 }
 
 // Start begins a unit and returns when its keeper has taken over.
@@ -39,13 +36,29 @@ func (u *Units) Start(ctx context.Context, s Spec) (State, error) {
 	if held(dir) {
 		return u.State(s.ID), ErrRunning
 	}
+	memory := u.memory()
+	if err := s.Hand.check(memory); err != nil {
+		return State{}, err
+	}
+	s.Handed, s.Hidden = !s.Hand.empty(), memory
 	_ = os.Remove(filepath.Join(dir, "state.json"))
 	if err := writeJSON(filepath.Join(dir, "spec.json"), s); err != nil {
 		return State{}, err
 	}
 	name := ""
 	if !u.Plain {
-		name, err = u.systemd(s, dir)
+		from := ""
+		if s.Handed {
+			from, err = s.Hand.put(memory, s.ID)
+		}
+		if err == nil {
+			name, err = u.systemd(s, dir, from)
+		}
+		if from != "" {
+			// The keeper has taken it before Start returns. If it could not,
+			// nothing stays behind.
+			defer os.Remove(from)
+		}
 	}
 	if u.Plain || err != nil {
 		// Without the person's own systemd: a session of its own.
@@ -53,6 +66,9 @@ func (u *Units) Start(ctx context.Context, s Spec) (State, error) {
 		c := exec.Command(p[0], p[1:]...)
 		c.Dir = "/"
 		c.Env = append(keepEnv(), "NOVA_UNIT=")
+		if s.Handed {
+			c.Env, c.Stdin = append(c.Env, handVar+"="+fromInput), s.Hand.reader()
+		}
 		c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 		if err := c.Start(); err != nil {
 			return State{}, err

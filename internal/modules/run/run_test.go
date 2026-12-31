@@ -70,7 +70,7 @@ func TestRUN03_TrustFirst(t *testing.T) {
 	var got wrun.DepsIn
 	b.Deps(func(_ context.Context, in wrun.DepsIn, send func(wrun.DepsMsg) error) error {
 		got = in
-		return send(wrun.DepsMsg{Out: &wrun.DepsOut{Manager: "npm", Changed: 7, Asks: []wrun.Script{{Package: "esbuild"}}}})
+		return send(wrun.DepsMsg{Out: &wrun.DepsOut{Manager: "npm", Changed: 7, Ran: []string{}, Asks: []wrun.Script{{Package: "esbuild", Commands: []string{}}}, Weaknesses: []wrun.Weakness{}}})
 	})
 	j := b.Job(b.Dev, "projects.dependencies.install", in, "")
 	var o wrun.DepsOut

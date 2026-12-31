@@ -3,7 +3,7 @@
 // started.
 //
 // Every program has a keeper, a small process of the same account
-// (`nova part <folder>`). It starts the program, writes its output to a
+// (`nova-keeper part <folder>`). It starts the program, writes its output to a
 // limited log without secrets, watches ports and health, starts it again after
 // a crash, and ends it with all its descendants. The keeper runs as a
 // transient unit of the person's own systemd, which adds limits for memory and
@@ -44,6 +44,11 @@ type Spec struct {
 	Tasks   int64    `json:"tasks,omitempty"`
 	Low     bool     `json:"low,omitempty"` // less processor than others
 	Sandbox *Sandbox `json:"sandbox,omitempty"`
+	// Handed: the program receives values that are not in this file.
+	Handed bool `json:"handed,omitempty"`
+	// Memory folder for files of a hand, chosen by Start.
+	Hidden string `json:"hidden,omitempty"`
+	Hand   *Hand  `json:"-"`
 }
 
 // Sandbox limits what a program can reach in the file system (Landlock).
@@ -115,6 +120,8 @@ type Units struct {
 	Root string
 	// Program is the command that runs a keeper; the folder is added.
 	Program []string
+	// Memory replaces the folder of the account in memory, for tests.
+	Memory string
 	// Plain leaves systemd out, for tests.
 	Plain bool
 }

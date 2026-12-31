@@ -9,7 +9,9 @@ import (
 	"github.com/nova-desktop/nova/internal/modules/alr"
 	"github.com/nova-desktop/nova/internal/modules/aud"
 	"github.com/nova-desktop/nova/internal/modules/bkp"
+	"github.com/nova-desktop/nova/internal/modules/bkp/plans"
 	"github.com/nova-desktop/nova/internal/modules/ctr"
+	"github.com/nova-desktop/nova/internal/modules/dbs"
 	"github.com/nova-desktop/nova/internal/modules/dsk"
 	"github.com/nova-desktop/nova/internal/modules/edt"
 	"github.com/nova-desktop/nova/internal/modules/fil"
@@ -22,6 +24,7 @@ import (
 	"github.com/nova-desktop/nova/internal/modules/prm"
 	"github.com/nova-desktop/nova/internal/modules/prv"
 	"github.com/nova-desktop/nova/internal/modules/run"
+	"github.com/nova-desktop/nova/internal/modules/scr"
 	setmod "github.com/nova-desktop/nova/internal/modules/set"
 	"github.com/nova-desktop/nova/internal/modules/sto"
 	"github.com/nova-desktop/nova/internal/modules/svc"
@@ -41,7 +44,9 @@ var all = []struct {
 	{"TRM", trm.Register},
 	{"EDT", edt.Register},
 	{"GIT", git.Register},
+	{"SCR", scr.Register},
 	{"PRJ", prj.Register},
+	{"DBS", dbs.Register},
 	{"RUN", run.Register},
 	{"CTR", ctr.Register},
 	{"PRV", prv.Register},
@@ -50,6 +55,7 @@ var all = []struct {
 	{"LOG", logs.Register},
 	{"ALR", alr.Register},
 	{"BKP", bkp.Register},
+	{"BKP", plans.Register},
 	{"STO", sto.Register},
 	{"AUD", aud.Register},
 	{"SET", setmod.Register},

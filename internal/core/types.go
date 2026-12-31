@@ -132,6 +132,8 @@ type Action struct {
 	// Finish carries a View through even if the browser leaves, for sign-ins
 	// that keep their own record. Changes always are.
 	Finish bool
+	// Secret answers are not kept for a repeated wish.
+	Secret bool
 	// Timeout of a wish; 30 seconds if empty. Streams have none.
 	Timeout time.Duration
 

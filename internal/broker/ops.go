@@ -3,7 +3,8 @@
 //
 // To read it in one go: engine.go (finding the engine, versions, requests),
 // containers.go (what is read), act.go (what is changed), logs.go (streams),
-// and guard/ (the rules). There is no operation that passes a path, a body or
+// databases.go (installing databases), copies.go (their copies), exec.go
+// (programs inside a container) and guard/ (the rules). There is no operation that passes a path, a body or
 // a query of the caller on to the engine.
 package broker
 
@@ -24,4 +25,10 @@ func register(r *ops.Registry, b *broker) {
 	ops.Handle(r, api.OpReveal, b.reveal)
 	ops.Handle(r, api.OpAct, b.act)
 	ops.Stream(r, api.OpLogs, b.logs)
+	ops.Handle(r, api.OpDbOffer, b.dbOffer)
+	ops.Handle(r, api.OpDbLook, b.dbLook)
+	ops.Stream(r, api.OpDbInstall, b.dbInstall)
+	ops.Handle(r, api.OpDbRemove, b.dbRemove)
+	ops.Stream(r, api.OpDbDump, b.dbDump)
+	ops.Stream(r, api.OpDbLoad, b.dbLoad)
 }

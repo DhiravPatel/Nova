@@ -15,6 +15,9 @@ import (
 //go:embed data/leaked.bin
 var leakedList []byte
 
+// Leaked is leaked for other modules that store passwords.
+func Leaked(password string) bool { return simple(password) || leaked(password) }
+
 // leaked reports whether a password is on the list, also with a different
 // case. 40 bits give a false alarm for one password in several millions.
 func leaked(password string) bool {

@@ -1,0 +1,46 @@
+[Unit]
+Description=NOVA databases: holds connections to databases, started on demand
+ConditionPathExists=/var/lib/nova/keys/ticket.key
+Requires=nova-data.socket
+After=nova-data.socket network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=nova-data
+Group=nova-data
+ExecStart=/usr/bin/nova data
+TimeoutStopSec=20
+Slice=nova.slice
+EnvironmentFile=-/etc/nova/environment
+InaccessiblePaths=/var/lib/nova
+ProcSubset=pid
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+# Go asks for the addresses of this machine by netlink.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK

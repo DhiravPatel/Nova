@@ -74,6 +74,7 @@ func register(k *core.Kernel) (*module, error) {
 		return nil, err
 	}
 	k.EventsNeed("FIL", "files.read")
+	k.Provide("files.back", Back{m})
 	m.look()
 	m.change()
 	m.trash()
@@ -296,6 +297,17 @@ func (m *module) remember(c *core.Ctx, kind, title string, count int, list []fil
 		return undone{}
 	}
 	return undone{Undo: id}
+}
+
+// Back is offered as "files.back": other modules store there how something
+// that they did with files can be taken back with files.undo.
+type Back struct{ m *module }
+
+// Remember returns the identity for files.undo, or "" if there is no way back.
+// roots are the trashes that were used.
+func (b Back) Remember(c *core.Ctx, kind, title string, count int, steps []filapi.Step, roots []Name) string {
+	b.m.roots(c, roots)
+	return b.m.remember(c, kind, title, count, steps).Undo
 }
 
 func (m *module) roots(c *core.Ctx, roots []Name) {

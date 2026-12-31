@@ -5,12 +5,15 @@
     {"name": "nova-core", "purpose": "decides and keeps the records, without network"},
     {"name": "nova-engine", "purpose": "speaks with the container engine"},
     {"name": "nova-sender", "purpose": "sends messages, without rights and without records"},
+    {"name": "nova-data", "purpose": "holds connections to databases, without rights and without records"},
+    {"name": "nova-names", "purpose": "speaks with name servers and certificate authorities, without rights and without records"},
     {"name": "nova-ext", "purpose": "reserved for extensions, without rights"}
   ],
   "units": [
     "nova-core.socket", "nova-core.service", "nova-web.service", "nova-preview.service",
-    "nova-helper.socket", "nova-broker.socket", "nova-sender.socket",
-    "nova-setup.service", "nova-updater-resume.service", "nova-updater-watch.service"
+    "nova-helper.socket", "nova-broker.socket", "nova-sender.socket", "nova-data.socket", "nova-names.socket",
+    "nova-setup.service", "nova-updater-resume.service", "nova-updater-watch.service",
+    "nova-entrance-return.service"
   ],
   "folders": ["/etc/nova", "/var/lib/nova", "/run/nova"],
   "ports": [

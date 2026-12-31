@@ -12,6 +12,8 @@ transient unit `nova-part-<project>-<part>.service` of that instance; elsewhere 
 
 - The keeper holds the output (bounded), checks readiness, restarts with a growing pause and gives up after repeated crashes. NOVA reads
   its state from the keeper's folder after a restart.
+- The keeper and the server for static pages live in the small program `nova-keeper`. The whole of NOVA brings about 6 MB of tables into
+  every process, and one keeper stays in memory for each part.
 - A unit of the person ends with their last session unless lingering is on, so NOVA switches it on for the account at the first start.
 - Without systemd there is no memory limit, and a program that makes a session of its own can escape the stop. The monitor cannot name
   such programs either.

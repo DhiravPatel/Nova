@@ -285,7 +285,7 @@ func TestPRJ02_T01_T03_T09_T10_Folder(t *testing.T) {
 		t.Fatalf("%+v", j.Error)
 	}
 	secret := b.Plant("password")
-	b.Dev.Do("projects.variables.set", M{"project": id, "name": "DATABASE_URL", "value": secret}, "", &v)
+	b.Dev.Do("projects.variables.set", M{"project": id, "name": "DATABASE_URL", "value": secret, "secret": true}, "", &v)
 	if v.State != "ready" {
 		t.Fatalf("%+v", v)
 	}

@@ -20,12 +20,22 @@ Collected from the reports of the module work. Closed points are removed, not ti
 - UPD: an `apt` or `dnf` upgrade copies the records but does not return by itself; UPD-09 in the updater is not built. INS-16-E1 names running programs of projects, but does not yet ask about them separately.
 - `make holes` and `npm audit` are part of the last check. dompurify is raised by an override in web/package.json; remove it once monaco-editor asks for a clean version itself.
 
-- PRJ: members of a project (PRJ-07), so Operators and Viewers see no foreign projects; own order of sections; choice of environment; on the project page releases, latest errors and backups.
+- PRJ: members of a project (PRJ-07), so Operators and Viewers see no foreign projects; own order of sections; choice of environment; on the project page releases and latest errors.
+- SCR: a settings file made from a template with places for secrets; a whole `.env` handed over as a file in memory; prints of secrets in the logs of containers and services (programs of projects and all of NOVA's own records are covered); GIT and ALR still seal their access data themselves; changing the master key (SCR-10) is a step of its own, because sign-in, alerts, drafts and the audit log use it, too. It is part of every backup, closed with the backup key.
+- BKP: own steps before and after a copy; volumes of containers; trying a whole restored project in a sandbox; owners by name, access lists and hard links; a snapshot of the disk; the guided way for a whole server (BKP-10) and BKP-13 belong to a later release. UPD and the deletion of projects do not yet ask `plans.Module.Before` for a copy.
+- BKP-08: exact time from kept changes (needs preparation in the plan, not offered); the notice page during an exchange (with DEP); a restored MongoDB is removed with its own programs; databases on other machines are not copied.
+- DBS: exports above the limit are refused until approvals exist (PRM); connected storage is no target for exports; an import from an SQL file or into a MyISAM table has no way back. PostgreSQL 13 and 15 to 17 and files of 20 GB and more were not tried yet.
+- DBS: a running `databases.rows` is not stopped when the window closes; it ends at the time limit. `DBS-14-E1` speaks of an approval, which comes with PRM.
+- DBS dialects: all tests ran on MariaDB 10.11 and on 11.8 in a container; it shows no waits for table locks and its mark of a changed structure has whole seconds; MySQL loses `INVISIBLE` and `SRID` when a column is changed, and has no end date and no handover of accounts; slow queries of PostgreSQL are only tested where they are not recorded.
+- DBS servers: Valkey and Redis can be installed but no copy can be loaded back; MongoDB as a service is only found; NOVA cannot admit itself into containers it did not make; on AlmaLinux 9 PostgreSQL 13 gives only administrators' rights; a restored database does not carry an ICU locale. Not tried: Debian itself, SELinux enforcing, x86, a crash in the middle of an installation.
+- DBS page: no marks of events in the health graphs; the button for the firewall waits for NET; `lines` JSON is not offered for exports; signs that the encoding cannot hold are not reported for downloads.
+- Specification, chapter 3.5: the list of helper actions lacks the six actions for databases. They need the examination by two people that the chapter asks for.
+- PRJ-06: a separate right for values of production comes with PRM; the editor does not yet point out missing variables.
 - GIT: content of LFS is only counted; no signed commits; merge conflicts are solved in a terminal.
 - `internal/worker/git` tests take 81 s on a Mac (rule: 60 s).
 
 ## To verify when everything is joined
-- Memory of core after a password sign-in (83 MB seen; 47 MB after a passkey sign-in on the installed package) and of `nova-keeper` (up to 8 MB private memory seen on the installed package, budget 3 MB).
+- Memory of core after a password sign-in (83 MB seen; 47 MB after a passkey sign-in on the installed package). A shell's keeper needs 2.6 MB of its own (budget 3 MB), the keeper of a project part 4 MB.
 - Ubuntu 26.04, amd64, the install script on dnf systems, the workflows on a code host.
 - Changing a service from the interface on an installed package (in `nova dev` the helper has no root), and a real restart of the machine while a safety timer waits.
 - Signed-in desktop under the real CSP of the Front Door, in Chromium, Firefox and WebKit.
@@ -34,6 +44,8 @@ Collected from the reports of the module work. Closed points are removed, not ti
 - Audit entry budget of 2 ms: kept one at a time (p95 0.6 ms), missed with 50 at once (p95 2.9 ms).
 - Memory saved by the low-memory mode.
 - Memory budgets of chapter 8.1 on the installed package.
+
+- Backups: storage of a real provider and its object locks, NFS, SMB, btrfs, disks of many gigabytes. On an installed package they pass against an S3 server, OpenSSH and a second disk: `web/e2e-real/backups.spec.ts`, also for a lost server.
 
 - Podman: tested only with recorded answers, never with a real Podman. Rootless engines cannot be reached.
 
@@ -46,10 +58,17 @@ Collected from the reports of the module work. Closed points are removed, not ti
 - The key for notices can announce a new key for versions (runbook 12), so whoever holds it can in the end deliver programs. Both keys need the same protection. A replaced key stays valid until the server runs a version without it.
 - `nova-updater-check` talks to the internet as root, without capabilities and with write access only to the updater's folder; root trusts that folder.
 
-- Install scripts of packages run without a sandbox where the kernel has no Landlock; the sandbox never limits the network. The person is not told yet.
+- Install scripts of packages run without a sandbox where the kernel has no Landlock; the sandbox never limits the network. The Projects page says so before an installation.
 - A pre-push hook of a project that the person trusts could ask for the access data of the same push.
 
+- Secrets: a program can read what it was given, and so can every other program of the same Linux account. A secret that a program prints is hidden by NOVA, but not by other readers of the program's output. Terminals receive no secrets.
+
+- Backups: whoever has all rights on the server can delete copies where the access data allow it. Lost words and a lost server together mean lost copies. See `decisions/backups.md`.
+
 ## For people, not for tools
+- Databases, line by line: `internal/db/judge/*`, `internal/db/wire/{settings,postgres,mysql,way,ssh,tls}.go`, `internal/db/{serve,session}.go`, `internal/db/dialect/{text,accounts*}.go`, `internal/db/recipe/*`, `internal/helper/dbs/*` and `internal/broker/{databases,copies,exec}.go` (two people), `internal/modules/dbs/{sessions,connect,accounts,places,restored}.go`, `packaging/systemd/nova-data.*`.
+- Backups, line by line: `internal/vault/*` (encryption), `internal/carry/*` with the five operations `carry.*` that were added to the privileged helper (`folder.go`, `serve.go`, `internal/helper/helper.go`; two people), `internal/modules/bkp/plans/{key,targets,restore,run}.go`, `internal/worker/bkp/{write,place}.go`, `internal/worker/fil/aside.go`, `cmd/nova-copies/*`.
+- Secrets, line by line: `internal/modules/scr/{store,hand,change,files}.go`, `internal/worker/run/unit/{hand,keeper,start}.go`, `internal/worker/scr/scr.go`, `internal/redact/prints.go`, `internal/core/{idem,kernel}.go`, `internal/modules/prj/variables.go`.
 - Git and packages, line by line: `internal/worker/git/{check,cmd,access,sync,commit}.go`, `internal/worker/run/{deps.go,unit/*,rt/install.go,unpack/*}`, `internal/worker/prj/{static,folder}.go`, `internal/modules/prj/{store,delete,templates}.go`.
 - Updater and installer, line by line: `internal/updater/*`, `internal/install/*`, `packaging/systemd/*`, `packaging/scripts/*`, `packaging/install.sh`.
 - Previews, services and safety timer, line by line: `internal/preview/{preview,proxy}.go`, `border.js`, `internal/modules/prv/{open,border,conflict}.go`, `internal/helper/{svc,safety,prv}/*`, `internal/modules/svc/units/{vital,bus}.go`, `web/src/apps/previews/{border.ts,Preview.tsx}`, `cmd/nova/safety.go`.

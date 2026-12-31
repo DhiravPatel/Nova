@@ -8,6 +8,8 @@ StartLimitIntervalSec=0
 [Service]
 Type=notify
 ExecStart=/usr/bin/nova helper
+# Also after a crash: a change of the web server without a yes is taken back.
+ExecStopPost=/usr/bin/nova entrance-return
 TimeoutStopSec=60
 Slice=nova.slice
 EnvironmentFile=-/etc/nova/environment

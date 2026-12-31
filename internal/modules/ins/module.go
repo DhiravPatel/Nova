@@ -41,6 +41,8 @@ func Register(k *core.Kernel) error {
 	m.registerClaim()
 	m.registerConsole()
 	m.registerConnection()
+	// Where people reach this server by SSH, as far as it is known.
+	k.Provide("ins.address", m.address)
 	m.registerWelcome()
 	registerDev(m)
 	k.OnStart(func(ctx context.Context) error {

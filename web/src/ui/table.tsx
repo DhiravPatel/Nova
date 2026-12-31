@@ -364,3 +364,15 @@ export function List<R>({ items, label, itemKey, render, onOpen }: { items: R[];
     </ul>
   );
 }
+
+/** A few values side by side, for comparing them. The first cell names its row. Everything that is long or can be sorted belongs into Table. */
+export function PlainTable({ label, head, rows }: { label: string; head: string[]; rows: { key: string; cells: ReactNode[] }[] }) {
+  return (
+    <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto">
+      <table aria-label={label} className="w-full text-start">
+        <thead><tr className="text-small text-soft">{head.map((h) => <th key={h} scope="col" className="pr-4 text-start font-normal">{h}</th>)}</tr></thead>
+        <tbody>{rows.map((r) => <tr key={r.key} className="border-t border-line/60">{r.cells.map((x, i) => (i ? <td key={i} className="pr-4">{x}</td> : <th key={i} scope="row" className="pr-4 text-start font-normal">{x}</th>))}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}

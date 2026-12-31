@@ -1,7 +1,6 @@
 package unit
 
 import (
-	"bufio"
 	"io"
 	"os"
 	"strings"
@@ -20,40 +19,85 @@ func EnvName(k string) bool {
 	return k != "" && len(k) <= 200
 }
 
-// ParseEnv reads the usual form of a .env file. Nothing is replaced or run
-// inside of values.
-func ParseEnv(r io.Reader) (names []string, values map[string]string) {
-	values = map[string]string{}
-	s := bufio.NewScanner(io.LimitReader(r, EnvMax))
-	s.Buffer(nil, EnvMax)
-	for s.Scan() {
-		l := strings.TrimSpace(s.Text())
-		l = strings.TrimSpace(strings.TrimPrefix(l, "export "))
-		k, v, ok := strings.Cut(l, "=")
-		k = strings.TrimSpace(k)
-		if !ok || strings.HasPrefix(l, "#") || !EnvName(k) {
+// EnvEntry is one variable of a file.
+type EnvEntry struct {
+	Name  string
+	Value string
+	Line  int
+}
+
+// EnvEntries reads the usual form of a .env file. Nothing is replaced or run
+// inside of values. A value in quotes may have several lines. wrong are the
+// lines that are neither empty, nor a remark, nor a complete variable.
+func EnvEntries(text string) (list []EnvEntry, wrong []int) {
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	for i := 0; i < len(lines); i++ {
+		at, l := i+1, strings.TrimSpace(lines[i])
+		if l == "" || strings.HasPrefix(l, "#") {
 			continue
 		}
-		v = strings.TrimSpace(v)
-		switch {
-		case len(v) > 1 && (v[0] == '"' || v[0] == '\'' || v[0] == '`') && strings.IndexByte(v[1:], v[0]) >= 0:
+		k, v, ok := strings.Cut(strings.TrimSpace(strings.TrimPrefix(l, "export ")), "=")
+		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+		if !ok || !EnvName(k) || strings.ContainsRune(v, 0) {
+			wrong = append(wrong, at)
+			continue
+		}
+		if v != "" && strings.ContainsRune("\"'`", rune(v[0])) {
 			q := v[0]
-			v = v[1 : 1+strings.LastIndexByte(v[1:], q)]
+			end := strings.LastIndexByte(v[1:], q)
+			if end < 0 {
+				// It goes on in the next lines, or a quotation mark is missing.
+				long := v[1:]
+				for n := i + 1; n < len(lines) && end < 0; n++ {
+					long += "\n"
+					if c := closing(lines[n], q); c >= 0 {
+						long += lines[n][:c]
+						v, end, i = string(q)+long, len(long), n
+					} else {
+						long += lines[n]
+					}
+				}
+			}
+			if end < 0 {
+				wrong = append(wrong, at)
+				list = append(list, EnvEntry{k, v, at})
+				continue
+			}
+			v = v[1 : 1+end]
 			if q == '"' {
 				v = strings.NewReplacer(`\n`, "\n", `\"`, `"`, `\\`, `\`).Replace(v)
 			}
-		default:
-			if i := strings.Index(v, " #"); i >= 0 {
-				v = strings.TrimSpace(v[:i])
-			}
+		} else if n := strings.Index(v, " #"); n >= 0 {
+			v = strings.TrimSpace(v[:n])
 		}
-		if strings.ContainsRune(v, 0) {
-			continue
+		list = append(list, EnvEntry{k, v, at})
+	}
+	return list, wrong
+}
+
+// closing finds the mark that ends a value of several lines: only a remark may
+// follow it.
+func closing(l string, q byte) int {
+	i := strings.LastIndexByte(l, q)
+	if i < 0 || i > 0 && q == '"' && l[i-1] == '\\' {
+		return -1
+	}
+	if rest := strings.TrimSpace(l[i+1:]); rest != "" && rest[0] != '#' {
+		return -1
+	}
+	return i
+}
+
+// ParseEnv returns the variables of a file; the last value of a name counts.
+func ParseEnv(r io.Reader) (names []string, values map[string]string) {
+	values = map[string]string{}
+	b, _ := io.ReadAll(io.LimitReader(r, EnvMax))
+	list, _ := EnvEntries(string(b))
+	for _, e := range list {
+		if _, dup := values[e.Name]; !dup {
+			names = append(names, e.Name)
 		}
-		if _, dup := values[k]; !dup {
-			names = append(names, k)
-		}
-		values[k] = v
+		values[e.Name] = e.Value
 	}
 	return names, values
 }

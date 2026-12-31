@@ -48,6 +48,7 @@ type body struct {
 		Env                                           []string
 		Labels                                        map[string]string
 		Healthcheck                                   *struct{ Test []string }
+		ExposedPorts                                  map[string]struct{}
 	}
 	HostConfig struct {
 		Memory, NanoCpus int64
@@ -58,6 +59,7 @@ type body struct {
 			Config map[string]string
 		}
 		PortBindings map[string][]struct{ HostIp, HostPort string } //nolint:revive // the engine's spelling
+		NetworkMode  string
 	}
 	Mounts []struct {
 		Type, Name, Source, Destination string

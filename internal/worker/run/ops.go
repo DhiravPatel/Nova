@@ -124,6 +124,8 @@ type Need struct {
 type NeedsOut struct {
 	Needs []Need `json:"needs"`
 	Sets  []Set  `json:"sets"`
+	// Confined: scripts of packages reach only the project while they run.
+	Confined bool `json:"confined"`
 }
 
 type SetIn struct {
@@ -267,7 +269,7 @@ func (m *Module) Install(ctx context.Context, in VersionIn, step func(Step)) (rt
 
 // Needs reads what a project says about versions and finds what fits here.
 func (m *Module) Needs(ctx context.Context, d *safefs.Dir, in DirIn) NeedsOut {
-	out := NeedsOut{Needs: []Need{}, Sets: m.Sets(d, in.Project)}
+	out := NeedsOut{Needs: []Need{}, Sets: m.Sets(d, in.Project), Confined: unit.CanConfine()}
 	wants := rt.Wants(d)
 	langs := []string{}
 	for _, w := range wants {

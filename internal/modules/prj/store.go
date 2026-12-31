@@ -30,6 +30,12 @@ CREATE TABLE prj_ports (
   port INTEGER PRIMARY KEY, project TEXT NOT NULL REFERENCES prj_projects(id) ON DELETE CASCADE, part TEXT NOT NULL,
   UNIQUE (project, part)
 ) STRICT;
+`, `
+CREATE TABLE prj_variables (
+  project TEXT NOT NULL REFERENCES prj_projects(id) ON DELETE CASCADE, env TEXT NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL,
+  value TEXT NOT NULL, gone INTEGER NOT NULL, at TEXT NOT NULL, person TEXT NOT NULL,
+  PRIMARY KEY (project, env, name, n)
+) STRICT, WITHOUT ROWID;
 `}
 
 // States of the life cycle (specification 6.7).

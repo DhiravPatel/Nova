@@ -145,11 +145,16 @@ func (js *Jobs) launch(c *Ctx, j *Job, spec JobSpec, fn func(*Job) (any, error),
 	}
 	js.running[j.info.ID] = j
 	js.mu.Unlock()
-	release := func() {
+	unlock := sync.OnceFunc(func() {
 		js.mu.Lock()
+		defer js.mu.Unlock()
 		for _, l := range spec.Locks {
 			delete(js.locks, l)
 		}
+	})
+	release := func() {
+		unlock()
+		js.mu.Lock()
 		delete(js.running, j.info.ID)
 		js.mu.Unlock()
 		cancel()
@@ -171,6 +176,7 @@ func (js *Jobs) launch(c *Ctx, j *Job, spec JobSpec, fn func(*Job) (any, error),
 			case js.heavy <- struct{}{}:
 				defer func() { <-js.heavy }()
 			case <-ctx.Done():
+				unlock()
 				j.end(nil, ctx.Err())
 				return
 			}
@@ -189,6 +195,7 @@ func (js *Jobs) launch(c *Ctx, j *Job, spec JobSpec, fn func(*Job) (any, error),
 			}()
 			return fn(j)
 		}()
+		unlock() // before anybody can see that it is over and begins the next one
 		j.end(res, err)
 	})
 	return nil

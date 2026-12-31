@@ -43,6 +43,7 @@
     "copyRequest": "Copy a request for access",
     "request": "{name} asks for the permission {permission} on the server {server}."
   },
+  "grid": { "mark": "Row and its mark", "select": "Select row {row}" },
   "table": {
     "all": "Select all", "select": "Select {name}", "actions": "Actions for {name}", "actionsColumn": "Actions", "menu": "Copy or save this list",
     "copy": "Copy list", "save": "Save list as CSV file", "copied": "{count, plural, one {# row was copied.} other {# rows were copied.}}",

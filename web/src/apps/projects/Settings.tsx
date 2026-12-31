@@ -2,11 +2,11 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
 import { can, openApp, useAction, useUnsaved, useWish } from '@/sdk';
-import { display } from '@/shared/names';
-import { Badge, Button, Checkbox, Dialog, Field, Form, NumberInput, Page, PasswordInput, Section, Switch, TextInput, View, Notice } from '@/ui';
+import { Badge, Button, Checkbox, Dialog, Field, Form, NumberInput, Page, Section, Switch, TextInput, View, Notice } from '@/ui';
 import { nameFits } from './Create.tsx';
 import { Guesses } from './Import.tsx';
-import type { Found, Part, Project, Variable } from './types.ts';
+import type { Found, Part, Project } from './types.ts';
+import { Variables } from './Variables.tsx';
 import { isUp, useStack } from './work.tsx';
 
 const plain = ({ id, name, kind, command, dir, port, health, memoryMB }: Part): Part => ({ id, name, ...(kind && { kind }), command, ...(dir && { dir }), port, ...(health && { health }), ...(memoryMB && { memoryMB }) });
@@ -46,44 +46,6 @@ function Stack({ p }: { p: Project }) {
     <Section title={t('settings.stack')} description={t('settings.stackBody')}>
       <View state={found} skeleton="text">{(d) => <Guesses busy={set.busy} guesses={d.apps.flatMap((a) => [a, ...a.others])} onChoose={(g) => set.run({ project: p.id, language: g.language, framework: g.framework, parts: g.parts.map(plain) })} />}</View>
     </Section>
-  );
-}
-
-function Variables({ p }: { p: Project }) {
-  const t = useT('prj');
-  const list = useWish<Variable[]>('projects.variables', { project: p.id }, { on: ['project.*', 'file.*'] });
-  const [at, setAt] = useState<string>();
-  if (list.data?.length === 0) return null;
-  return (
-    <Section title={t('settings.variables')} description={t('settings.variablesBody')}>
-      <View state={list} skeleton="text">
-        {(l) => (
-          <ul className="flex flex-col divide-y divide-line">
-            {l.map((v) => (
-              <li key={v.name} className="flex flex-wrap items-center gap-3 py-1.5">
-                <span className="min-w-0 flex-1"><span className="font-mono">{v.name}</span>{v.file && <span className="block text-small text-soft">{t('settings.asked', { place: v.line ? `${display(v.file)}:${v.line}` : display(v.file) })}</span>}</span>
-                {v.set ? <Badge tone="success">{t('settings.set')}</Badge> : <Badge tone={v.needed ? 'danger' : 'neutral'}>{t(v.needed ? 'settings.needed' : 'settings.unset')}</Badge>}
-                <Button small onClick={() => setAt(v.name)}>{t('settings.enter')}</Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </View>
-      {at && <Value p={p} name={at} onClose={() => { setAt(undefined); list.retry(); }} />}
-    </Section>
-  );
-}
-
-function Value({ p, name, onClose }: { p: Project; name: string; onClose: () => void }) {
-  const t = useT('prj');
-  const [value, setValue] = useState('');
-  const set = useAction<{ project: string; name: string; value: string }>('projects.variables.set', { faults: 'inline', done: (_, i) => t('settings.valueSaved', { name: i.name }), onDone: onClose });
-  return (
-    <Dialog open sticky onClose={onClose} title={name} description={t('settings.valueBody')}>
-      <Form submit={t('settings.save')} busy={set.busy} fault={set.fault} onCancel={onClose} onSubmit={() => set.run({ project: p.id, name, value })}>
-        <Field label={t('settings.value')} required><PasswordInput autoFocus value={value} onChange={setValue} autoComplete="off" /></Field>
-      </Form>
-    </Dialog>
   );
 }
 

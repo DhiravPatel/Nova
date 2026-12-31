@@ -15,6 +15,7 @@ import (
 	"github.com/nova-desktop/nova/internal/modules/git"
 	"github.com/nova-desktop/nova/internal/modules/run"
 	"github.com/nova-desktop/nova/internal/modules/run/follow"
+	"github.com/nova-desktop/nova/internal/modules/scr"
 	wgit "github.com/nova-desktop/nova/internal/worker/git"
 	"github.com/nova-desktop/nova/internal/worker/prj"
 	wrun "github.com/nova-desktop/nova/internal/worker/run"
@@ -186,7 +187,23 @@ func (m *Module) open(c *core.Ctx, p *Project) (string, error) {
 // lacks lists the variables without which the project cannot start.
 func (m *Module) lacks(c *core.Ctx, p *Project) ([]prj.Variable, error) {
 	l, err := core.Call[[]prj.Variable](c, c.Worker(), "prj.variables", prj.DirIn{Dir: p.Dir})
-	return slices.DeleteFunc(l, func(v prj.Variable) bool { return v.Set || !v.Needed }), err
+	if err != nil {
+		return nil, err
+	}
+	have, _, err := m.plain(c, p.ID, scr.Development)
+	if err != nil {
+		return nil, err
+	}
+	secrets := map[string]*scr.Secret{}
+	if s, ok := core.Use[*scr.Module](m.k, "scr"); ok {
+		if secrets, err = s.Have(c, p.ID, scr.Development); err != nil {
+			return nil, err
+		}
+	}
+	return slices.DeleteFunc(l, func(v prj.Variable) bool {
+		x, stored := have[v.Name]
+		return v.Set || !v.Needed || stored && x != "" || secrets[v.Name] != nil && len(secrets[v.Name].Uses) > 0
+	}), nil
 }
 
 // assessed looks again after something has changed.

@@ -9,6 +9,7 @@ import (
 	"github.com/nova-desktop/nova/internal/modules/dsk"
 	"github.com/nova-desktop/nova/internal/modules/mon/procs"
 	"github.com/nova-desktop/nova/internal/modules/run"
+	"github.com/nova-desktop/nova/internal/modules/scr"
 	"github.com/nova-desktop/nova/internal/worker/safefs"
 )
 
@@ -52,6 +53,12 @@ func (s Shell) ShellOf(c *core.Ctx, project string) (string, map[string]string, 
 		return "", nil, err
 	}
 	env := map[string]string{}
+	// Secrets are left out: a shell and all its programs would inherit them.
+	if plain, _, err := s.m.plain(c, p.ID, scr.Development); err == nil {
+		if v, _, err := resolve(plain, nil); err == nil {
+			env = v
+		}
+	}
 	if r, ok := core.Use[*run.Module](s.m.k, "run"); ok && c.Person.Account == p.Account {
 		if bins := r.Bins(c, p.short()); len(bins) > 0 {
 			env["PATH"] = strings.Join(append(bins, "/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"), ":")
@@ -136,4 +143,13 @@ func (m *Module) search(c *core.Ctx, q dsk.Query) ([]dsk.Found, error) {
 		}
 	}
 	return out, nil
+}
+
+// addresses asks DOM, which offers "dom.names", under which names visitors
+// reach a part of a project, or with "" any part.
+func (m *Module) addresses(project, part string) []string {
+	if d, ok := core.Use[interface{ NamesOf(project, part string) []string }](m.k, "dom.names"); ok {
+		return d.NamesOf(project, part)
+	}
+	return nil
 }

@@ -326,13 +326,13 @@ func TestTRM03_T01_FloodAndTyping(t *testing.T) {
 	v.until("all done")
 	took := time.Since(start)
 	v.mu.Lock()
-	n := bytes.Count(v.out, []byte(line))
+	n, skip := bytes.Count(v.out, []byte(line)), v.skip
 	v.mu.Unlock()
 	if n != 50000000/(len(line)+2-1) && n < 499_000 {
 		t.Fatalf("%d lines", n)
 	}
-	if v.skip != 0 {
-		t.Fatalf("%d bytes were skipped", v.skip)
+	if skip != 0 {
+		t.Fatalf("%d bytes were skipped", skip)
 	}
 	t.Logf("50 MB in %v, %d lines", took, n)
 }

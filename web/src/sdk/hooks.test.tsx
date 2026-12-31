@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fault } from '@/mock';
 import { mock, onlyPermissions, renderIn } from '@/testing';
-import { can, invalidate, notify, useAction, useDraft, useStream, useWish, wish } from './index.ts';
+import { can, invalidate, notify, openOnce, useAction, useDraft, useStream, useWish, wish } from './index.ts';
 import { live } from './live.ts';
 import { session } from './session.ts';
 
@@ -118,6 +118,20 @@ describe('useAction', () => {
 });
 
 describe('streams, drafts, session', () => {
+  it('never starts a one-time stream again after a break', async () => {
+    let starts = 0;
+    const server = await mock(({ stream }) => stream('once', (_, s) => { starts++; s.send('a'); }));
+    const got: unknown[] = [];
+    const ends: unknown[] = [];
+    openOnce('once', {}, { onMessage: (d) => got.push(d), onEnd: (f) => ends.push(f?.code) });
+    await waitFor(() => expect(got).toEqual(['a']));
+    act(() => server.drop());
+    expect(ends).toEqual(['OUTCOME-UNKNOWN']);
+    await waitFor(() => expect(live.state.get().phase).toBe('live'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(starts).toBe(1);
+    expect(ends).toHaveLength(1);
+  });
   it('pauses a stream in a hidden window and continues after the last number', async () => {
     const after: (number | null)[] = [];
     let ends = 0;

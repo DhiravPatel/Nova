@@ -39,6 +39,8 @@ type info struct {
 	GID     uint32      `json:"gid"`
 	Mode    uint32      `json:"mode"`
 	Deleted time.Time   `json:"deletedAt"`
+	// Until: something promised to keep it so long. Only a person ends it earlier.
+	Until time.Time `json:"until,omitzero"`
 }
 
 var idForm = regexp.MustCompile(`^[0-9a-z]{16,40}$`)
@@ -189,6 +191,10 @@ func (s *Service) trashPlaces(d *safefs.Dir) []Name {
 
 // putAway moves one item into the trash of its disk. No data is copied.
 func (s *Service) putAway(d *safefs.Dir, n Name) (filapi.TrashEntry, error) {
+	return s.putAwayUntil(d, n, time.Time{})
+}
+
+func (s *Service) putAwayUntil(d *safefs.Dir, n Name, until time.Time) (filapi.TrashEntry, error) {
 	var none filapi.TrashEntry
 	st, err := d.Lstat(n)
 	if err != nil {
@@ -204,7 +210,7 @@ func (s *Service) putAway(d *safefs.Dir, n Name) (filapi.TrashEntry, error) {
 	if err != nil {
 		return none, err
 	}
-	in := info{Path: at.Join(n), Kind: st.Kind, Size: -1, UID: st.UID, GID: st.GID, Mode: st.Mode, Deleted: time.Now().UTC()}
+	in := info{Path: at.Join(n), Kind: st.Kind, Size: -1, UID: st.UID, GID: st.GID, Mode: st.Mode, Deleted: time.Now().UTC(), Until: until}
 	if st.Kind != safefs.Folder {
 		in.Size = st.Used
 	}
@@ -629,6 +635,9 @@ func (s *Service) sweepOne(c *ops.Call, t *trashDir, in filapi.SweepIn, out *fil
 	most := sp.Total / 100 * int64(in.Percent)
 	tight := sp.Percent() >= 95
 	for _, e := range list {
+		if e.in.Until.After(time.Now()) {
+			continue
+		}
 		age := time.Since(e.in.Deleted)
 		if age < time.Duration(in.Days)*24*time.Hour && !((sum > most) && (age > 24*time.Hour || tight)) {
 			continue

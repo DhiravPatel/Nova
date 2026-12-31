@@ -1,0 +1,18 @@
+# A change of the web server counts only after a yes. If the power fails before
+# it, this puts the former settings back before the web server starts. It stays
+# asleep as long as no change is open.
+[Unit]
+Description=NOVA: takes an unfinished change of the web server back
+ConditionPathExists=/etc/nova-entrance/open.json
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target caddy.service nginx.service apache2.service httpd.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nova entrance-return start
+TimeoutStartSec=60
+
+[Install]
+WantedBy=sysinit.target

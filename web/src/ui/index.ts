@@ -5,7 +5,8 @@ export { ContextMenu, Dialog, Menu, Popover, Tooltip, type DialogProps, type Men
 export { Checkbox, Choice, Combobox, Field, FileButton, Form, NumberInput, PasswordInput, SearchInput, Segmented, Select, Switch, TextArea, TextInput, type Option, type TextInputProps } from './forms.tsx';
 export { Breadcrumbs, Card, Page, Section, Split, Tabs, Toolbar, useSize, type Tab } from './frame.tsx';
 export { Disclosure, Empty, FaultNotice, JobProgress, Meter, Notice, Progress, Skeleton, streamState, View, type Act, type ViewProps, type ViewState } from './states.tsx';
-export { List, Table, type Column, type Sort, type TableProps } from './table.tsx';
+export { List, PlainTable, Table, type Column, type Sort, type TableProps } from './table.tsx';
+export { DataGrid, type GridColumn, type GridPlace, type GridProps } from './grid.tsx';
 export { Tree, type TreeNode } from './tree.tsx';
 export { Tiles } from './tiles.tsx';
 export { Graph, Sparkline, type GraphProps, type Point, type Series } from './graph.tsx';

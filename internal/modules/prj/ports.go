@@ -232,6 +232,9 @@ type Entry struct {
 	Running bool   `json:"running"`
 	Open    bool   `json:"open"` // listens to more than this server
 	Actual  int    `json:"actual,omitempty"`
+	// Live is where the program answers right now, also after another port was
+	// reserved for its next start. 0 if it does not run.
+	Live int `json:"-"`
 }
 
 // Of lists the ports of a project.
@@ -247,7 +250,7 @@ func (s Ports) Of(project string) []Entry {
 		}
 		e := Entry{Port: x.Number, Part: x.ID, Name: x.Name, Actual: x.Real}
 		if x.Now != nil && x.Now.Running() {
-			e.Running = true
+			e.Running, e.Live = true, x.Now.Port
 			e.Open = slices.ContainsFunc(x.Now.Listen, func(l unit.Listen) bool { return l.Open })
 		}
 		out = append(out, e)

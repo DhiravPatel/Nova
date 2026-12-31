@@ -1,0 +1,49 @@
+[Unit]
+Description=NOVA names: speaks with name servers and certificate authorities, started on demand
+ConditionPathExists=/var/lib/nova/keys/ticket.key
+Requires=nova-names.socket
+After=nova-names.socket network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=nova-names
+Group=nova-names
+ExecStart=/usr/bin/nova names
+TimeoutStopSec=20
+Slice=nova.slice
+EnvironmentFile=-/etc/nova/environment
+InaccessiblePaths=/var/lib/nova
+# The only place to write: proofs for an authority, which the web server shows.
+StateDirectory=nova-entrance
+StateDirectoryMode=0755
+ProcSubset=pid
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+# Go asks for the addresses of this machine by netlink.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK

@@ -163,7 +163,8 @@ func (k *Keeper) lock() (func(), error) {
 	return func() { f.Close() }, nil
 }
 
-func syncDir(p string) error {
+// SyncDir brings the names in a folder onto the disk.
+func SyncDir(p string) error {
 	d, err := os.Open(p)
 	if err != nil {
 		return err
@@ -172,8 +173,8 @@ func syncDir(p string) error {
 	return d.Sync()
 }
 
-// place writes a file completely or not at all, and onto the disk.
-func place(p string, b []byte, mode fs.FileMode, uid, gid int) error {
+// Place writes a file completely or not at all, and onto the disk.
+func Place(p string, b []byte, mode fs.FileMode, uid, gid int) error {
 	f, err := os.CreateTemp(filepath.Dir(p), ".nova-safety-*")
 	if err != nil {
 		return err
@@ -189,7 +190,7 @@ func place(p string, b []byte, mode fs.FileMode, uid, gid int) error {
 	if err := os.Rename(f.Name(), p); err != nil {
 		return err
 	}
-	return syncDir(filepath.Dir(p))
+	return SyncDir(filepath.Dir(p))
 }
 
 var idForm = regexp.MustCompile(`^[0-9a-f]{24}$`)
@@ -201,7 +202,7 @@ func (k *Keeper) store(c *Change) error {
 	if err != nil {
 		return err
 	}
-	return place(k.file(c.ID), b, 0o600, -1, -1)
+	return Place(k.file(c.ID), b, 0o600, -1, -1)
 }
 
 func (k *Keeper) read(id string) (*Change, error) {
@@ -456,7 +457,7 @@ func (k *Keeper) back(ctx context.Context, c *Change, by, reason string) error {
 		switch s.Kind {
 		case "file":
 			if s.Exists {
-				err = place(s.Name, s.Content, s.Mode, s.UID, s.GID)
+				err = Place(s.Name, s.Content, s.Mode, s.UID, s.GID)
 			} else if err = os.Remove(s.Name); errors.Is(err, fs.ErrNotExist) {
 				err = nil
 			}

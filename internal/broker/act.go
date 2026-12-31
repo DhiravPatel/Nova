@@ -39,9 +39,7 @@ func (b *broker) act(c *ops.Call, in api.ActIn) (out api.ActOut, err error) {
 		return out, err
 	}
 	if e.old {
-		f := fault.Spec("CTR-01-E2")
-		f.Message, f.Next = "This "+e.name+" version no longer gets security updates.", "Looking works. Upgrade the engine to change containers here."
-		return out, f
+		return out, e.tooOld()
 	}
 	x, raw, err := e.same(c, in.Ref)
 	if err != nil {

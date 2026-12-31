@@ -1,5 +1,5 @@
 [Unit]
-Description=NOVA preview gate: passes requests to allowed local ports
+Description=NOVA gates: previews of allowed local ports, visitors of protected addresses, numbers of requests
 ConditionPathExists=/var/lib/nova/keys/ticket.key
 Wants=nova-core.service
 After=network.target nova-core.socket nova-setup.service nova-updater-resume.service
@@ -14,6 +14,10 @@ Restart=always
 RestartSec=1
 TimeoutStopSec=10
 Slice=nova.slice
+# Web servers ask here whether a visitor may pass. They run under accounts of
+# their own, so the folder is open; the socket gives nothing away.
+RuntimeDirectory=nova-gate
+RuntimeDirectoryMode=0755
 EnvironmentFile=-/etc/nova/environment
 Environment=GOMEMLIMIT=80MiB
 OOMScoreAdjust=-300

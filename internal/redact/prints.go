@@ -144,6 +144,23 @@ func (s *set) find(t string, out []span) []span {
 	return out
 }
 
+// Finder looks for the values themselves, without the known forms of keys. It
+// returns the kinds that it met in a text.
+func (p Prints) Finder() func(text string) []string {
+	s := p.set()
+	return func(t string) (kinds []string) {
+		if s == nil {
+			return nil
+		}
+		for _, x := range s.find(t, nil) {
+			if !slices.Contains(kinds, x.kind) {
+				kinds = append(kinds, x.kind)
+			}
+		}
+		return kinds
+	}
+}
+
 // SecretName reports whether a variable or field with this name usually holds
 // a secret, for covering its value where names are known.
 func SecretName(n string) bool {

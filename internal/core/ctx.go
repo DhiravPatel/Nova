@@ -112,6 +112,13 @@ func (c *Ctx) Worker() Part {
 	return Part{audience: "worker", account: acc, title: "Your session worker", dial: c.K.workerDial(acc)}
 }
 
+// WorkerOf is the worker of any account, for work that NOVA does for a thing
+// and not for a person, such as copying the files of a project. The caller has
+// decided that this is allowed; a worker can do whatever its account can.
+func (c *Ctx) WorkerOf(account string) Part {
+	return Part{audience: "worker", account: account, title: "The session worker of “" + account + "”", dial: c.K.workerDial(account)}
+}
+
 func (c *Ctx) Helper() Part {
 	return Part{audience: "helper", title: "The privileged helper", dial: c.K.dials.Helper}
 }

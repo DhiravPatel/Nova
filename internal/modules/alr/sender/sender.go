@@ -78,6 +78,8 @@ type Sender struct {
 	// permit replaces the check of addresses in tests.
 	permit func(netip.Addr) bool
 	roots  *x509.CertPool
+	// More are operations of other modules that also need the network.
+	More map[string]rpc.Handler
 }
 
 func New() *Sender { return &Sender{} }
@@ -133,6 +135,13 @@ var errInside = errors.New("address inside")
 func insideFault() *fault.Fault {
 	return fault.New(422, "ALR-INSIDE", "This address leads to the server itself or into its private network, so nothing was sent.", "Use an address on the internet. For a mail server in the own network, choose that in the channel.")
 }
+
+// Dialer connects to the internet only, with own also to private networks, and
+// never to this machine.
+func Dialer(own bool) *net.Dialer { return New().dialer(own) }
+
+// IsInside tells whether a Dialer has refused the address.
+func IsInside(err error) bool { return errors.Is(err, errInside) }
 
 // dialer checks the address that is really used, after the name was resolved.
 func (s *Sender) dialer(own bool) *net.Dialer {
@@ -401,7 +410,7 @@ func Serve(ctx context.Context, l net.Listener, s *Sender, core uint32, log *slo
 	if stay {
 		idle = 0
 	}
-	srv := &rpc.Server{Allow: rpc.AllowUIDs(core), Log: log, Idle: idle, MaxCalls: 32, Handler: func(ctx context.Context, _ rpc.Peer, r rpc.Request, _ *rpc.Stream) (any, error) {
+	srv := &rpc.Server{Allow: rpc.AllowUIDs(core), Log: log, Idle: idle, MaxCalls: 32, Handler: func(ctx context.Context, p rpc.Peer, r rpc.Request, st *rpc.Stream) (any, error) {
 		switch r.Op {
 		case OpPost:
 			var p Post
@@ -415,6 +424,9 @@ func Serve(ctx context.Context, l net.Listener, s *Sender, core uint32, log *slo
 				return nil, err
 			}
 			return s.Mail(ctx, m)
+		}
+		if h := s.More[r.Op]; h != nil {
+			return h(ctx, p, r, st)
 		}
 		return nil, fault.NotFound()
 	}}

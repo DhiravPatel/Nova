@@ -46,6 +46,9 @@ type Rule struct {
 	Life time.Duration
 	// Under names a rule that covers this one for the same object.
 	Under string
+	// Grave is the value from which on the alert is critical, whatever Severity
+	// says. 0: never.
+	Grave float64
 	// Needs names the module without which the rule could never fire.
 	Needs string
 
@@ -66,6 +69,10 @@ const (
 	urgent     = "urgent-security-update"
 	auditFails = "audit-log-cannot-be-written"
 	channelBad = "channel-fails"
+	bkpMissing = "backup-missing"
+	bkpTest    = "restore-test-failed"
+	bkpUnusual = "backup-unusual"
+	certEnds   = "certificate-ends-soon"
 )
 
 func same3[T any](v T) [3]T { return [3]T{v, v, v} }
@@ -131,6 +138,27 @@ var rules = func() []*Rule {
 			}},
 		{ID: auditFails, Life: 30 * m,
 			Title: func(core.Object, float64) string { return "The audit log cannot be written." }},
+		{ID: bkpMissing, Needs: "BKP",
+			Title: func(o core.Object, _ float64) string {
+				return fmt.Sprintf("The backup %s is missing.", named(o, "of this server"))
+			}},
+		{ID: bkpTest, Needs: "BKP",
+			Title: func(o core.Object, _ float64) string {
+				return fmt.Sprintf("The restore test of the backup %s failed.", named(o, "of this server"))
+			}},
+		{ID: bkpUnusual, Name: "Backup is unusual", Module: "BKP", Severity: Critical, First: "Look at what has changed before you remove anything", Needs: "BKP",
+			Title: func(o core.Object, _ float64) string {
+				return fmt.Sprintf("The last backup %s is very different from the ones before.", named(o, "of this server"))
+			}},
+		// The value is the used part of the lifetime in percent. DOM reports it
+		// only after two thirds and a failed attempt.
+		{ID: certEnds, Grave: 75, Needs: "DOM",
+			Title: func(o core.Object, v float64) string {
+				if v >= 100 {
+					return fmt.Sprintf("The certificate of %s has ended.", named(o, "an address"))
+				}
+				return fmt.Sprintf("The certificate of %s ends soon, and it could not be renewed.", named(o, "an address"))
+			}},
 		{ID: channelBad, Name: "Channel does not work", Module: "ALR", Severity: Critical, First: "Look at the reason and send a test message",
 			Title: func(o core.Object, _ float64) string {
 				return fmt.Sprintf("Alerts no longer arrive on the channel %s.", named(o, "outside"))
@@ -140,6 +168,8 @@ var rules = func() []*Rule {
 		for _, c := range catalog.AlertRules {
 			if c.ID == r.ID {
 				r.Name, r.Module, r.Severity, r.First = c.Name, c.Module, c.Severity, c.First
+				// "warning, critical in the last quarter": Grave knows the rest.
+				r.Severity, _, _ = strings.Cut(r.Severity, ",")
 			}
 		}
 		if r.Name == "" {
@@ -148,6 +178,13 @@ var rules = func() []*Rule {
 	}
 	return l
 }()
+
+func (r *Rule) severity(v float64) string {
+	if r.Grave > 0 && v >= r.Grave {
+		return Critical
+	}
+	return r.Severity
+}
 
 func ruleByID(id string) *Rule {
 	for _, r := range rules {

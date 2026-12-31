@@ -17,8 +17,9 @@ func Listen(path string, mode os.FileMode) (net.Listener, error) {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	// The mask closes the moment between creating the socket and its mode.
-	old := syscall.Umask(0o177)
+	// The mask closes the moment between creating the socket and its mode. It
+	// counts for the whole process, so folders made meanwhile must stay usable.
+	old := syscall.Umask(0o077)
 	l, err := net.Listen("unix", path)
 	syscall.Umask(old)
 	if err != nil {

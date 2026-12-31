@@ -3,6 +3,7 @@ package install
 import (
 	"archive/tar"
 	"bufio"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"database/sql"
@@ -20,7 +21,9 @@ import (
 
 	_ "modernc.org/sqlite" // the audit log for the export
 
+	"github.com/nova-desktop/nova/internal/entrance"
 	"github.com/nova-desktop/nova/internal/fault"
+	web "github.com/nova-desktop/nova/internal/helper/entrance"
 	"github.com/nova-desktop/nova/internal/paths"
 )
 
@@ -94,6 +97,7 @@ func Remove(ctx context.Context, d paths.Dirs, o RemoveOptions, in io.Reader, ou
 	}{
 		{"Stop the parts of NOVA", r.stop},
 		{exportStep, r.export},
+		{"Hand the web server over to itself", r.entrance},
 		{"Remove the package source", r.source},
 		{"Remove NOVA's data", r.data},
 		{"Remove the accounts", r.accounts},
@@ -115,6 +119,9 @@ func Remove(ctx context.Context, d paths.Dirs, o RemoveOptions, in io.Reader, ou
 	}
 	_, _ = Run(ctx, 5*time.Second, nil, "/usr/bin/logger", "-t", "nova", "NOVA "+rec.Version+" was removed; "+fmt.Sprint(len(apps))+" services keep running")
 	fmt.Fprintf(out, "\nNOVA was removed in %d seconds. %d services of this server run as before.\n", int(time.Since(begin).Seconds())+1, len(apps))
+	if r.web.Len() > 0 {
+		fmt.Fprintf(out, "\n%s\n", r.web.String())
+	}
 	switch o.Data {
 	case KeepData:
 		fmt.Fprintf(out, "Its records stay in %s until %s. Installing NOVA again before that brings back people, settings and history.\nTo delete them now: sudo systemctl start nova-kept-data.service\n",
@@ -144,6 +151,7 @@ func plan(rec *Record, o RemoveOptions, out io.Writer) {
 	fmt.Fprintln(out, "\nThis stays exactly as it is:")
 	fmt.Fprintln(out, "  - your projects, containers, databases, websites and their data")
 	fmt.Fprintln(out, "  - services, timers and web server files, also those that you created with NOVA")
+	fmt.Fprintln(out, "  - addresses of websites, with their settings and certificates in /etc/nova-entrance")
 	fmt.Fprintln(out, "  - SSH, the firewall and the accounts of people")
 	if l := projectPrograms("/sys/fs/cgroup"); len(l) > 0 {
 		fmt.Fprintf(out, "\nThese accounts run programs of projects now, started in NOVA: %s.\n", strings.Join(l, ", "))
@@ -181,6 +189,7 @@ type remover struct {
 	out      io.Writer
 	apps     []string
 	exported string
+	web      bytes.Buffer // about the addresses
 }
 
 func (r *remover) gone(kind, name string) error {
@@ -194,7 +203,7 @@ func (r *remover) gone(kind, name string) error {
 func (r *remover) stop() error {
 	patterns := []string{"nova-updater-resume.service", "nova-updater.service", "nova-updater-watch.service", "nova-helper.socket", "nova-helper.service",
 		"nova-core.socket", "nova-core.service", "nova-web.service", "nova-preview.service", "nova-broker.socket", "nova-broker.service",
-		"nova-sender.socket", "nova-sender.service", "nova-setup.service"}
+		"nova-sender.socket", "nova-sender.service", "nova-data.socket", "nova-data.service", "nova-names.socket", "nova-names.service", "nova-setup.service"}
 	for _, u := range patterns {
 		_, _ = Systemctl(r.ctx, "stop", u) // units that do not exist are no error here
 	}
@@ -211,6 +220,12 @@ func (r *remover) stop() error {
 		}
 	}
 	return nil
+}
+
+// entrance lets the addresses that NOVA set up work on without it. What it
+// says is printed at the end, where people read it.
+func (r *remover) entrance() error {
+	return web.Leave(r.ctx, r.o.Data != KeepData, &r.web)
 }
 
 func (r *remover) source() error {
@@ -297,7 +312,8 @@ func (r *remover) pack() (err error) {
 	_, _ = Systemctl(r.ctx, "daemon-reload")
 	_, _ = Systemctl(r.ctx, "reset-failed", "nova-*")
 	_, _ = Systemctl(r.ctx, "stop", "nova.slice") // empty now, but it would stay until the next start
-	if err := errors.Join(os.RemoveAll(r.d.Run), os.RemoveAll(r.d.Lib)); err != nil {
+	// Proofs for certificates; the settings of the web server stay, websites use them.
+	if err := errors.Join(os.RemoveAll(r.d.Run), os.RemoveAll(r.d.Lib), os.RemoveAll(entrance.ProofRoot)); err != nil {
 		return err
 	}
 	if r.o.Data != KeepData {

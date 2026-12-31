@@ -49,7 +49,9 @@
    "RUN": "Runtimes and packages",
    "SVC": "Services",
    "GIT": "Git",
-   "PRJ": "Projects"
+   "DBS": "Databases",
+   "PRJ": "Projects",
+   "SCR": "Secrets"
   }
  },
  "about": {
@@ -354,6 +356,11 @@
   "words": "undo, revert, who changed, log"
  },
  "option": {
+  "dbs.hide-personal-columns.never": "Never",
+  "dbs.hide-personal-columns.production": "On production",
+  "dbs.hide-personal-columns.always": "Always",
+  "dbs.safety-level-for-production.read": "Only read",
+  "dbs.safety-level-for-production.check": "Check first",
   "alr.rule-set.by-label": "By the label of the server",
   "alr.rule-set.calm": "Calm",
   "alr.rule-set.normal": "Normal",
@@ -402,9 +409,24 @@
   "upd.install-new-versions-of-nova.security by itself": "Install security updates by itself",
   "upd.install-new-versions-of-nova.tell me": "Tell me",
   "upd.usage-facts.anonymous-facts": "Anonymous facts",
-  "upd.usage-facts.nothing": "Nothing"
+  "upd.usage-facts.nothing": "Nothing",
+  "bkp.load-while-copying.low": "Low",
+  "bkp.load-while-copying.normal": "Normal",
+  "bkp.load-while-copying.high": "High",
+  "bkp.restore-tests.week": "Every week",
+  "bkp.restore-tests.month": "Every month",
+  "bkp.restore-tests.quarter": "Every three months",
+  "scr.reason-for-showing.never": "Never",
+  "scr.reason-for-showing.production": "For production and the server",
+  "scr.reason-for-showing.always": "Always"
  },
  "say": {
+  "dbs.export-without-approval": "Up to this many rows can be taken out of a production database at once. 0 refuses every export there, and -1 sets no limit.",
+  "dbs.hide-personal-columns": "Columns that seem to hold e-mail addresses, names, phone numbers or passwords are covered until someone shows them. Showing them is recorded.",
+  "dbs.rows-shown": "A query shows at most this many rows. The rest stays in the database and is not lost.",
+  "dbs.rows-without-a-question": "A change that touches at most this many rows becomes final at once. A larger one waits until you have seen how many rows it touches.",
+  "dbs.safety-level-for-production": "New connections to production begin with this level. “Only read” lets the database refuse every change. “Check first” counts a change and lets you decide.",
+  "dbs.time-limit-for-queries": "A query that runs longer is stopped, so that it does not slow down your application.",
   "alr.messages-per-hour-and-channel": "Above this number, NOVA combines messages of one channel into a summary. Critical alerts always come through.",
   "alr.repeat-critical-alerts": "A critical alert is sent again after this time until someone takes it.",
   "alr.rule-set": "Decides how early the standard rules raise an alert.",
@@ -412,6 +434,10 @@
   "aud.keep-entries": "Older entries of the audit log are removed for good. A sealed note keeps the rest provable.",
   "aud.record-looks": "Decides whether looking at something also leaves an entry in the audit log. Changes are always recorded.",
   "bkp.copies-of-nova-s-records": "Older copies of NOVA’s own records are removed. The newest good one always stays.",
+  "bkp.load-while-copying": "Decides how much of the processor and the disk a backup may use. A low load takes longer and leaves more for your programs.",
+  "bkp.report-a-missing-backup-after": "If a daily plan has no new copy after this time, NOVA raises an alert. Hourly and weekly plans are measured accordingly.",
+  "bkp.restore-tests": "NOVA restores a copy this often for a trial. New plans begin with this value.",
+  "bkp.standard-keeping": "New backup plans begin with these keeping times. Plans that exist already stay as they are. Write it like this: 7 daily, 4 weekly, 6 monthly.",
   "edt.automatic-saving": "Decides when the editor writes your text to the file by itself.",
   "edt.format-when-saving": "Applies the style of the project each time you save.",
   "edt.largest-file-for-full-editing": "Larger files open in a viewer that reads only the visible part, so that the browser stays quick.",
@@ -460,9 +486,19 @@
   "upd.install-new-versions-of-nova": "Decides which new versions of NOVA are installed without a question.",
   "upd.usage-facts": "Decides whether anonymous facts about this installation may be sent.",
   "upd.watch-after-an-update": "NOVA watches itself for this time after an update and returns to the old version if something is wrong.",
-  "upd.window-hour": "Updates that wait for the window begin in this hour of the server’s day."
+  "upd.window-hour": "Updates that wait for the window begin in this hour of the server’s day.",
+  "scr.hide-shown-values-after": "A shown value disappears from the screen after this time.",
+  "scr.reason-for-showing": "Whoever looks at a value says why. The owner of the secret sees the reason.",
+  "scr.remind-to-change-after": "Older secrets are marked in the list, so that somebody thinks about changing them.",
+  "scr.versions-kept": "This many earlier values stay, for going back after a change."
  },
  "words": {
+  "dbs.export-without-approval": "database, export, csv, download, limit, rows",
+  "dbs.hide-personal-columns": "database, privacy, mask, email, gdpr, personal data",
+  "dbs.rows-shown": "database, limit, result, page size",
+  "dbs.rows-without-a-question": "database, safe mode, update, delete, confirm",
+  "dbs.safety-level-for-production": "database, read-only, safe mode, protect",
+  "dbs.time-limit-for-queries": "database, timeout, slow query, cancel",
   "alr.messages-per-hour-and-channel": "limit, spam, too many mails, flood, notifications",
   "alr.repeat-critical-alerts": "remind, again, escalation, interval",
   "alr.rule-set": "sensitivity, threshold, noisy, strict, calm",
@@ -470,6 +506,10 @@
   "aud.keep-entries": "retention, delete log, how long, history, compliance",
   "aud.record-looks": "read access, privacy, viewing, logging",
   "bkp.copies-of-nova-s-records": "backup, retention, restore, records",
+  "bkp.load-while-copying": "backup, slow, cpu, disk, speed, throttle",
+  "bkp.report-a-missing-backup-after": "backup, alert, overdue, late, schedule",
+  "bkp.restore-tests": "backup, verify, trial, drill, check",
+  "bkp.standard-keeping": "backup, retention, how long, history, prune",
   "edt.automatic-saving": "autosave, save automatically",
   "edt.format-when-saving": "prettier, formatter, tidy, indent",
   "edt.largest-file-for-full-editing": "big file, limit, slow, log file",
@@ -518,6 +558,10 @@
   "upd.install-new-versions-of-nova": "auto update, unattended, upgrade, automatic",
   "upd.usage-facts": "telemetry, analytics, tracking, privacy, statistics",
   "upd.watch-after-an-update": "rollback, health, revert",
-  "upd.window-hour": "maintenance window, night, schedule, time"
+  "upd.window-hour": "maintenance window, night, schedule, time",
+  "scr.hide-shown-values-after": "password, reveal, timeout, clipboard",
+  "scr.reason-for-showing": "password, reveal, justification, audit",
+  "scr.remind-to-change-after": "rotate, rotation, expire, age, password",
+  "scr.versions-kept": "history, rotation, undo, password"
  }
 }

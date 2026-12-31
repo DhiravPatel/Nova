@@ -8,7 +8,7 @@ import (
 
 	"github.com/nova-desktop/nova/internal/paths"
 	"github.com/nova-desktop/nova/internal/worker/git"
-	"github.com/nova-desktop/nova/internal/worker/prj"
+	"github.com/nova-desktop/nova/internal/worker/prj/static"
 	"github.com/nova-desktop/nova/internal/worker/run/unit"
 )
 
@@ -20,7 +20,7 @@ func init() {
 		if err != nil || len(args) != 1 {
 			return errors.New("usage: PORT=n nova static FOLDER")
 		}
-		return prj.Static(ctx, args[0], port)
+		return static.Serve(ctx, args[0], port)
 	}
 	// The answer to a question of git or ssh, asked by the worker's own git.
 	extra["git-askpass"] = func(_ context.Context, _ paths.Dirs, args []string) error {

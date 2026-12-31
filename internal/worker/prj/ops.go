@@ -19,6 +19,7 @@ import (
 
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/ops"
+	"github.com/nova-desktop/nova/internal/paths"
 	"github.com/nova-desktop/nova/internal/rpc"
 	"github.com/nova-desktop/nova/internal/worker/run/unit"
 	"github.com/nova-desktop/nova/internal/worker/safefs"
@@ -27,7 +28,7 @@ import (
 // Module runs the parts of projects.
 type Module struct {
 	Units *unit.Units
-	Self  string // this program, for the static server
+	Self  string // the program of the static server, for tests
 	Home  string
 }
 
@@ -35,9 +36,6 @@ type Module struct {
 func Default() *Module {
 	m := &Module{Units: &unit.Units{Root: unit.Root()}}
 	m.Home, _ = os.UserHomeDir()
-	if self, err := os.Executable(); err == nil {
-		m.Self, m.Units.Program = self, []string{self, "part"}
-	}
 	return m
 }
 
@@ -91,6 +89,7 @@ type StartIn struct {
 	Part    Part        `json:"part"`
 	Port    int         `json:"port,omitempty"`
 	Path    []string    `json:"path,omitempty"` // folders of runtimes, first
+	Hand    *unit.Hand  `json:"hand,omitempty"` // values that never reach a disk
 }
 
 type PartIn struct {
@@ -246,7 +245,10 @@ func (m *Module) Start(ctx context.Context, in StartIn) (State, error) {
 	}
 	cmd := []string{"/bin/sh", "-c", in.Part.Command}
 	if in.Part.Kind == "static" {
-		cmd = []string{m.Self, "static", dir}
+		cmd = append(paths.Small("static"), dir)
+		if m.Self != "" {
+			cmd = []string{m.Self, "static", dir}
+		}
 	}
 	limit := int64(in.Part.MemoryMB) << 20
 	if limit == 0 {
@@ -258,8 +260,11 @@ func (m *Module) Start(ctx context.Context, in StartIn) (State, error) {
 	}
 	if in.Part.Kind == "" {
 		s.EnvFile = filepath.Join(string(in.Dir), ".env")
+		s.Hand = in.Hand
 	}
-	if _, err := m.Units.Start(ctx, s); err != nil && !errors.Is(err, unit.ErrRunning) {
+	if _, err := m.Units.Start(ctx, s); errors.Is(err, unit.ErrNoMemory) {
+		return State{}, fault.New(409, "SCR-NO-MEMORY", "This account has no storage in memory, so a secret cannot be handed over as a file.", "Hand it over as a variable instead.")
+	} else if err != nil && !errors.Is(err, unit.ErrRunning) {
 		return State{}, err
 	}
 	return m.state(in.Project, in.Part.ID), nil
@@ -445,7 +450,6 @@ func (m *Module) Register(r *ops.Registry) {
 		defer d.Close()
 		return variables(c, d), nil
 	})
-	ops.Handle(r, "prj.variable-set", func(c *ops.Call, in SetVariableIn) (None, error) { return None{}, setVariable(in) })
 	ops.Handle(r, "prj.weigh", func(c *ops.Call, in DirIn) (Weight, error) { return m.Weigh(c, in.Dir) })
 }
 

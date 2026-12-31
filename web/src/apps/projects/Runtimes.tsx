@@ -1,10 +1,9 @@
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
-import { can, format, useAction, useWish } from '@/sdk';
+import { can, format, useAction, useRun, useWish } from '@/sdk';
 import { Badge, Button, IconButton, JobProgress, Notice, Page, Section, Table, Time, Toolbar, View } from '@/ui';
 import type { Installed, Offer, Runtimes } from './types.ts';
-import { useRun } from './work.tsx';
 
 /** The languages in the person's own folder, side by side. */
 export function RuntimesPage({ back }: { back: () => void }) {

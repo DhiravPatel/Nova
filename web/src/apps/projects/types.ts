@@ -41,7 +41,12 @@ export interface DepsOut {
   manager: string; changed: number; total: number; ms: number; ran: string[]; asks: { package: string; commands: string[]; known: boolean; tools?: boolean }[];
   weaknesses: { package: string; severity: string; fix: boolean }[]; checked: boolean; loose: boolean; undo: boolean;
 }
-export interface Needs { needs: Need[]; sets: DepSet[]; last: Record<string, DepsOut> }
+export interface Needs { needs: Need[]; sets: DepSet[]; confined: boolean; last: Record<string, DepsOut> }
 export interface Offer { lang: string; version: string; name?: string; lts: boolean; recommended: boolean; supported: boolean; end: string; size: number; installed: boolean; noBuild: boolean; missing?: string }
 export interface Installed { lang: string; version: string; path: string; system?: boolean; size?: number; end?: string; supported: boolean; endsSoon: boolean; users: { id: string; name: string; lang: string; version: string }[] }
 export interface Runtimes { installed: Installed[]; languages: { id: string; name: string; source: string; offers: Offer[] }[]; checked: string; free: number; storeSize: number }
+
+export type Env = 'development' | 'test' | 'production';
+export interface Row { name: string; from?: 'nova' | 'secret' | 'file'; value?: string; secret?: string; off?: boolean; needed: boolean; asked: boolean; file?: string; line?: number; hint?: 'address'; private?: boolean }
+export interface Environment { env: Env; rows: Row[]; stale: string[]; counts: Partial<Record<Env, number>> }
+export interface VariableSet { before?: Partial<Record<Env, string | null>>; stored?: { id: string; env: Env; version: number; new: boolean }[]; hint?: 'address' }

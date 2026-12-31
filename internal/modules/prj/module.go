@@ -14,9 +14,12 @@ import (
 
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
+	"github.com/nova-desktop/nova/internal/modules/bkp/plans"
+	"github.com/nova-desktop/nova/internal/modules/dbs"
 	"github.com/nova-desktop/nova/internal/modules/dsk"
 	"github.com/nova-desktop/nova/internal/modules/git"
 	"github.com/nova-desktop/nova/internal/modules/run"
+	"github.com/nova-desktop/nova/internal/modules/scr"
 	"github.com/nova-desktop/nova/internal/rpc"
 	"github.com/nova-desktop/nova/internal/worker/prj"
 	"github.com/nova-desktop/nova/internal/worker/safefs"
@@ -99,14 +102,6 @@ type TrustIn struct {
 
 func (in TrustIn) Object() core.Object { return ProjectIn{in.Project}.Object() }
 
-type VariableIn struct {
-	Project string `json:"project"`
-	Name    string `json:"name"`
-	Value   string `json:"value"` // secret: goes to the project's .env and nowhere else
-}
-
-func (in VariableIn) Object() core.Object { return ProjectIn{in.Project}.Object() }
-
 // LogIn follows the output of one part. Its answers have the shape that the
 // log view of the interface knows (logs.Message).
 type LogIn struct {
@@ -137,6 +132,8 @@ type PortRow struct {
 	Entry
 	Project string `json:"project"`
 	Of      string `json:"projectName"`
+	// Addresses under which visitors reach it (DOM).
+	Addresses []string `json:"addresses,omitempty"`
 }
 
 type TemplateIn struct {
@@ -198,6 +195,9 @@ func Register(k *core.Kernel) error {
 	k.Provide("prj.labels", Labels{m})
 	k.Provide("prj.folders", folders{m})
 	k.Provide("prj.shell", Shell{m})
+	k.Provide("bkp.projects", plans.Projects(forCopies{m}))
+	k.Provide("scr.projects", scr.Projects(forSecrets{m}))
+	k.Provide("dbs.projects", dbs.Projects(forDatabases{m}))
 	k.OnStart(func(ctx context.Context) error {
 		if s, ok := core.Use[*dsk.Search](k, "search"); ok {
 			s.Add(dsk.Finder{Name: "PRJ", Kinds: []string{"project"}, Permission: "projects.read", Find: m.search})
@@ -300,17 +300,9 @@ func Register(k *core.Kernel) error {
 		}
 		return core.Call[[]prj.Variable](c, c.Worker(), "prj.variables", prj.DirIn{Dir: p.Dir})
 	})
-	core.Handle(k, core.Action{Name: "projects.variables.set", Feature: "PRJ-02", Permission: "projects.edit"}, func(c *core.Ctx, in VariableIn) (View, error) {
-		p, err := m.own(c, in.Project)
-		if err != nil {
-			return View{}, err
-		}
-		if _, err := core.Call[struct{}](c, c.Worker(), "prj.variable-set", prj.SetVariableIn{Dir: p.Dir, Name: in.Name, Value: in.Value}); err != nil {
-			return View{}, err
-		}
-		c.Note("name", in.Name)
-		return m.assessed(c, p.ID)
-	})
+	core.Handle(k, read("projects.environment", "PRJ-06"), m.environment)
+	core.Handle(k, core.Action{Name: "projects.variables.set", Feature: "PRJ-06"}, m.setVariable)
+	core.Handle(k, core.Action{Name: "projects.variables.file", Feature: "PRJ-06"}, m.variablesFile)
 
 	core.Handle(k, core.Action{Name: "projects.continue", Feature: "PRJ-01", Permission: "projects.run", Risk: core.Change}, m.start)
 	core.Handle(k, core.Action{Name: "projects.start", Feature: "PRJ-04", Risk: core.Change}, m.start)
@@ -331,7 +323,7 @@ func Register(k *core.Kernel) error {
 		out := []PortRow{}
 		for _, p := range m.list(func(p *Project) bool { return m.sees(c.Person, p) }) {
 			for _, e := range (Ports{m}).Of(p.ID) {
-				out = append(out, PortRow{e, p.ID, p.Name})
+				out = append(out, PortRow{e, p.ID, p.Name, m.addresses(p.ID, e.Part)})
 			}
 		}
 		slices.SortFunc(out, func(a, b PortRow) int { return a.Port - b.Port })

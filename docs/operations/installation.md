@@ -48,9 +48,9 @@ NOVA opens no port to the network. Do not publish 8443 yourself.
 
 ## What was added
 
-- The programs `/usr/bin/nova` and `/usr/bin/nova-keeper` (small, one runs for every shell), units `nova-*` and `nova.slice` in `/usr/lib/systemd/system`
+- The programs `/usr/bin/nova` and `/usr/bin/nova-keeper` (small, one runs for every shell), `/usr/bin/nova-copies` (reads backups without NOVA), units `nova-*` and `nova.slice` in `/usr/lib/systemd/system`
 - `/etc/nova` (settings of the installation), `/var/lib/nova` (records), `/run/nova` (sockets)
-- Accounts without sign-in: `nova-web`, `nova-core`, `nova-engine`, `nova-sender`, `nova-ext`
+- Accounts without sign-in: `nova-web`, `nova-core`, `nova-engine`, `nova-sender`, `nova-data`, `nova-names`, `nova-ext`
 - The package source and its key
 
 Everything is written down in `/var/lib/nova/install.json`; the removal takes away exactly that.
@@ -62,6 +62,8 @@ Everything is written down in `/var/lib/nova/install.json`; the removal takes aw
 | nova-helper | root | a closed list of actions for Core; runs on demand |
 | nova-broker | nova-engine | talk to the container engine; runs on demand |
 | nova-sender | nova-sender | send messages out; runs on demand |
+| nova-data | nova-data | hold connections to databases; runs on demand |
+| nova-names | nova-names | ask name servers and certificate authorities, open addresses of this server; writes only `/var/lib/nova-entrance`; runs on demand |
 | nova-worker@NAME | the person | their files and terminals, with their own rights |
 | nova-updater | root | check, exchange and return versions; runs on demand |
 

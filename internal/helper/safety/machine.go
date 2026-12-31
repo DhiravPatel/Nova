@@ -102,7 +102,7 @@ func (m *Linux) Arm(ctx context.Context, d time.Duration) error {
 		return err
 	}
 	file := filepath.Join(unitFolder, boot+".service")
-	if err := place(file, []byte(m.bootFile()), 0o644, 0, 0); err != nil {
+	if err := Place(file, []byte(m.bootFile()), 0o644, 0, 0); err != nil {
 		return err
 	}
 	link := filepath.Join(want, boot+".service")
@@ -110,7 +110,7 @@ func (m *Linux) Arm(ctx context.Context, d time.Duration) error {
 	if err := os.Symlink(file, link); err != nil {
 		return err
 	}
-	if err := syncDir(want); err != nil {
+	if err := SyncDir(want); err != nil {
 		return err
 	}
 	b, err := units.OpenRoot(ctx)

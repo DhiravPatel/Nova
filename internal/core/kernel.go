@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nova-desktop/nova/internal/catalog"
@@ -29,9 +30,9 @@ import (
 )
 
 // testingMode turns mistakes of programmers into panics. Set by coretest.
-var testingMode bool
+var testingMode atomic.Bool
 
-func SetTesting() { testingMode = true }
+func SetTesting() { testingMode.Store(true) }
 
 type entry struct {
 	Action
@@ -65,10 +66,12 @@ type Kernel struct {
 	ready   chan struct{} // closed when every module has started
 	onStart []func(context.Context) error
 	onEnd   []func(session string)
+	onClose []func() error
 
 	actions  map[string]*entry
-	internal map[string]func(context.Context, []byte) (any, error)
+	internal map[string]func(context.Context, []byte, *rpc.Stream) (any, error)
 	evPerm   map[string]string
+	evSee    map[string]func(*Person, Event) bool
 
 	idem     idemCache
 	single   keyLock
@@ -107,21 +110,16 @@ func New(ctx context.Context, o Options) (*Kernel, error) {
 	if err != nil {
 		return nil, err
 	}
-	vol, err := OpenStore(o.Dirs.EventsDB())
+	// Events and measurements may be lost; the records may not.
+	vol, err := OpenSpare(o.Dirs.EventsDB(), o.Log)
 	if err != nil {
-		// Events and measurements may be lost; the records may not.
-		bad := o.Dirs.EventsDB()
-		o.Log.Error("events cannot be opened, starting with new ones", "err", err)
-		_ = os.Rename(bad, bad+".damaged")
-		if vol, err = OpenStore(bad); err != nil {
-			rec.Close()
-			return nil, err
-		}
+		rec.Close()
+		return nil, err
 	}
 	k := &Kernel{Log: o.Log, Dirs: o.Dirs, Version: o.Version, Records: rec, Volatile: vol,
 		issuer: ticket.NewIssuer(o.Key), dials: o.Dials,
-		actions: map[string]*entry{}, internal: map[string]func(context.Context, []byte) (any, error){},
-		evPerm: map[string]string{}, streams: map[*openStream]struct{}{}}
+		actions: map[string]*entry{}, internal: map[string]func(context.Context, []byte, *rpc.Stream) (any, error){},
+		evPerm: map[string]string{}, evSee: map[string]func(*Person, Event) bool{}, streams: map[*openStream]struct{}{}}
 	k.ctx, k.cancel = context.WithCancel(ctx)
 	k.ready = make(chan struct{})
 	k.Audit = OpenAudit(rec, o.Dirs.MasterKey())
@@ -158,6 +156,10 @@ func (k *Kernel) Setting(d SettingDef) error { return k.Settings.define(d) }
 // EventsNeed names the permission that lets people see the events of a
 // module. Without it, only the acting person sees them.
 func (k *Kernel) EventsNeed(module, permission string) { k.evPerm[module] = permission }
+
+// EventsSee narrows EventsNeed further: fn decides for each person and event,
+// for modules whose objects belong to projects that not everybody sees.
+func (k *Kernel) EventsSee(module string, fn func(*Person, Event) bool) { k.evSee[module] = fn }
 
 // On runs fn for every matching event, one after the other. fn must cope with
 // an event that arrives twice.
@@ -254,10 +256,18 @@ func (k *Kernel) Start() error {
 	return nil
 }
 
+// OnClose runs fn when all background work is over, for files that a module
+// keeps open.
+func (k *Kernel) OnClose(fn func() error) { k.onClose = append(k.onClose, fn) }
+
 func (k *Kernel) Close() error {
 	k.cancel()
 	k.wg.Wait()
-	return joinErr(k.Records.Close(), k.Volatile.Close())
+	errs := []error{}
+	for _, fn := range k.onClose {
+		errs = append(errs, fn())
+	}
+	return joinErr(append(errs, k.Records.Close(), k.Volatile.Close())...)
 }
 
 // Actions lists what is registered, for tests, help and the interface for
@@ -364,16 +374,32 @@ func Stream[In any](k *Kernel, a Action, fn func(*Ctx, In, *rpc.Stream) error) {
 // Internal registers a question that only NOVA's own web parts may ask. It is
 // never reachable from a browser.
 func Internal[In, Out any](k *Kernel, name string, fn func(context.Context, In) (Out, error)) {
-	if _, dup := k.internal[name]; dup {
-		panic("internal question registered twice: " + name)
-	}
-	k.internal[name] = func(ctx context.Context, raw []byte) (any, error) {
+	k.addInternal(name, func(ctx context.Context, raw []byte, _ *rpc.Stream) (any, error) {
 		var in In
 		if err := ops.Decode(raw, &in); err != nil {
 			return nil, err
 		}
 		return fn(ctx, in)
+	})
+}
+
+// InternalStream is Internal with an open stream. Its context ends when the
+// other part goes away.
+func InternalStream[In any](k *Kernel, name string, fn func(context.Context, In, *rpc.Stream) error) {
+	k.addInternal(name, func(ctx context.Context, raw []byte, s *rpc.Stream) (any, error) {
+		var in In
+		if err := ops.Decode(raw, &in); err != nil {
+			return nil, err
+		}
+		return nil, fn(ctx, in, s)
+	})
+}
+
+func (k *Kernel) addInternal(name string, fn func(context.Context, []byte, *rpc.Stream) (any, error)) {
+	if _, dup := k.internal[name]; dup {
+		panic("internal question registered twice: " + name)
 	}
+	k.internal[name] = fn
 }
 
 // Wish is what the Front Door passes on.
@@ -417,7 +443,7 @@ func (k *Kernel) Handler(web uint32) rpc.Handler {
 					return nil, err
 				}
 			}
-			return fn(ctx, req.Params)
+			return fn(ctx, req.Params, s)
 		}
 		var w Wish
 		if err := ops.Decode(req.Params, &w); err != nil {
@@ -480,7 +506,7 @@ func (k *Kernel) admit(ctx context.Context, w *Wish, stream bool) (*entry, *Ctx,
 	}
 	if c.Person != nil && !e.NoConfirm && e.Risk >= Disrupt && o.Name == "" && w.Confirm.Object == "" {
 		// An action without a name for its target still needs a yes.
-		if testingMode {
+		if testingMode.Load() {
 			panic("action " + e.Name + " is " + e.Risk.String() + " but its input names no object")
 		}
 		return nil, nil, errConfirm(&e.Action, o)
@@ -643,7 +669,7 @@ func (k *Kernel) do(ctx context.Context, w Wish) (any, *Ctx, error) {
 		}
 	}
 	var res any
-	if w.Idem == "" || e.Risk == View || c.Session == nil {
+	if w.Idem == "" || e.Secret || e.Risk == View || c.Session == nil {
 		res, err = run()
 	} else {
 		res, err = k.idem.do(c.Session.ID+"\x00"+w.Idem, w.Action, w.Input, run)
@@ -654,7 +680,7 @@ func (k *Kernel) do(ctx context.Context, w Wish) (any, *Ctx, error) {
 func protect(k *Kernel, e *entry, fn func() (any, error)) (res any, err error) {
 	defer func() {
 		if v := recover(); v != nil {
-			if testingMode {
+			if testingMode.Load() {
 				panic(v)
 			}
 			k.Log.Error("action failed unexpectedly", "action", e.Name, "panic", v)

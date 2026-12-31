@@ -72,17 +72,15 @@ var lineForms = []*regexp.Regexp{
 	regexp.MustCompile(`(/[^\s:\]\[]+):(\d+)`),           // nginx, HAProxy, Caddy, named
 }
 
-// mistake reads the first complaint. The text is for people; the line is
-// looked for in it because no such program offers it in another form.
-func mistake(name, out string) *fault.Fault {
-	f := fault.Spec("SVC-02-E1")
-	file, line, first := "", "", ""
+// Where looks for the first complaint about a file in what a program said, and
+// for its place. No such program offers the line in another form.
+func Where(out string) (file, line, text string) {
 	for l := range strings.Lines(out) {
 		if l = strings.TrimSpace(l); l == "" {
 			continue
 		}
-		if first == "" {
-			first = l
+		if text == "" {
+			text = l
 		}
 		for i, r := range lineForms {
 			if m := r.FindStringSubmatch(l); m != nil && line == "" {
@@ -90,17 +88,24 @@ func mistake(name, out string) *fault.Fault {
 				if i == 1 {
 					file, line = m[2], m[1]
 				}
-				first = l
+				text = l
 			}
 		}
 	}
+	if len(text) > 300 {
+		text = strings.ToValidUTF8(text[:300], "") + "…"
+	}
+	return file, line, text
+}
+
+// mistake tells people about the first complaint.
+func mistake(name, out string) *fault.Fault {
+	f := fault.Spec("SVC-02-E1")
+	file, line, first := Where(out)
 	f.Message = name + " would not start again: its settings contain an error."
 	if line != "" {
 		f.Message = fmt.Sprintf("%s would not start again: line %s contains an error.", name, line)
 		f = f.With("file", file).With("line", line)
-	}
-	if len(first) > 300 {
-		first = strings.ToValidUTF8(first[:300], "") + "…"
 	}
 	return f.WithDetail(first)
 }

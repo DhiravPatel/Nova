@@ -305,7 +305,7 @@ func (m *Module) evaluate(ctx context.Context) {
 		}
 		p := m.pending[k]
 		if p == nil {
-			p = &Alert{ID: core.NewID(), Rule: r.ID, Object: c.Object, Severity: r.Severity, State: Pending, First: r.First, Unit: r.Unit, Began: core.FormatTime(now)}
+			p = &Alert{ID: core.NewID(), Rule: r.ID, Object: c.Object, Severity: r.severity(c.Value), State: Pending, First: r.First, Unit: r.Unit, Began: core.FormatTime(now)}
 			if !c.Since.IsZero() && c.Since.Before(now) {
 				p.Began = core.FormatTime(c.Since)
 			}
@@ -365,6 +365,15 @@ func (m *Module) evaluate(ctx context.Context) {
 func (m *Module) continues(ctx context.Context, a *Alert, c Condition, r *Rule, now time.Time) {
 	a.clearSince = time.Time{}
 	a.Value, a.Worst, a.Detail, a.Title = c.Value, max(a.Worst, c.Value), c.Detail, r.Title(c.Object, c.Value)
+	if s := r.severity(c.Value); severityRank(s) > severityRank(a.Severity) {
+		a.Severity = s
+		if a.State == Postponed {
+			m.reopen(ctx, a, "It has become worse.")
+		} else {
+			m.tell(ctx, a, "again")
+		}
+		return
+	}
 	if a.State == Postponed && r.Unit == "percent" && c.Value >= a.postponedA+worse {
 		m.reopen(ctx, a, "It has become worse.")
 		return

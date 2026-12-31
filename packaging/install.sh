@@ -23,7 +23,7 @@ NOVA will be installed on this server:
 
 # plan from packaging/manifest.json
   Added:      a package source with its own key, the package nova-desktop, folders /etc/nova, /var/lib/nova, /run/nova
-  Accounts:   nova-web, nova-core, nova-engine, nova-sender, nova-ext (none can sign in)
+  Accounts:   nova-web, nova-core, nova-engine, nova-sender, nova-data, nova-names, nova-ext (none can sign in)
   Ports:      8443 for the desktop, 8444 for previews of your applications; only on 127.0.0.1, not reachable from the network
   Untouched:  SSH, the firewall, running containers, websites, databases and scheduled tasks
   Removal:    sudo nova remove

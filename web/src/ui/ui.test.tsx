@@ -296,3 +296,12 @@ it('KeyRow runs keys, tells which one is held and leaves the keyboard of a phone
   fireEvent.click(up);
   expect(run).toHaveBeenCalledOnce();
 });
+
+it('a form that cannot be sent at all says why', async () => {
+  await mock();
+  const send = vi.fn();
+  renderIn(<Form submit="Download" disabledReason="Too many rows." onSubmit={send}><Field label="Name"><TextInput value="" onChange={() => {}} /></Field></Form>);
+  await userEvent.type(screen.getByLabelText(/^Name/), '{Enter}');
+  expect(screen.getByRole('button', { name: 'Download' }).getAttribute('aria-disabled')).toBe('true');
+  expect(send).not.toHaveBeenCalled();
+});

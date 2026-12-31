@@ -1,13 +1,13 @@
-import { AppWindow, ArrowLeft, FileCode, Folder, FolderKanban, GitBranch, Play, RotateCw, SquareStop, SquareTerminal, Trash2 } from 'lucide-react';
+import { AppWindow, ArrowLeft, DatabaseBackup, FileCode, Folder, FolderKanban, GitBranch, Play, RotateCw, SquareStop, SquareTerminal, Trash2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useT } from '@/i18n';
-import { can, format, isOver, openApp, openObject, useAction, useJobs, useStream, useWindow, useWish, type WishState } from '@/sdk';
+import { can, format, isOver, openApp, openObject, useAction, useJobs, useRun, useStream, useWindow, useWish, type WishState } from '@/sdk';
 import { display } from '@/shared/names';
 import { Badge, Button, Card, IconButton, JobProgress, KeyValue, LogView, Menu, Notice, Page, Section, Segmented, State as Mark, streamState, Tabs, Time, Toolbar, View, type MenuItem } from '@/ui';
 import { Dependencies } from './Dependencies.tsx';
 import { SettingsTab } from './Settings.tsx';
 import type { LivePart, Needs, Project, Started } from './types.ts';
-import { isUp, pageOf, PartMark, ProjectMark, StartFault, useProjects, useRun, useStack, useStop, type StartIn } from './work.tsx';
+import { isUp, pageOf, PartMark, ProjectMark, StartFault, useProjects, useStack, useStop, type StartIn } from './work.tsx';
 
 const tabs = ['overview', 'log', 'dependencies', 'settings'] as const;
 
@@ -102,6 +102,7 @@ function Overview({ p, show, start }: { p: Project; show: (tab: string, part?: s
       {doors.length > 0 && <Section title={t('home.work')}><div className="flex flex-wrap gap-2">{doors.map((d) => <Button key={d.app} icon={d.icon} onClick={() => openApp(d.app, d.params)}>{t(`home.${d.app}`)}</Button>)}</div></Section>}
       {p.mine && can('git.use') && <Git project={p.id} />}
       {p.mine && <Languages project={p.id} show={show} />}
+      {can('backups.read') && <Backup project={p.id} />}
       <Section title={t('home.about')}>
         <KeyValue items={[
           ...(p.language ? [{ label: t('list.stack'), value: stackOf(p) }] : []),
@@ -168,6 +169,40 @@ function Languages({ project, show }: { project: string; show: (tab: string) => 
           <Button small variant="quiet" onClick={() => show('dependencies')}>{t('home.details')}</Button>
         </div>
       ) : null)}
+    </Own>
+  );
+}
+
+interface Saved { copies: { id: string; at: string; state: string }[] }
+interface Plans { plans: { name: string; lastTest?: { at: string; ok: boolean }; covers: { kind: string; id: string }[] | null }[] }
+/** Whether this project could be brought back, from the backups. */
+function Backup({ project }: { project: string }) {
+  const t = useT('prj');
+  const on = ['backup.*', 'job.*'];
+  const plans = useWish<Plans>('backups.overview', {}, { on });
+  const state = useWish<Saved>('backups.copies', { project, limit: 10 }, { on });
+  const run = useRun<{ project: string }>('backups.run');
+  return (
+    <Own name={t('backup.title')} state={state}>
+      {(s) => {
+        const last = s.copies.find((c) => c.state === 'complete' || c.state === 'tested');
+        const cover = plans.data?.plans.filter((x) => x.covers?.some((c) => c.kind === 'project' && c.id === project)) ?? [];
+        const test = cover.map((x) => x.lastTest).filter((x) => !!x).sort((a, b) => b.at.localeCompare(a.at))[0];
+        return (
+          <div className="flex flex-col gap-3">
+            {plans.data && cover.length === 0 && <Notice tone="warning" title={t('backup.open')}>{t('backup.openBody')}</Notice>}
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <Mark tone={last ? 'success' : 'warning'}>{last ? <>{t('backup.last')} <Time at={last.at} /></> : t('backup.none')}</Mark>
+              {test ? <Mark tone={test.ok ? 'success' : 'danger'}>{t(test.ok ? 'backup.tested' : 'backup.failed')} <Time at={test.at} /></Mark> : cover.length > 0 && <span className="text-soft">{t('backup.untested')}</span>}
+            </p>
+            {run.fault && <Notice tone="danger" title={run.fault.message} onClose={run.clear}>{run.fault.next}</Notice>}
+            <div className="flex flex-wrap gap-2">
+              {can('backups.run') && <Button icon={DatabaseBackup} busy={run.busy} onClick={() => run.go({ project })}>{t('backup.now')}</Button>}
+              {last && <Button onClick={() => openApp('backups', { tab: 'copies', project, plan: undefined, copy: undefined, file: undefined, start: undefined })}>{t(can('backups.restore') ? 'backup.restore' : 'backup.copies')}</Button>}
+            </div>
+          </div>
+        );
+      }}
     </Own>
   );
 }

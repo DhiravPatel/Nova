@@ -8,7 +8,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -20,6 +19,7 @@ import (
 	"time"
 
 	"github.com/nova-desktop/nova/internal/fault"
+	"github.com/nova-desktop/nova/internal/worker/prj/static"
 	"github.com/nova-desktop/nova/internal/worker/run/unit"
 	"github.com/nova-desktop/nova/internal/worker/safefs"
 )
@@ -35,7 +35,7 @@ func TestMain(m *testing.M) {
 			err = unit.Run(ctx, os.Args[2])
 		case "static":
 			p, _ := strconv.Atoi(os.Getenv("PORT"))
-			err = Static(ctx, os.Args[2], p)
+			err = static.Serve(ctx, os.Args[2], p)
 		default:
 			os.Exit(m.Run())
 		}
@@ -184,19 +184,6 @@ func TestPRJ02_T03_Variables(t *testing.T) {
 	if !slices.Equal(need, []string{"API_KEY", "DATABASE_URL", "HARD_ONE"}) {
 		t.Fatalf("%v", need)
 	}
-	for n, x := range map[string]string{"DATABASE_URL": `p"a$\ s'#s` + "\nnext", "API_KEY": "plain", "DONE": "again"} {
-		if err := setVariable(SetVariableIn{safefs.Name(dir), n, x}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	b, _ := os.ReadFile(dir + "/.env")
-	_, got := unit.ParseEnv(strings.NewReader(string(b)))
-	if got["DATABASE_URL"] != `p"a$\ s'#s`+"\nnext" || got["API_KEY"] != "plain" || got["DONE"] != "again" || strings.Count(string(b), "DONE") != 1 {
-		t.Fatalf("%q", b)
-	}
-	if code(setVariable(SetVariableIn{safefs.Name(dir), "A B", "x"})) != "INVALID" {
-		t.Fatal("bad name accepted")
-	}
 }
 
 func TestPRJ01_T03_T08_Create(t *testing.T) {
@@ -261,30 +248,6 @@ func TestPRJ02_Archive(t *testing.T) {
 	}
 	if _, err := os.Stat(m.Home + "/projects/two"); err == nil {
 		t.Fatal("a half project is left")
-	}
-}
-
-func TestPRJ01_StaticServer(t *testing.T) {
-	dir := t.TempDir()
-	put(t, dir, map[string]string{"index.html": "hello", ".env": "SECRET=1", ".git/config": "x", "sub/index.html": "sub", "a.js": "1"})
-	_ = os.Symlink("/etc/passwd", dir+"/out")
-	root, _ := os.OpenRoot(dir)
-	defer root.Close()
-	s := httptest.NewServer(files(root))
-	defer s.Close()
-	for p, want := range map[string]int{"/": 200, "/sub/": 200, "/a.js": 200, "/.env": 404, "/.git/config": 404, "/%2eenv": 404, "/sub/../.env": 404, "/out": 404, "/none": 404, "/%2e%2e/%2e%2e/etc/passwd": 404} {
-		r, err := http.Get(s.URL + p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		b, _ := io.ReadAll(r.Body)
-		r.Body.Close()
-		if r.StatusCode != want || strings.Contains(string(b), "SECRET") || strings.Contains(string(b), "root:") {
-			t.Errorf("%s: %d %s", p, r.StatusCode, b)
-		}
-	}
-	if r, _ := http.Post(s.URL+"/", "text/plain", nil); r.StatusCode != 405 {
-		t.Error("writing was accepted")
 	}
 }
 

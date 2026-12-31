@@ -37,7 +37,7 @@
   "drop": "Drop here to put it into {folder}.",
   "disk": { "free": "{free} of {total} free", "nearlyFull": "Only {free} of {total} free", "readOnly": "This disk can only be read.", "look": "Show what takes the space" },
   "do": {
-    "open": "Open", "openNew": "Open in new window", "edit": "Edit", "terminal": "Open terminal here", "download": "Download", "trash": "Move to trash", "send": "Copy or move to …",
+    "open": "Open", "openNew": "Open in new window", "database": "Open as database", "versions": "Versions in backups", "edit": "Edit", "terminal": "Open terminal here", "download": "Download", "trash": "Move to trash", "send": "Copy or move to …",
     "rename": "Rename", "copy": "Copy", "cut": "Cut", "paste": "{count, plural, one {Paste # item} other {Paste # items}}", "pasteInto": "Paste into this folder", "delete": "Delete permanently",
     "copyPath": "{count, plural, one {Copy path} other {Copy paths}}", "pathCopied": "{count, plural, one {The path was copied.} other {# paths were copied.}}", "pathNotCopied": "The browser did not allow copying.",
     "protected": "Linux or NOVA needs this.", "menu": "Actions"

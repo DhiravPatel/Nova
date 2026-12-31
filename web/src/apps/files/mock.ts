@@ -36,6 +36,8 @@ export default defineMock(({ handle, stream, emit, job }) => {
   put('/home/robin/old\0ff name.txt', {}, 'A name with a byte that has no meaning.\n');
   put('/home/robin/nothing.txt', {}, '');
   for (let i = 1; i <= 12; i++) put(`/home/robin/photos/photo-${i}.jpg`, { size: 400_000 + i * 1000 });
+  dir('/srv/website', { owner: 'deploy' });
+  put('/srv/website/data.db', { size: 480_000 });
   dir('/home/robin/many');
   for (let i = 1; i <= 3000; i++) put(`/home/robin/many/record-${i}.json`, { size: i * 10 }, '{}');
 
