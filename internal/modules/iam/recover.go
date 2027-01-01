@@ -52,7 +52,7 @@ func (m *Module) ResetOwner(ctx context.Context, who Identity, r Reset, step fun
 					continue
 				}
 				affected[o.ID] = o.Name
-				if _, err := tx.Exec(`DELETE FROM iam_grant WHERE person = ? AND role = 'Owner'`, o.ID); err != nil {
+				if _, err := tx.Exec(`UPDATE iam_right SET ended_at = ?, ended_by = 'root on the server', ended_why = 'removed' WHERE person = ? AND role = 'Owner' AND ended_at = ''`, core.FormatTime(m.now()), o.ID); err != nil {
 					return err
 				}
 				if _, err := tx.Exec(`UPDATE iam_identity SET state = 'suspended' WHERE id = ?`, o.ID); err != nil {

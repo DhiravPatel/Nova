@@ -92,6 +92,11 @@ func (m *Module) holder(c *core.Ctx, in portIn) (Holder, *ports.Entry, error) {
 		out.Supervisor = e.Unit.Name
 	}
 	switch {
+	case !m.covered(c.Person, "projects.run", in.Port, e.UID == l.UID):
+		out.Can, out.Supervisor = "foreign", ""
+		out.Notice = fault.Spec("PRV-06-E2")
+		out.Notice.Message = "This program belongs to another project."
+		out.Notice.Next = "Use another port, or ask somebody who looks after it."
 	case m.reserved(in.Port) == "nova" || e.Unit.Kind == "nova":
 		out.Can = "nova"
 	case e.Unit.Kind == "service" || e.Unit.Kind == "system" || e.UID != l.UID && e.UID < 1000 && e.Unit.Kind != "container":

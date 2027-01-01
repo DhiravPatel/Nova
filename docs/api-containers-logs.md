@@ -27,6 +27,8 @@ a log (`seq`) is microseconds since 1970, for files bytes.
   `asked forced finished error memory signal not-started`. `asked` and `forced` are wanted stops and never crashes, also with `docker stop`
   beside NOVA (looked up in the engine's own events; if the engine has forgotten them, exit code 137 counts as a crash).
 - Events: `container.created`, `.removed`, `.state-changed {from, to, reason, exitCode, by?}`, `.unhealthy`, `engine.connected`.
+- Containers of releases: a row has `release {app, env, release}` and `application` (the name that people gave; from `dep`: `AppName(app) string`). Start, stop, restart, pause
+  and continue answer `CTR-RELEASE {app, env, release, name, application}`: open the Deployment Center. A variable that came from Secrets cannot be revealed here: `CTR-FROM-SECRETS`.
 - Refusal with findings: `CTR-GUARD-ASKS {findings, critical, name}`; send `reason`, or with `critical` make an exception. `CTR-GUARD-REFUSED {findings}`: only an exception by an administrator helps.
 - Failed job: `CTR-04-E2 {container, cause, lines[]}` when it ended at once, `CTR-04-E3 {port, owner}` for a taken port.
 - Offered to others: `ctr.labels`. Used if there: `prj.folders` = `Folders(ctx) map[project]folder` (then folders of the own project are allowed).

@@ -383,7 +383,7 @@ func (m *Module) redeem(ctx context.Context, in preview.RedeemIn) (preview.Pass,
 
 func (m *Module) allowed(ctx context.Context, p *pass) error {
 	who, err := m.k.IDs.Person(ctx, p.person)
-	if err == nil && who.State == "active" && who.Account == p.account && m.k.Allowed(who, "previews.open") {
+	if err == nil && who.State == "active" && who.Account == p.account && m.covered(who, "previews.open", p.Port, true) {
 		return nil
 	}
 	m.mu.Lock()

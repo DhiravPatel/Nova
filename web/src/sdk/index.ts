@@ -6,6 +6,7 @@ export { useStream, openChannel, openOnce, useEvent, onEvent, type Channel, type
 export { ask, type Ask } from './questions.ts';
 export { notify, dismissNotice, type NoticeSpec, type Tone } from './notices.ts';
 export { toFault, isCancelled, isDenied, NovaFault, type Fault } from './fault.ts';
+export { askForAccess, explainAccess, needOf, type AccessNeed, type AccessObject } from './access.ts';
 export { useMe, can, useCan, type Me } from './me.ts';
 export { defineApp, lazy, openApp, listApps, openObject, canOpenObject, pinObject, type AppDef, type Command, type OpenOptions } from './apps.ts';
 export { useWindow, useUnsaved, useShortcut, useConnection, type Params, type Unsaved, type WindowHandle } from './window.ts';

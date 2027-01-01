@@ -300,7 +300,7 @@ func (m *Module) covered(c *core.Ctx, x *Connection, t dialect.Table, uncover bo
 		m.mu.Lock()
 		until := m.bare[bareKey(c, x, t.Name)]
 		m.mu.Unlock()
-		if !c.Can("databases.export") || m.now().After(until) {
+		if !c.MayAt("databases.export", x.place()) || m.now().After(until) {
 			return nil, fault.New(403, "DBS-COVERED", "These columns are covered again.", "Show them once more. This is recorded.")
 		}
 		return []string{}, nil

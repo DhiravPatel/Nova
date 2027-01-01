@@ -207,6 +207,8 @@ export interface Option<V extends string = string> {
   label: string;
   hint?: string;
   icon?: LucideIcon;
+  /** Select only: shown greyed out, with this reason in the place of the hint. */
+  disabledReason?: string;
 }
 
 // The menu keeps the empty value for itself, so a choice with it needs a stand-in.
@@ -225,9 +227,9 @@ export function Select<V extends string>({ value, onChange, options, label, smal
         <S.Content position="popper" sideOffset={4} collisionPadding={8} className="drop z-(--z-menu) max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) rounded-md bg-raised p-1 shadow-layer">
           <S.Viewport>
             {options.map((o) => (
-              <S.Item key={o.value} value={o.value || NONE} className="flex min-h-8 items-center gap-2 rounded-sm px-2 py-1 outline-none select-none data-highlighted:bg-hover touch:min-h-11">
+              <S.Item key={o.value} value={o.value || NONE} disabled={!!o.disabledReason} className="flex min-h-8 items-center gap-2 rounded-sm px-2 py-1 outline-none select-none data-highlighted:bg-hover touch:min-h-11">
                 <span className="w-4"><S.ItemIndicator><Check size={16} aria-hidden /></S.ItemIndicator></span>
-                <span><S.ItemText>{o.label}</S.ItemText>{o.hint && <span className="block text-small text-soft">{o.hint}</span>}</span>
+                <span className={cx(o.disabledReason && 'text-soft')}><S.ItemText>{o.label}</S.ItemText>{(o.disabledReason || o.hint) && <span className="block text-small text-soft">{o.disabledReason || o.hint}</span>}</span>
               </S.Item>
             ))}
           </S.Viewport>

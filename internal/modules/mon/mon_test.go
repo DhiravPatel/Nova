@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -302,6 +303,45 @@ func TestMON03_T01_StreamOfPrograms(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "INVALID") {
 		t.Fatal(err)
 	}
+}
+
+type names map[string]string
+
+func (n names) Label(u procs.Unit) (name, project, title string, ok bool) {
+	p, ok := n[u.ID]
+	return p, p, p, ok
+}
+
+// With a right on one project, people see their own programs without those of
+// other projects, and nothing of other accounts.
+func TestPRM05_Programs(t *testing.T) {
+	b := setup(t)
+	b.Reaches(map[string]core.Reach{"mon.programs": {Mode: core.ReachItself}, "mon.program.end": {Mode: core.ReachItself}})
+	b.Provide("prj.labels", names{"service:a.service": "a", "service:b.service": "b"})
+	for i, g := range []string{"service:a.service", "service:b.service", "service:c.service"} {
+		b.sp.Extra = append(b.sp.Extra, procs.Program{ID: 7001 + i, Start: 5, Name: "mine", Account: coretest.Account, UID: 1, Group: g})
+	}
+	b.sp.Extra = append(b.sp.Extra, procs.Program{ID: 7004, Start: 5, Name: "theirs", Account: "other", UID: 2, Group: "service:a.service"})
+	c := b.Person(core.Person{ID: "one", Name: "One", Account: coretest.Account, Grants: []core.Grant{{Role: "Administrator", Scope: core.Scope{Kind: core.ScopeProject, ID: "a"}}}})
+	s := c.Stream("mon.programs", map[string]any{"show": "all"})
+	f, err := s.Recv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m message
+	if err := json.Unmarshal(f.Message, &m); err != nil {
+		t.Fatal(err)
+	}
+	var seen []int
+	for _, p := range m.Programs {
+		seen = append(seen, p.ID)
+	}
+	slices.Sort(seen)
+	if !slices.Equal(seen, []int{7001, 7003}) {
+		t.Fatal(seen)
+	}
+	c.Refused("mon.program.end", map[string]any{"id": 7002, "start": 5, "name": "mine", "how": "ask"}, "mine", "MON-03-E1")
+	c.Refused("mon.program.end", map[string]any{"id": 7004, "start": 5, "name": "theirs", "how": "ask"}, "theirs", "NO-PERMISSION")
 }
 
 func TestMON04_WhoMayEndWhat(t *testing.T) {

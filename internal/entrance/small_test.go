@@ -27,7 +27,22 @@ func TestDOM01_SmallStates(t *testing.T) {
 		},
 		"redirect": func(x *Site) { x.Redirects = []Redirect{{From: "/old", To: "/new"}} },
 		"notice":   func(x *Site) { x.Notice = &Notice{Title: "Soon", Text: "Back at noon"} },
-		"empty":    func(x *Site) { x.Routes = []Route{} },
+		"sticky": func(x *Site) {
+			x.Routes[0].Target.Ports = append(x.Routes[0].Target.Ports, Backend{"127.0.0.1", 18102, 3})
+			x.Routes[0].Target.Sticky = true
+		},
+		"release": func(x *Site) {
+			x.Routes[0].Target = Target{Kind: Folder, Folder: filepath.Join(dir, releaseFolder), Release: true}
+		},
+		"assets": func(x *Site) {
+			x.Routes[0].Target = Target{Kind: Folder, Folder: filepath.Join(dir, releaseFolder), Release: true, Whole: true, Assets: []string{"assets"}}
+		},
+		"soon":                  func(x *Site) { x.Routes[0].Notice = &Notice{Title: "Soon"} },
+		"team":                  func(x *Site) { x.Routes[0].Notice = &Notice{Title: "Soon", People: true} },
+		"hooks":                 func(x *Site) { x.Hooks = true },
+		"hooks behind a notice": func(x *Site) { x.Hooks, x.Notice = true, &Notice{Title: "Soon"} },
+		"gone":                  func(x *Site) { x.Routes[0].Target = Target{Kind: Gone} },
+		"empty":                 func(x *Site) { x.Routes = []Route{} },
 	}
 	for _, kind := range kinds {
 		for name, change := range states {

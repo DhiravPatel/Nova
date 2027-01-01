@@ -262,6 +262,8 @@
   "target": {
     "label": "Where does it lead?",
     "kind": {
+      "release": "Release",
+      "releaseHint": "An application that NOVA releases. Visitors always get the version that is live, without a gap when it changes.",
       "app": "Application",
       "appHint": "A program of one of your projects. NOVA follows it if its port changes.",
       "container": "Container",
@@ -274,6 +276,10 @@
       "redirectHint": "Visitors are sent somewhere else."
     },
     "words": {
+      "release": "Release of {name}",
+      "releaseGone": "An application that no longer exists",
+      "closed": "Closed for good",
+      "last": "Notice of a deleted application",
       "app": "Application {name} of {project}",
       "container": "Container {name}, port {port}",
       "port": "Port {port}",
@@ -282,6 +288,12 @@
       "hidden": "Application of another project"
     },
     "app": "Application",
+    "release": "Application and environment",
+    "releaseName": "{name}: {env}",
+    "releaseLive": "A version is live",
+    "releaseEmpty": "Nothing is live yet. Until then visitors see a notice that says so.",
+    "noReleases": "There is no application with releases.",
+    "noReleasesBody": "Prepare one in Releases, or choose another kind of target.",
     "appName": "{service} of {project}",
     "appRuns": "Runs, port {port}",
     "appStopped": "Does not run now, port {port}",
@@ -309,7 +321,14 @@
   "seen": {
     "answers": "Answers",
     "silent": "Does not answer",
-    "unknown": "Not looked at yet"
+    "unknown": "Not looked at yet",
+    "notice": {
+      "empty": "Nothing is live yet",
+      "maintenance": "Shows a notice",
+      "missing": "Shows “not available”",
+      "last": "Shows its last notice",
+      "closed": "Answers that it is gone"
+    }
   },
   "steps": {
     "title": "On the way",
@@ -722,6 +741,10 @@
   },
   "notice": {
     "title": "Notice page",
+    "app": "Visitors see a maintenance notice now",
+    "appBody": "It was switched on for the application, in Releases, and ends there too.",
+    "appPass": "It was switched on for the application, in Releases. People who are signed in to NOVA and may see its project can look at it meanwhile.",
+    "pass": "Look at it now",
     "body": "Visitors see a friendly page instead of the application, for example during a big change.",
     "state": {
       "resting": "Resting",

@@ -22,7 +22,7 @@ type Projects interface {
 	// PortOf names the project that uses or has reserved a port.
 	PortOf(port int) (project, name string, ok bool)
 	// MaySee tells whether a person has access to a project.
-	MaySee(person, project string) bool
+	MaySee(person *core.Person, project string) bool
 }
 
 // PortSetter may be implemented by the same value: it remembers another port

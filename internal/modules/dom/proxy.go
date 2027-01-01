@@ -150,7 +150,7 @@ func (m *Module) withContainers(c *core.Ctx, l []entry.Server) []entry.Server {
 		out = []entry.Server{}
 	}
 	x, ok := m.containers()
-	if !ok || c.Person != nil && !c.Can("containers.read") {
+	if !ok || c.Person != nil && !c.MayAll("containers.read") {
 		return out
 	}
 	doors, _ := x.Doors()

@@ -25,7 +25,8 @@ const (
 	// longer, the oldest minutes are given up and counted as lost.
 	keepMinutes = 15
 	maxMinutes  = 5_000 // of all sites together
-	maxPages    = 500   // of one site
+	maxWays     = 5_000
+	maxPages    = 500 // of one site
 	allPages    = 5_000
 	maxOrigins  = 100
 	allOrigins  = 1_000
@@ -49,11 +50,17 @@ type hit struct {
 	agent         string
 	status        int
 	bytes, tookMs int64
+	port          int // of the target, 0 for none
 }
 
 type spot struct {
 	site string
 	at   int64
+}
+
+type wayAt struct {
+	spot
+	port int
 }
 
 type place struct{ site, name string }
@@ -73,6 +80,7 @@ type counter struct {
 	mu      sync.Mutex
 	key     string
 	minutes map[spot]*Minute
+	ways    map[wayAt]*Way
 	pages   map[place]*Page
 	origins map[place]int64
 	// Pages and origins of each site, for the limits.
@@ -96,6 +104,7 @@ func newCounter(core rpc.Dialer, log *slog.Logger) *counter {
 }
 
 func (c *counter) empty() {
+	c.ways = map[wayAt]*Way{}
 	c.minutes, c.pages, c.origins = map[spot]*Minute{}, map[place]*Page{}, map[place]int64{}
 	c.nPages, c.nOrigins, c.lost = map[string]int{}, map[string]int{}, 0
 }
@@ -265,10 +274,27 @@ func (c *counter) add(h hit) {
 		i++
 	}
 	m.Times[i]++
+	if x := c.way(wayAt{at, h.port}); x != nil {
+		x.Requests++
+		if h.status >= 500 {
+			x.Failed++
+		}
+		x.Times[i]++
+	}
 	c.page(h, took)
 	if h.origin != "" {
 		c.origin(h.site, h.origin)
 	}
+}
+
+// way returns the place to count, or nil if there are too many.
+func (c *counter) way(k wayAt) *Way {
+	w := c.ways[k]
+	if w == nil && len(c.ways) < maxWays {
+		w = &Way{Site: k.site, Port: k.port, At: k.at}
+		c.ways[k] = w
+	}
+	return w
 }
 
 func (c *counter) page(h hit, took int64) {
@@ -343,6 +369,9 @@ func (c *counter) take() (Batch, bool) {
 		}
 		b.Minutes = append(b.Minutes, *m)
 	}
+	for _, w := range c.ways {
+		b.Ways = append(b.Ways, *w)
+	}
 	for _, p := range c.pages {
 		b.Pages = append(b.Pages, *p)
 	}
@@ -377,6 +406,11 @@ func (c *counter) trim() {
 		if at.at < now-keepMinutes*60 {
 			c.lost += m.People + m.Robots
 			delete(c.minutes, at)
+		}
+	}
+	for k := range c.ways {
+		if k.at < now-keepMinutes*60 {
+			delete(c.ways, k)
 		}
 	}
 }
@@ -500,6 +534,17 @@ func (c *counter) back(b Batch) {
 		}
 		for i := range m.Times {
 			n.Times[i] += m.Times[i]
+		}
+	}
+	for _, w := range b.Ways {
+		n := c.way(wayAt{spot{w.Site, w.At}, w.Port})
+		if n == nil {
+			continue
+		}
+		n.Requests += w.Requests
+		n.Failed += w.Failed
+		for i := range w.Times {
+			n.Times[i] += w.Times[i]
 		}
 	}
 	for _, p := range b.Pages {

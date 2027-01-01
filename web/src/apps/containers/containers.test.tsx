@@ -25,7 +25,7 @@ it('CTR03 T01: groups by project, says states in words and counts what is stoppe
   expect(await screen.findByRole('button', { name: 'shop (3, 1 with a problem)' })).toBeTruthy();
   expect(screen.getByText('Restarts again and again, 5 crashes in ten minutes')).toBeTruthy();
   expect(screen.getByText('Crashed, the system ended it because memory ran out')).toBeTruthy();
-  expect(screen.getByText('Running, health unknown')).toBeTruthy();
+  expect(screen.getAllByText('Running, health unknown').length).toBeGreaterThan(0);
   expect(screen.queryByText('shop-import')).toBeNull();
   expect(await problems()).toEqual([]);
   await user.click(screen.getByRole('switch', { name: 'Show 1 stopped' }));
@@ -82,6 +82,14 @@ it('CTR06 T01 T04: explains a container and covers secrets', async () => {
   expect(await screen.findByText('curl: (7) Failed to connect')).toBeTruthy();
   expect(await problems()).toEqual([]);
   expect(r.params()).toMatchObject({ tab: 'overview' });
+});
+
+it('a container of a release is only changed under Releases', async () => {
+  await start({ container: id(8) });
+  expect(await screen.findByText('This container is a release of “Newsletter”.')).toBeTruthy();
+  expect(await problems()).toEqual([]);
+  await user.click(screen.getByRole('button', { name: 'Actions' }));
+  expect((await screen.findByRole('menuitem', { name: /^Stop/ })).getAttribute('aria-disabled')).toBe('true');
 });
 
 it('CTR06 T02: a removed container leads to its successor', async () => {

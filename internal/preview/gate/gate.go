@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/nova-desktop/nova/internal/entrance"
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/rpc"
 )
@@ -40,6 +41,7 @@ type Gate struct {
 	sites atomic.Pointer[map[string]*Site] // nil until Core has spoken
 	known known
 	tries tries
+	hooks messages
 	count *counter
 }
 
@@ -49,6 +51,7 @@ func New(o Options) *Gate {
 	}
 	g := &Gate{core: o.Core, log: o.Log, count: newCounter(o.Core, o.Log)}
 	g.known.init()
+	g.hooks.init()
 	return g
 }
 
@@ -278,6 +281,10 @@ func (g *Gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.URL.Path == CheckPath {
 		g.check(w, r)
+		return
+	}
+	if id, ok := strings.CutPrefix(r.URL.Path, entrance.HookPath); ok {
+		g.hook(w, r, id)
 		return
 	}
 	g.pages(w, r)

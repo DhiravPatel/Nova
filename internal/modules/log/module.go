@@ -122,7 +122,12 @@ func (m *Module) sources(c *core.Ctx, _ struct{}) (sourcesOut, error) {
 	if err != nil {
 		return sourcesOut{Sources: []logapi.Source{}, Missing: fault.From(err)}, nil
 	}
-	return sourcesOut{Sources: l}, nil
+	if !c.MayAll("logs.read") {
+		l = slices.DeleteFunc(l, func(s logapi.Source) bool {
+			return s.Kind != logapi.Service || !c.May("logs.read", core.Object{Kind: "service", ID: s.Name})
+		})
+	}
+	return sourcesOut{Sources: append([]logapi.Source{}, l...)}, nil
 }
 
 type followIn struct {
@@ -136,10 +141,13 @@ func (m *Module) follow(c *core.Ctx, in followIn, s *rpc.Stream) error {
 	src := Source{Object: core.Object{Kind: "log", ID: in.Kind + ":" + in.Name, Name: in.Name}, Name: in.Name}
 	switch in.Kind {
 	case "path": // the account of the person decides whether it can be read
+		src.Object = core.Object{Kind: "file", ID: in.Path.Wire(), Name: in.Path.Base().Display()}
 		if !c.Can("files.read") {
 			return fault.Forbidden("files.read")
 		}
-		src.Object = core.Object{Kind: "file", ID: in.Path.Wire(), Name: in.Path.Base().Display()}
+		if !c.While("files.read", src.Object) || !c.While("logs.read", src.Object) {
+			return fault.NotFound()
+		}
 		src.Name, src.Bytes = src.Object.Name, true
 		src.Open = func(p logapi.Place) (*rpc.Call, error) {
 			return core.Open(c, c.Worker(), logapi.OpFollow, logapi.FileIn{Path: in.Path, Place: p})
@@ -147,6 +155,9 @@ func (m *Module) follow(c *core.Ctx, in followIn, s *rpc.Stream) error {
 	case logapi.Service, logapi.Kernel, logapi.File:
 		if in.Kind == logapi.Service {
 			src.Object = core.Object{Kind: "service", ID: in.Name, Name: in.Name}
+		}
+		if !c.While("logs.read", src.Object) {
+			return fault.NotFound()
 		}
 		src.Bytes = in.Kind == logapi.File
 		src.Open = func(p logapi.Place) (*rpc.Call, error) {

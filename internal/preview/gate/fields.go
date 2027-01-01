@@ -8,7 +8,8 @@ import "github.com/nova-desktop/nova/internal/entrance"
 // For each request of a protected site, except open paths and GatePath, the
 // web server asks GET CheckPath and passes on the fields of the visitor
 // (Cookie, Accept, Sec-Fetch-…), without the body. Everything below GatePath
-// it hands to the gate as it is, with method and body.
+// it hands to the gate as it is, with method and body, and at sites with
+// Site.Hooks everything below entrance.HookPath, too.
 //
 // In both cases it sets Host to the name that the visitor called and REPLACES
 // FieldSite and FieldAddress, for the check also FieldMethod and FieldURI. A

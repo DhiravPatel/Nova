@@ -128,4 +128,71 @@ CREATE INDEX iam_device_person ON iam_device(person, used_at);
 CREATE TABLE iam_block (
   network TEXT PRIMARY KEY, at TEXT NOT NULL, until TEXT NOT NULL, accounts INTEGER NOT NULL, failures INTEGER NOT NULL
 ) STRICT;
+`, `
+-- Grants with a scope, a period, a giver and a reason (PRM). They replace the
+-- plain roles of the first step. An ended grant is kept for the history.
+CREATE TABLE iam_right (
+  id TEXT PRIMARY KEY, person TEXT NOT NULL REFERENCES iam_identity(id),
+  role TEXT NOT NULL DEFAULT '' CHECK (role IN ('','Owner','Administrator','Developer','Operator','Viewer','Guest')),
+  permission TEXT NOT NULL DEFAULT '',
+  scope TEXT NOT NULL CHECK (scope IN ('everything','project','environment','folder','container','database','service')),
+  target TEXT NOT NULL DEFAULT '', env TEXT NOT NULL DEFAULT '', label TEXT NOT NULL DEFAULT '',
+  except_for TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(except_for)),
+  since TEXT NOT NULL, until TEXT NOT NULL DEFAULT '', remind TEXT NOT NULL DEFAULT 'offer' CHECK (remind IN ('remind','offer')),
+  reminded TEXT NOT NULL DEFAULT '',
+  session TEXT NOT NULL DEFAULT '',          -- raised rights count in one browser only
+  given_by TEXT NOT NULL DEFAULT '', giver TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '',
+  ended_at TEXT NOT NULL DEFAULT '', ended_by TEXT NOT NULL DEFAULT '', ended_why TEXT NOT NULL DEFAULT '',
+  CHECK ((role = '') <> (permission = '')),
+  CHECK ((scope = 'everything') = (target = '')),
+  CHECK (role NOT IN ('Owner','Administrator') OR (scope = 'everything' AND except_for = '[]')),
+  CHECK (role <> 'Owner' OR (until = '' AND session = '')),
+  CHECK (role <> 'Guest' OR until <> ''),
+  CHECK (session = '' OR until <> ''),
+  CHECK (until = '' OR until GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
+) STRICT;
+CREATE INDEX iam_right_person ON iam_right(person, ended_at);
+CREATE UNIQUE INDEX iam_right_owner ON iam_right(person) WHERE role = 'Owner' AND ended_at = '';
+CREATE UNIQUE INDEX iam_right_raised ON iam_right(session) WHERE session <> '' AND ended_at = '';
+INSERT INTO iam_right (id, person, role, scope, since, until, giver)
+  SELECT lower(hex(randomblob(12))), person, role, 'everything', given_at,
+    CASE role WHEN 'Guest' THEN strftime('%Y-%m-%dT%H:%M:%fZ','now','+7 days') ELSE '' END, given_by FROM iam_grant;
+
+DROP TRIGGER iam_last_owner_state;
+DROP TRIGGER iam_last_owner_grant;
+DROP TRIGGER iam_grant_fixed;
+DROP VIEW iam_owner;
+DROP TABLE iam_grant;
+
+CREATE VIEW iam_owner AS SELECT i.id FROM iam_identity i JOIN iam_right g ON g.person = i.id WHERE g.role = 'Owner' AND g.ended_at = '' AND i.state = 'active';
+CREATE TRIGGER iam_last_owner_state BEFORE UPDATE OF state ON iam_identity
+WHEN OLD.state = 'active' AND NEW.state <> 'active' AND OLD.id IN (SELECT id FROM iam_owner)
+  AND NOT EXISTS (SELECT 1 FROM iam_owner WHERE id <> OLD.id)
+BEGIN SELECT RAISE(ABORT, 'the last Owner stays'); END;
+CREATE TRIGGER iam_right_last_owner BEFORE UPDATE OF ended_at ON iam_right
+WHEN OLD.role = 'Owner' AND OLD.ended_at = '' AND NEW.ended_at <> '' AND OLD.person IN (SELECT id FROM iam_owner)
+  AND NOT EXISTS (SELECT 1 FROM iam_owner WHERE id <> OLD.person)
+BEGIN SELECT RAISE(ABORT, 'the last Owner stays'); END;
+CREATE TRIGGER iam_right_no_delete BEFORE DELETE ON iam_right
+BEGIN SELECT RAISE(ABORT, 'grants are kept for the history'); END;
+-- What was given is never rewritten. Only its end, its scope and the reminder
+-- can change, and only while it counts.
+CREATE TRIGGER iam_right_fixed BEFORE UPDATE ON iam_right
+WHEN OLD.ended_at <> '' OR NEW.id <> OLD.id OR NEW.person <> OLD.person OR NEW.role <> OLD.role OR NEW.permission <> OLD.permission
+  OR NEW.session <> OLD.session OR NEW.since <> OLD.since OR NEW.given_by <> OLD.given_by OR NEW.giver <> OLD.giver
+BEGIN SELECT RAISE(ABORT, 'a grant is given or ended, never rewritten'); END;
+CREATE TRIGGER iam_right_start BEFORE INSERT ON iam_right
+WHEN coalesce((SELECT state FROM iam_identity WHERE id = NEW.person), '') = 'removed'
+BEGIN SELECT RAISE(ABORT, 'a removed person gets no rights'); END;
+-- Raised rights end with their session.
+CREATE TRIGGER iam_session_ends_raise AFTER UPDATE OF state ON iam_session WHEN NEW.state <> 'active'
+BEGIN UPDATE iam_right SET ended_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), ended_why = 'removed' WHERE session = NEW.id AND ended_at = ''; END;
+`, `
+-- A Guest sees one project, never the whole server with its projects.
+CREATE TRIGGER iam_right_guest BEFORE INSERT ON iam_right
+WHEN NEW.role = 'Guest' AND NEW.scope = 'everything' AND NEW.except_for = '[]'
+BEGIN SELECT RAISE(ABORT, 'a Guest sees one project'); END;
+CREATE TRIGGER iam_right_guest_scope BEFORE UPDATE OF scope, except_for ON iam_right
+WHEN NEW.role = 'Guest' AND NEW.scope = 'everything' AND NEW.except_for = '[]'
+BEGIN SELECT RAISE(ABORT, 'a Guest sees one project'); END;
 `}

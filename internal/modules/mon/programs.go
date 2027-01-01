@@ -171,10 +171,11 @@ func (m *Module) programs(c *core.Ctx, in programsIn, s *rpc.Stream) error {
 			out.Cores, out.Memory = r.Machine.Cores, r.Machine.Memory
 		}
 		own := m.own(c)
+		shown := m.shown(c, units)
 		now := make(map[int]procs.Program, len(list))
 		use := map[string]*Use{}
 		for _, p := range list {
-			if in.Show == "own" && p.Account != c.Person.Account {
+			if in.Show == "own" && p.Account != c.Person.Account || !shown(p) {
 				continue
 			}
 			if o, ok := own[p.Key()]; ok {
@@ -227,6 +228,28 @@ func (m *Module) programs(c *core.Ctx, in programsIn, s *rpc.Stream) error {
 		if err := s.Send(out); err != nil {
 			return err
 		}
+	}
+}
+
+// shown tells which programs a person with limited rights sees: those of their
+// own account, and of these no program of a project that they are not in.
+func (m *Module) shown(c *core.Ctx, units map[string]procs.Unit) func(procs.Program) bool {
+	if c.MayAll("processes.read") {
+		return func(procs.Program) bool { return true }
+	}
+	known := map[string]bool{}
+	return func(p procs.Program) bool {
+		if c.Person.Account == "" || p.Account != c.Person.Account {
+			return false
+		}
+		ok, seen := known[p.Group]
+		if !seen {
+			u := Use{Unit: units[p.Group]}
+			m.label(&u)
+			ok = u.Project == "" || c.MayIn("processes.read", u.Project)
+			known[p.Group] = ok
+		}
+		return ok
 	}
 }
 
@@ -289,8 +312,12 @@ func (m *Module) act(c *core.Ctx, t target, how string, children bool) (endOut, 
 	c.Note("way", how)
 	c.Note("account", p.Account)
 	mine := c.Person.Account != "" && p.Account == c.Person.Account
-	if !mine && !c.Can(wider) {
+	if !mine && !c.MayAll(wider) {
 		return out, fault.Forbidden(wider)
+	}
+	// Programs of a project belong to it, also under the person's own account.
+	if u.Project != "" && !c.MayIn(c.Action.Permission, u.Project) {
+		return out, fault.Spec("MON-03-E1").WithStatus(404)
 	}
 	part := c.Helper()
 	// Only root may raise a priority again, even that of an own program.
@@ -349,3 +376,50 @@ const (
 	OpOwn = "mon.own"
 	OpAct = "mon.program"
 )
+
+// Running is a program of an account, for the module that looks at what a
+// person leaves behind (PRM-09).
+type Running struct {
+	procs.Key
+	UID         uint32
+	Name        string
+	Project     string
+	ProjectName string
+}
+
+// Running lists the programs of an account. NOVA's own ones are left out.
+func (m *Module) Running(account string) ([]Running, error) {
+	list, units, err := m.scan.Scan()
+	if err != nil {
+		return nil, err
+	}
+	out := []Running{}
+	for _, p := range list {
+		if account == "" || p.Account != account || p.Vital {
+			continue
+		}
+		u := Use{Unit: units[p.Group]}
+		m.label(&u)
+		out = append(out, Running{Key: p.Key(), UID: p.UID, Name: p.Name, Project: u.Project, ProjectName: u.ProjectName})
+	}
+	return out, nil
+}
+
+// Stop asks a program of another account to end, and ends it if it does not
+// listen, as an open shell never does. It says whether the program is gone.
+func (m *Module) Stop(c *core.Ctx, r Running) (gone bool, err error) {
+	for _, how := range []string{procs.Ask, procs.Force} {
+		var res procs.Result
+		res, err = core.Call[procs.Result](c, c.Helper(), OpAct, procs.Act{Key: r.Key, UID: r.UID, How: how})
+		if fault.From(err) != nil && fault.From(err).Status == 404 {
+			return true, nil // it has ended meanwhile, perhaps with its parent
+		}
+		if err != nil {
+			return false, err
+		}
+		if res.State == "ended" || res.State == "gone" {
+			return true, nil
+		}
+	}
+	return false, nil
+}

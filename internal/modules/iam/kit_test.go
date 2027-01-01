@@ -83,12 +83,12 @@ func (x *kit) person(login, role string) string {
 	}
 	id := ""
 	err = x.m.k.Tx(context.Background(), func(tx *sql.Tx) (err error) {
-		if id, err = x.m.storeOwner(tx, NewOwner{Name: strings.ToUpper(login[:1]) + login[1:], Login: login, Handle: NewHandle(), Account: login, Hash: h}); err != nil || role == "Owner" {
-			return err
+		until := time.Time{}
+		if role == "Guest" {
+			until = time.Now().Add(time.Hour)
 		}
-		if _, err = tx.Exec(`INSERT INTO iam_grant VALUES (?,?,'now','test')`, id, role); err == nil {
-			_, err = tx.Exec(`DELETE FROM iam_grant WHERE person = ? AND role = 'Owner'`, id)
-		}
+		id, err = x.m.storeOwner(tx, NewOwner{Name: strings.ToUpper(login[:1]) + login[1:], Login: login, Handle: NewHandle(), Account: login, Hash: h,
+			Grants: []Right{{Grant: core.Grant{Role: role, Scope: core.Scope{Kind: core.ScopeEverything}, Until: until, By: "test"}}}})
 		return err
 	})
 	if err != nil {

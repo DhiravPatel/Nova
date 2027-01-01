@@ -198,7 +198,7 @@ func (s *Scanner) Scan() ([]Program, map[string]Unit, error) {
 		k.p.Memory = st.rss * pageSize
 		u := UnitOf(k.p.Group)
 		units[u.ID] = u
-		k.p.Vital = Vital(id, k.kernel, u)
+		k.p.Vital = Vital(id, k.kernel, st.name, u)
 		p := k.p
 		p.Group = u.ID
 		out = append(out, p)
@@ -409,7 +409,7 @@ func Do(ctx context.Context, a Act) (Result, error) {
 	}
 	add()
 	for _, h := range hs {
-		if Vital(h.id, h.st.kernel, h.unit) || h.id == os.Getpid() {
+		if Vital(h.id, h.st.kernel, h.st.name, h.unit) || h.id == os.Getpid() {
 			return Result{}, vital(h.unit.Kind == "nova" || h.id == os.Getpid())
 		}
 	}
@@ -462,7 +462,7 @@ func Do(ctx context.Context, a Act) (Result, error) {
 			_ = send(unix.SIGSTOP)
 		}
 		for _, h := range hs {
-			if Vital(h.id, h.st.kernel, h.unit) {
+			if Vital(h.id, h.st.kernel, h.st.name, h.unit) {
 				_ = send(unix.SIGCONT)
 				return r, vital(false)
 			}

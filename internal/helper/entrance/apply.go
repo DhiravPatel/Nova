@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -83,7 +84,7 @@ func (h *helper) apply(c *ops.Call, in api.ApplyIn, s *rpc.Stream) error {
 	if err != nil {
 		return err
 	}
-	files, closed, err := h.render(srv, &in.State, l)
+	files, closed, err := h.render(c, srv, &in.State, l)
 	if err != nil {
 		return err
 	}
@@ -124,6 +125,9 @@ func (h *helper) apply(c *ops.Call, in api.ApplyIn, s *rpc.Stream) error {
 			return broken(err, h.back(ctx, true))
 		}
 		h.prune(x.To, x.From)
+		if err := h.sweep(freshShown); err != nil {
+			slog.Warn("copies of former static releases could not be deleted", "err", err)
+		}
 		return s.Send(api.Kept{Version: x.To})
 	}
 	if err := h.back(ctx, true); err != nil {
@@ -140,7 +144,7 @@ func broken(cause, left error) error {
 }
 
 // render checks the wish with the helper's own rules and writes it down.
-func (h *helper) render(srv server, s *entrance.State, l entrance.Layout) (files map[string][]byte, closed []api.Closed, err error) {
+func (h *helper) render(ctx context.Context, srv server, s *entrance.State, l entrance.Layout) (files map[string][]byte, closed []api.Closed, err error) {
 	own, err := h.ownPorts(srv.kind)
 	if err != nil {
 		return nil, nil, err
@@ -149,7 +153,7 @@ func (h *helper) render(srv server, s *entrance.State, l entrance.Layout) (files
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := h.lang.check(s, entrance.Rules{OwnPorts: own, Folders: h.roots(), Certificates: have}); err != nil {
+	if err := h.lang.check(s, entrance.Rules{OwnPorts: own, Folders: h.roots(), Homes: h.homes(), Certificates: have}); err != nil {
 		return nil, nil, err
 	}
 	for _, x := range s.Sites {
@@ -169,6 +173,9 @@ func (h *helper) render(srv server, s *entrance.State, l entrance.Layout) (files
 		if shown, closed, err = h.close(s); err != nil {
 			return nil, nil, err
 		}
+	}
+	if shown, err = h.instead(ctx, &shown); err != nil {
+		return nil, nil, err
 	}
 	if files, err = h.lang.render(srv.kind, &shown, l); err != nil {
 		return nil, nil, err

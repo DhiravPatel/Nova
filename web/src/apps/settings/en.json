@@ -38,6 +38,7 @@
   },
   "server": {
    "IAM": "Sign-in and sessions",
+   "PRM": "People and rights",
    "FIL": "Files",
    "TRM": "Shells",
    "EDT": "Editor",
@@ -52,7 +53,7 @@
    "DBS": "Databases",
    "PRJ": "Projects",
    "SCR": "Secrets",
-   "DOM": "Domains"
+   "DOM": "Domains", "DEP": "Releases"
   }
  },
  "about": {
@@ -357,6 +358,16 @@
   "words": "undo, revert, who changed, log"
  },
  "option": {
+  "dep.go-back-automatically.on": "Always",
+  "dep.go-back-automatically.production": "In production",
+  "dep.go-back-automatically.off": "Never",
+  "prm.standard-role.Developer": "Developer",
+  "prm.standard-role.Operator": "Operator",
+  "prm.standard-role.Viewer": "Viewer",
+  "prm.standard-role.Guest": "Guest",
+  "prm.reason-for-raised-rights.never": "Never",
+  "prm.reason-for-raised-rights.production": "On production",
+  "prm.reason-for-raised-rights.always": "Always",
   "dbs.hide-personal-columns.never": "Never",
   "dbs.hide-personal-columns.production": "On production",
   "dbs.hide-personal-columns.always": "Always",
@@ -429,6 +440,17 @@
   "dom.addresses-of-visitors-in-statistics.none": "None"
  },
  "say": {
+  "dep.working-releases-kept": "So many releases that worked stay on the server for each application, so that you can go back to them. Older ones are removed.",
+  "dep.watch-after-a-release": "After a release, NOVA compares errors, speed and restarts with the time before for this long.",
+  "dep.go-back-automatically": "Decides whether NOVA takes back a release by itself when it is worse than the one before. New environments begin with this.",
+  "dep.builds-at-the-same-time": "More builds at once need more memory. 0 lets NOVA decide by the size of the server. Other builds wait for their turn.",
+  "dep.memory-for-a-build": "A build that needs more is stopped, so that your running programs keep their memory. 0 means half of the free memory.",
+  "dep.time-limit-for-a-build": "A build that takes longer is stopped.",
+  "prm.invitation-life": "An invitation link works for this long, unless something else is chosen for it. Afterwards a new link is needed.",
+  "prm.standard-role": "New invitations begin with this role. It can be changed in each of them.",
+  "prm.longest-raised-rights": "Nobody can raise their rights for longer than this at a time.",
+  "prm.reason-for-raised-rights": "Decides when somebody has to write why they raise their rights. The reason appears in the audit log.",
+  "prm.requests-between-people": "When something is refused, a person can ask for it from there. Without this, they have to reach an Administrator in another way.",
   "dbs.export-without-approval": "Up to this many rows can be taken out of a production database at once. 0 refuses every export there, and -1 sets no limit.",
   "dbs.hide-personal-columns": "Columns that seem to hold e-mail addresses, names, phone numbers or passwords are covered until someone shows them. Showing them is recorded.",
   "dbs.rows-shown": "A query shows at most this many rows. The rest stays in the database and is not lost.",
@@ -505,6 +527,17 @@
   "dom.traffic-keeping-time": "Older numbers of visitors are removed."
  },
  "words": {
+  "dep.working-releases-kept": "deploy, rollback, versions, retention",
+  "dep.watch-after-a-release": "deploy, monitoring, health, canary",
+  "dep.go-back-automatically": "deploy, rollback, revert",
+  "dep.builds-at-the-same-time": "deploy, concurrency, parallel, queue",
+  "dep.memory-for-a-build": "deploy, ram, limit",
+  "dep.time-limit-for-a-build": "deploy, timeout, duration",
+  "prm.invitation-life": "invite, link, expire, onboarding",
+  "prm.standard-role": "invite, default role, permissions",
+  "prm.longest-raised-rights": "sudo, administrator, elevate, minutes",
+  "prm.reason-for-raised-rights": "sudo, administrator, elevate, justification",
+  "prm.requests-between-people": "ask for access, permission, approve",
   "dbs.export-without-approval": "database, export, csv, download, limit, rows",
   "dbs.hide-personal-columns": "database, privacy, mask, email, gdpr, personal data",
   "dbs.rows-shown": "database, limit, result, page size",

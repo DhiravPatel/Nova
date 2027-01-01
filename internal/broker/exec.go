@@ -94,14 +94,17 @@ func (e *engine) exec(ctx context.Context, id string, c recipe.Command, in io.Re
 		e.end(context.WithoutCancel(ctx), id, made.ID, &number)
 		return err
 	}
-	// The line is closed a moment before the engine notes the code.
+	// The line is closed a moment before the engine notes the code. A program
+	// that is still there afterwards is ended, whatever the reason to leave.
+	err = errors.New("the program closed its output and went on")
 	for range 50 {
 		var x struct {
 			Running  bool
 			ExitCode *int
 		}
-		if err := e.read(ctx, "/exec/"+made.ID+"/json", nil, &x); err != nil {
-			return err
+		if e := e.read(ctx, "/exec/"+made.ID+"/json", nil, &x); e != nil {
+			err = e
+			break
 		}
 		if !x.Running && x.ExitCode != nil {
 			if *x.ExitCode != 0 {
@@ -111,12 +114,14 @@ func (e *engine) exec(ctx context.Context, id string, c recipe.Command, in io.Re
 		}
 		select {
 		case <-time.After(100 * time.Millisecond):
+			continue
 		case <-ctx.Done():
-			return ctx.Err()
+			err = ctx.Err()
 		}
+		break
 	}
 	e.end(context.WithoutCancel(ctx), id, made.ID, &number)
-	return errors.New("the program closed its output and went on")
+	return err
 }
 
 // end stops a program that still runs.

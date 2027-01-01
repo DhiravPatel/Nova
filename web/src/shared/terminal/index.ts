@@ -9,3 +9,5 @@ export { clipboardPrograms, readerMode, standardPrefs, useChoices, type Terminal
 export { shellName } from './name.ts';
 /** The screen of one shell. It is loaded when the first one is shown. */
 export const TerminalScreen = lazy(() => import('./Screen.tsx'));
+/** Places such as src/app.ts:12 in a line of output, for links into the editor. */
+export { absolute, places } from './safe.ts';

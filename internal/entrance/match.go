@@ -18,6 +18,7 @@ const (
 	ByRefusal  = "refused" // no browser asks like this
 	ByNothing  = "nothing" // no rule fits
 	ByOther    = "other"   // the name does not belong to this site
+	ByHook     = "hook"    // messages of a code host, for the gate
 )
 
 // Answer is what a request gets. The web servers do exactly the same.
@@ -27,7 +28,10 @@ type Answer struct {
 	// Status that the web server answers with by itself; 0 if somebody else decides.
 	Status int `json:"status"`
 	// Asks: the gate is asked first, and everything else here only follows after its yes.
-	Asks     bool    `json:"asks"`
+	Asks bool `json:"asks"`
+	// People: whoever is signed in at the gate gets the target of the route
+	// instead of this notice.
+	People   bool    `json:"people,omitempty"`
 	Target   *Target `json:"target,omitempty"`
 	Location string  `json:"location,omitempty"`
 	// Path with query that the application receives, and the fields that the web
@@ -123,14 +127,29 @@ func (s *site) answer(secure bool, host, raw string) Answer {
 		return Answer{Kind: ByWaiting}
 	case s.ToMain && i > 0:
 		return Answer{Kind: ByMain, Status: 301, Location: "https://" + host + raw}
+	case s.Hooks && below(p, strings.TrimSuffix(HookPath, "/")):
+		return Answer{Kind: ByHook, Path: raw}
 	case s.Notice != nil:
 		return Answer{Kind: ByNotice, Status: 503}
 	case below(p, strings.TrimSuffix(GatePath, "/")):
-		if s.Gate == nil {
+		if s.Gate == nil && !s.asks() {
 			return Answer{Kind: ByNothing, Status: 404}
 		}
 		return Answer{Kind: ByGate, Path: raw}
 	}
+	for _, l := range s.lanes {
+		if l.matches(p) {
+			if n := l.route.Notice; n != nil {
+				return Answer{Kind: ByNotice, Rule: l.route.ID, Status: 503, People: n.People}
+			}
+			break
+		}
+	}
+	return s.inside(host, raw, p)
+}
+
+// inside decides about a request that no notice holds back.
+func (s *site) inside(host, raw, p string) Answer {
 	var a Answer
 	if s.Gate != nil {
 		a.Asks = odd.MatchString(raw) || !slices.ContainsFunc(s.open, func(o rule) bool { return o.matches(p) })
@@ -156,6 +175,8 @@ func (s *site) answer(secure bool, host, raw string) Answer {
 			p = "/" + strings.TrimPrefix(p[min(len(l.path), len(p)):], "/")
 		}
 		switch target.Kind {
+		case Gone:
+			a.Status = 410
 		case Leads:
 			a.Status, a.Location = status(target.Permanent), l.to.at(l.rest(sent), query)
 		case Folder:

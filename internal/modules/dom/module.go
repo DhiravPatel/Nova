@@ -30,6 +30,7 @@ import (
 	"github.com/nova-desktop/nova/internal/modules/prv/ports"
 	"github.com/nova-desktop/nova/internal/modules/scr"
 	"github.com/nova-desktop/nova/internal/names"
+	"github.com/nova-desktop/nova/internal/preview/gate"
 	"github.com/nova-desktop/nova/internal/rpc"
 )
 
@@ -57,7 +58,8 @@ type Module struct {
 	mu         sync.RWMutex
 	all        map[string]*record
 	certs      map[string]*cert
-	ports      map[string]int // project/service -> port chosen by a release
+	led        map[envKey]Served // what the web server got from Lead
+	ports      map[string]int    // project/service -> port chosen by a release
 	doors      map[doorKey]backend
 	folders    map[string]entry.FolderOut
 	shut       map[string]Shut // folders that the web server had to stop showing
@@ -90,7 +92,7 @@ type Module struct {
 	gmu    sync.Mutex
 	passes map[string]pass
 	ears   map[chan struct{}]struct{}
-	soon   map[string]*record // will be protected when the exchange has succeeded
+	soon   map[string]gate.Site // will be protected when the exchange has succeeded
 
 	tmu    sync.Mutex
 	tables map[string]*table // imported, not yet stored
@@ -107,7 +109,7 @@ func Register(k *core.Kernel) error {
 func New(k *core.Kernel, dial rpc.Dialer) (*Module, error) {
 	m := &Module{k: k, now: time.Now, names: names.Client{Dial: dial}, table: ports.Table,
 		standard: "https://acme-v02.api.letsencrypt.org/directory", rehearsal: "https://acme-staging-v02.api.letsencrypt.org/directory",
-		all: map[string]*record{}, certs: map[string]*cert{}, ports: map[string]int{}, doors: map[doorKey]backend{}, folders: map[string]entry.FolderOut{}, shut: map[string]Shut{}, watching: map[string]time.Time{},
+		all: map[string]*record{}, led: map[envKey]Served{}, certs: map[string]*cert{}, ports: map[string]int{}, doors: map[doorKey]backend{}, folders: map[string]entry.FolderOut{}, shut: map[string]Shut{}, watching: map[string]time.Time{},
 		looks: map[string]*lookedUp{}, wake: make(chan struct{}, 1), busy: make(chan struct{}, 1), passes: map[string]pass{}, ears: map[chan struct{}]struct{}{}, tables: map[string]*table{},
 		count: newCounting(), ordering: make(chan struct{}, 1), watchPause: 5 * time.Second, patience: entry.Patience - 4*time.Second}
 	again := func(context.Context) { m.stir() }
@@ -124,6 +126,21 @@ func New(k *core.Kernel, dial rpc.Dialer) (*Module, error) {
 	}
 	k.EventsNeed("DOM", "domains.read")
 	k.EventsSee("DOM", func(p *core.Person, e core.Event) bool { return m.sees(p, e.Object.Project) })
+	k.Locate("address", func(_ context.Context, _ *core.Person, o core.Object) ([]core.Object, bool) {
+		r := m.get(o.ID)
+		if r == nil {
+			return nil, false
+		}
+		return []core.Object{r.object()}, true
+	})
+	k.Lists("address", func(context.Context) (out []core.Object) {
+		for _, r := range m.list() {
+			if r.State != off {
+				out = append(out, r.object())
+			}
+		}
+		return out
+	})
 	k.Provide("dom", m)
 	k.Provide("dom.names", namesOf{m})
 	m.addressActions()
@@ -135,6 +152,15 @@ func New(k *core.Kernel, dial rpc.Dialer) (*Module, error) {
 	m.trafficActions()
 	k.OnSessionEnd(m.sessionEnded)
 	k.On("project.*", m.projectNews)
+	// The tokens of a removed person stop with them (PRM-R5). The records know
+	// their maker by name only.
+	k.On("person.removed", func(ctx context.Context, e core.Event) {
+		if _, err := m.k.Records.Exec(ctx, `DELETE FROM dom_token WHERE by = ?`, e.Object.Name); err != nil {
+			m.k.Log.Error("tokens of a removed person could not be ended", "err", err)
+			return
+		}
+		m.tellGate()
+	})
 	k.On("container.*", func(context.Context, core.Event) { m.stir() })
 	k.On("deployment.*", m.releaseNews)
 	k.OnStart(m.start)

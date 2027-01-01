@@ -71,9 +71,11 @@ function Facts({ d, live, use }: { d: Details; live?: Row; use?: number }) {
   const t = useT('ctr');
   const r = live ?? d;
   const project = { kind: 'project', id: d.project ?? '', name: d.project ?? '' };
+  const app = d.release && { kind: 'app', id: d.release.app, name: d.application ?? '' };
   return (
     <>
-      {r.state === 'running' && <div className="mb-4"><Notice title={t('noCheck')}>{t('noCheckBody')}</Notice></div>}
+      {app && <div className="mb-4"><Notice title={d.application ? t('release.title', { app: d.application }) : t('release.other')} action={d.application && canOpenObject(app) ? { label: t('release.open'), run: () => openObject(app) } : undefined}>{t('release.body')}</Notice></div>}
+      {r.state === 'running' && !d.release && <div className="mb-4"><Notice title={t('noCheck')}>{t('noCheckBody')}</Notice></div>}
       {r.reason === 'forced' && <div className="mb-4"><Notice tone="warning" title={t('forced', { seconds: d.stopTimeoutSec })}>{t('forcedBody')}</Notice></div>}
       {r.error && <div className="mb-4"><Notice tone="danger" title={t('engineSays')}>{r.error}</Notice></div>}
       <Section title={t('q.what')}>

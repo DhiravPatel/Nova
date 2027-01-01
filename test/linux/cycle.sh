@@ -56,7 +56,8 @@ else
   sh "$here/install.sh" --yes --version 0.1.0 > "$work/install.log" 2>&1; is "INS-03-T01 one-line installation" 0 $?
   echo "      it took $(($(date +%s) - start)) seconds (INS-02: under 120)"
 fi
-[ "$bad" = 0 ] || tail -30 "$work/install.log"
+# Nothing after this could tell anything about NOVA.
+[ "$bad" = 0 ] || { tail -30 "$work/install.log"; systemctl stop nvtest-http nvtest-app; exit 1; }
 is "version 0.1.0 answers" 0.1.0 "$(version)"
 grep -q 'ssh -N -L 8443' "$work/install.log" && ok "the tunnel command is shown" || no "the tunnel command is shown"
 grep -Eq '^ +[A-Z0-9]{4}(-[A-Z0-9]{4})+[[:space:]]*$' "$work/install.log" && ok "a code is shown" || no "a code is shown"
@@ -68,7 +69,7 @@ is "INS-R1 nothing listens outside of the inner address" "" "$outside"
 echo "== separation of the parts"
 python3 - <<'PY'
 import os, pwd, socket, sys
-may = {"core": "nova-web", "helper": "nova-core", "broker": "nova-core", "sender": "nova-core", "data": "nova-core", "names": "nova-core"}
+may = {"core": "nova-web", "helper": "nova-core", "broker": "nova-core", "sender": "nova-core", "data": "nova-core", "names": "nova-core", "builder": "nova-core", "builder-narrow": "nova-core"}
 bad = 0
 for a in ["nova-web", "nova-core", "nova-engine", "nova-sender", "nova-data", "nova-names", "nova-ext", "nobody"]:
     for s, who in may.items():
@@ -106,7 +107,10 @@ systemctl restart "nova-worker@$person"; [ -x /usr/bin/nova-keeper ] || no "the 
 
 update() { nova update --yes --watch 2 "$@" > "$work/update.log" 2>&1; }
 echo "== an update"
+# As if the version before did not have this part yet.
+systemctl stop nova-builder.socket
 update; is "UPD-02-T01 update" 0 $?
+is "a part that is new answers at once" active "$(systemctl is-active nova-builder.socket)"
 is "version 0.2.0 answers" 0.2.0 "$(version)"
 sed -n 's/^\(Version.*\)/      \1/p' "$work/update.log"
 kill -0 $shell 2>/dev/null; is "UPD-R3 the shell survived the update" 0 $?

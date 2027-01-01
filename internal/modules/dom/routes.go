@@ -143,6 +143,16 @@ func (m *Module) wanted(c *core.Ctx, r *record, l []Route) (out []Route, fresh m
 		return nil, nil, fault.Invalid("routes", "An address needs at least one route.")
 	}
 	old := map[string][]Way{}
+	var envs map[envKey]envOf
+	if leadsToRelease(r) {
+		envs = m.environments()
+	}
+	project := func(t Target) string {
+		if t.Kind == release {
+			return envs[envKey{t.App, t.Env}].project
+		}
+		return t.Project
+	}
 	for _, q := range r.Routes {
 		old[q.ID] = q.ways()
 	}
@@ -165,7 +175,7 @@ func (m *Module) wanted(c *core.Ctx, r *record, l []Route) (out []Route, fresh m
 				return nil, nil, bad("A weight is a number from 1 to 100.")
 			}
 			if k := slices.IndexFunc(left, func(o Way) bool {
-				t, _ := m.hide(c.Person, o.Target, Seen{Project: o.Target.Project})
+				t, _ := m.hide(c.Person, o.Target, Seen{Project: project(o.Target)})
 				return t == w.Target || o.Target == w.Target
 			}); k >= 0 {
 				w.Target = left[k].Target
@@ -197,7 +207,7 @@ func (m *Module) several(c *core.Ctx, l []Way) error {
 	targets, places := map[Target]bool{}, map[backend]bool{}
 	for _, w := range l {
 		if w.Target.Kind != app && w.Target.Kind != container && w.Target.Kind != port {
-			return fault.Invalid("routes", "Visitors can only be spread over applications, containers and ports. A folder or a redirect needs a route of its own.")
+			return fault.Invalid("routes", "Visitors can only be spread over applications, containers and ports. A release, a folder or a redirect needs a route of its own.")
 		}
 		b := m.resolve(c, a, w.Target, over)
 		if targets[w.Target] || b != nowhere && places[b] {
@@ -257,7 +267,7 @@ func (m *Module) lookRoutes(c *core.Ctx, in lookIn) (looked, error) {
 	}
 	x := r.clone()
 	x.Routes = l
-	d := &draft{m: m, all: map[string]*record{r.ID: x}, certs: map[string]*cert{}, redirects: map[string][]Redirect{}, changed: map[string]bool{r.ID: true}}
+	d := &draft{m: m, served: map[envKey]Served{}, asked: map[envKey]Served{}, all: map[string]*record{r.ID: x}, certs: map[string]*cert{}, redirects: map[string][]Redirect{}, changed: map[string]bool{r.ID: true}}
 	m.mu.RLock()
 	d.ports = m.ports
 	m.mu.RUnlock()
@@ -307,7 +317,13 @@ func (m *Module) tried(c *core.Ctx, a *around, r *record, w entrance.Answer) *Tr
 	case entrance.ByMain, entrance.ByHTTPS:
 		t.Kind, t.Rule = redirect, shown(r.name())
 	case entrance.ByNotice:
-		t.Rule, t.Target = "/", notice(r).Title
+		if w.Rule == "" {
+			t.Rule, t.Target = "/", notice(r).Title
+			break
+		}
+		q := r.Routes[slices.IndexFunc(r.Routes, func(q Route) bool { return q.ID == w.Rule })]
+		_, seen := m.hide(c.Person, q.Target, m.see(a, q.Target))
+		t.Rule, t.Target = q.Path, seen.Label
 	case entrance.ByRoute:
 		i := slices.IndexFunc(r.Routes, func(q Route) bool { return q.ID == w.Rule })
 		q := r.Routes[i]

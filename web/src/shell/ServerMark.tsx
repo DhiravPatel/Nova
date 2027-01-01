@@ -6,12 +6,10 @@ import { refreshMe } from '@/sdk/session.ts';
 import { store, useStore } from '@/sdk/store.ts';
 import { wish } from '@/sdk/wish.ts';
 import { useCore } from '@/ui/base.ts';
-import { Button, Choice, Dialog, Field, Form, LinkButton, TextInput } from '@/ui';
+import { Button, Choice, Dialog, envColours as colours, Field, Form, LinkButton, TextInput } from '@/ui';
 
 const known = ['production', 'staging', 'test', 'personal'] as const;
 type Known = (typeof known)[number];
-/** Clearly different, and each readable below white text. */
-export const colours = { graphite: '#4a5766', blue: '#2257b8', teal: '#0e7077', green: '#1f7a43', amber: '#8a5a00', orange: '#b54708', red: '#b42318', magenta: '#a81e6b' };
 type Colour = keyof typeof colours;
 const byLabel: Record<Known | 'custom', Colour> = { production: 'red', staging: 'amber', test: 'teal', personal: 'blue', custom: 'graphite' };
 

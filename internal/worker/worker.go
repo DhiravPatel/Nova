@@ -5,6 +5,7 @@ import (
 	"github.com/nova-desktop/nova/internal/ops"
 	"github.com/nova-desktop/nova/internal/worker/bkp"
 	"github.com/nova-desktop/nova/internal/worker/dbs"
+	"github.com/nova-desktop/nova/internal/worker/dep"
 	"github.com/nova-desktop/nova/internal/worker/edt"
 	"github.com/nova-desktop/nova/internal/worker/fil"
 	"github.com/nova-desktop/nova/internal/worker/git"
@@ -34,5 +35,6 @@ func Registry() *ops.Registry {
 	scr.Register(r)
 	bkp.Register(r)
 	dbs.Register(r)
+	dep.Register(r)
 	return r
 }

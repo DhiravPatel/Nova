@@ -17,7 +17,8 @@ var ApacheModules = []string{"alias", "authz_core", "headers", "lbmethod_byreque
 // it from there. Redirects stand in the settings as a tree of rules, because a
 // table in a file would be opened by processes that have no rights in Root.
 //
-// Apache has nothing to ask the gate with and reports no numbers.
+// Apache has nothing to ask the gate with and reports no numbers. A notice that
+// lets people through is shown to everybody.
 func apache(s *State, l Layout, out map[string][]byte) error {
 	sites, err := understand(s)
 	if err != nil {
@@ -174,8 +175,9 @@ func apacheSite(p *page, s *State, l Layout, x *site) {
 	apacheHost(p, l, l.HTTPS, x.names)
 	apacheTLS(p, s, l, x)
 	if x.Notice != nil {
-		apachePage(p, html(x.Notice.Title, x.Notice.Text), x.Notice.Retry)
+		apachePage(p, html(x.Notice.Title, x.Notice.Text), x.Notice.again())
 		apacheStart(p)
+		apacheHook(p, l, x)
 		p.put(`RewriteRule ^ - [R=503,L]`)
 		p.put(`</VirtualHost>`)
 		return
@@ -193,6 +195,14 @@ func apacheSite(p *page, s *State, l Layout, x *site) {
 	for _, f := range answerFields(x.Headers) {
 		p.put(`Header setifempty %s %s`, f[0], p.q(f[1]))
 	}
+	if slices.ContainsFunc(x.lanes, func(r lane) bool { return r.route.Target.Release }) {
+		p.put(`Header set Cache-Control "%s" env=NOVA_PAGE`, keepNot)
+		p.put(`Header set Cache-Control "%s" env=NOVA_KEEP`, keepLong)
+	}
+	if slices.ContainsFunc(x.lanes, func(r lane) bool { return r.route.Target.sticks() }) {
+		p.put(`Header always add Set-Cookie "%s=.%%{BALANCER_WORKER_ROUTE}e; Path=/; Secure; HttpOnly; SameSite=Lax" "expr=-n reqenv('NOVA_STAY') && -n reqenv('BALANCER_ROUTE_CHANGED')"`, WayCookie)
+	}
+	apacheNotices(p, x)
 	for i, r := range x.lanes {
 		switch t := r.route.Target; t.Kind {
 		case Ports:
@@ -205,11 +215,34 @@ func apacheSite(p *page, s *State, l Layout, x *site) {
 					retry = 0
 				}
 				for _, b := range t.Ports {
-					p.put(`BalancerMember %s://%s loadfactor=%d retry=%d connectiontimeout=10 flushpackets=on`, scheme, b.at(), b.Weight, retry)
+					route := ""
+					if t.sticks() {
+						route = " route=" + x.mark(b)
+					}
+					p.put(`BalancerMember %s://%s loadfactor=%d retry=%d connectiontimeout=10 flushpackets=on%s`, scheme, b.at(), b.Weight, retry, route)
+				}
+				if t.sticks() {
+					p.put(`ProxySet stickysession=%s`, WayCookie)
 				}
 				p.put(`</Proxy>`)
 			}
 		case Folder:
+			if t.Release {
+				// Whoever builds a release could put any link there. The copy of the
+				// helper has none.
+				top := t.Folder
+				if home, ok := HomeOfRelease(t.Folder); ok {
+					top = home + "/.local"
+				}
+				p.put(`<Directory %s>`, p.q(top))
+				p.put(`Options None`)
+				p.put(`AllowOverride None`)
+				p.put(`</Directory>`)
+				p.put(`<Directory %s>`, p.q(t.Folder))
+				p.put(`Require all granted`)
+				p.put(`</Directory>`)
+				continue
+			}
 			p.put(`<Directory %s>`, p.q(t.Folder))
 			p.put(`Require all granted`)
 			p.put(`Options SymLinksIfOwnerMatch`)
@@ -225,6 +258,21 @@ func apacheSite(p *page, s *State, l Layout, x *site) {
 
 	apacheStart(p)
 	p.put(`RewriteRule "^%s(?:/|$)" - [R=404,L]`, literal(strings.TrimSuffix(GatePath, "/")))
+	apacheHook(p, l, x)
+	for _, i := range x.noticed() {
+		for j := range i { // the routes that come first
+			p.put(`RewriteCond %%{REQUEST_URI} "!%s"`, x.lanes[j].expr())
+		}
+		p.put(`RewriteRule "%s" - [E=NOVA_NOTICE:%d]`, x.lanes[i].expr(), i)
+	}
+	if len(x.noticed()) > 0 {
+		p.put(`RewriteCond %%{ENV:NOVA_NOTICE} "."`)
+		p.put(`RewriteCond %%{HTTP:Accept} "%s" [NC]`, wantsData)
+		p.put(`RewriteCond %%{HTTP:Accept} "!%s" [NC]`, wantsPage)
+		p.put(`RewriteRule ^ "%s-n%%{ENV:NOVA_NOTICE}.json" [PT,L]`, GatePath)
+		p.put(`RewriteCond %%{ENV:NOVA_NOTICE} "."`)
+		p.put(`RewriteRule ^ "%s-n%%{ENV:NOVA_NOTICE}" [PT,L]`, GatePath)
+	}
 	if len(x.table.exacts()) > 0 {
 		p.put(`Include %s/redirects-%s.map`, l.Current(), x.ID)
 	}
@@ -243,11 +291,50 @@ func apacheSite(p *page, s *State, l Layout, x *site) {
 	p.put(`</VirtualHost>`)
 }
 
-func apachePage(p *page, text string, retry int) {
+func apachePage(p *page, text, again string) {
 	p.put(`ErrorDocument 503 "%s"`, text)
 	p.put(`Header always set Cache-Control no-store`)
-	if retry > 0 {
-		p.put(`Header always set Retry-After %d`, retry)
+	if again != "" {
+		p.put(`Header always set Retry-After %s`, p.q(again))
+	}
+}
+
+// apacheHook gives messages of a code host to the gate, with the
+// fields that tell it the site and the sender.
+func apacheHook(p *page, l Layout, x *site) {
+	if x.Hooks {
+		at := `"expr=%{REQUEST_URI} =~ m#^` + strings.TrimSuffix(HookPath, "/") + `(/|$)#"`
+		p.put(`RequestHeader set %s %s %s`, gateSite, p.q(x.ID), at)
+		p.put(`RequestHeader set %s expr=%%{REMOTE_ADDR} %s`, gateAddress, at)
+		p.put(`RewriteRule "^%s(?:/|$)" "unix:%s|http://localhost%%{ENV:NOVA_SENT}" [P,NE,L]`, literal(strings.TrimSuffix(HookPath, "/")), l.GateSocket)
+	}
+}
+
+// apacheNotices makes a place for the notice of each route and each form,
+// because only a place has a text of its own for an error. Requests come
+// there by a rule and never from outside: the rules refuse everything below
+// GatePath before.
+func apacheNotices(p *page, x *site) {
+	for _, i := range x.noticed() {
+		n := x.lanes[i].route.Notice
+		for _, data := range []bool{false, true} {
+			name := "-n" + strconv.Itoa(i)
+			if data {
+				name += ".json"
+			}
+			p.put(`<LocationMatch "^%s%s$">`, literal(GatePath), literal(name))
+			p.put(`Require all granted`)
+			p.put(`RedirectMatch 503 ^`)
+			if data {
+				p.put(`ErrorDocument 503 "%s"`, strings.NewReplacer(`\`, `\\\\`, `"`, `\"`).Replace(p.raw(n.data())))
+				p.put(`Header always set Content-Type application/json`)
+				p.put(`Header always set Cache-Control no-store`)
+				p.put(`Header always set Retry-After %s`, p.q(n.again()))
+			} else {
+				apachePage(p, n.page(), n.again())
+			}
+			p.put(`</LocationMatch>`)
+		}
 	}
 }
 
@@ -298,6 +385,8 @@ func apacheRoute(p *page, l Layout, x *site, i int, r lane) {
 	t := r.route.Target
 	strip := r.route.Strip && r.path != "/"
 	switch t.Kind {
+	case Gone:
+		p.put(`RewriteRule "%s" - [G]`, r.expr())
 	case Leads:
 		rest := ""
 		if r.to.rest {
@@ -307,6 +396,9 @@ func apacheRoute(p *page, l Layout, x *site, i int, r lane) {
 		p.put(`RewriteRule "%s" "%s" %s`, r.expr(), p.apacheGoal(l, r.to, rest), apacheMove(r.to, t.Permanent))
 	case Ports:
 		path := "%{ENV:NOVA_SENT}"
+		if t.sticks() {
+			p.put(`RewriteRule "%s" - [E=NOVA_STAY:1]`, r.expr())
+		}
 		for _, scheme := range []string{"ws", "http"} {
 			if scheme == "ws" {
 				p.put(`RewriteCond %%{HTTP:Upgrade} "^websocket$" [NC]`)
@@ -339,9 +431,19 @@ func apacheRoute(p *page, l Layout, x *site, i int, r lane) {
 		add(`RewriteRule ^ "https://%%{SERVER_NAME}%s%%{ENV:NOVA_SENT}/" [R=301,NE,L]`, l.port())
 		add(`RewriteCond %%{ENV:NOVA_FILE} "/$"`)
 		add(`RewriteRule ^ - [E=NOVA_FILE:%%{ENV:NOVA_FILE}index.html]`)
+		if t.Release {
+			add(`RewriteCond %%{ENV:NOVA_FILE} "!%s"`, pageExpr)
+			add(`RewriteCond %%{ENV:NOVA_FILE} "%s"`, t.keepExpr())
+			add(`RewriteRule ^ - [E=NOVA_KEEP:1]`)
+			add(`RewriteCond %%{ENV:NOVA_KEEP} "!1"`)
+			add(`RewriteRule ^ - [E=NOVA_PAGE:1]`)
+		}
 		add(`RewriteCond "%s%%{ENV:NOVA_FILE}" -f`, folder)
 		add(`RewriteRule ^ "%s%%{ENV:NOVA_FILE}" [L]`, folder)
 		if t.Whole {
+			if t.Release {
+				add(`RewriteCond %%{ENV:NOVA_KEEP} "!1"`)
+			}
 			add(`RewriteCond "%s/index.html" -f`, folder)
 			add(`RewriteRule ^ "%s/index.html" [L]`, folder)
 		}

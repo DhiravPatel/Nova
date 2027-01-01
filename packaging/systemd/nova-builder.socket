@@ -1,0 +1,15 @@
+[Unit]
+Description=NOVA Builder (socket)
+
+[Socket]
+ListenStream=/run/nova/builder.sock
+# One service and one account for each connection.
+Accept=yes
+MaxConnections=4
+# Only Core connects. The kernel confirms the account again.
+SocketUser=nova-core
+SocketGroup=nova-core
+SocketMode=0600
+
+[Install]
+WantedBy=sockets.target

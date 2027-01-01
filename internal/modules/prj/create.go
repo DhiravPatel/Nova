@@ -147,6 +147,13 @@ func (m *Module) add(c *core.Ctx, p *Project, parts []prj.Part) error {
 		if err := insert(tx, p); err != nil {
 			return err
 		}
+		if x, ok := core.Use[interface {
+			Made(*core.Ctx, *sql.Tx, core.Object) error
+		}](m.k, "prm"); ok {
+			if err := x.Made(c, tx, p.object()); err != nil {
+				return err
+			}
+		}
 		return setParts(tx, p.ID, parts)
 	})
 }

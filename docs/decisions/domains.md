@@ -27,6 +27,31 @@ Scope of this stage: DOM-01, 02, 03, 06, 08, 10, 12 (1.0). DOM-04, 05, 07, 09, 1
 
 **Numbers.** The web server reports each request as one datagram to this server, so a missing receiver slows nobody. It shortens addresses before sending, and never sends queries. The gate process counts; Core adds minutes, hours and days. Single entries are not kept. Paths with parts that look like secrets are covered.
 
+## Addresses that lead to releases
+
+**DEP knows, DOM asks.** Where visitors of an environment go stands only in the records of DEP. DOM remembers what `Lead` has brought to the web server, because DEP changes its answer before it calls: another exchange in between must not switch early, without the proof. That memory goes with the last address and with a restart; then `ServedBy` counts. While a first address is being connected, DEP may switch and find no address to lead. So DOM asks once more after its record and corrects the web server.
+
+**A switch** is an ordinary exchange. What was measured on each web server (Ubuntu 24.04 in a virtual machine):
+
+| | nginx 1.24 | Caddy 2.6.2 | Apache 2.4.58 |
+|---|---|---|---|
+| New requests during a switch | none lost | none lost, but a new connection can be reset, and 2.11.9 loses about one or two in a thousand under load (`releases.md`, known gaps) | none lost on new connections; on a kept one a request can fail |
+| Open WebSocket | goes on with the former process | closed at each reload, also one for another address | goes on with the former process |
+| Trial | by cookie `nova_way`; the first request by a hash of address and browser | by cookie `nova_way`, weights by repeated targets | by cookie `nova_way` |
+| Numbers | yes, with the port that answered | yes, the same | no |
+| People pass a notice, protection | yes | yes | no |
+
+**A visitor of a trial stays on one side**, because two versions of an application rarely understand each other's pages. The cookie holds no name, only the side. Weights are shares of visitors in nginx and Caddy. Apache gives each request without a cookie to the side that is behind in requests, so visitors who stay move the share: 9 to 1 became about 97 to 3. A browser without cookies is not kept on a side by Caddy and Apache.
+
+**Static releases** lie in the home folder of an account, which is closed to web servers (0750 on Ubuntu). NOVA does not open it: whoever may pass through a home can read every file in it that is open to all. So the helper keeps a copy of each static release that is shown, in `/var/lib/nova-sites` (root, not listable), and puts this folder into the settings of the web server; the state and Core only know the folder in the home. Only `<home>/.local/share/nova/releases/<application>/<release>` is permitted, by the form of the path in Core (`Rules.Homes`) and again in the helper, which also follows the real path. Into the copy come ordinary files that belong to the owner of the home; links and hidden names (except `/.well-known`) are left out, and a file of somebody else refuses the whole release. So also a Caddy that was here before NOVA shows static releases. The copy is made before the exchange, is complete on the disk before a state names it, and is deleted when none of the kept states names it any more. It stays when NOVA is removed, as long as addresses show it. The price is the space for one more copy of what is live. Code: `internal/helper/entrance/publish.go`.
+Pages and all else are asked for again each time (`no-cache`); files below `Assets` or with a fingerprint in the name stay a year (`immutable`). A fingerprint is eight or more digits and letters a to f, both among them. If such a file is missing the answer is 404, never the start page, which browsers would keep under its name for a year. Names with a dot in front are never shown. Files that were compressed in advance are not used: nginx has that only as an optional part, and Apache needs rules for each type of file.
+
+**Maintenance** is a page of the web server itself, so it needs neither the application nor NOVA. 503 with `Retry-After`, as JSON for programs that ask for it and not for a page. `People` lets those through who are signed in and may see the project. nginx and Caddy ask the gate, and if it does not answer everybody gets the notice. That is not possible with Apache, at addresses with a password (nobody knows who that is), and as long as nobody has used NOVA in a browser, because the place to sign in is not known; `NoPass` names these addresses, and visitors and people get the notice there.
+
+**Messages of a code host** can come in at an address of an application if NOVA itself is only reachable through a tunnel. The gate reads them and calls exactly one public action of Core. It answers before Core does, so neither the answer nor its time tells whether an id exists.
+
+**The last word.** Nobody can be asked about a deleted application, so what `Farewell` leaves is written into the address. It is the only case, and people can only replace it.
+
 ## When the web server or NOVA goes
 
 - **The web server was removed or installed anew by hand.** The helper compares its note with what is there: is the unit known, and does the web server still read NOVA's folder? If not, NOVA no longer counts it as its own. A web server that NOVA installed is forgotten and a new one can be installed or joined; Core sends the addresses again. If only NOVA's line is missing, joining writes the line again. Files that were taken over are never thrown away (`DOM-GONE`).

@@ -8,6 +8,8 @@ type Rules struct {
 	OwnPorts []int
 	// Folders below which sites may show files.
 	Folders []string
+	// Homes below which releases may lie (ReleasePath). Nil: not checked (Core).
+	Homes []string
 	// Certificates that exist. Nil: not checked (Core).
 	Certificates map[string]bool
 }

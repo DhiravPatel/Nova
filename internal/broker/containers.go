@@ -223,7 +223,7 @@ func moment(s string) string {
 
 func (s *scene) row(kind string, b body, raw json.RawMessage, hide *redact.Redactor) api.Container {
 	l := b.Config.Labels
-	x := api.Container{Engine: kind, ID: b.ID, Name: b.Name, Image: b.Config.Image, Project: l[composeProject], Service: l[composeService], Folder: l["com.docker.compose.project.working_dir"], Tool: toolOf(l),
+	x := api.Container{Release: releaseOf(b), Engine: kind, ID: b.ID, Name: b.Name, Image: b.Config.Image, Project: l[composeProject], Service: l[composeService], Folder: l["com.docker.compose.project.working_dir"], Tool: toolOf(l),
 		Status: b.State.Status, ExitCode: b.State.ExitCode, OOM: b.State.OOMKilled, Error: hide.Text(b.State.Error), Restarts: b.RestartCount, Restart: b.HostConfig.RestartPolicy.Name,
 		CreatedAt: moment(b.Created), StartedAt: moment(b.State.StartedAt), FinishedAt: moment(b.State.FinishedAt),
 		LogDriver: b.HostConfig.LogConfig.Type, MemoryLimit: b.HostConfig.Memory, StopTimeout: 10, Ports: []api.Port{}}
@@ -324,8 +324,12 @@ func (b *broker) list(c *ops.Call, in api.ListIn) (out api.ListOut, err error) {
 // secrets takes the fingerprints of the variables that look like secrets.
 func secrets(b body) *redact.Prints {
 	p := redact.NewPrints()
+	hidden := hiddenOf(b)
 	for _, v := range b.Config.Env {
-		if n, x, _ := strings.Cut(v, "="); redact.SecretName(n) && x != "true" && x != "false" {
+		n, x, _ := strings.Cut(v, "=")
+		if hidden[n] {
+			addSecret(p, n, x)
+		} else if redact.SecretName(n) && x != "true" && x != "false" {
 			p.Add(n, x)
 		}
 	}
@@ -347,12 +351,13 @@ func (b *broker) inspect(c *ops.Call, in api.InspectIn) (out api.Details, err er
 	if p := x.HostConfig.PidsLimit; p != nil && *p > 0 {
 		out.Pids = *p
 	}
+	hidden := hiddenOf(x)
 	out.Command = strings.Split(hide.Text(strings.Join(append([]string{x.Path}, x.Args...), "\x00")), "\x00")
 	for _, v := range x.Config.Env {
 		n, val, _ := strings.Cut(v, "=")
 		shown := hide.Text(val)
 		o := api.Variable{Name: n, Value: shown}
-		if val != "" && (redact.SecretName(n) || shown != val) {
+		if val != "" && (redact.SecretName(n) || hidden[n] || shown != val) {
 			o.Value, o.Secret = "", true
 		}
 		out.Variables = append(out.Variables, o)
@@ -389,7 +394,7 @@ func (b *broker) inspect(c *ops.Call, in api.InspectIn) (out api.Details, err er
 		if err := d.Decode(&v); err != nil {
 			return out, err
 		}
-		out.Raw, err = json.Marshal(veil(hide, "", v))
+		out.Raw, err = json.Marshal(veil(hide, "", coverNamed(v, hidden)))
 	}
 	return out, err
 }
@@ -437,6 +442,9 @@ func (b *broker) reveal(c *ops.Call, in api.RevealIn) (out api.RevealOut, err er
 	x, _, err := e.same(c, in.Ref)
 	if err != nil {
 		return out, err
+	}
+	if hiddenOf(x)[in.Variable] {
+		return out, fault.New(409, "CTR-FROM-SECRETS", "This value comes from Secrets.", "Look at it there, where its own rights apply.")
 	}
 	for _, v := range x.Config.Env {
 		if n, val, _ := strings.Cut(v, "="); n == in.Variable {

@@ -1,6 +1,6 @@
 import { CircleCheck, CircleDashed } from 'lucide-react';
 import { useT } from '@/i18n';
-import { listApps, openApp, openObject, useAction, useEvent, useMe, useWish } from '@/sdk';
+import { can, listApps, openApp, openObject, useAction, useEvent, useMe, useWish } from '@/sdk';
 import { Button, Choice, Empty, Field, LinkButton, Notice, Page, Section, View } from '@/ui';
 
 type Step = 'create' | 'open' | 'change' | 'see' | 'next';
@@ -53,7 +53,7 @@ function Steps({ w, put }: { w: Welcome; put: (n: Welcome) => void }) {
   const next = [
     { id: 'repository', app: 'projects', run: () => openApp('projects', { import: true }) },
     { id: 'backup', app: 'backups', run: () => openApp('backups', { create: true }) },
-    { id: 'colleague', app: 'account', run: () => openApp('account', { tab: 'people' }) },
+    ...(can('people.manage') ? [{ id: 'colleague', app: 'people', run: () => openApp('people', { tab: 'people', invite: true }) }] : []),
     ...(w.project && !imported ? [{ id: 'delete', app: 'projects', run: () => openObject(project) || openApp('projects') }] : []),
   ].filter((x) => has(x.app));
   return (

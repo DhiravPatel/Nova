@@ -374,7 +374,7 @@ func TestINS05_LifeCycleInTheDatabase(t *testing.T) {
 	bad(`UPDATE ins_claim SET state = 'claimed', code = NULL`) // nobody owns it
 	bad(`UPDATE ins_claim SET wrong = 6`)
 	k2, _, _, _ := claimed(t)
-	for _, q := range []string{`UPDATE ins_claim SET state = 'unclaimed'`, `UPDATE ins_claim SET code = x'00'`, `DELETE FROM iam_identity`, `DELETE FROM iam_grant`, `UPDATE iam_identity SET state = 'suspended'`} {
+	for _, q := range []string{`UPDATE ins_claim SET state = 'unclaimed'`, `UPDATE ins_claim SET code = x'00'`, `DELETE FROM iam_identity`, `DELETE FROM iam_right`, `UPDATE iam_right SET ended_at = 'now'`, `UPDATE iam_identity SET state = 'suspended'`} {
 		if _, err := k2.Records.Exec(t.Context(), q); err == nil {
 			t.Errorf("accepted: %s", q)
 		}
@@ -529,7 +529,7 @@ func TestINS14_Checklist(t *testing.T) {
 			_, err = tx.Exec(`INSERT INTO iam_identity (id,login,name,state,account,handle,created_at) VALUES ('first','ann','Ann','active','',?,'2000-01-01T00:00:00Z')`, iam.NewHandle())
 		}
 		if err == nil {
-			_, err = tx.Exec(`INSERT INTO iam_grant VALUES ('first','Owner','now','test')`)
+			_, err = tx.Exec(`INSERT INTO iam_right (id,person,role,scope,since,giver) VALUES ('g1','first','Owner','everything','now','test')`)
 		}
 		return err
 	})

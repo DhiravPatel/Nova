@@ -129,14 +129,21 @@ func Setup(ctx context.Context, d paths.Dirs, version string, upgrade bool, out 
 	if _, err := Systemctl(ctx, enable...); err != nil {
 		return err
 	}
-	if os.Getenv("NOVA_UPDATER") == "1" || os.Getenv(FirstStart) == "1" {
-		return nil // the Updater, or the start of the machine, goes on from here
+	if os.Getenv(FirstStart) == "1" {
+		return nil // the start of the machine goes on from here
 	}
 	var sockets []string
 	for _, u := range m.Units {
 		if strings.HasSuffix(u, ".socket") {
 			sockets = append(sockets, u)
 		}
+	}
+	if os.Getenv("NOVA_UPDATER") == "1" {
+		// The Updater goes on from here. It belongs to the version before and
+		// does not know sockets that are new in this one. Nobody waits for
+		// them: a repair at the start of the machine runs before other units.
+		_, err := Systemctl(ctx, append([]string{"start", "--no-block"}, sockets...)...)
+		return err
 	}
 	if _, err := Systemctl(ctx, append([]string{"start"}, sockets...)...); err != nil {
 		return failed(ctx, out, err)

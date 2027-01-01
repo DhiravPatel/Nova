@@ -32,8 +32,10 @@ Collected from the reports of the module work. Closed points are removed, not ti
 - Specification, chapter 3.5: the list of helper actions lacks the six actions for databases. They need the examination by two people that the chapter asks for.
 - PRJ-06: a separate right for values of production comes with PRM; the editor does not yet point out missing variables.
 - GIT: content of LFS is only counted; no signed commits; merge conflicts are solved in a terminal.
+- Tests of `internal/modules/dep` can leave a small test program running on a Mac after a normal end (seen after a run with `-race`).
 - `internal/worker/git` tests take 81 s on a Mac (rule: 60 s).
 - DOM: one certificate for each address; side doors are shown, not closed; NOVA's own address and certificate (INS-08, DOM-03-T13) are not connected; nothing sends `project.archived` yet; an entrance state is refused above 7 MB; no action uninstalls a web server that NOVA installed; `dom.standard-protection-headers` is fixed.
+- Releases: containers cannot reach databases that NOVA installed, because those listen only on 127.0.0.1 of the server; the point `container-address` warns before a release. A way in needs a decision (a relay inside the network of the container, or an address of the engine's network on which the database listens). No private images; the base image (FROM) is not compared with the allowed registries; kept folders that an image does not bring belong to root inside. Submodules that were never fetched become empty folders without a word. Static files have no list of packages.
 
 ## To verify when everything is joined
 - Memory of core after a password sign-in (83 MB seen; 47 MB after a passkey sign-in on the installed package). A shell's keeper needs 2.6 MB of its own (budget 3 MB), the keeper of a project part 4 MB.
@@ -41,7 +43,7 @@ Collected from the reports of the module work. Closed points are removed, not ti
 - Changing a service from the interface on an installed package (in `nova dev` the helper has no root), and a real restart of the machine while a safety timer waits.
 - Signed-in desktop under the real CSP of the Front Door, in Chromium, Firefox and WebKit.
 - All Go tests on Linux (all pass on a Mac with `-race`; on Linux only the parts that need it were run).
-- Journeys 2 to 5 of chapter 6.4 against an installed package. Journey 1 passes: `web/e2e-real/installed.spec.ts`.
+- Journeys 2 to 5 of chapter 6.4 against an installed package, as a person does them in the page. Journey 1 passes: `web/e2e-real/installed.spec.ts`. The work behind 3 and 4 passes through the interface of the installed package: releases of a program, a static site and a container, with visitors, a bad version, a restart of NOVA, the way back and a crash, with Caddy from NOVA and beside an nginx (`web/e2e-real/releases.spec.ts`); an invitation with a new Linux account, its limits, a pause and leaving (`web/e2e-real/leaving.spec.ts`).
 - Audit entry budget of 2 ms: kept one at a time (p95 0.6 ms), missed with 50 at once (p95 2.9 ms).
 - Memory saved by the low-memory mode.
 - Memory budgets of chapter 8.1 on the installed package.
@@ -51,6 +53,7 @@ Collected from the reports of the module work. Closed points are removed, not ti
 - Podman: tested only with recorded answers, never with a real Podman. Rootless engines cannot be reached.
 - Domains: the budgets of 1 % of a core for the counter and 3 ms for the gate need the reference server (seen: 0.4 to 1 % quiet, below 1 ms median). A change takes 1.0 to 1.6 s with Apache (budget 1 s), and a test of the settings 5 to 7 s with 50,000 redirects in Caddy. Not tried: SELinux enforcing, `dnf`, the unit `nova-entrance-return.service` after a real power cut, live connections while Caddy reloads, AlmaLinux. An app that leads to another origin right after the password form may be stopped by Chrome (`form-action 'self'`).
 - Domains run against an internet of its own (`test/linux/outside/outside.sh`, `web/e2e-real/domains.spec.ts`), never against a real authority. The first real certificate is a step for a person: rehearsal directory first.
+- Releases: the Builder on Debian 12 and other kernels before 6.7 (`packages: true` is refused there); a resolver on 127.0.0.1; `internal/worker/run` on Linux; root tests of `internal/helper/entrance` with real installed web servers; Podman.
 
 ## Known limits, to be stated in the documentation
 - Container guard: somebody who may write in a project folder can exchange a link between the check and the moment the engine opens the path (note in `guard.Facts`). Creating containers for others (Beta) must mount by volume.
@@ -68,11 +71,16 @@ Collected from the reports of the module work. Closed points are removed, not ti
 
 - Backups: whoever has all rights on the server can delete copies where the access data allow it. Lost words and a lost server together mean lost copies. See `decisions/backups.md`.
 - Domains: Apache cannot ask the gate and gives no numbers; Traefik and web servers in containers are only looked at. After NOVA is removed nobody checks any longer whether folders shown by a Caddy that was there before got links in them. Lines the kernel drops are missing in the number of lost lines.
+- Releases behind Caddy: a switch can end a few connections that begin in that moment (Caddy 2.6.2: 13 of 31,427 requests during six switches a run, none with the kernel setting `net.ipv4.tcp_migrate_req=1`, which NOVA does not set by itself because it counts for the whole server; Caddy 2.11.9: 49 of 34,368, and the setting does not help). `TestDEP07_T01_SwitchUnderLoad` therefore fails with Caddy 2.11.9. Open WebSockets are closed at every change of Caddy. nginx lost none; Apache lost none in the last runs, with one failure on a kept connection in an earlier one.
+- Releases: a builder cannot connect to itself on 127.0.0.1. A health check cannot tell a release that listens only on ::1 from a stranger on 127.0.0.1 with the same port. With Apache a trial counts requests and not visitors. The build store of Docker is limited only by Docker's own rules.
 
 ## For people, not for tools
+- Releases, line by line: `packaging/systemd/{nova-builder*,novabuild.slice}`, `internal/builder/{confine_linux,sys_linux,border,way,step,serve,pack,hide}.go`, `internal/builder/relocate/relocate.go`, `internal/broker/{release,release_run,release_build,release_source,release_trace}.go` with the changes in `containers.go`, `act.go`, `guard/settings.go`, `internal/worker/git/release.go`, `internal/worker/dep/{host,store,view,start,check,python,sql}.go`, `internal/worker/run/unit/keeper.go` (the end of a program), `internal/helper/entrance/{folder,apply,install}.go` (two people), `internal/modules/dep/{way,programs,triggers,end}.go`.
 - Databases, line by line: `internal/db/judge/*`, `internal/db/wire/{settings,postgres,mysql,way,ssh,tls}.go`, `internal/db/{serve,session}.go`, `internal/db/dialect/{text,accounts*}.go`, `internal/db/recipe/*`, `internal/helper/dbs/*` and `internal/broker/{databases,copies,exec}.go` (two people), `internal/modules/dbs/{sessions,connect,accounts,places,restored}.go`, `packaging/systemd/nova-data.*`.
 - Backups, line by line: `internal/vault/*` (encryption), `internal/carry/*` with the five operations `carry.*` that were added to the privileged helper (`folder.go`, `serve.go`, `internal/helper/helper.go`; two people), `internal/modules/bkp/plans/{key,targets,restore,run}.go`, `internal/worker/bkp/{write,place}.go`, `internal/worker/fil/aside.go`, `cmd/nova-copies/*`.
 - Secrets, line by line: `internal/modules/scr/{store,hand,change,files}.go`, `internal/worker/run/unit/{hand,keeper,start}.go`, `internal/worker/scr/scr.go`, `internal/redact/prints.go`, `internal/core/{idem,kernel}.go`, `internal/modules/prj/variables.go`.
+- Copies of static releases, line by line, because root reads files of an account: `internal/helper/entrance/publish.go`.
+- People, line by line, two persons: `internal/helper/prm/ops.go`, `internal/helper/prm/prmapi/api.go`; one person: `internal/core/rights.go`, `internal/modules/prm/{reach,upgrade,invite,leave}.go`, the triggers in `internal/modules/iam/schema.go`.
 - Git and packages, line by line: `internal/worker/git/{check,cmd,access,sync,commit}.go`, `internal/worker/run/{deps.go,unit/*,rt/install.go,unpack/*}`, `internal/worker/prj/{static,folder}.go`, `internal/modules/prj/{store,delete,templates}.go`.
 - Updater and installer, line by line: `internal/updater/*`, `internal/install/*`, `packaging/systemd/*`, `packaging/scripts/*`, `packaging/install.sh`.
 - Previews, services and safety timer, line by line: `internal/preview/{preview,proxy}.go`, `border.js`, `internal/modules/prv/{open,border,conflict}.go`, `internal/helper/{svc,safety,prv}/*`, `internal/modules/svc/units/{vital,bus}.go`, `web/src/apps/previews/{border.ts,Preview.tsx}`, `cmd/nova/safety.go`.

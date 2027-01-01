@@ -2,7 +2,6 @@ package prj
 
 import (
 	"cmp"
-	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -192,21 +191,26 @@ type Ports struct{ m *Module }
 // memory.
 func (s Ports) PortOf(port int) (project, name string, ok bool) {
 	s.m.mu.RLock()
-	defer s.m.mu.RUnlock()
-	if p := s.m.holder(port); p != nil {
+	p := s.m.holder(port)
+	s.m.mu.RUnlock()
+	if p != nil {
 		return p.ID, p.Name, true
+	}
+	// A release of one of the projects.
+	if d, ok := core.Use[interface {
+		PortOf(port int) (app, project string, ok bool)
+	}](s.m.k, "dep"); ok {
+		if app, project, ok := d.PortOf(port); ok {
+			return project, app, true
+		}
 	}
 	return "", "", false
 }
 
 // MaySee tells whether a person has access to a project.
-func (s Ports) MaySee(person, project string) bool {
+func (s Ports) MaySee(person *core.Person, project string) bool {
 	p := s.m.get(project)
-	if p == nil {
-		return false
-	}
-	who, err := s.m.k.IDs.Person(context.Background(), person)
-	return err == nil && s.m.sees(who, p)
+	return p != nil && s.m.sees(person, p)
 }
 
 // SetPort gives a project another port. It counts from the next start.

@@ -1,0 +1,172 @@
+{
+  "app": {
+    "title": "People",
+    "command": {
+      "people": "See people and their access", "peopleWords": "users, team, members, permissions, account, root, sudo",
+      "invite": "Invite a person", "inviteWords": "add user, new user, colleague, share access, email",
+      "access": "See my access", "accessWords": "my rights, permissions, role, what may I do",
+      "requests": "Answer or see requests", "requestsWords": "ask for access, approve, decline, permission",
+      "roles": "See what each role may do", "rolesWords": "owner, administrator, developer, operator, viewer, guest, permissions"
+    }
+  },
+  "tabs": { "label": "Parts of People", "people": "People", "access": "My access", "requests": "Requests", "roles": "Roles", "ownership": "Ownership", "waiting": "{count, plural, one {# request waits for you} other {# requests wait for you}}" },
+  "state": { "active": "Active", "suspended": "Suspended" },
+  "people": {
+    "view": "What to show", "people": "People", "invitations": "{count, plural, =0 {Invitations} other {Invitations ({count})}}", "search": "Search people",
+    "name": "Name", "state": "State", "access": "Access", "ends": "Access ends", "noEnd": "No end", "seen": "Last seen", "never": "Never", "nothing": "No access",
+    "empty": "You are the only person here.", "emptyBody": "Invite someone when you are ready to share the work.",
+    "count": "{count, plural, one {# person} other {# people}}", "show": "Show person"
+  },
+  "person": {
+    "place": "Place", "one": "Person", "self": "This is you. Nobody changes their own rights; somebody else has to do it.",
+    "login": "User name", "strong": "Strong sign-in", "strongYes": "Passkey or authenticator app", "strongNo": "Only a password",
+    "sessions": "Sessions", "sessionCount": "{count, plural, =0 {Not signed in} one {# open session} other {# open sessions}}",
+    "suspended": "{name} is suspended.", "suspendedBody": "Nobody can sign in as this person. The rights below wait for the return.",
+    "onlyOwner": "This server needs at least one Owner. Name another one first."
+  },
+  "access": {
+    "title": "Access", "about": "Every right with its source. Several rights add up.", "none": "There is no right at present.", "above": "You can only change people whose rights are not above your own.",
+    "single": "Single right {permission}", "line": "{what} for {scope}", "except": "Except: {list}", "until": "Until {time}", "raised": "Raised, only in one browser", "empty": "Covers nothing at present",
+    "source": "Given by {by} on {date}.", "reason": "Reason: {reason}", "actions": "Change", "actionsOf": "Change {what}", "longer": "Ask for more time",
+    "end": "End this right", "endAsk": "End {what} for {name}?", "endBody": "{name} loses what this right allows for {scope}, in open windows as well.", "endKeep": "Keep the right", "ended": "{what} of {name} has ended."
+  },
+  "give": {
+    "open": "Give access", "title": "Give access to {name}", "change": "Change the role of {name}", "again": "Give an earlier role back to {name}", "changeRole": "Change role",
+    "reason": "Reason", "reasonHint": "It is shown beside the right and in the audit log.",
+    "submit": "Give role", "ask": "Give {name} the role {role}?", "askBody": "It covers {scope} and takes effect at once, in open windows as well.", "keep": "Change nothing", "done": "{name} now has the role {what}."
+  },
+  "role": {
+    "label": "Role", "about": "Six roles follow what people do. Everything that a role allows applies only to the part of the server for which it was given.", "search": "Search roles and rights", "people": "{count, plural, =0 {Nobody has it} one {# person has it} other {# people have it}}", "whole": "Always the whole server", "needsEnd": "Always with an end",
+    "rights": "{count, plural, one {Show # right} other {Show # rights}}", "may": "This role allows", "found": "Rights that match",
+    "Owner": "Everything, including the ownership of this server.", "Administrator": "Everything except the ownership: people, settings and all projects.",
+    "Developer": "Works on projects: files, terminals, releases and databases.", "Operator": "Keeps things running: starts, stops, reads logs and values.",
+    "Viewer": "Looks at everything in its part and changes nothing.", "Guest": "Sees a small part for a limited time.",
+    "why": { "above": "You can only give roles up to your own.", "owner": "Owner is given on the page Ownership, because the other side has to agree." }
+  },
+  "scope": {
+    "kind": "Covers", "whole": "This role always covers the whole server.", "one": "A guest sees one project. Anything else can be given in addition.", "choose": "Choose an entry of the list.",
+    "kinds": { "everything": "Whole server", "project": "A project", "environment": "One environment of an application", "folder": "A folder", "container": "A container", "database": "A database", "service": "A service" },
+    "hint": { "project": "With everything that belongs to it, now and later.", "folder": "Only what is in this folder.", "everything": "All projects and everything beside them." },
+    "name": { "project": "Project", "environment": "Environment", "folder": "Folder", "container": "Container", "database": "Database", "service": "Service", "everything": "Whole server" },
+    "includes": "With it come {list}.",
+    "part": { "container": "{count, plural, one {# container} other {# containers}}", "service": "{count, plural, one {# service} other {# services}}", "application": "{count, plural, one {# application} other {# applications}}", "database": "{count, plural, one {# database} other {# databases}}", "domain": "{count, plural, one {# domain} other {# domains}}", "secret": "{count, plural, one {# secret} other {# secrets}}", "part": "{count, plural, one {# part} other {# parts}}" },
+    "open": "Change what it covers", "change": "Change what {what} covers", "changeBody": "{name} now has it for {scope}.", "submit": "Save", "done": "{what} of {name} now covers {scope}."
+  },
+  "except": {
+    "title": "Leave something out", "some": "{count, plural, one {# thing is left out} other {# things are left out}}", "about": "Exceptions always win, also over later additions.", "list": "Left out",
+    "kind": "Kind", "add": "Leave out", "remove": "Include again", "removeName": "Include {name} again"
+  },
+  "end": {
+    "label": "Ends", "needed": "This role always needs an end.", "never": "No end", "date": "On a certain day", "keep": "As before: {time}", "days": "{days, plural, one {After # day} other {After # days}}", "span": "{days, plural, one {# day} other {# days}}",
+    "day": "Last day", "dayHint": "The access ends at midnight in your time zone.", "past": "This date has already passed.",
+    "before": "Before the end", "remind": { "offer": "Remind both sides and offer more time", "remind": "Only remind both sides" },
+    "open": "Change the end", "change": "When does {what} end?", "submit": "Save end", "about": "Both sides are reminded one day before. The server removes the right by itself, even if nobody is signed in.",
+    "done": "The end of {what} for {name} is changed.", "doneNever": "{what} of {name} has no end any more."
+  },
+  "look": {
+    "title": "What changes", "gains": "Gains", "loses": "Loses", "nothing": "Nothing", "more": "{count, plural, one {Show # more} other {Show # more}}", "risky": "Risky",
+    "waiting": "Choose what the role covers to see what changes.", "empty": "This does not include anything yet. You can save it for later or choose again.", "outside": "Just outside of it, for example: {name}.",
+    "terminal": "The limits of this role do not apply in a terminal.", "terminalBody": "The role allows terminals, and the Linux account of {name} can become root."
+  },
+  "review": {
+    "title": "Look at this right once", "keep": "Keep it as it is", "kept": "The right stays as it is.",
+    "no-projects": "Rights can now be limited to projects. NOVA found no project of {name}, so this right still covers the whole server.",
+    "guest": "A guest now sees one project. NOVA could not tell which one is right for {name}, so this right covers no project.",
+    "list": "{count, plural, one {The rights of # person need a look} other {The rights of # people need a look}}", "listBody": "Rights can now be limited to projects. Decide what these people should reach: {names}."
+  },
+  "full": {
+    "title": "The account {account} has full control of the server.", "short": "Full control",
+    "why": "{reasons, plural, one {The reason} other {The reasons}}: {list}.",
+    "uid": "it is root", "sudo": "it may use sudo", "sudo-without-password": "it may use sudo without a password",
+    "group": "it is in the group “{name}”", "owns": "it may change {name}", "unknown": "its rights could not be read completely"
+  },
+  "account": {
+    "title": "Linux account", "about": "It decides whose files a person sees and what they may do outside of NOVA.", "missing": "Not linked",
+    "link": "Link to account", "linkTitle": "Link {name} to a Linux account", "choose": "Account", "chooseHint": "New windows use it at once, open terminals after they are opened again. Files stay with the account that owns them.",
+    "usedBy": "Used by {name}", "submit": "Link account",
+    "fullBody": "Whoever works under it can change everything on the server, past every role in NOVA.",
+    "ask": "Link {name} to {account}?", "askBody": "Files, terminals and programs of {name} will belong to {account}. Programs that run under {previous} keep running there.", "askBodyNew": "Files, terminals and programs of {name} will belong to {account}.", "keep": "Leave as it is",
+    "done": "{name} now works as {account}.", "noAccounts": "This server has no free ordinary account. Create one on the server, for example with “sudo adduser”."
+  },
+  "groups": {
+    "open": "Change groups", "title": "Groups of the account {account}", "label": "Further groups", "hint": "Names, separated by commas. Groups that are not in the list are taken away.",
+    "warning": "Some groups give full control of the server, for example “sudo” and “docker”.",
+    "submit": "Save groups", "ask": "Change the groups of {account}?", "askBody": "This changes what the account may do on the whole server, also outside of NOVA.", "done": "The groups of {account} are changed."
+  },
+  "history": {
+    "title": "History", "about": "Rights that have ended. An earlier role can be given again.", "none": "No right has ended yet.", "nova": "NOVA", "restore": "Give again", "restoreName": "Give {what} again",
+    "removed": "{from} to {to}, ended by {by}", "replaced": "{from} to {to}, replaced by {by}", "expired": "{from} to {to}, reached its end", "handover": "{from} to {to}, ownership handed over"
+  },
+  "invite": {
+    "open": "Invite person", "title": "Invite a person", "about": "Nothing is created until the person opens the link and accepts.", "reading": "Reading the invitations",
+    "name": "Name", "nameHint": "Whoever opens the link sees it, and can correct it.", "newPerson": "this person",
+    "email": "Email address", "emailSent": "NOVA sends the link there. You can also copy it.", "emailNot": "NOVA cannot send mail yet, so you pass on the link yourself.", "emailCheck": "Enter an address such as sam@example.com.",
+    "accessEnds": "Access ends", "account": "Linux account", "how": { "new": "Create a new one", "existing": "Use an existing one", "none": "None" },
+    "howHint": { "new": "It is created when the invitation is accepted.", "existing": "The person works with its files and rights.", "none": "Files and terminals are not available to this person." },
+    "linuxName": "Name of the account", "linuxHint": "Leave it empty, and NOVA chooses a name.", "take": "Use {name}", "shared": "{name} uses this account as well. Both see and change the same files.",
+    "valid": "Link is valid for", "ownTime": "Another time", "hours": "Hours", "hoursHint": "A whole number from 1 to 336, which is 14 days.",
+    "submit": "Create invitation", "ask": "Invite {name}?", "askBody": "Whoever opens the link first gets the role {role}.", "keep": "Do not invite",
+    "tunnel": "This person will need SSH access to open NOVA.", "tunnelBody": "The server can only be reached through an SSH tunnel. The link works in a browser on a computer that has opened one.",
+    "ready": "The invitation for {name} is ready", "readyBody": "Copy the link and send it to this person only.", "readyMail": "The link is on its way by mail. You can also copy it here.",
+    "link": "Invitation link", "once": "It works once, until {time}, and is not shown again.", "extended": "There was already an invitation for this person. It now has these rights, and the earlier link no longer works.", "close": "Close",
+    "list": "Invitations", "until": "Link valid until", "by": "Invited by", "count": "{count, plural, one {# invitation} other {# invitations}}",
+    "none": "No invitation is open.", "noneBody": "People whom you invite stay here until they accept.",
+    "state": { "open": "Waiting", "opened": "Link opened", "expired": "Expired", "withdrawn": "Withdrawn", "declined": "Declined", "accepted": "Accepted" },
+    "again": "Create new link", "againAsk": "Create a new link for {name}?", "againBody": "The earlier link stops working at once.", "againKeep": "Keep the earlier link",
+    "withdraw": "Withdraw invitation", "withdrawn": "The invitation for {name} is withdrawn."
+  },
+  "request": {
+    "show": "Requests to show", "open": "Open", "all": "All", "empty": "Nobody is waiting for an answer.", "emptyBody": "When something is refused, a person can ask for it from there. The request appears here.",
+    "noMatch": "No request matches this filter.", "showAll": "Show all requests",
+    "nobody": "Nobody on this server can approve this right now.", "nobodyBody": "Your request waits for the next Administrator who signs in.",
+    "of": "Requests of {name}", "mine": "My requests", "forever": "Permanently", "hours": "{hours, plural, one {# hour} other {# hours}}",
+    "state": { "open": "Waiting", "granted": "Granted", "declined": "Declined", "expired": "Expired", "withdrawn": "Withdrawn" },
+    "answered": "Answered by {by}, {time}", "noteOf": "Note: {note}",
+    "grant": "Approve", "decline": "Decline", "remind": "Send reminder", "reminded": "The reminder was sent.", "withdraw": "Withdraw request", "withdrawn": "Your request is withdrawn.", "back": "Go back to where you were",
+    "grantTitle": "Approve the request of {name}", "howLong": "For how long", "asked": "Asked for: {time}.", "where": "Covers", "covers": "It covers {scope}.", "more": "This gives more than was asked for.",
+    "strong": "Only administrators have this right, it would have no end, or it is more than was asked for. You confirm it with the name of the person.", "wider": "These roles include it permanently, but give more than was asked for: {roles}.",
+    "note": "Note", "noteHint": "The person reads it. A reason saves the next question.",
+    "ask": "Approve this for {name}?", "keep": "Do not approve", "granted": "{name} has the right now.",
+    "declineTitle": "Decline the request of {name}", "declined": "The request of {name} is declined."
+  },
+  "why": {
+    "open": "Check access", "title": "What may {name} do?", "titleSelf": "What may I do?", "about": "The answer comes from the same rules that decide when something is done.",
+    "what": "Action", "whatHint": "Type a word, for example “database”.", "choose": "Choose an entry of the list.", "where": "Where", "path": "File or folder", "pathHint": "With a path, the rights of Linux are checked as well.",
+    "submit": "Check", "answer": "Answer", "ask": "Ask for this right"
+  },
+  "owner": {
+    "title": "Owners", "about": "An Owner can do everything, including giving the server away. It changes only when both sides agree.", "two": "Two Owners are recommended, in case one of them loses access.",
+    "offer": "Offer ownership", "offerAbout": "The other person has to accept in their own session. Until then nothing changes.",
+    "person": "New Owner", "weak": "This person needs a passkey or an authenticator app first.", "nobody": "There is nobody yet who could become Owner. Invite a person first.",
+    "how": "How", "ways": { "add": "Add as another Owner", "replace": "Replace me" }, "waysHint": { "add": "You stay Owner as well.", "replace": "You give up the ownership in the same step." },
+    "myRole": "My new role", "noRole": "None", "offerSubmit": "Send offer", "offerAsk": "Offer {name} the ownership?", "offerBody": "The offer is open for 72 hours. You can withdraw it until it is accepted.", "offerKeep": "Do not offer", "offered": "The offer was sent to {name}.",
+    "toMe": "{name} offers you the ownership of {server}", "line": "{from} offers the ownership to {to}", "changes": "What will change", "becomes": "{name} becomes Owner and can do everything.",
+    "after": { "add": "{name} stays Owner.", "Administrator": "{name} becomes Administrator.", "Viewer": "{name} becomes Viewer.", "none": "{name} loses all access to this server." },
+    "alsoNot": "Read below what does not come with it.", "until": "Open until {time}.",
+    "accept": "Accept ownership", "acceptAsk": "Become Owner of {server}?", "acceptKeep": "Not now", "accepted": "You are now Owner of {server}.", "decline": "Decline offer", "declined": "The offer is declined. Nothing has changed.", "withdraw": "Withdraw offer", "withdrawn": "The offer is withdrawn. Nothing has changed.",
+    "not": "Not included", "notBody": "These belong to somebody outside of NOVA. Hand them over separately.",
+    "part": { "cloud": "The account at the provider of this server", "domain": "The domain and its registrar", "code": "The account at the code host", "backup-key": "The key of the backups", "ssh": "Root access through SSH" },
+    "open": "Open offer", "past": "Earlier offers", "state": { "open": "Open", "accepted": "Accepted", "declined": "Declined", "withdrawn": "Withdrawn", "expired": "Expired" }
+  },
+  "leave": {
+    "open": "Suspend or remove", "look": "Show or let return", "short": "Suspend or remove", "title": "When somebody leaves", "about": "You see first what depends on this person.",
+    "suspend": "Suspend", "remove": "Remove", "pageTitle": "{name} leaves", "pageBody": "Look at what depends on this person before you decide.",
+    "ends": "These end at once: {sessions, plural, one {# session} other {# sessions}} and {access, plural, one {# right} other {# rights}}.",
+    "account": "The Linux account <c>{account}</c> is locked, and SSH keys do not open it any more.", "shared": "The Linux account <c>{account}</c> stays open, because it is also used by {names}.", "files": "Files are never deleted here.",
+    "nothing": "Nothing else depends on this person.",
+    "has": { "projects": "{count, plural, one {# project} other {# projects}}", "apps": "{count, plural, one {# application} other {# applications}}", "plans": "{count, plural, one {# backup plan} other {# backup plans}}", "secrets": "{count, plural, one {# secret} other {# secrets}}", "programs": "{count, plural, one {# running program} other {# running programs}}" },
+    "project": "{name}, under the account {account}", "secret": "{name} in {project}", "program": "{name} in {project}",
+    "root": "A hidden way in cannot be excluded.", "rootBody": "This person could change everything on the server, because {why}. Ending the access here does not undo what may have been prepared before.",
+    "how": "What should happen", "hint": { "suspend": "The person cannot sign in. Everything can be taken back.", "remove": "The person is deleted from NOVA. This cannot be taken back." },
+    "to": "Hand the work over to", "toHint": "Projects, applications, plans and secrets then belong to this person.",
+    "running": "Running programs", "programs": { "leave": "Leave them running", "stop": "Stop them" }, "reason": "Reason", "reasonHint": "It appears in the audit log.",
+    "suspendName": "Suspend {name}", "removeName": "Remove {name}", "suspendAsk": "Suspend {name}?", "suspendBody": "All sessions end at once. You can let the person return at any time.", "removeAsk": "Remove {name}?", "removeBody": "All sessions and rights end at once. The person cannot return without a new invitation.", "keep": "Change nothing",
+    "back": "Let return", "backAsk": "Let {name} return?", "backBody": "The same rights apply again. Look at them once before.", "backKeep": "Keep suspended", "backDone": "{name} can sign in again.",
+    "done": { "suspend": "{name} is suspended", "remove": "{name} is removed" },
+    "result": {
+      "ended": "{count, plural, =0 {There was no open session.} one {# session has ended.} other {# sessions have ended.}}", "locked": "The Linux account is locked.", "open": "The Linux account was not locked.",
+      "stopped": "{count, plural, one {# program was stopped.} other {# programs were stopped.}}", "handed": "Handed over: {list}.",
+      "left": "{count, plural, one {# program is still running} other {# programs are still running}}", "secrets": "{count, plural, one {This person could read # secret.} other {This person could read # secrets.}}", "secretsBody": "Change these values, because nobody can take back what was read.", "toSecrets": "Open secrets", "close": "Finish"
+    }
+  }
+}

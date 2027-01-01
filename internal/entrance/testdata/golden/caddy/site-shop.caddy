@@ -45,7 +45,7 @@ https://shop.example:443 {
 		default ""
 	}
 	map {http.request.host} {http.auth.user.id} {
-		default "shop {nova_origin} {nova_agent}"
+		default "shop:{http.reverse_proxy.upstream.port} {nova_origin} {nova_agent}"
 	}
 	log {
 		output net udp/127.0.0.1:18500

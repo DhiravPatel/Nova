@@ -27,6 +27,9 @@ CREATE TABLE dom_page (step INTEGER NOT NULL, site TEXT NOT NULL, at INTEGER NOT
   total INTEGER NOT NULL, slowest INTEGER NOT NULL, PRIMARY KEY (step, site, at, path)) STRICT, WITHOUT ROWID;
 CREATE TABLE dom_origin (step INTEGER NOT NULL, site TEXT NOT NULL, at INTEGER NOT NULL, host TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (step, site, at, host)) STRICT, WITHOUT ROWID;
 CREATE TABLE dom_mark (site TEXT NOT NULL, at INTEGER NOT NULL, name TEXT NOT NULL, PRIMARY KEY (site, at)) STRICT, WITHOUT ROWID;
+`, `
+CREATE TABLE dom_way (site TEXT NOT NULL, at INTEGER NOT NULL, port INTEGER NOT NULL, requests INTEGER NOT NULL, failed INTEGER NOT NULL, times TEXT NOT NULL,
+  PRIMARY KEY (site, at, port)) STRICT, WITHOUT ROWID;
 `}
 
 const (
@@ -153,7 +156,7 @@ func (m *Module) trafficActions() {
 
 // add stores one batch in one write.
 func (m *Module) add(ctx context.Context, b *gate.Batch) error {
-	if len(b.Minutes)+len(b.Pages)+len(b.Origins) > batchMax {
+	if len(b.Minutes)+len(b.Pages)+len(b.Origins)+len(b.Ways) > batchMax {
 		return fault.New(413, "DOM-BATCH", "Too many entries at once.", "")
 	}
 	m.mu.RLock()
@@ -163,8 +166,12 @@ func (m *Module) add(ctx context.Context, b *gate.Batch) error {
 		return !keeps(x.Site) || min(x.Count, x.Missing, x.Failed, x.TotalMs, x.MaxMs) < 0
 	})
 	origins := slices.DeleteFunc(slices.Clone(b.Origins), func(x gate.Origin) bool { return !keeps(x.Site) || x.Count < 0 })
+	// Which port answered is only asked for releases.
+	ways := slices.DeleteFunc(slices.Clone(b.Ways), func(x gate.Way) bool {
+		return !keeps(x.Site) || !leadsToRelease(m.all[x.Site]) || min(x.Requests, x.Failed) < 0 || x.Port < 0 || x.Port > 65535
+	})
 	m.mu.RUnlock()
-	if len(minutes)+len(pages)+len(origins) == 0 {
+	if len(minutes)+len(pages)+len(origins)+len(ways) == 0 {
 		return nil
 	}
 	now := m.now().Unix()
@@ -205,6 +212,28 @@ func (m *Module) add(ctx context.Context, b *gate.Batch) error {
 				if _, err := put.Exec(step, x.Site, at, x.People, x.Robots, x.Visitors, x.Status[3], x.Status[4], x.Bytes, string(t)); err != nil {
 					return err
 				}
+			}
+		}
+		for _, x := range ways {
+			if x.At > now+300 || x.At < now-int64(minutesKept/time.Second) {
+				continue
+			}
+			at := x.At - x.At%minuteStep
+			var have [12]int64
+			var raw string
+			if err := tx.QueryRow(`SELECT times FROM dom_way WHERE site=? AND at=? AND port=?`, x.Site, at, x.Port).Scan(&raw); err == nil {
+				if err := json.Unmarshal([]byte(raw), &have); err != nil {
+					return err
+				}
+			} else if !nothing(err) {
+				return err
+			}
+			for i, n := range x.Times {
+				have[i] += max(0, n)
+			}
+			t, _ := json.Marshal(have)
+			if _, err := tx.Exec(`INSERT INTO dom_way VALUES (?,?,?,?,?,?) ON CONFLICT DO UPDATE SET requests=requests+excluded.requests, failed=failed+excluded.failed, times=excluded.times`, x.Site, at, x.Port, x.Requests, x.Failed, string(t)); err != nil {
+				return err
 			}
 		}
 		page, err := tx.PrepareContext(ctx, `INSERT INTO dom_page VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO UPDATE SET count=count+excluded.count, missing=missing+excluded.missing, failed=failed+excluded.failed,
@@ -562,6 +591,9 @@ func (m *Module) tidyTraffic(ctx context.Context) {
 					return err
 				}
 			}
+		}
+		if _, err := tx.Exec(`DELETE FROM dom_way WHERE at<?`, now.Add(-minutesKept).Unix()); err != nil {
+			return err
 		}
 		_, err := tx.Exec(`DELETE FROM dom_mark WHERE at<?`, now.Add(-days).Unix())
 		return err

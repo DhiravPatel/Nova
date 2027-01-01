@@ -2,16 +2,19 @@ package prm
 
 import (
 	"database/sql"
+	"io/fs"
 	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/nova-desktop/nova/internal/accounts"
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/core/coretest"
 	"github.com/nova-desktop/nova/internal/fault"
+	"github.com/nova-desktop/nova/internal/modules/dsk"
 	"github.com/nova-desktop/nova/internal/modules/iam"
 	"github.com/nova-desktop/nova/internal/ops"
 )
@@ -31,6 +34,10 @@ tester:x:1004:1004::/home/tester:/bin/bash
 
 type kit struct {
 	*coretest.Kit
+	m          *Module
+	ahead      atomic.Int64 // how far the clock of the module is set forward
+	world      *world
+	mu         sync.Mutex // fs, and what the helper was asked for
 	fs         fstest.MapFS
 	owner, dev string // ids of Dana and Kim
 }
@@ -43,13 +50,19 @@ func newKit(t *testing.T) *kit {
 		"etc/shells": {Data: []byte("/bin/sh\n/bin/bash\n/usr/sbin/nologin\n")},
 	}}
 	x.Kit = coretest.New(t, func(k *core.Kernel) error {
-		// The callers of the test kit stay; the people come from IAM.
-		ids := k.IDs
+		// The sessions come from the test kit; whoever IAM knows has the rights
+		// that IAM has stored.
+		base := k.IDs
 		err := iam.Register(k)
-		k.IDs = ids
+		m, _ := core.Use[*iam.Module](k, "iam")
+		k.IDs = both{base, m}
+		x.world = newWorld(k)
 		return err
-	}, func(k *core.Kernel) error {
-		_, err := register(k, accounts.Reader{FS: x.fs})
+	}, dsk.Register, func(k *core.Kernel) (err error) {
+		x.m, err = register(k, accounts.Reader{FS: guarded{x}})
+		if err == nil {
+			x.m.now = func() time.Time { return time.Now().Add(time.Duration(x.ahead.Load())) }
+		}
 		return err
 	})
 	ops.Handle(x.Helper, core.OpStartWorker, func(_ *ops.Call, in core.StartWorker) (Started, error) {
@@ -67,7 +80,7 @@ func newKit(t *testing.T) *kit {
 		if _, err = tx.Exec(`INSERT INTO iam_identity (id,login,name,state,account,handle,created_at) VALUES (?,'kim','Kim','active','',?,'now')`, x.dev, iam.NewHandle()); err != nil {
 			return err
 		}
-		_, err = tx.Exec(`INSERT INTO iam_grant VALUES (?,'Developer','now','test')`, x.dev)
+		_, err = m.Give(tx, x.dev, iam.Right{Grant: core.Grant{Role: "Developer", Scope: core.Scope{Kind: core.ScopeEverything}, By: "test"}})
 		return err
 	})
 	if err != nil {
@@ -159,4 +172,19 @@ func TestPRM02_TwoLinksAtOnce(t *testing.T) {
 	if err := x.DB().QueryRow(`SELECT count(*) FROM iam_identity WHERE account = 'kim'`).Scan(&n); err != nil || n != 1 || won.Load() == 0 {
 		t.Fatal(n, won.Load(), err)
 	}
+}
+
+// guarded gives out copies of the files, because the helper of the tests
+// writes them in another goroutine.
+type guarded struct{ x *kit }
+
+func (g guarded) Open(name string) (fs.File, error) {
+	g.x.mu.Lock()
+	defer g.x.mu.Unlock()
+	if f := g.x.fs[name]; f != nil {
+		c := *f
+		c.Data = slices.Clone(f.Data)
+		return fstest.MapFS{name: &c}.Open(name)
+	}
+	return g.x.fs.Open(name)
 }

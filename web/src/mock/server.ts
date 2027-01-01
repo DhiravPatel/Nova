@@ -141,7 +141,7 @@ export class MockServer implements MockApi {
     this.log.push({ action, input, confirm, idem, via });
     const run = async () => {
       await wait(this.delayMs);
-      if (!this.hello.signedIn && !action.startsWith('iam.')) throw fault('SIGNED-OUT', 'You are signed out.', { status: 401 });
+      if (!this.hello.signedIn && !/^(iam\.|prm\.invite\.(open|passkey|app|accept|decline)$)/.test(action)) throw fault('SIGNED-OUT', 'You are signed out.', { status: 401 });
       const fn = this.handlers.get(action);
       if (!fn) throw fault('NOT-FOUND', `The mock does not know ${action}.`, { status: 404 });
       return fn(structuredClone(input ?? {}), {

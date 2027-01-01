@@ -9,7 +9,8 @@ export function toHash(app: string, params: Params): string {
   return `#/${encodeURIComponent(app)}${s ? `?${s}` : ''}`;
 }
 export function fromHash(hash: string): { app: string; params: Params } | null {
-  const m = /^#\/([^?]+)(?:\?(.*))?$/.exec(hash);
+  // An application has no "/" in its name; #/invite/… belongs to the pages before the desktop.
+  const m = /^#\/([^?/]+)(?:\?(.*))?$/.exec(hash);
   if (!m) return null;
   const params: Params = {};
   for (const [k, v] of new URLSearchParams(m[2] ?? '')) {

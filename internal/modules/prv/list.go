@@ -118,10 +118,24 @@ func (m *Module) project(person *core.Person, port int) *Project {
 		return nil
 	}
 	id, name, ok := p.PortOf(port)
-	if !ok || !p.MaySee(person.ID, id) {
+	if !ok || !p.MaySee(person, id) {
 		return nil
 	}
 	return &Project{id, name}
+}
+
+// covered tells whether the person holds a permission on what uses a port:
+// the project if it belongs to one, their own programs, or else everything.
+func (m *Module) covered(p *core.Person, permission string, port int, own bool) bool {
+	if m.k.Everywhere(p, permission) {
+		return true
+	}
+	if x, ok := core.Use[Projects](m.k, "prj.ports"); ok {
+		if id, _, ok := x.PortOf(port); ok {
+			return m.k.MayIn(p, permission, id)
+		}
+	}
+	return own && m.k.Allowed(p, permission)
 }
 
 // closed is the one decision about who may preview what.
@@ -139,7 +153,10 @@ func (m *Module) closed(c *core.Ctx, uid uint32, e ports.Entry) string {
 	if _, ok := ports.Local(e.Addresses, e.Only6); !ok {
 		return "outer"
 	}
-	if e.UID != uid && m.project(c.Person, e.Port) == nil && !c.Can("server.power") {
+	if !m.covered(c.Person, "previews.open", e.Port, e.UID == uid) {
+		return "foreign"
+	}
+	if e.UID != uid && m.project(c.Person, e.Port) == nil && !c.MayAll("server.power") {
 		return "foreign"
 	}
 	// A program that could be one of several is not shown if one of them is
@@ -159,7 +176,8 @@ func (m *Module) view(c *core.Ctx, uid uint32, e ports.Entry) Port {
 	p := Port{Port: e.Port, Addresses: e.Addresses, Only6: e.Only6, Own: e.UID == uid, Kind: ports.KindOf(e.Program, e.Port), Reach: e.Reach, Around: e.Around,
 		Forwards: e.Forwards, Project: m.project(c.Person, e.Port), Closed: m.closed(c, uid, e)}
 	personal := e.Unit.Kind == "session" || e.Unit.Kind == "personal" || e.Unit.ID == ""
-	if p.Hidden = !p.Own && personal && p.Project == nil && !c.Can("server.power"); p.Hidden {
+	p.Hidden = !p.Own && personal && p.Project == nil && !c.MayAll("server.power") || !m.covered(c.Person, "ports.read", e.Port, p.Own)
+	if p.Hidden {
 		p.Kind = ports.Kind{ID: "program", Class: ports.Other}
 		return p
 	}

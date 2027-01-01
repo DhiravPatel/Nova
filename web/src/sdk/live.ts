@@ -99,6 +99,8 @@ export class Live {
   readonly newVersion = store<string | null>(null);
   onSignedOut: () => void = () => {};
   onRestart: () => void = () => {};
+  /** The right for an open stream has ended. */
+  onWithdrawn: () => void = () => {};
 
   private socket: SocketLike | null = null;
   private nextId = 1;
@@ -319,6 +321,7 @@ export class Live {
         this.subs.delete(sub);
         sub.wanted = sub.sent = false;
         if (m.error?.code === 'SIGNED-OUT') this.onSignedOut();
+        if (m.error?.code === 'WITHDRAWN') this.onWithdrawn();
         return sub.h.onEnd?.(m.error ?? null);
       case 'signedOut':
         return this.onSignedOut();
@@ -334,7 +337,7 @@ export class Live {
   async request(action: string, input: unknown, opts: RequestOptions = {}): Promise<unknown> {
     opts.signal?.throwIfAborted();
     // Only an ordinary answer can set or remove the session cookie.
-    if (this.socket?.readyState !== OPEN || action.startsWith('iam.')) return this.viaHttp(action, input, opts);
+    if (this.socket?.readyState !== OPEN || /^(iam|prm\.invite)\./.test(action)) return this.viaHttp(action, input, opts);
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {

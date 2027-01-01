@@ -4,6 +4,7 @@ import { act, Suspense, useState, type ReactElement, type ReactNode } from 'reac
 import { loadTexts, registerTexts } from '@/i18n';
 import { desktopMock, MockServer, type MockApi } from '@/mock';
 import type { AppDef } from '@/sdk';
+import { accessDialog } from '@/sdk/access.ts';
 import { clearCache } from '@/sdk/cache.ts';
 import { live } from '@/sdk/live.ts';
 import { me } from '@/sdk/me.ts';
@@ -19,6 +20,7 @@ export async function mock(...parts: ((api: MockApi) => void)[]): Promise<MockSe
   live.stop();
   clearCache();
   questions.set([]);
+  accessDialog.set(null);
   notices.set([]);
   const server = new MockServer();
   server.delayMs = 0;

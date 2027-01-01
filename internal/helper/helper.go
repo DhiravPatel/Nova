@@ -9,6 +9,7 @@ import (
 	"github.com/nova-desktop/nova/internal/helper/ins"
 	logs "github.com/nova-desktop/nova/internal/helper/log"
 	"github.com/nova-desktop/nova/internal/helper/mon"
+	"github.com/nova-desktop/nova/internal/helper/prm"
 	"github.com/nova-desktop/nova/internal/helper/prv"
 	"github.com/nova-desktop/nova/internal/helper/session"
 	"github.com/nova-desktop/nova/internal/helper/sto"
@@ -24,6 +25,7 @@ func Registry() *ops.Registry {
 	svc.Register(r)
 	sto.Register(r)
 	logs.Register(r)
+	prm.Register(r)
 	prv.Register(r)
 	mon.Register(r)
 	upd.Register(r)

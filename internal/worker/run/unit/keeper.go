@@ -210,15 +210,27 @@ func (k *keeper) once(ctx context.Context, file, laid map[string]string) (reason
 	var watching sync.WaitGroup
 	watching.Go(func() { k.watch(wctx, pid) })
 	var werr error
-	stopped := false
+	stopped, late := false, false
+	var limit <-chan time.Time
+	if k.spec.Limit > 0 {
+		t := time.NewTimer(k.spec.Limit)
+		defer t.Stop()
+		limit = t.C
+	}
 	select {
 	case werr = <-waited:
 	case <-ctx.Done():
 		stopped = true
+	case <-limit:
+		stopped, late = true, true
 	}
 	stop()
 	watching.Wait()
-	end(pid, waited, stopped)
+	patience := polite
+	if ctx.Err() != nil {
+		patience = asked(k.dir)
+	}
+	end(pid, waited, stopped, patience)
 	// What a descendant still writes is over now.
 	done := make(chan struct{})
 	go func() { out.Wait(); close(done) }()
@@ -230,6 +242,9 @@ func (k *keeper) once(ctx context.Context, file, laid map[string]string) (reason
 	er.Close()
 	<-done
 
+	if late {
+		return ByTime, -1, ""
+	}
 	if stopped {
 		return ByStop, 0, ""
 	}
@@ -249,20 +264,25 @@ func (k *keeper) once(ctx context.Context, file, laid map[string]string) (reason
 
 // end asks the program and all its descendants to finish and kills what is
 // left after a while.
-func end(pid int, waited <-chan error, wait bool) {
+func end(pid int, waited <-chan error, wait bool, patience time.Duration) {
 	ask := func(s syscall.Signal) (left bool) {
 		if wait {
 			_ = syscall.Kill(-pid, s)
 		}
 		for _, p := range descendants() {
 			left = true
+			// Nobody is asked twice: for many servers a second request means
+			// to drop everything at once.
+			if g, err := syscall.Getpgid(p); err == nil && g == pid && wait {
+				continue
+			}
 			_ = syscall.Kill(p, s)
 		}
 		reap(pid)
 		return left
 	}
 	left := ask(syscall.SIGTERM)
-	limit := time.After(polite)
+	limit := time.After(patience)
 	for hard := false; left || wait; {
 		select {
 		case <-waited: //nolint:errcheck // how it ended does not matter here

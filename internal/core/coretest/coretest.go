@@ -153,6 +153,19 @@ func (k *Kit) As(role string) Caller {
 	return Caller{k, role}
 }
 
+// Person returns a caller with exactly these properties, for tests of grants
+// (PRM-05). Calling it again with the same ID changes the person at once.
+func (k *Kit) Person(p core.Person) Caller {
+	if p.State == "" {
+		p.State = "active"
+	}
+	k.ids.mu.Lock()
+	k.ids.people[p.ID] = &p
+	k.ids.mu.Unlock()
+	k.Recheck(context.Background(), p.ID)
+	return Caller{k, p.ID}
+}
+
 // Confirmed gives the caller a fresh identity check.
 func (c Caller) Confirmed() Caller {
 	c.kit.ids.mu.Lock()

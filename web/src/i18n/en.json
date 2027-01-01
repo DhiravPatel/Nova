@@ -76,6 +76,61 @@
     "unreachableBody": "Check your connection. If it is fine, NOVA may be restarting; your projects keep running without it.",
     "retry": "Try again"
   },
+  "access": {
+    "ask": "Ask for access", "why": "Why?",
+    "label": {
+      "everything": "Whole server", "project": "Project {name}", "projects": "All projects", "environment": "{env} of {name}", "folder": "Folder {name}", "container": "Container {name}", "database": "Database {name}", "service": "Service {name}", "other": "{name}", "hidden": "Something that you cannot see"
+    },
+    "inside": {
+      "everything": "the whole server", "project": "the project {name}", "projects": "all projects", "environment": "{env} of {name}", "folder": "the folder {name}", "container": "the container {name}", "database": "the database {name}", "service": "the service {name}", "other": "{name}", "hidden": "another project"
+    },
+    "allowed": "Allowed", "refused": "Refused", "byRole": "the role {role}", "byRight": "a single right",
+    "rule": {
+      "signed-in": "Every signed-in person may do this.",
+      "grant": "{what} of {name} covers {scope}.",
+      "raised": "{name} has raised rights until {time}.",
+      "own": "It belongs to {name}.",
+      "no-grant": "{name} has no role and no single right that includes this.",
+      "outside": "{what} of {name} covers only {scope}.",
+      "except": "{what} of {name} covers {scope}, but {place} is left out.",
+      "ended": "{what} of {name} ended on {time}.",
+      "whole": "This concerns the whole server, and {what} of {name} covers only {scope}.",
+      "state": "{name} is suspended.",
+      "unknown": "This does not exist, or you cannot see it.",
+      "console": "This is only possible on the console of the server.",
+      "unreadable": "The rules could not be read. NOVA then refuses."
+    },
+    "right": "Right", "object": "Where",
+    "linuxOk": "Linux allows it as well", "linuxRefuses": "NOVA allows this, but Linux refuses it", "linuxAlso": "Linux would refuse it as well",
+    "linux": "{path} belongs to {owner}, group {group}, mode {mode}.",
+    "needs": { "read": "The Linux account needs the right to read it.", "write": "The Linux account needs the right to write to it.", "enter": "The Linux account needs the right to open this folder." },
+    "terminal": "{name} may use a terminal, and the Linux account can become root. The limits of a role do not apply there.",
+    "givers": "This can be given by {names}.", "noGivers": "Nobody on this server can give this right now.",
+    "request": {
+      "title": "Ask for access", "about": "An Owner or Administrator decides. You get a message with the answer.",
+      "howLong": "For how long", "howLongHint": "Short requests are approved faster.",
+      "hours": "{hours, plural, =0 {Permanently} one {# hour} other {# hours}}", "days": "{days, plural, one {# day} other {# days}}",
+      "reason": "Reason", "reasonHint": "10 to 500 characters. Whoever decides reads it.", "reasonShort": "Write at least 10 characters.", "reasonLong": "Write at most 500 characters.",
+      "submit": "Send request", "done": "Your request was sent.", "show": "Show my requests",
+      "nobody": "Nobody on this server can approve this right now. The request waits for the next Administrator who signs in.",
+      "raise": "You may raise your rights for a short time instead.", "raiseDo": "Raise my rights"
+    },
+    "whyTitle": "Why is this so?"
+  },
+  "raise": {
+    "menu": "Raise my rights", "menuEnd": "End raised rights",
+    "title": "Raise your rights for a short time", "about": "You get the rights of an Administrator, only in this browser. Everything you do meanwhile is marked in the audit log.",
+    "minutes": "Minutes", "minutesHint": "From 5 to {longest}. You can end it earlier.", "minutesCheck": "Enter a whole number from 5 to {longest}.",
+    "reason": "Reason", "reasonHint": "It appears in the audit log.",
+    "submit": "Raise my rights", "ask": "Raise your rights on {server}?", "askBody": "For {minutes, plural, one {# minute} other {# minutes}} you can change everything that an Administrator can change.", "keep": "Keep my normal rights",
+    "done": "Your rights are raised until {time}.",
+    "not": "You are not entitled to administrator rights here.", "askFor": "Ask for this right",
+    "weak": "You need a passkey or an authenticator app first.", "setUp": "Set up a sign-in method",
+    "strip": "You have administrator rights until {time}.", "left": "{time} left", "end": "End now", "ended": "Your raised rights have ended. A running action will still finish."
+  },
+  "ends": {
+    "text": "Your access to this server ends on {time}.", "body": "Ask an Administrator if you need it longer.", "show": "Show my access"
+  },
   "gate": {
     "recovery": "You have no recovery codes yet.", "recoveryUnsaved": "Your recovery codes were never checked, so they may not be saved.", "recoveryFew": "{left, plural, one {Only # recovery code is left.} other {Only # recovery codes are left.}}",
     "recoveryBody": "Without them, a lost device means a lost account.", "recoveryOpen": "Create recovery codes"
@@ -218,7 +273,7 @@
     "bar": "Choices for this log", "tools": "Tools for this log", "mark": "Mark words", "only": "Only these lines",
     "level": { "label": "Levels", "all": "All levels", "warnings": "Errors and warnings", "errors": "Only errors" },
     "is": { "error": "Error:", "warning": "Warning:" },
-    "previous": "Go to the previous error or mark", "next": "Go to the next error or mark", "divide": "Draw a dividing line here", "wrap": "Break long lines", "save": "Save these lines as a file", "noHits": "There is no error or mark to go to.", "noLines": "There are no lines yet.",
+    "previous": "Go to the previous error or mark", "next": "Go to the next error or mark", "divide": "Draw a dividing line here", "wrap": "Break long lines", "cause": "Probable cause:", "bad": "From the output for errors:", "save": "Save these lines as a file", "noHits": "There is no error or mark to go to.", "noLines": "There are no lines yet.",
     "fresh": "{count, plural, one {# new line} other {# new lines}}", "toEnd": "Go to the end",
     "resumed": "{count, plural, one {The stream was interrupted for # second. The gap was filled.} other {The stream was interrupted for # seconds. The gap was filled.}}",
     "skipped": "{count, plural, one {# line came too fast and is not shown.} other {# lines came too fast and are not shown.}}", "showAll": "Show everything", "sample": "Show a sample",

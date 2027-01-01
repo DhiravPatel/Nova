@@ -6,15 +6,16 @@ import { live, type Phase } from '@/sdk/live.ts';
 import { setLook, useLook } from '@/sdk/look.ts';
 import { can, useMe } from '@/sdk/me.ts';
 import { notifyFault } from '@/sdk/action.ts';
-import { session, signOut } from '@/sdk/session.ts';
+import { refreshMe, session, signOut } from '@/sdk/session.ts';
 import { useStore } from '@/sdk/store.ts';
 import { onEvent } from '@/sdk/streams.ts';
+import { wish } from '@/sdk/wish.ts';
 import { useConnection } from '@/sdk/window.ts';
 import { cx, useCore } from '@/ui/base.ts';
 import { Button, Count, Keys, Menu, Popover, Tooltip } from '@/ui';
 import { openWindow } from './desk.ts';
 import { notes, sharing } from './feeds.ts';
-import { keysOpen, lookOpen, panel, searchOpen, togglePanel } from './panels.ts';
+import { keysOpen, lookOpen, panel, raiseOpen, searchOpen, togglePanel } from './panels.ts';
 import { ServerMark, serverDialog, useServer } from './ServerMark.tsx';
 
 const button = 'flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-md px-1.5 text-ink hover:bg-hover touch:h-11 touch:min-w-11';
@@ -62,6 +63,8 @@ export function Bar({ single }: { single: boolean }) {
             'divider',
             { label: c('me.share'), checked: share, run: () => sharing.set(!share) },
             'divider',
+            ...(me.raised ? [{ label: c('raise.menuEnd'), run: () => wish('prm.raise.end', {}).then(refreshMe, notifyFault) }, 'divider' as const]
+              : me.permissions.includes('access.elevate') ? [{ label: c('raise.menu'), run: () => raiseOpen.set(true) }, 'divider' as const] : []),
             { label: c('me.signOut'), run: () => signOut().catch(notifyFault) },
           ]} />
       </div>

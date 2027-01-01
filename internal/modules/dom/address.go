@@ -136,6 +136,9 @@ func (m *Module) overview(c *core.Ctx, _ struct{}) (Overview, error) {
 		out.Addresses = append(out.Addresses, x)
 	}
 	out.Servers, out.Holders, out.Offers = m.withContainers(c, l.Servers), l.Holders, l.Offers
+	if !c.MayAll("domains.read") {
+		out.Servers, out.Holders = []entry.Server{}, []entry.Holder{} // the web sites of everybody
+	}
 	out.Entrance = m.entranceView(l)
 	ctx, cancel := context.WithTimeout(c, 3*time.Second)
 	defer cancel()
@@ -216,6 +219,9 @@ func (m *Module) usedBy(c *core.Ctx, l []string, but string) *Used {
 	for _, s := range m.withContainers(c, look.Servers) {
 		for _, f := range s.Sites {
 			if slices.ContainsFunc(f.Names, func(n string) bool { return slices.Contains(l, strings.ToLower(strings.TrimSuffix(n, "."))) }) {
+				if c.Person != nil && !c.MayAll("domains.read") {
+					return &Used{By: "found", Target: "an address of another project"}
+				}
 				return &Used{By: "found", Target: strings.Join(f.Targets, ", "), File: f.File}
 			}
 		}

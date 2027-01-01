@@ -75,6 +75,7 @@ func register(k *core.Kernel) (*module, error) {
 	}
 	k.EventsNeed("FIL", "files.read")
 	k.Provide("files.back", Back{m})
+	k.Locate("upload", m.locateUpload)
 	m.look()
 	m.change()
 	m.trash()
@@ -147,7 +148,7 @@ func (m *module) look() {
 		return core.Pipe(call, s)
 	})
 	core.Handle(k, core.Action{Name: "files.list", Feature: "FIL-01"}, pass[filapi.Listing, json.RawMessage]("fil.list"))
-	core.Handle(k, core.Action{Name: "files.places", Feature: "FIL-01"}, pass[struct{}, json.RawMessage]("fil.places"))
+	core.Handle(k, core.Action{Name: "files.places", Feature: "FIL-01"}, m.places)
 	core.Handle(k, core.Action{Name: "files.stat", Feature: "FIL-01"}, pass[filapi.PathIn, json.RawMessage]("fil.stat"))
 	core.Handle(k, core.Action{Name: "files.measure", Feature: "FIL-01"}, pass[filapi.PathsIn, json.RawMessage]("fil.measure"))
 	core.Handle(k, core.Action{Name: "files.prefs", Feature: "FIL-01"}, func(c *core.Ctx, _ struct{}) (map[string]json.RawMessage, error) {
@@ -365,6 +366,15 @@ type undoEntry struct {
 
 func (m *module) undo(c *core.Ctx, in undoIn) (*undoOut, error) {
 	var kind, title, raw string
+	if !c.MayAll("files.write") {
+		err := m.k.DB().QueryRowContext(c, `SELECT steps FROM fil_undo WHERE id=? AND person=? AND done_at=''`, in.ID, c.Person.ID).Scan(&raw)
+		if err == nil {
+			err = m.mayUndo(c, "files.write", raw)
+		}
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+	}
 	err := m.k.Tx(c, func(tx *sql.Tx) error {
 		err := tx.QueryRow(`SELECT kind, title, steps FROM fil_undo WHERE id=? AND person=? AND done_at=''`, in.ID, c.Person.ID).Scan(&kind, &title, &raw)
 		if err == nil {

@@ -8,7 +8,5 @@ export interface Account {
   onlyOwner: boolean;
 }
 export interface SessionRow { id: string; device: string; method: string; ip: string; mode: string; startedAt: string; seenAt: string; endsAt: string; current: boolean; locked: boolean }
-export interface Person { id: string; name: string; login: string; state: string; account: string; roles: string[]; fullControl: string[]; strong: boolean; seenAt: string }
-export interface LinuxAccount { name: string; fullName: string; home: string; shell: string; fullControl: string[]; usedBy: string }
 export interface Block { network: string; at: string; until: string; accounts: number; failures: number }
 export interface AppSetup { id: string; secret: string; uri: string; picture: string[]; expiresAt: string }

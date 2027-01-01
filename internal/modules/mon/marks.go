@@ -90,7 +90,7 @@ func (m *Module) marks(c *core.Ctx, from, to time.Time, limit int) ([]Mark, erro
 		if err := rows.Scan(&x.At, &x.Name, &need, &x.Object.Kind, &x.Object.ID, &x.Object.Name, &x.By, &x.Detail); err != nil {
 			return nil, err
 		}
-		if c.Can(need) {
+		if c.MayAll(need) {
 			out = append(out, x)
 		}
 	}

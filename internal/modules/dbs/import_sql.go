@@ -158,7 +158,7 @@ func (m *Module) fitsImport(c *core.Ctx, x *Connection, s judge.Statement) (idle
 		return false, fault.New(422, "DBS-STEPS", "Statements that take something back or name a point to go back to do not work in an import.", "Remove them from the file. NOVA brings in everything or nothing.")
 	}
 	for _, p := range needed(s) {
-		if !c.Can(p) {
+		if !c.MayAt(p, x.place()) {
 			return false, fault.Forbidden(p)
 		}
 	}

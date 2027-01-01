@@ -54,6 +54,7 @@ func (s *Service) Register(r *ops.Registry) {
 	ops.Stream(r, "fil.folder", s.folder)
 	ops.Handle(r, "fil.places", s.places)
 	ops.Handle(r, "fil.stat", s.stat)
+	ops.Handle(r, "fil.real", s.real)
 	ops.Handle(r, "fil.measure", s.measureOp)
 	ops.Handle(r, "fil.preview", s.preview)
 	ops.Stream(r, "fil.follow", s.follow)

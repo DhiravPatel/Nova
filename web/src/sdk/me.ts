@@ -11,6 +11,10 @@ export interface Me {
   /** 'password': nothing else is possible until the password is changed. */
   must?: string;
   recovery?: { left: number; saved: boolean };
+  /** Administrator rights for a short time, only in this browser (PRM-08). */
+  raised?: { id: string; since: string; until: string; reason: string };
+  /** When the last right of the person ends (PRM-06). */
+  endsAt?: string;
 }
 
 export const me = store<Me | null>(null);

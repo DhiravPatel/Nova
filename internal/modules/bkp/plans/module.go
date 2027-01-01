@@ -10,6 +10,7 @@ package plans
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"hash/fnv"
@@ -116,6 +117,18 @@ func New(k *core.Kernel) (*Module, error) {
 	}
 	k.OnClose(m.idx.Close)
 	k.EventsNeed("BKP.plans", "backups.read")
+	k.Works(core.Work{Kind: "plan", Read: func(context.Context) error { return nil },
+		Of: func(ctx context.Context, person string) (out []core.Object, _ error) {
+			l, err := m.plans(ctx, `WHERE person = ?`, person)
+			for _, p := range l {
+				out = append(out, p.object())
+			}
+			return out, err
+		},
+		Give: func(tx *sql.Tx, from, to string) error {
+			_, err := tx.Exec(`UPDATE bkp_plans SET person = ? WHERE person = ?`, to, from)
+			return err
+		}})
 	k.Provide("backups", m)
 	m.actions()
 	k.OnStart(func(ctx context.Context) error {
@@ -283,14 +296,25 @@ func (m *Module) overview(c *core.Ctx, _ struct{}) (Overview, error) {
 	}
 	pr, has := m.projects()
 	dbs, hasDB := m.databases()
+	targets, key := o.Targets, o.Key
 	sees := func(s source) bool {
+		if !m.covered(c, "backups.read", s.kind, s.id) {
+			return false
+		}
 		if s.kind == kindDatabase {
 			return hasDB && dbs.Sees(c.Person, s.id)
 		}
 		return s.kind != kindProject || !has || pr.Sees(c.Person, s.id)
 	}
+	whole := c.MayAll("backups.read")
+	if !whole { // where copies lie and which keys there are concerns the server
+		o.Targets, o.Old, o.Key = []*Target{}, []*Key{}, nil
+	}
 	for _, p := range l {
-		v, err := m.view(c, p, o.Targets, o.Key)
+		if !whole && !slices.ContainsFunc(m.sources(c, p), sees) {
+			continue
+		}
+		v, err := m.view(c, p, targets, key)
 		if err != nil {
 			return o, err
 		}
@@ -314,18 +338,21 @@ func (m *Module) overview(c *core.Ctx, _ struct{}) (Overview, error) {
 				q.Parts = m.visible(c, q.Parts)
 			}
 		}
+		if !whole {
+			v.limit(sees)
+		}
 		o.Plans = append(o.Plans, v)
 	}
 	if has {
 		for _, x := range pr.All(c) {
-			if s := projectSource(x); len(covered[s.kind+s.id]) == 0 && pr.Sees(c.Person, x.ID) {
+			if s := projectSource(x); len(covered[s.kind+s.id]) == 0 && sees(s) {
 				o.Open = append(o.Open, Cover{Kind: s.kind, ID: s.id, Name: s.name, Dir: x.Dir, Account: x.Account})
 			}
 		}
 	}
 	if hasDB {
 		for _, x := range dbs.All(c) {
-			if len(covered[kindDatabase+x.ID]) == 0 && dbs.Sees(c.Person, x.ID) {
+			if len(covered[kindDatabase+x.ID]) == 0 && sees(source{kind: kindDatabase, id: x.ID}) {
 				o.Open = append(o.Open, Cover{Kind: kindDatabase, ID: x.ID, Name: x.Name})
 			}
 		}
@@ -343,11 +370,66 @@ func (m *Module) visible(c *core.Ctx, l []Part) []Part {
 	pr, ok := m.projects()
 	dbs, hasDB := m.databases()
 	return slices.DeleteFunc(slices.Clone(l), func(p Part) bool {
-		if p.Kind == kindDatabase {
-			return !c.Can("backups.manage") && (!hasDB || !dbs.Sees(c.Person, p.ID))
+		if !m.covered(c, "backups.read", p.Kind, p.ID) {
+			return true
 		}
-		return p.Kind == kindProject && ok && !pr.Sees(c.Person, p.ID) && !c.Can("backups.manage")
+		if p.Kind == kindDatabase {
+			return !c.MayAll("backups.manage") && (!hasDB || !dbs.Sees(c.Person, p.ID))
+		}
+		return p.Kind == kindProject && ok && !pr.Sees(c.Person, p.ID) && !c.MayAll("backups.manage")
 	})
+}
+
+// covered tells whether the person holds a permission on one thing in a copy.
+// Folders and the records belong to no project, so they need the whole server.
+func (m *Module) covered(c *core.Ctx, permission, kind, id string) bool {
+	if c.Person == nil || c.MayAll(permission) {
+		return true
+	}
+	switch kind {
+	case kindProject:
+		return c.MayIn(permission, id)
+	case kindDatabase:
+		if l, ok := m.databases(); ok {
+			for _, x := range l.All(c) {
+				if x.ID == id {
+					return x.Project != "" && c.MayIn(permission, x.Project)
+				}
+			}
+		}
+	}
+	return false
+}
+
+// places are the projects that sources belong to. What belongs to none needs
+// a right on the whole server.
+func (m *Module) places(ctx context.Context, l []source) []core.Object {
+	of := map[string]string{}
+	if d, ok := m.databases(); ok {
+		for _, x := range d.All(ctx) {
+			of[x.ID] = x.Project
+		}
+	}
+	out := []core.Object{}
+	for _, s := range l {
+		o := core.Object{Kind: s.kind, ID: s.id, Name: s.name}
+		switch s.kind {
+		case kindProject:
+			o.Project = s.id
+		case kindDatabase:
+			o.Project = of[s.id]
+		}
+		out = append(out, o)
+	}
+	return out
+}
+
+// limit takes out of a plan what lies outside the rights of a person.
+func (v *PlanView) limit(sees func(source) bool) {
+	v.Everything, v.Records, v.Folders, v.Targets = false, false, []Folder{}, []string{}
+	v.Projects = slices.DeleteFunc(slices.Clone(v.Projects), func(id string) bool { return !sees(source{kind: kindProject, id: id}) })
+	v.Databases = slices.DeleteFunc(slices.Clone(v.Databases), func(id string) bool { return !sees(source{kind: kindDatabase, id: id}) })
+	v.Reasons = slices.DeleteFunc(v.Reasons, func(s string) bool { return strings.HasPrefix(s, "target:") })
 }
 
 func (m *Module) view(ctx context.Context, p *Plan, targets []*Target, key *Key) (PlanView, error) {

@@ -30,7 +30,7 @@
     "see": { "title": "See your change", "body": "The preview shows the page before anybody else can see it.", "go": "Open preview" },
     "next": { "title": "Choose what comes next", "body": "Three things that help most servers." }
   },
-  "next": { "repository": "Import a repository", "backup": "Set up a backup", "colleague": "Link a colleague to an account", "delete": "Open the sample to delete it" },
+  "next": { "repository": "Import a repository", "backup": "Set up a backup", "colleague": "Invite a colleague", "delete": "Open the sample to delete it" },
   "connection": {
     "title": "Connect through an SSH tunnel",
     "body": "NOVA cannot be seen from the internet. Your own SSH connection carries the page to your computer.",

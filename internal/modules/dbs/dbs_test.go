@@ -575,7 +575,7 @@ func TestDBS02_Connect(t *testing.T) {
 
 func (k *kit) ctx(t *testing.T) *core.Ctx {
 	c := k.Kernel.System(t.Context(), "databases.test", "DBS-02")
-	c.Person = &core.Person{ID: "p", Name: "P", State: "active"}
+	c.Person = &core.Person{ID: "p", Name: "P", State: "active", Roles: []string{"Developer"}}
 	return c
 }
 

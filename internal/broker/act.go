@@ -48,6 +48,9 @@ func (b *broker) act(c *ops.Call, in api.ActIn) (out api.ActOut, err error) {
 	if t := toolOf(x.Config.Labels); t != "" {
 		return out, fault.New(409, "CTR-OTHER-TOOL", "This container is managed by "+t+".", "Change it there, so that two programs do not work against each other.").With("tool", t)
 	}
+	if r := releaseOf(x); r != nil {
+		return out, api.OfRelease(r)
+	}
 	if asked {
 		// The settings of an existing container cannot change between here and
 		// the request. Links in its folders can: see the note in guard.Facts.

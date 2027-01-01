@@ -4,13 +4,15 @@
 // To read it in one go: engine.go (finding the engine, versions, requests),
 // containers.go (what is read), act.go (what is changed), logs.go (streams),
 // databases.go (installing databases), copies.go (their copies), exec.go
-// (programs inside a container) and guard/ (the rules). There is no operation that passes a path, a body or
+// (programs inside a container), release*.go (building and running releases)
+// and guard/ (the rules). There is no operation that passes a path, a body or
 // a query of the caller on to the engine.
 package broker
 
 import (
 	"github.com/nova-desktop/nova/internal/broker/api"
 	"github.com/nova-desktop/nova/internal/ops"
+	"github.com/nova-desktop/nova/internal/release"
 )
 
 // Register adds the operations. This list is closed.
@@ -31,4 +33,14 @@ func register(r *ops.Registry, b *broker) {
 	ops.Handle(r, api.OpDbRemove, b.dbRemove)
 	ops.Stream(r, api.OpDbDump, b.dbDump)
 	ops.Stream(r, api.OpDbLoad, b.dbLoad)
+
+	ops.Stream(r, release.OpImageBuild, b.imageBuild)
+	ops.Stream(r, release.OpImageFetch, b.imageFetch)
+	ops.Handle(r, release.OpImageStart, b.releaseStart)
+	ops.Handle(r, release.OpImageStop, b.releaseStop)
+	ops.Handle(r, release.OpImageStates, b.releaseStates)
+	ops.Stream(r, release.OpImageOnce, b.releaseOnce)
+	ops.Handle(r, release.OpImageRemove, b.imageRemove)
+	ops.Handle(r, release.OpImageUsage, b.imageUsage)
+	ops.Handle(r, release.OpVolumes, b.keptRemove)
 }

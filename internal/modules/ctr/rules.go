@@ -120,10 +120,12 @@ type guardOut struct {
 	Risky []Row `json:"risky"`
 }
 
-func (m *Module) guard(*core.Ctx, struct{}) (guardOut, error) {
+func (m *Module) guard(c *core.Ctx, _ struct{}) (guardOut, error) {
 	out := guardOut{Rows: guard.Rows, Exceptions: []Exception{}, Risky: []Row{}}
+	seen := map[string]bool{}
 	m.every(func(r *Row) {
-		if refused, _ := guard.Stops(r.Findings, false, true); len(refused) > 0 {
+		seen[r.ID] = m.may(c, "containers.read", r)
+		if refused, _ := guard.Stops(r.Findings, false, true); len(refused) > 0 && m.may(c, "containers.read", r) {
 			out.Risky = append(out.Risky, *r)
 		}
 	})
@@ -131,7 +133,9 @@ func (m *Module) guard(*core.Ctx, struct{}) (guardOut, error) {
 	defer m.mu.Unlock()
 	out.Policy = m.rules.policy
 	for _, x := range m.rules.exceptions {
-		out.Exceptions = append(out.Exceptions, x)
+		if seen[x.Container] || c.MayAll("containers.read") {
+			out.Exceptions = append(out.Exceptions, x)
+		}
 	}
 	slices.SortFunc(out.Exceptions, func(a, b Exception) int { return strings.Compare(a.Name, b.Name) })
 	slices.SortFunc(out.Risky, func(a, b Row) int { return strings.Compare(a.Name, b.Name) })

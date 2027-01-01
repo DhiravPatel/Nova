@@ -42,6 +42,7 @@ func (u *Units) Start(ctx context.Context, s Spec) (State, error) {
 	}
 	s.Handed, s.Hidden = !s.Hand.empty(), memory
 	_ = os.Remove(filepath.Join(dir, "state.json"))
+	_ = os.Remove(filepath.Join(dir, patienceFile))
 	if err := writeJSON(filepath.Join(dir, "spec.json"), s); err != nil {
 		return State{}, err
 	}
@@ -123,6 +124,24 @@ func (u *Units) State(id string) State {
 // Stop ends a unit with everything that it started and returns when nothing
 // of it is left.
 func (u *Units) Stop(ctx context.Context, id string) (State, error) {
+	return u.StopWithin(ctx, id, polite)
+}
+
+const patienceFile = "patience.json"
+
+// asked is the time that the one who stops a unit has given to its program.
+func asked(dir string) time.Duration {
+	var d time.Duration
+	if readJSON(filepath.Join(dir, patienceFile), &d) != nil || d < polite || d > time.Hour {
+		return polite
+	}
+	return d
+}
+
+// StopWithin gives the program more time to finish its work than usual. Less
+// than usual is not possible.
+func (u *Units) StopWithin(ctx context.Context, id string, patience time.Duration) (State, error) {
+	patience = max(patience, polite)
 	dir, err := u.dir(id)
 	if err != nil {
 		return State{}, err
@@ -131,11 +150,14 @@ func (u *Units) Stop(ctx context.Context, id string) (State, error) {
 		return u.State(id), nil
 	}
 	s := u.read(dir)
+	if err := writeJSON(filepath.Join(dir, patienceFile), patience); err != nil {
+		patience = polite // a full disk: the keeper does not learn of more
+	}
 	if s.Keeper > 1 {
 		// The lock is held, so the number still belongs to the keeper.
 		_ = syscall.Kill(s.Keeper, syscall.SIGTERM)
 	}
-	hard := time.After(polite + 4*time.Second)
+	hard := time.After(patience + 4*time.Second)
 	for held(dir) {
 		select {
 		case <-ctx.Done():
@@ -172,6 +194,16 @@ func (u *Units) Wait(ctx context.Context, id string, on func(State)) (State, err
 		case <-time.After(150 * time.Millisecond):
 		}
 	}
+}
+
+// Spec is what a unit was last started with; values that were handed over are
+// not in it.
+func (u *Units) Spec(id string) (s Spec, err error) {
+	dir, err := u.dir(id)
+	if err == nil {
+		err = readJSON(filepath.Join(dir, "spec.json"), &s)
+	}
+	return s, err
 }
 
 // Dir is the folder with the log of a unit.

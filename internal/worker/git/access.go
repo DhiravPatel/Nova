@@ -38,6 +38,9 @@ type Access struct {
 	User   string `json:"user,omitempty"`
 	Secret string `json:"secret,omitempty"` // password, token or passphrase of a key
 	Keep   bool   `json:"keep,omitempty"`   // for an hour, in the memory of the worker
+	// For is the host for which a stored secret was entered; only releases use
+	// it, see talk.
+	For string `json:"-"`
 }
 
 type kept struct {

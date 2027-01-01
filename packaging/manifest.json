@@ -12,6 +12,7 @@
   "units": [
     "nova-core.socket", "nova-core.service", "nova-web.service", "nova-preview.service",
     "nova-helper.socket", "nova-broker.socket", "nova-sender.socket", "nova-data.socket", "nova-names.socket",
+    "nova-builder.socket", "nova-builder-narrow.socket",
     "nova-setup.service", "nova-updater-resume.service", "nova-updater-watch.service",
     "nova-entrance-return.service"
   ],

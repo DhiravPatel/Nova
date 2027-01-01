@@ -30,7 +30,7 @@ Times are RFC 3339. Permissions and risks are those of the catalogue. Reasons: `
 
 To open a preview from another app, go to the app Previews; it runs the border test and asks before it replaces another one.
 
-Used if provided: `"prj.ports"` with `PortOf(port) (project, name string, ok bool)`, `MaySee(person, project string) bool` and
+Used if provided: `"prj.ports"` with `PortOf(port) (project, name string, ok bool)`, `MaySee(person *core.Person, project string) bool` and
 `SetPort(c *core.Ctx, project string, from, to int) error`.
 
 ## Services (`internal/modules/svc`)

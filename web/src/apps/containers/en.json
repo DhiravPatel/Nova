@@ -15,7 +15,7 @@
     "running": "Nothing is running.", "runningBody": "{count, plural, one {One container is stopped.} other {# containers are stopped.}}", "show": "Show stopped"
   },
   "old": "This is the last known state, from", "verb": { "start": "Start", "stop": "Stop", "restart": "Restart", "pause": "Pause", "unpause": "Continue" },
-  "no": { "right": "Your role does not allow this.", "logs": "Your role does not allow reading logs.", "view": "This engine is connected for viewing only.", "tool": "It is managed by {tool}. Change it there." },
+  "no": { "release": "This container belongs to a release. Use Releases for it.", "right": "Your role does not allow this.", "logs": "Your role does not allow reading logs.", "view": "This engine is connected for viewing only.", "tool": "It is managed by {tool}. Change it there." },
   "ask": {
     "stop": { "title": "Stop {name}?", "body": "What it offers is not reachable until it is started again.", "verb": "Stop {name}", "include": "Stop these as well" },
     "restart": { "title": "Restart {name}?", "body": "What it offers is interrupted until it runs again.", "verb": "Restart {name}", "include": "Restart these as well" },
@@ -30,6 +30,7 @@
   "q": { "what": "What runs?", "reach": "How is it reached?", "data": "Where are its data?", "limits": "What may it use?", "health": "Health check" },
   "successor": "Open {name}", "noCheck": "This container has no health check.", "noCheckBody": "It runs, but nobody knows whether it works. Add a healthcheck to its Compose file or image.",
   "forced": "It did not end within {seconds, plural, one {# second} other {# seconds}}.", "forcedBody": "It was ended by force. Give it more time to finish, so that no data are damaged.", "engineSays": "The engine could not start it.",
+  "release": { "badge": "Release", "title": "This container is a release of “{app}”.", "other": "This container belongs to a release.", "body": "Start, stop and change it under Releases. Visitors are led over there as well.", "open": "Open the application" },
   "command": "Command", "project": "Project", "managedBy": "Managed by", "needs": "Needs", "neededBy": "Needed by", "user": "User inside", "rootUser": "root", "restartRule": "After an end", "created": "Created", "started": "Running since", "restarts": "Restarts by the engine",
   "restart": { "no": "Stays stopped", "always": "Always starts again", "unless-stopped": "Starts again unless it was stopped", "on-failure": "Starts again after an error" },
   "everywhere": "reachable from everywhere", "insideOnly": "only for other containers", "noPorts": "It offers no ports.", "network": "Network {name}", "readOnly": "Read only", "hostFolder": "Folder of the server", "noData": "It keeps nothing outside itself. Everything it writes is lost when it is removed.",

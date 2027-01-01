@@ -165,7 +165,7 @@ func (m *Module) homeMake(c *core.Ctx, in HomeMakeIn) (HomeMakeOut, error) {
 	switch {
 	case kind == "":
 		return out, fault.Invalid("rights", "Choose reading or writing.")
-	case in.Rights == "write" && !c.Can("databases.write"):
+	case in.Rights == "write" && !c.MayAt("databases.write", x.place()):
 		return out, fault.Forbidden("databases.write")
 	case x.Level == LevelRead && in.Rights == "write":
 		return out, readOnly(x)

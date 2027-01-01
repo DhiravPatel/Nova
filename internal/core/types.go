@@ -6,6 +6,7 @@ import (
 	"encoding/base32"
 	"net/netip"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/nova-desktop/nova/internal/fault"
@@ -28,6 +29,8 @@ type Object struct {
 	ID      string `json:"id,omitempty"`
 	Name    string `json:"name,omitempty"`
 	Project string `json:"project,omitempty"`
+	// Env names one environment of an application.
+	Env string `json:"env,omitempty"`
 }
 
 type Person struct {
@@ -37,6 +40,12 @@ type Person struct {
 	State       string   `json:"state"`
 	Roles       []string `json:"-"`
 	FullControl bool     `json:"fullControl"` // the account can become root
+	// Grants say what the person may do and where. nil means that the roles
+	// count on the whole server; see rights.go.
+	Grants []Grant `json:"-"`
+
+	// live replaces Grants while a stream is open: a change arrives there.
+	live *atomic.Pointer[[]Grant]
 }
 
 // Session is one signed-in browser.

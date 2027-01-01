@@ -311,11 +311,7 @@ func (m *Module) left(c *core.Ctx) ([]Left, error) {
 }
 
 func (m *Module) may(c *core.Ctx, i *Installed) bool {
-	if i.Project == "" {
-		return true
-	}
-	_, err := m.project(c.Person, i.Project)
-	return err == nil
+	return m.seesProject(c.Person, i.Project)
 }
 
 // ---- Installing ------------------------------------------------------------

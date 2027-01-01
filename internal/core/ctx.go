@@ -31,7 +31,9 @@ type Ctx struct {
 	newSession *NewSession
 	device     string
 	clear      bool
-	recorded   bool // the intention is in the audit log, so the result follows
+	recorded   bool      // the intention is in the audit log, so the result follows
+	begun      time.Time // of a wish; zero in a stream
+	stream     *openStream
 
 	mu   sync.Mutex
 	note Data
@@ -60,7 +62,7 @@ func (c *Ctx) Record(phase string, d Data) error { return c.K.audit(c, phase, d)
 // With is the same wish with another context, for example to let a part report
 // what it did after its job was stopped.
 func (c *Ctx) With(ctx context.Context) *Ctx {
-	return &Ctx{Context: ctx, K: c.K, Person: c.Person, Session: c.Session, Meta: c.Meta, Action: c.Action, Target: c.Target, auditID: c.auditID}
+	return &Ctx{Context: ctx, K: c.K, Person: c.Person, Session: c.Session, Meta: c.Meta, Action: c.Action, Target: c.Target, auditID: c.auditID, begun: c.begun, stream: c.stream}
 }
 
 // Note adds a fact to the audit entry. Never a secret, never content.
@@ -94,8 +96,13 @@ func (c *Ctx) EmitFor(name string, o Object, d Data) {
 	c.K.Events.emit(c.K.ctx, Event{Name: name, Object: o, Data: d})
 }
 
+// Can tells whether the person holds a permission at least somewhere. Ask May
+// before something happens to an object.
 func (c *Ctx) Can(permission string) bool {
-	return c.Person != nil && c.K.Allowed(c.Person, permission)
+	if d, done := basic(c.Person, permission, Object{}); done {
+		return d.Allowed
+	}
+	return somewhere(c.Person, permission, c.moment())
 }
 
 // Part is another process of NOVA as seen from one wish.

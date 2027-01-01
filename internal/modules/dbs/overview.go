@@ -250,6 +250,9 @@ func (m *Module) dressFound(c *core.Ctx, l []Found, mine []*Connection) ([]Found
 		if project != "" && !ok && slices.ContainsFunc(all, func(q Project) bool { return q.ID == project }) {
 			continue
 		}
+		if project == "" && f.Where != "file" && !m.k.MayAt(c.Person, "databases.read", core.Object{}) {
+			continue // it belongs to the server, not to a project
+		}
 		f.Project, f.ProjectName = p.ID, p.Name
 		for _, a := range access {
 			if f.reachedBy(a) {
@@ -458,7 +461,7 @@ func (m *Module) admit(c *core.Ctx, in AdmitIn) (ConnectOut, error) {
 	if err := checkName("name", in.Name); err != nil {
 		return out, err
 	}
-	if !c.Can("databases.connect") {
+	if !c.MayIn("databases.connect", in.Project) {
 		return out, fault.Forbidden("databases.connect")
 	}
 	if !slices.Contains([]string{recipe.Read, recipe.Write, recipe.Admin}, in.Rights) {

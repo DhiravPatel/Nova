@@ -1,7 +1,9 @@
 package plans
 
 import (
+	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,6 +18,13 @@ func (m *Module) actions() {
 	read := func(name, feature string) core.Action {
 		return core.Action{Name: name, Feature: feature, Permission: "backups.read", Risk: core.View, Timeout: time.Minute}
 	}
+	k.Locate("backup-plan", func(ctx context.Context, _ *core.Person, o core.Object) ([]core.Object, bool) {
+		p, err := m.plan(ctx, o.ID)
+		if err != nil {
+			return nil, false
+		}
+		return m.places(ctx, m.sources(ctx, p)), true
+	})
 	core.Handle(k, read("backups.overview", "BKP-12"), m.overview)
 	core.Handle(k, read("backups.copies", "BKP-12"), m.list)
 	core.Handle(k, read("backups.tests", "BKP-11"), func(c *core.Ctx, in PlanRef) ([]Test, error) {
@@ -96,7 +105,7 @@ ORDER BY c.at DESC LIMIT ?4`, in.Before, in.Plan, in.Project, in.Limit+1, in.Cop
 	}
 	for _, x := range l {
 		x.Parts = m.visible(c, x.Parts)
-		if len(x.Parts) > 0 || x.State == running || x.Error != nil {
+		if len(x.Parts) > 0 || (x.State == running || x.Error != nil) && c.MayAll("backups.read") {
 			out.Copies = append(out.Copies, x)
 		}
 	}
@@ -108,6 +117,9 @@ ORDER BY c.at DESC LIMIT ?4`, in.Before, in.Plan, in.Project, in.Limit+1, in.Cop
 		return out, err
 	}
 	f, err := m.fatesOf(c, p, p.Keep)
+	if !c.MayAll("backups.read") {
+		f = slices.DeleteFunc(f, func(x Fate) bool { return !slices.ContainsFunc(out.Copies, func(q *Copy) bool { return q.ID == x.ID }) })
+	}
 	for _, x := range f {
 		out.Fates[x.ID] = x
 	}

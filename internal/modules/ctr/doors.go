@@ -14,7 +14,9 @@ import (
 type Door struct {
 	Engine, ID, Name, Image, Project string
 	Running                          bool
-	Ports                            []api.Port
+	// Place is what rights decide about; Project is only the name of Compose.
+	Place core.Object
+	Ports []api.Port
 }
 
 // Doors lists all containers from memory. sure is false while an engine does
@@ -26,7 +28,7 @@ func (m *Module) Doors() (out []Door, sure bool) {
 	for _, e := range m.engines {
 		sure = sure && e.loaded && e.fault == nil
 		for _, r := range e.rows {
-			out = append(out, Door{r.Engine, r.ID, r.Name, r.Image, r.Project, r.Status == "running", slices.Clone(r.Ports)})
+			out = append(out, Door{r.Engine, r.ID, r.Name, r.Image, r.Project, r.Status == "running", m.place(r), slices.Clone(r.Ports)})
 		}
 	}
 	return out, sure
@@ -45,4 +47,20 @@ func (m *Module) Inner(ctx context.Context, d Door) (address string, labels map[
 		}
 	}
 	return "", x.Labels, nil
+}
+
+// applications is what the Deployment Center tells about its applications.
+type applications interface {
+	// AppName is the name that people gave, "" if there is no such application.
+	AppName(app string) string
+}
+
+func (m *Module) application(r *api.Release) string {
+	if r == nil {
+		return ""
+	}
+	if d, ok := core.Use[applications](m.k, "dep"); ok {
+		return d.AppName(r.App)
+	}
+	return ""
 }

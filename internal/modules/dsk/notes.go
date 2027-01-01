@@ -150,8 +150,24 @@ func scanNote(r interface{ Scan(...any) error }) (n Notification, err error) {
 	return n, err
 }
 
-func (d *Desk) may(p *core.Person, need string) bool {
-	return need == "" || d.k.Allowed(p, need)
+// may tells whether a person may know: the right has to cover what the message
+// is about (PRM-05).
+func (d *Desk) may(p *core.Person, need string, about *core.Object, project *Project) bool {
+	if need == "" {
+		return true
+	}
+	var at core.Object
+	if about != nil {
+		at = *about
+	}
+	if at.Project == "" && project != nil {
+		at.Project = project.ID
+	}
+	return d.k.Decide(p, need, at).Allowed
+}
+
+func (d *Desk) mayRead(p *core.Person, n *Notification) bool {
+	return d.may(p, n.need, n.Object, n.Project)
 }
 
 // Tell gives a message to one person, if their role allows it.
@@ -160,7 +176,7 @@ func (d *Desk) Tell(ctx context.Context, person string, n Note) error {
 	if err != nil {
 		return err
 	}
-	if p.State != "active" || !d.may(p, n.Need) {
+	if p.State != "active" || !d.may(p, n.Need, &n.Object, &n.Project) {
 		return nil
 	}
 	return d.put(ctx, p.ID, n)
@@ -176,7 +192,7 @@ func (d *Desk) TellAll(ctx context.Context, n Note) error {
 		return err
 	}
 	for _, p := range l {
-		if d.may(p, n.Need) {
+		if d.may(p, n.Need, &n.Object, &n.Project) {
 			if err := d.put(ctx, p.ID, n); err != nil {
 				return err
 			}
@@ -324,7 +340,7 @@ func (d *Desk) stream(c *core.Ctx, _ struct{}, s *rpc.Stream) error {
 			if err != nil {
 				return err
 			}
-			if !d.may(p, n.need) {
+			if !d.mayRead(p, &n) {
 				continue
 			}
 			d.wm.Lock()
@@ -375,7 +391,7 @@ func (d *Desk) list(c *core.Ctx, in listIn) (NoteList, error) {
 			return out, err
 		}
 		// A right that was withdrawn since then hides the message as well.
-		if !d.may(c.Person, n.need) {
+		if !d.mayRead(c.Person, &n) {
 			continue
 		}
 		if len(out.Items) == in.Limit {
@@ -393,17 +409,56 @@ func (d *Desk) list(c *core.Ctx, in listIn) (NoteList, error) {
 		return out, err
 	}
 	defer un.Close()
+	var limited []string
 	for un.Next() {
 		var need string
 		var n int
 		if err := un.Scan(&need, &n); err != nil {
 			return out, err
 		}
-		if d.may(c.Person, need) {
+		if need == "" || d.k.Everywhere(c.Person, need) {
 			out.Unread += n
+		} else if d.k.Allowed(c.Person, need) {
+			limited = append(limited, need)
 		}
 	}
-	return out, un.Err()
+	if err := un.Err(); err != nil {
+		return out, err
+	}
+	un.Close()
+	for _, need := range limited {
+		n, err := d.unread(c, need, since)
+		if err != nil {
+			return out, err
+		}
+		out.Unread += n
+	}
+	return out, nil
+}
+
+// unread counts one by one what a limited right covers.
+func (d *Desk) unread(c *core.Ctx, need, since string) (int, error) {
+	rows, err := d.k.Volatile.Read().QueryContext(c, `SELECT `+noteColumns+` FROM dsk_note WHERE person=? AND read=0 AND at>=? AND need=?`, c.Person.ID, since, need)
+	if err != nil {
+		return 0, err
+	}
+	var l []Notification
+	for rows.Next() {
+		n, err := scanNote(rows)
+		if err != nil {
+			rows.Close()
+			return 0, err
+		}
+		l = append(l, n)
+	}
+	rows.Close()
+	count := 0
+	for _, n := range l {
+		if d.mayRead(c.Person, &n) {
+			count++
+		}
+	}
+	return count, rows.Err()
 }
 
 type readIn struct {

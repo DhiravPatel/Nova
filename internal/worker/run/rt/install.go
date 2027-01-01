@@ -522,6 +522,24 @@ func (s *Store) find(lang, version string) (Installed, bool) {
 	return i, true
 }
 
+// Own names the versions of one language that NOVA has installed, the newest
+// first. Path is the folder with the programs, one level below the version.
+func (s *Store) Own(lang string) []Installed {
+	out := []Installed{}
+	l, _ := os.ReadDir(filepath.Join(s.Root, lang))
+	for _, e := range l {
+		if i, ok := s.find(lang, e.Name()); ok {
+			out = append(out, i)
+		}
+	}
+	slices.SortFunc(out, func(a, b Installed) int {
+		x, _ := ParseVersion(a.Version)
+		y, _ := ParseVersion(b.Version)
+		return y.Compare(x)
+	})
+	return out
+}
+
 // List names all versions: those of NOVA and those of the system.
 func (s *Store) List(ctx context.Context) []Installed {
 	out := []Installed{}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/nova-desktop/nova/internal/core"
@@ -82,12 +83,18 @@ func (m *module) transfer() {
 			if err := json.Unmarshal([]byte(raw), &in); err != nil {
 				return nil, err
 			}
+			if !m.may(c, "files.read", append(slices.Clone(in.Paths), in.To)...) {
+				continue
+			}
 			u.Paths, u.To, u.Move = some(in.Paths), in.To, in.Move
 			out = append(out, u)
 		}
 		return out, rows.Err()
 	})
 	core.Handle(k, core.Action{Name: "files.transfer.continue", Feature: "FIL-07"}, func(c *core.Ctx, in undoIn) (core.JobInfo, error) {
+		if err := m.mayContinue(c, in.ID); err != nil {
+			return core.JobInfo{}, err
+		}
 		w, err := m.take(c, in.ID, c.Person.ID, "running")
 		if err != nil {
 			return core.JobInfo{}, err
@@ -126,7 +133,29 @@ func (m *module) take(ctx context.Context, id, person, state string) (in filapi.
 	return in, err
 }
 
+// mayContinue asks for the rights of an unfinished copy as they are now.
+func (m *module) mayContinue(c *core.Ctx, id string) error {
+	if c.MayAll("files.write") {
+		return nil
+	}
+	var raw string
+	var in filapi.TransferIn
+	if err := m.k.DB().QueryRowContext(c, `SELECT input FROM fil_transfers WHERE id=? AND person=?`, id, c.Person.ID).Scan(&raw); err != nil {
+		return fault.NotFound()
+	}
+	if err := json.Unmarshal([]byte(raw), &in); err != nil {
+		return err
+	}
+	if !m.may(c, "files.write", append(slices.Clone(in.Paths), in.To)...) {
+		return fault.NotFound()
+	}
+	return nil
+}
+
 func (m *module) discard(c *core.Ctx, id string) (json.RawMessage, error) {
+	if err := m.mayContinue(c, id); err != nil {
+		return nil, err
+	}
 	in, err := m.take(c, id, c.Person.ID, "running")
 	if err != nil {
 		return nil, err

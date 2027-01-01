@@ -4,8 +4,8 @@ Module `internal/modules/dom`, app `web/src/apps/domains` (id `domains`, module 
 
 ## Shapes
 
-`Target = {kind: app|container|port|folder|redirect, project?, service?, container?, port?, folder?, whole?, to?, permanent?}`. `app` is a program of a project (`project` + `service`, its reserved port); `container` is a name + the port inside; `port` is on this server.
-`Seen = {label, address?, state: answers|silent|unknown, project?, projectName?, sideDoor?: {address, port, why}}`: how the server sees a target now.
+`Target = {kind: release|app|container|port|folder|redirect|closed|last, app?, env?, project?, service?, container?, port?, folder?, whole?, to?, permanent?, title?, text?}`. `release` is an environment of an application (`app` + `env`, see Releases below); `closed` and `last` are what a deleted application leaves, and nobody can choose them. `app` is a program of a project (`project` + `service`, its reserved port); `container` is a name + the port inside; `port` is on this server.
+`Seen = {label, address?, state: answers|silent|unknown, project?, projectName?, sideDoor?: {address, port, why}, notice?: empty|maintenance|missing|last|closed, pass?: boolean}`: how the server sees a target now. `notice` means that visitors get an answer of NOVA itself: nothing is live yet, maintenance, the environment no longer exists, the last word of a deleted application, or 410. With `pass`, people who are signed in to NOVA and may see the project get the application meanwhile, after `https://<address>/.nova-gate/start?to=/`.
 `why` of a side door: `program` (it listens on all addresses) or `container` (its port is published on all addresses). `Route = {id, path, strip, target: Target, seen: Seen, weight: number, more: [{target: Target, weight, seen: Seen}]}`: with `more` (at most 9) the visitors are spread over all targets by weight (1 to 100). In inputs `weight` (1) and `more` ([]) may be left out; in answers `more` is never null. Spread targets are of kind app, container or port, and none is there twice; anything else is `INVALID` with data `route`. `DOM-02-E1` names the one that does not answer. One that falls silent later keeps its place and shows it in its own `seen`. `Redirect = entrance.Redirect`.
 
 `Address = {id, name, shown, names[], toMain, project, projectName, state: waiting|preparing|works|failing|off, problem?: Fault, target: string, routes: Route[], redirects: number, certificate?: Certificate, protection: {kind: none|password|people, roles[], people[], open[], passName, tokens}, record, notice: none|resting|maintenance, traffic?: {requests, failed, series[24]}, file?, kind?, at, by}`. `file` is set if the address was taken over from a present web server (`kind`) and can be given back. `name` is ASCII, `shown` readable. `waiting`: the DNS record is not right yet; NOVA goes on by itself.
@@ -18,7 +18,7 @@ Module `internal/modules/dom`, app `web/src/apps/domains` (id `domains`, module 
 | Action | Permission | Input → answer |
 |---|---|---|
 | `domains.overview` | read | → `{addresses: Address[], entrance: Entrance, servers: api.Server[], holders: api.Holder[], offers[], self: names.Self, projects[{id,name}], limits}` |
-| `domains.find` | read | reads the present web servers anew → `{servers, holders, offers}`. A web server in a container and Traefik also come here: role `watch`, each site with `special` (its label), so they are only looked at |
+| `domains.find` | read | reads the present web servers anew → `{servers, holders, offers}`. A web server in a container and Traefik also come here: role `watch`, each site with `special` (its label), so they are only looked at. Needs the right on the whole server, because it shows the sites of everybody |
 | `domains.entrance.install` | adopt, Critical, `confirm.object` = "Web server" | `{kind}` → job |
 | `domains.entrance.role` | adopt, Critical, same object | `{kind, role: watch\|add}` → `{entrance}`; `watch` is refused while NOVA has addresses there |
 | `domains.entrance.compare` | adopt, View | `{kind, file}` → `{before: entrance.FoundSite[], after: Address[]}`: what taking over would do. An action of its own, because the kernel asks for the confirmation of a critical one before it runs |
@@ -30,7 +30,7 @@ Module `internal/modules/dom`, app `web/src/apps/domains` (id `domains`, module 
 | Action | Permission | Input → answer |
 |---|---|---|
 | `domains.get` | read | `{id}` → `{address, dns?: Dns, redirects: Redirect[] (first 500), more, versions[]}` |
-| `domains.targets` | read | `{}` → `{apps[{project, projectName, service, port, running, suggest? (a name to start with)}], containers[{name, ports[], project?}], ports[{port, program, project?}], folders[]}` |
+| `domains.targets` | read | `{}` → `{releases[{app, env, name, label, style, live, project, projectName, suggest?}] (empty without DEP), apps[{project, projectName, service, port, running, suggest? (a name to start with)}], containers[{name, ports[], project?}], ports[{port, program, project?}], folders[]}` |
 | `domains.check` | manage | `{name, www?: boolean (look at the other form too), project?}` → `{name, shown, www: boolean (the name is a domain by itself, so people also try it with www), dns: Dns, used?: {by: address\|found, target, id?, file?}, suggestions[]}`; asks the name servers |
 | `domains.connect` | manage | `{name, www: none\|both\|redirect, main?: name\|www, target: Target, project?, move?}` → `{address}`; goes on by itself (`waiting` → `preparing` → `works`) |
 | `domains.dns` | read | `{id}` → `Dns`, asks again, at most every 15 s for each name |
@@ -68,6 +68,27 @@ Faults: `DOM-01-E1` to `E3`, `DOM-02-E1` (data `project`), `DOM-02-E2` (data `ro
 ## Traffic (DOM-12)
 
 `domains.traffic {id, period: hour|day|week|month|quarter}` (read) → `{from, step (milliseconds), points[{at, people, robots, failed, bytes, p50, p95}], total{requests, people, robots, visitors, failed, bytes, p50, p95}, pages[], slow[], missing[], origins[], releases[{at, name}], shield, visitors: full|shortened|none}`. Different visitors are only known for each minute, so for longer steps and in `total` the number is that of the busiest minute; `DOM-12-E1` if recording is off. `domains.record.set {id, on}` (manage).
+
+## Releases (DEP)
+
+DEP offers `dom.Releases` as `"dep"`; without it nothing here changes. On `*dom.Module`:
+
+```go
+Lead(c *core.Ctx, app, env string, s Served) error
+AddressesOf(app, env string) []Of                              // env "": any of the application
+Numbers(ctx context.Context, app, env string, port int, from, to time.Time) (Numbers, error)
+NoPass(c *core.Ctx, app, env string) []string                  // addresses at which ServedNotice.People has no effect
+Farewell(c *core.Ctx, app string, remove bool, last Served) (names []string, err error)
+```
+
+- **`Served`**: at most one of `Ways`, `Folder`, `To`, `Closed`; `Notice` goes with none, `Ways` or `Folder`. None at all shows "Nothing here yet". An environment that `ServedBy` does not know shows "Not available". `To` is checked like the target of a redirect, but has to be a full address without a name and password, and may not lead back to the same address (`DOM-06-E1`). The path that somebody asked for is dropped; a query stays.
+- **`Lead`** is one exchange. It returns when the web server proved the new state, and with nginx when ten looks in a row show it, because its former processes accept for a moment longer. An error means that visitors are where they were (`DOM-02-E1` nobody listens on a port, `DOM-UNHEALTHY`, `DOM-FOLDER`). Without an address it returns at once.
+- **`Farewell`** with `remove` disconnects the addresses that lead only to the application (`domains.disconnect.back` works) and takes its routes out of the others. Without, names and certificates stay, and `last` (`Notice`, `To`, `Closed`, or nothing for a plain notice) goes into the records of DOM.
+- **`Numbers`** counts whole minutes, about ten seconds late, for two days. `port` is one way of a trial. 0 is everything that no other route of the address has answered; then a minute that had begun before `from` is left out. Errors are 5xx of the application, not notices. `DOM-12-E1` if nobody counts: recording is off, or the web server is Apache.
+
+A route to a release stands alone (`more` is refused). Whoever may not see the project gets the target without `app` and `env`, and gives it back like that.
+
+**Messages of a code host.** Addresses with a route to a release pass `POST /.well-known/nova-hook/<id>` to the gate, also behind protection or a notice. 204 before Core is asked, 404 for other methods, 413 above 1 MB, 429 with `Retry-After` (60 in a burst and 5 a second for each visitor, 30 and 1 for each id).
 
 ## Folders beside a present Caddy
 

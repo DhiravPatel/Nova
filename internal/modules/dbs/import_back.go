@@ -128,7 +128,7 @@ func (m *Module) importBack(c *core.Ctx, in CopyIn) (ChangedOut, error) {
 	if err != nil {
 		return ChangedOut{}, err
 	}
-	if !c.Can("databases.structure") {
+	if !c.MayAt("databases.structure", x.place()) {
 		return ChangedOut{}, fault.Forbidden("databases.structure")
 	}
 	c.Note("table", n.Name)

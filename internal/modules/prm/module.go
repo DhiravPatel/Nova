@@ -8,11 +8,13 @@ import (
 	"os/user"
 	"slices"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/nova-desktop/nova/internal/accounts"
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
+	"github.com/nova-desktop/nova/internal/helper/prm/prmapi"
 	"github.com/nova-desktop/nova/internal/modules/iam"
 )
 
@@ -21,7 +23,21 @@ type Module struct {
 	k   *core.Kernel
 	iam *iam.Module
 	sys accounts.Reader
+	now func() time.Time
+
+	accept sync.Mutex // one invitation at a time
+	apps   pendingApps
 }
+
+const (
+	setLife = "prm.invitation-life"
+	setRole = "prm.standard-role"
+	setLong = "prm.longest-raised-rights"
+	setWhy  = "prm.reason-for-raised-rights"
+	setAsk  = "prm.requests-between-people"
+
+	slow = 2 * time.Minute
+)
 
 type Account struct {
 	Name        string   `json:"name"`
@@ -30,6 +46,7 @@ type Account struct {
 	Shell       string   `json:"shell"`
 	FullControl []string `json:"fullControl"`
 	UsedBy      string   `json:"usedBy"`
+	Groups      []string `json:"groups"` // the further ones
 }
 
 type LinkIn struct {
@@ -59,15 +76,36 @@ func register(k *core.Kernel, sys accounts.Reader) (*Module, error) {
 	if !ok {
 		return nil, errors.New("the IAM module comes first")
 	}
-	m := &Module{k: k, iam: i, sys: sys}
+	m := &Module{k: k, iam: i, sys: sys, now: time.Now}
+	err := errors.Join(
+		k.Migrate("PRM", steps),
+		k.Setting(core.SettingDef{Key: setLife, Kind: core.Int, Default: 72, Min: 1, Max: 336, Unit: "h"}),
+		k.Setting(core.SettingDef{Key: setRole, Kind: core.Choice, Default: "Developer", Options: []string{"Developer", "Operator", "Viewer", "Guest"}}),
+		k.Setting(core.SettingDef{Key: setLong, Kind: core.Int, Default: 60, Min: 5, Max: 120, Unit: "min"}),
+		k.Setting(core.SettingDef{Key: setWhy, Kind: core.Choice, Default: "production", Options: []string{"never", "production", "always"}}),
+		k.Setting(core.SettingDef{Key: setAsk, Kind: core.Bool, Default: true}),
+	)
+	if err != nil {
+		return nil, err
+	}
 	k.Provide("prm", m)
+	k.Reaches(reach)
+	m.locate()
 	k.EventsNeed("PRM", "people.manage")
-	list := core.Action{Feature: "PRM-02", Risk: core.View}
-	list.Name = "prm.people.list"
-	core.Handle(k, list, func(c *core.Ctx, _ struct{}) ([]iam.PersonInfo, error) { return m.iam.People(c) })
-	list.Name = "prm.accounts.list"
-	core.Handle(k, list, func(c *core.Ctx, _ struct{}) ([]Account, error) { return m.List(c) })
-	core.Handle(k, core.Action{Name: "prm.account.link", Feature: "PRM-02"}, m.link)
+	m.registerPeople()
+	m.registerInvites()
+	m.registerRequests()
+	m.registerRaise()
+	m.registerLeave()
+	m.registerOwnership()
+	k.OnStart(func(ctx context.Context) error {
+		if err := m.upgrade(ctx); err != nil {
+			return err
+		}
+		k.Go(m.sweep)
+		k.Every(sweepEvery, m.sweep)
+		return nil
+	})
 	// Groups and rules can change outside of NOVA. Every sign-in looks again.
 	k.On("session.started", func(ctx context.Context, e core.Event) {
 		id, _ := e.Data["person"].(string)
@@ -85,6 +123,32 @@ func register(k *core.Kernel, sys accounts.Reader) (*Module, error) {
 		}
 	})
 	return m, nil
+}
+
+func (m *Module) registerPeople() {
+	k := m.k
+	look := func(name, feature string) core.Action {
+		return core.Action{Name: name, Feature: feature, Risk: core.View, Fresh: core.No}
+	}
+	own := func(name, feature string) core.Action {
+		a := look(name, feature)
+		a.Permission = core.SignedIn
+		return a
+	}
+	core.Handle(k, look("prm.people.list", "PRM-02"), func(c *core.Ctx, _ struct{}) ([]Person, error) { return m.people(c) })
+	core.Handle(k, look("prm.accounts.list", "PRM-02"), func(c *core.Ctx, _ struct{}) ([]Account, error) { return m.List(c) })
+	core.Handle(k, own("prm.person.get", "PRM-03"), m.get)
+	core.Handle(k, own("prm.roles.list", "PRM-03"), m.roles)
+	core.Handle(k, look("prm.scopes.list", "PRM-05"), m.scopes)
+	core.Handle(k, look("prm.access.look", "PRM-03"), m.look)
+	core.Handle(k, own("prm.why", "PRM-10"), m.why)
+	core.Handle(k, core.Action{Name: "prm.access.give", Feature: "PRM-03"}, m.give)
+	core.Handle(k, core.Action{Name: "prm.access.end", Feature: "PRM-03"}, m.endOne)
+	core.Handle(k, core.Action{Name: "prm.access.scope", Feature: "PRM-05"}, m.rescope)
+	core.Handle(k, core.Action{Name: "prm.access.keep", Feature: "PRM-05"}, m.keep)
+	core.Handle(k, core.Action{Name: "prm.access.until", Feature: "PRM-06"}, m.reuntil)
+	core.Handle(k, core.Action{Name: "prm.account.link", Feature: "PRM-02"}, m.link)
+	core.Handle(k, core.Action{Name: "prm.account.groups", Feature: "PRM-02"}, m.groups)
 }
 
 // own is the present user in development, where nothing else can work.
@@ -108,6 +172,7 @@ func (m *Module) List(ctx context.Context) ([]Account, error) {
 		if err != nil {
 			return nil, err
 		}
+		a.Groups = []string{}
 		out = append(out, a)
 	} else {
 		all, err := m.sys.People()
@@ -115,7 +180,11 @@ func (m *Module) List(ctx context.Context) ([]Account, error) {
 			return nil, err
 		}
 		for _, a := range all {
-			out = append(out, Account{Name: a.Name, FullName: a.Full, Home: a.Home, Shell: a.Shell, FullControl: append([]string{}, m.sys.FullControl(a)...)})
+			groups, err := m.sys.Groups(a)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, Account{Name: a.Name, Groups: slices.DeleteFunc(append([]string{}, groups...), func(g string) bool { return g == a.Name }), FullName: a.Full, Home: a.Home, Shell: a.Shell, FullControl: append([]string{}, m.sys.FullControl(a)...)})
 		}
 	}
 	for i := range out {
@@ -199,6 +268,9 @@ func (m *Module) link(c *core.Ctx, in LinkIn) (out LinkOut, err error) {
 	if p.Name != in.Name || p.State == "removed" {
 		return out, fault.NotFound()
 	}
+	if p.State == "suspended" {
+		return out, fault.New(409, "PRM-IS-SUSPENDED", "This person is suspended.", "Let the person return first.")
+	}
 	a, err := m.Check(c, in.Account)
 	if err != nil {
 		return out, err
@@ -212,8 +284,49 @@ func (m *Module) link(c *core.Ctx, in LinkIn) (out LinkOut, err error) {
 	if err != nil {
 		return out, err
 	}
+	// Somebody who left had this account. Now it is needed again.
+	if err := m.unlock(c, a.Name); err != nil {
+		return out, err
+	}
 	c.Note("previous", old)
 	c.Emit("person.account-linked", core.Data{"person": p.ID, "account": a.Name, "previous": old, "fullControl": len(a.FullControl) > 0})
 	m.k.Recheck(c, p.ID)
 	return LinkOut{Account: a.Name, Previous: old, FullControl: a.FullControl}, nil
+}
+
+type GroupsIn struct {
+	Person string   `json:"person"`
+	Name   string   `json:"name"`
+	Groups []string `json:"groups"`
+}
+
+func (i GroupsIn) Object() core.Object { return person(i.Person, i.Name) }
+
+// groups sets the further groups of a Linux account. Some of them make it root,
+// which only administrators may be.
+func (m *Module) groups(c *core.Ctx, in GroupsIn) (out prmapi.Groups, err error) {
+	p, err := m.other(c, in.Person, in.Name)
+	if err != nil {
+		return out, err
+	}
+	if p.Account == "" || p.State != "active" {
+		return out, fault.New(409, "PRM-NO-ACCOUNT", "This person has no Linux account that can be changed.", "Link one first.")
+	}
+	c.Note("account", p.Account)
+	strong := slices.Contains(p.Roles, "Owner") || slices.Contains(p.Roles, "Administrator")
+	out, err = core.Call[prmapi.Groups](c, c.Helper(), prmapi.OpGroups, prmapi.GroupsIn{Account: p.Account, Groups: append([]string{}, in.Groups...), Strong: strong})
+	if err != nil {
+		if f := fault.From(err); f.Code == "PRM-GROUP-STRONG" {
+			return out, fault.Spec("PRM-02-E1").WithStatus(409).With("field", "groups")
+		}
+		return out, err
+	}
+	c.Note("groups", out.Groups)
+	c.Note("fullControl", out.FullControl)
+	if err := m.iam.SetFullControl(c, p.ID, p.Account, out.FullControl); err != nil {
+		return out, err
+	}
+	c.Emit("person.account-linked", core.Data{"person": p.ID, "account": p.Account, "previous": p.Account, "fullControl": len(out.FullControl) > 0})
+	m.k.Recheck(c, p.ID)
+	return out, nil
 }

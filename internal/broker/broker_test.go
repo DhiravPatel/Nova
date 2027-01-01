@@ -34,6 +34,18 @@ type client struct {
 	reg  *ops.Registry
 	dial rpc.Dialer
 	key  *ticket.Issuer
+	fake *fake
+}
+
+// fakes finds the fake engine behind a broker.
+var fakes sync.Map
+
+// fence orders what a test changes in the fake engine between two calls.
+func (c *client) fence() {
+	if c.fake != nil {
+		c.fake.mu.Lock()
+		defer c.fake.mu.Unlock()
+	}
 }
 
 func serve(t testing.TB, b *broker) *client {
@@ -55,10 +67,15 @@ func serve(t testing.TB, b *broker) *client {
 	done := make(chan struct{})
 	go func() { defer close(done); _ = srv.Serve(ctx, l) }()
 	t.Cleanup(func() { cancel(); <-done; os.RemoveAll(dir) })
-	return &client{t: t, reg: r, dial: rpc.Unix(filepath.Join(dir, "s")), key: ticket.NewIssuer(key)}
+	c := &client{t: t, reg: r, dial: rpc.Unix(filepath.Join(dir, "s")), key: ticket.NewIssuer(key)}
+	if f, ok := fakes.Load(b); ok {
+		c.fake = f.(*fake)
+	}
+	return c
 }
 
 func (c *client) request(op string, in any) rpc.Request {
+	c.fence()
 	p, _ := json.Marshal(in)
 	tk, err := c.key.Issue(ticket.Claims{Audience: "broker", Person: "p", Op: op, Audit: "a"}, p)
 	if err != nil {
@@ -70,6 +87,7 @@ func (c *client) request(op string, in any) rpc.Request {
 func do[Out any](c *client, op string, in any) (out Out, err error) {
 	c.t.Helper()
 	raw, err := rpc.Do(context.Background(), c.dial, c.request(op, in))
+	c.fence()
 	if err == nil {
 		err = json.Unmarshal(raw, &out)
 	}
@@ -144,6 +162,8 @@ func newFake(t testing.TB) *fake {
 	f.stop = func() { srv.Close() }
 	t.Cleanup(func() { srv.Close(); os.RemoveAll(dir) })
 	f.b = &broker{config: filepath.Join(dir, "none"), places: []place{{api.Docker, "Docker", sock, []string{"/bin/sh"}}, {api.Podman, "Podman", filepath.Join(dir, "podman.sock"), nil}}}
+	fakes.Store(f.b, f)
+	t.Cleanup(func() { fakes.Delete(f.b) })
 	return f
 }
 
@@ -230,7 +250,7 @@ func ref(c, name string) api.Ref { return api.Ref{Engine: api.Docker, ID: id(c),
 
 func TestCTR01_T01_ClosedList(t *testing.T) {
 	c := serve(t, newFake(t).b)
-	want := []string{"containers.act", "containers.changes", "containers.inspect", "containers.list", "containers.logs", "containers.reveal", "databases.dump", "databases.install", "databases.load", "databases.look", "databases.offer", "databases.remove", "engine.events", "engine.look"}
+	want := []string{"containers.act", "containers.changes", "containers.inspect", "containers.list", "containers.logs", "containers.reveal", "databases.dump", "databases.install", "databases.load", "databases.look", "databases.offer", "databases.remove", "engine.events", "engine.look", "release.build", "release.fetch", "release.kept", "release.once", "release.remove", "release.start", "release.states", "release.stop", "release.usage"}
 	if got := c.reg.Names(); !slices.Equal(got, want) {
 		t.Errorf("%v", got)
 	}

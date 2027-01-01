@@ -1,6 +1,7 @@
 package alr
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"slices"
@@ -59,6 +60,7 @@ type alertRef struct {
 
 func (m *Module) actions() {
 	k := m.k
+	k.Locate("alert", m.locate)
 	core.Handle(k, core.Action{Name: "alerts.overview", Feature: "ALR-01", Permission: "alerts.read", Risk: core.View}, m.overview)
 	core.Handle(k, core.Action{Name: "alerts.get", Feature: "ALR-01", Permission: "alerts.read", Risk: core.View}, m.get)
 	core.Stream(k, core.Action{Name: "alerts", Feature: "ALR-01", Permission: "alerts.read", Risk: core.View}, func(c *core.Ctx, _ struct{}, s *rpc.Stream) error {
@@ -68,7 +70,7 @@ func (m *Module) actions() {
 		m.wmu.Unlock()
 		defer func() { m.wmu.Lock(); delete(m.watchers, ch); m.wmu.Unlock() }()
 		for {
-			if err := s.Send(m.counts()); err != nil {
+			if err := s.Send(m.counts(c)); err != nil {
 				return err
 			}
 			select {
@@ -155,12 +157,35 @@ func (m *Module) actions() {
 	m.search()
 }
 
-func (m *Module) counts() map[string]any {
+// seen tells whether an alert is about something that the person may know of.
+func seen(c *core.Ctx, a *Alert) bool { return c.MayAt("alerts.read", a.Object) }
+
+// locate gives an alert the place of what it is about.
+func (m *Module) locate(ctx context.Context, _ *core.Person, o core.Object) ([]core.Object, bool) {
+	at := core.Object{Kind: "alert", ID: o.ID}
+	m.mu.Lock()
+	for _, a := range m.live {
+		if a.ID == o.ID {
+			at.Name, at.Project = a.Title, a.Object.Project
+		}
+	}
+	m.mu.Unlock()
+	if at.Name == "" {
+		l, err := m.alerts(ctx, `WHERE id=?`, o.ID)
+		if err != nil || len(l) != 1 {
+			return nil, false
+		}
+		at.Name, at.Project = l[0].Title, l[0].Object.Project
+	}
+	return []core.Object{at}, true
+}
+
+func (m *Module) counts(c *core.Ctx) map[string]any {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	open, critical := 0, 0
 	for _, a := range m.live {
-		if a.State == Open {
+		if a.State == Open && seen(c, a) {
 			open++
 			if a.Severity == Critical {
 				critical++
@@ -174,7 +199,7 @@ func (m *Module) overview(c *core.Ctx, _ struct{}) (overview, error) {
 	o := overview{Open: []*Alert{}}
 	m.mu.Lock()
 	for _, a := range m.live {
-		if a.active() {
+		if a.active() && seen(c, a) {
 			x := *a
 			o.Open = append(o.Open, &x)
 		}
@@ -194,6 +219,7 @@ func (m *Module) overview(c *core.Ctx, _ struct{}) (overview, error) {
 	if o.Recent, err = m.alerts(c, `WHERE state IN ('resolved','closed') ORDER BY resolved_at DESC LIMIT 100`); err != nil {
 		return o, err
 	}
+	o.Recent = slices.DeleteFunc(o.Recent, func(a *Alert) bool { return !seen(c, a) })
 	if o.Outside = m.reachable(c); !o.Outside {
 		o.Reminder = fault.Spec("ALR-01-E1")
 	}
@@ -253,7 +279,7 @@ func (m *Module) get(c *core.Ctx, in alertRef) (detail, error) {
 	l, err := m.alerts(c, `WHERE rule=? AND id<>? ORDER BY opened_at DESC LIMIT 200`, d.Rule, in.ID)
 	d.Earlier = []*Alert{}
 	for _, a := range l {
-		if a.Object.ID == d.Object.ID && len(d.Earlier) < 10 {
+		if a.Object.ID == d.Object.ID && seen(c, a) && len(d.Earlier) < 10 {
 			d.Earlier = append(d.Earlier, a)
 		}
 	}
@@ -325,7 +351,7 @@ func (m *Module) rules(c *core.Ctx, _ struct{}) (rulesOut, error) {
 		x := ruleOut{ID: r.ID, Name: r.Name, Module: r.Module, Severity: r.Severity, First: r.First, On: l.on, Threshold: l.threshold, Standard: std.threshold, Changed: o != override{},
 			Unit: r.Unit, Min: r.Min, Max: r.Max, AfterMs: l.after.Milliseconds(), LastAt: last[r.ID], Learning: r.ID == cpuBusy && !m.learned()}
 		for _, a := range m.live {
-			if a.Rule == r.ID && a.active() {
+			if a.Rule == r.ID && a.active() && seen(c, a) {
 				x.Open++
 			}
 		}

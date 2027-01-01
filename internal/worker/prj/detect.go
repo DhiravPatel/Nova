@@ -68,39 +68,11 @@ func (m *Module) Detect(ctx context.Context, n safefs.Name) (Detection, error) {
 	defer d.Close()
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	left := folderMax
-	var walk func(d *safefs.Dir, rel string, depth int)
-	walk = func(d *safefs.Dir, rel string, depth int) {
+	out.Partial = Walk(ctx, d, func(d *safefs.Dir, rel string) {
 		if a, ok := look(d, rel); ok && len(out.Apps) < 30 {
 			out.Apps = append(out.Apps, a)
 		}
-		if depth >= 3 {
-			return
-		}
-		subs := []safefs.Name{}
-		_ = d.Each(func(e safefs.Entry) error {
-			if e.Kind == safefs.Folder && !leave(e.Name) && !e.Name.Hidden() {
-				subs = append(subs, e.Name)
-			}
-			if len(subs) > 300 {
-				out.Partial = true
-				return context.Canceled
-			}
-			return nil
-		})
-		slices.Sort(subs)
-		for _, s := range subs {
-			if left--; left < 0 || ctx.Err() != nil {
-				out.Partial = true
-				return
-			}
-			if x, err := d.Sub(s, true); err == nil {
-				walk(x, strings.TrimPrefix(rel+"/"+string(s), "/"), depth+1)
-				x.Close()
-			}
-		}
-	}
-	walk(d, "", 0)
+	})
 	out.Apps = settle(out.Apps, n)
 	out.Variables = variables(ctx, d)
 	for _, h := range unit.Holders() {
@@ -110,6 +82,49 @@ func (m *Module) Detect(ctx context.Context, n safefs.Name) (Detection, error) {
 	}
 	out.Ms = time.Since(began).Milliseconds()
 	return out, nil
+}
+
+// Recognise looks at one folder: Detect is made of it.
+func Recognise(d *safefs.Dir, rel string) (App, bool) { return look(d, rel) }
+
+// Settle removes what is only a piece of the application around it.
+func Settle(all []App, n safefs.Name) []App { return settle(all, n) }
+
+// Walk visits a project's folder and the folders below in which applications
+// usually lie. partial: there are more than it has seen.
+func Walk(ctx context.Context, d *safefs.Dir, fn func(d *safefs.Dir, rel string)) (partial bool) {
+	left := folderMax
+	var walk func(d *safefs.Dir, rel string, depth int)
+	walk = func(d *safefs.Dir, rel string, depth int) {
+		fn(d, rel)
+		if depth >= 3 {
+			return
+		}
+		subs := []safefs.Name{}
+		_ = d.Each(func(e safefs.Entry) error {
+			if e.Kind == safefs.Folder && !leave(e.Name) && !e.Name.Hidden() {
+				subs = append(subs, e.Name)
+			}
+			if len(subs) > 300 {
+				partial = true
+				return context.Canceled
+			}
+			return nil
+		})
+		slices.Sort(subs)
+		for _, s := range subs {
+			if left--; left < 0 || ctx.Err() != nil {
+				partial = true
+				return
+			}
+			if x, err := d.Sub(s, true); err == nil {
+				walk(x, strings.TrimPrefix(rel+"/"+string(s), "/"), depth+1)
+				x.Close()
+			}
+		}
+	}
+	walk(d, "", 0)
+	return partial
 }
 
 // settle removes what is only a piece of the application around it and gives

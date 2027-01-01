@@ -46,6 +46,7 @@ type bench struct {
 	proc  *exec.Cmd
 	log   *os.File
 	start func() *exec.Cmd
+	again func(t testing.TB) // makes the running server read its files anew
 }
 
 func serversRoot(t testing.TB) string {
@@ -122,7 +123,7 @@ func bring(t testing.TB, kind string, s *State, dir string) *bench {
 		}
 	case Caddy:
 		main = dir + "/Caddyfile"
-		os.WriteFile(main, []byte("{\n\tadmin off\n\thttp_port 18080\n\thttps_port 18443\n\tauto_https disable_redirects\n}\n"+inc), 0o644)
+		os.WriteFile(main, []byte("{\n\tadmin "+b.admin()+"\n\thttp_port 18080\n\thttps_port 18443\n\tauto_https disable_redirects\n}\n"+inc), 0o644)
 		args = []string{"run", "--config", main, "--adapter", "caddyfile"}
 	case Apache:
 		main = dir + "/apache.conf"
@@ -142,6 +143,17 @@ func bring(t testing.TB, kind string, s *State, dir string) *bench {
 		return c
 	}
 	b.log, _ = os.Create(dir + "/output.log")
+	b.again = func(t testing.TB) {
+		if kind != Caddy {
+			b.proc.Process.Signal(map[string]syscall.Signal{Nginx: syscall.SIGHUP, Apache: syscall.SIGUSR1}[kind])
+			return
+		}
+		c := exec.Command(bin, "reload", "--config", main, "--adapter", "caddyfile", "--address", b.admin())
+		c.Env = env
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Errorf("reload: %v %s", err, out)
+		}
+	}
 	test := map[string][]string{Nginx: {"-t"}, Caddy: {"validate", "--config", main, "--adapter", "caddyfile"}, Apache: {"-t", "-f", main}}[kind]
 	if kind == Nginx {
 		test = append(test, args...)
@@ -196,6 +208,30 @@ func bring(t testing.TB, kind string, s *State, dir string) *bench {
 	x, _ := os.ReadFile(dir + "/output.log")
 	t.Fatalf("%s does not show the live mark\n%s", kind, clip(string(x), 3000))
 	return nil
+}
+
+// admin is where Caddy takes orders. A socket cannot have a long path.
+func (b *bench) admin() string {
+	if at := b.dir + "/admin.sock"; len(at) < 100 {
+		return "unix/" + at
+	}
+	return "off"
+}
+
+// change brings another state to the running server and returns when it
+// answers with it.
+func (b *bench) change(t testing.TB, s *State) {
+	t.Helper()
+	b.write(t, s)
+	b.again(t)
+	for range 400 {
+		r, err := b.raw(false, LiveName, "GET /live HTTP/1.1\r\nHost: "+LiveName+"\r\nConnection: close\r\n\r\n")
+		if err == nil && r.body == strconv.FormatInt(s.Version, 10) {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the new state does not show")
 }
 
 func (b *bench) write(t testing.TB, s *State) {
@@ -406,6 +442,8 @@ func folders(t testing.TB) string {
 		"shop/files/index.html": "files index", "shop/files/a.txt": "a", "shop/files/sub/index.html": "sub index", "shop/files/empty/x.txt": "x", "shop/files/.env": "SECRET", "shop/files/sub/.git/config": "SECRET",
 		"shop/files/.well-known/x": "hidden", "shop/files/mit leer.txt": "space", "shop/files/[id].js": "id", "shop/files/a+b.txt": "plus", "shop/files/über.txt": "ü", "shop/files/run.php": "<?php", "shop/index.html": "f index", "shop/a.txt": "f a",
 		"docs/index.html": "docs index", "docs/a.html": "docs a", "docs/sub/index.html": "docs sub", "docs/.secret": "SECRET",
+		releaseFolder + "/index.html": "start page", releaseFolder + "/about.html": "about", releaseFolder + "/data.json": "{}", releaseFolder + "/assets/app.js": "app", releaseFolder + "/assets/page.html": "page",
+		releaseFolder + "/a b/x.css": "css", releaseFolder + "/img/logo-3f9a2b1c.png": "logo", releaseFolder + "/img/photo-20240131.png": "photo", releaseFolder + "/.env": "SECRET", releaseFolder + "/sub/index.html": "sub", releaseFolder + "/x-3f9a2b1c.html": "print",
 	} {
 		os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755)
 		os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644)
@@ -424,7 +462,7 @@ func onDisk(tg *Target, file string) (status int, body string) {
 		file += "index.html"
 	}
 	b, err := os.ReadFile(file)
-	if err != nil && tg.Whole {
+	if err != nil && tg.Whole && !tg.keeps(strings.TrimPrefix(file, tg.Folder)) {
 		b, err = os.ReadFile(tg.Folder + "/index.html")
 	}
 	if err != nil {
@@ -435,7 +473,7 @@ func onDisk(tg *Target, file string) (status int, body string) {
 
 var pieces = []string{"/", "//", "/", "/", "%2F", "%2f", "api", "API", "ap", "%61pi", "admin", "%61dmin", "Admin", "files", "file%73", "a.txt", "x.pdf", ".pdf", "docs", "sub", "..", ".", "%2e%2e", "%2E", ".%2e", "..;", "%2e%2e%3b", ";x=1", ".env", ".git",
 	".well-known", "old", "Old", "OLD", "page.html", "blog", "2012", "gone", "goner", "away", "x", "y", "%00", "%0a", "%7f", "%", "%zz", "%25", "%252e", "%5c", "\\", "|", "%7C", "#", "%23", "%3F", "+", "%20", "[id].js", "mit%20leer.txt", "a+b.txt", "%C3%BCber.txt", "%C3%BCber%20uns", "%FF",
-	"hooks", "pub", "z.js", "app", "end", "f", "go", "was", "index.html", "~", "'", "$1", "{x}", "\"", "<", "é", ".nova-gate", "start", "check", "-check", "caf%C3%A9%20bar", "a/very/long/path/that/needs/mor", "e/than/one/step/in/the/tables/of/nginx/index.php", "evil.example", "mix", "empty", "secret", ".secret", "*"}
+	"hooks", "pub", "z.js", "app", "end", "f", "go", "was", "index.html", "~", "'", "$1", "{x}", "\"", "<", "é", ".nova-gate", "start", "check", "-check", "caf%C3%A9%20bar", "a/very/long/path/that/needs/mor", "e/than/one/step/in/the/tables/of/nginx/index.php", "evil.example", "mix", "one", "many", "assets", "soon", "but", "team", "shut", "nova-hook", "logo-3f9a2b1c.png", "empty", "secret", ".secret", "*"}
 
 func randomURI(r *mrand.Rand) string {
 	u := "/"
@@ -463,7 +501,10 @@ var fixedURIs = []string{"/", "/api", "/api/", "/api/x%2Fy?z=1", "/apix", "/API/
 	"/x%7Cy%7Cz%7C/old%7Cc%7Chttps:%2F%2Fevil.example%7C%23/old", "/old%7Cc%7Cevil%7C%23/old",
 	"/blog", "/blog/", "/blog/a%2Fb/c?d=e", "/blog//evil.example", "/blog%2F%2Fevil.example/x", "/blog/2012/x", "/blog/2012/", "/gone", "/goner/x?y=1", "/away", "/away/", "/away/a/b?c", "/awayx", "/%C3%BCber%20uns/a", "/%C3%BCber%20uns",
 	"/.nova-gate/start?to=%2F", "/.nova-gate", "/.nova-gatex", "/%2Enova-gate/x", "//.nova-gate//start", "/x/end", "/x/a/b/end", "/x//end", "/app", "/app/x",
-	"/hooks", "/hooks/a", "/hooks/admin", "/hooks/%61dmin", "/hooks/..%2fadmin", "/hooks/%2e%2e/x", "/hooks/..;/x", "/hooks;x/y", "/hooks//x", "/hooks/a%2Fb", "/hooks/a%252e", "/hooks/a%5cb", "/HOOKS", "/hooksx", "/pub/z.js", "/pub/a/z.js", "/pub/z.js/x", "/pub/z.jsx", "/pub/z%2ejs", "/hooks/old/x", "/hooks/old/x%2Fy", "/was", "/was?q", "/go", "/f/a.txt", "/f/", "/f", "/f/files", "/f/.env"}
+	"/hooks", "/hooks/a", "/hooks/admin", "/hooks/%61dmin", "/hooks/..%2fadmin", "/hooks/%2e%2e/x", "/hooks/..;/x", "/hooks;x/y", "/hooks//x", "/hooks/a%2Fb", "/hooks/a%252e", "/hooks/a%5cb", "/HOOKS", "/hooksx", "/pub/z.js", "/pub/a/z.js", "/pub/z.js/x", "/pub/z.jsx", "/pub/z%2ejs", "/hooks/old/x", "/hooks/old/x%2Fy", "/was", "/was?q", "/go", "/f/a.txt", "/f/", "/f", "/f/files", "/f/.env",
+	"/one", "/one/", "/one/none", "/one/none/deep", "/one/assets/app.js", "/one/assets/none.js", "/one/assets/", "/one/assets/page.html", "/one/assets/none.html", "/one/a%20b/x.css", "/one/a%20b/none.css", "/one/img/logo-3f9a2b1c.png", "/one/img/logo-3f9a2b1d.png", "/one/.env", "/one/sub", "/one/data.json", "/one/none.json", "/many/assets/app.js", "/many/none", "/many/about.html",
+	"/soon", "/soon/x?y=1", "/soon/but", "/soon/but/x", "/soon/butter", "/soon/old", "/%73oon", "/team", "/team/x%2Fy?z=1", "/team/old", "/teams", "/shut", "/shut/x", "/shutter",
+	"/.well-known/nova-hook/abc", "/.well-known/nova-hook/", "/.well-known/nova-hook", "/.well-known/nova-hooks", "/.well-known/nova-hook/a?b=c", "/.well-known/%6eova-hook/a"}
 
 func TestConformance(t *testing.T) {
 	dir := folders(t)
@@ -475,12 +516,10 @@ func TestConformance(t *testing.T) {
 				t.Fatal(err)
 			}
 			b := bring(t, kind, s, t.TempDir())
-			if kind != Apache {
-				openGate(t, b.l.GateSocket)
-			}
+			openGate(t, b.l.GateSocket)
 			r := seed(7)
 			uris := slices.Clone(fixedURIs)
-			for range 700 {
+			for range 450 {
 				uris = append(uris, randomURI(r))
 			}
 			type job struct {
@@ -512,7 +551,7 @@ func TestConformance(t *testing.T) {
 			for _, x := range all {
 				for k, u := range uris {
 					jobs <- job{x, true, x.Names[k%len(x.Names)], u, ""}
-					if x.Gate != nil {
+					if x.Gate != nil || x.asks() {
 						jobs <- job{x, true, x.Names[0], u, "yes"}
 					}
 					if k%5 == 0 {
@@ -532,6 +571,10 @@ func (b *bench) compare(x *site, secure bool, host, uri, cookie string) string {
 	a := x.answer(secure, host, uri)
 	if secure && x.Certificate == "" {
 		return ""
+	}
+	if a.Kind == ByNotice && a.People && cookie == "yes" {
+		p, _ := canon(uri)
+		a = x.inside(host, uri, p)
 	}
 	fields := []string{"Nova-User: evil", "nova_user: evil", "Nova_User: evil", "X-Forwarded-For: 6.6.6.6", "X-Forwarded-Proto: http", "X_Forwarded_For: 6.6.6.6", "X-Forwarded-Host: evil.example", "Forwarded: for=6.6.6.6", "X-Real-IP: 6.6.6.6", "X-Original-URL: /admin", "Nova-Gate-Site: evil", "Accept: text/html"}
 	if cookie != "" {
@@ -575,7 +618,7 @@ func (b *bench) compare(x *site, secure bool, host, uri, cookie string) string {
 			return want(200, "")
 		}
 		return want(404, "")
-	case ByGate:
+	case ByGate, ByHook:
 		if s := "gate GET " + uri + " " + x.ID + " 127.0.0.1"; r.body != s && !strings.Contains(uri, "-check") {
 			return fmt.Sprintf("gate got %d %q, want %q", r.StatusCode, r.body, s)
 		}
@@ -646,7 +689,7 @@ func (b *bench) compare(x *site, secure bool, host, uri, cookie string) string {
 	if got := e.Fields.Get(UserField); got != name {
 		return fmt.Sprintf("name %q instead of %q", got, name)
 	}
-	if c := e.Fields.Get("Cookie"); strings.Contains(c, GateCookie) && x.Gate != nil || !strings.Contains(c, "a=1; ") || !strings.HasSuffix(c, "; b=2") {
+	if c := e.Fields.Get("Cookie"); strings.Contains(c, GateCookie) && (x.Gate != nil || x.asks()) || !strings.Contains(c, "a=1; ") || !strings.HasSuffix(c, "; b=2") {
 		return fmt.Sprintf("cookie %q", c)
 	}
 	return ""

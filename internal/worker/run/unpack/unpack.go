@@ -108,7 +108,12 @@ func (s *sink) link(n, target string) error {
 }
 
 // Tar unpacks a flow of tar into the folder.
-func Tar(r io.Reader, to *os.Root, strip int, l Limits) error {
+func Tar(r io.Reader, to *os.Root, strip int, l Limits) error { return TarLook(r, to, strip, l, nil) }
+
+// TarLook is Tar with an eye on every entry before it is written. If look
+// returns true, the caller has dealt with the entry and nothing is written.
+// The name is as in the archive and was checked.
+func TarLook(r io.Reader, to *os.Root, strip int, l Limits, look func(h *tar.Header) (bool, error)) error {
 	s := &sink{to, strip, l}
 	t := tar.NewReader(r)
 	for {
@@ -128,6 +133,13 @@ func Tar(r io.Reader, to *os.Root, strip int, l Limits) error {
 		}
 		if n == "" {
 			continue
+		}
+		if look != nil {
+			if done, err := look(h); err != nil {
+				return err
+			} else if done {
+				continue
+			}
 		}
 		switch h.Typeflag {
 		case tar.TypeDir:

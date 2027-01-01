@@ -41,6 +41,7 @@ type place struct {
 type broker struct {
 	places []place
 	config string // settings file of Docker, only read
+	turns  turns  // of releases
 }
 
 func here() *broker {
@@ -185,8 +186,8 @@ func (e *engine) send(ctx context.Context, method, path string, q url.Values) (*
 	return e.carry(ctx, method, path, q, "", nil)
 }
 
-// carry sends a body as well. Only databases.go uses it, with bodies that are
-// built there.
+// carry sends a body as well. Only databases.go and release*.go use it, with
+// bodies that are built there.
 func (e *engine) carry(ctx context.Context, method, path string, q url.Values, kind string, body io.Reader) (*http.Response, error) {
 	u := url.URL{Scheme: "http", Host: "engine", Path: path, RawQuery: q.Encode()}
 	if e.minor != 0 {

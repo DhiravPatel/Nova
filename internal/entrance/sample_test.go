@@ -2,6 +2,9 @@ package entrance
 
 import "path/filepath"
 
+// releaseFolder below the folders of a test looks like one of an account.
+const releaseFolder = "home/.local/share/nova/releases/shop12345678/release12345"
+
 // sample is a state with everything in it. dir holds the folders "shop" and "docs".
 func sample(dir string, gate bool) *State {
 	one := func(port int) Target {
@@ -54,5 +57,22 @@ func sample(dir string, gate bool) *State {
 		s.Sites = append(s.Sites, Site{ID: "quiet", Names: []string{"quiet.example"}, Certificate: "c1", Headers: HeadersOff,
 			Gate: &Gate{Open: []string{}}, Routes: []Route{{ID: "app", Path: "/app", Target: one(18101)}}})
 	}
+	built := func(whole bool) Target {
+		return Target{Kind: Folder, Folder: filepath.Join(dir, releaseFolder), Release: true, Whole: whole, Assets: []string{"assets", "a b"}}
+	}
+	soon := &Notice{Title: "Soon “<b>”", Text: "Say \"{ok}\" for $5 \\ 100 %\nüber 😀", Until: "2031-02-03T04:05:06Z"}
+	team := *soon
+	team.People = gate
+	s.Sites = append(s.Sites, Site{ID: "rel", Names: []string{"rel.example"}, Certificate: "c1", Headers: HeadersBasic, Hooks: true, Record: true,
+		Routes: []Route{
+			{ID: "all", Path: "/", Target: Target{Kind: Ports, Sticky: true, Ports: []Backend{{"127.0.0.1", 18101, 9}, {"127.0.0.1", 18103, 1}}}},
+			{ID: "one", Path: "/one", Strip: true, Target: built(true)},
+			{ID: "many", Path: "/many", Strip: true, Target: built(false)},
+			{ID: "soon", Path: "/soon", Target: one(18102), Notice: soon},
+			{ID: "but", Path: "/soon/but", Target: one(18104)},
+			{ID: "team", Path: "/team", Strip: true, Target: one(18102), Notice: &team},
+			{ID: "shut", Path: "/shut", Target: Target{Kind: Gone}},
+		},
+		Redirects: []Redirect{{From: "/soon/old", To: "/x"}, {From: "/team/old", To: "/x"}}})
 	return s
 }

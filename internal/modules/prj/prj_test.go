@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -16,10 +17,12 @@ import (
 	"time"
 
 	"github.com/nova-desktop/nova/internal/core"
+	"github.com/nova-desktop/nova/internal/core/coretest"
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/modules/mon/procs"
 	"github.com/nova-desktop/nova/internal/modules/prj"
 	. "github.com/nova-desktop/nova/internal/modules/prj/prjtest"
+	"github.com/nova-desktop/nova/internal/modules/prm"
 	wrun "github.com/nova-desktop/nova/internal/worker/run"
 )
 
@@ -581,7 +584,7 @@ func TestPRJ14_Ports(t *testing.T) {
 	if id, name, ok := ports(b).PortOf(p2); id != one || name != "one" || !ok {
 		t.Error(id, name, ok)
 	}
-	if !ports(b).MaySee("Developer", one) || ports(b).MaySee("nobody", one) {
+	if !ports(b).MaySee(&core.Person{ID: "x", State: "active", Roles: []string{"Developer"}}, one) || ports(b).MaySee(nil, one) || ports(b).MaySee(&core.Person{ID: "x", State: "active", Grants: []core.Grant{{Role: "Developer", Scope: core.Scope{Kind: "project", ID: "other"}}}}, one) {
 		t.Error("rights")
 	}
 	var l []prj.PortRow
@@ -611,19 +614,38 @@ func TestPRJ14_T07_Thousand(t *testing.T) {
 // Nobody learns of a project that they may not see, not even by its name.
 func TestPRJ_Hidden(t *testing.T) {
 	b := start(t, Options{})
+	b.Reaches(prm.Reach())
 	id := b.static("secret-plan")
 	if _, err := b.Records.Exec(context.Background(), `UPDATE prj_projects SET account='somebody', person='x'`); err != nil {
 		t.Fatal(err)
 	}
-	b.Dev.Do("projects.edit", M{"project": b.static("other"), "autoStart": true}, "", nil) // reads the records again
+	other := b.static("other")
+	b.Dev.Do("projects.edit", M{"project": other, "autoStart": true}, "", nil) // reads the records again
 	b.StopAll()
+	project := core.Grant{Role: "Developer", Scope: core.Scope{Kind: core.ScopeProject, ID: other}}
+	// The grant of one project only, and what the update to scopes leaves to
+	// somebody who saw one project before.
+	one := b.Person(core.Person{ID: "one", Name: "One", Account: coretest.Account, Grants: []core.Grant{project}})
+	before := b.Person(core.Person{ID: "before", Name: "Before", Account: coretest.Account, Grants: []core.Grant{project,
+		{Role: "Developer", Scope: core.Scope{Kind: core.ScopeEverything}, Except: []core.Scope{{Kind: core.ScopeProject, ID: core.AnyProject}}}}})
 	for _, a := range []string{"projects.get", "projects.detect", "projects.variables", "projects.runtimes", "git.status", "projects.trust", "projects.undo", "projects.forget", "projects.edit", "projects.start"} {
-		b.Dev.Refused(a, M{"project": id}, "", "NOT-FOUND")
+		before.Refused(a, M{"project": id}, "", "NOT-FOUND")
+		if a == "projects.undo" || a == "projects.forget" {
+			// These need the right to create projects, which one project does
+			// not give. The answer is the same whether there is such a project.
+			if x, y := one.Refused(a, M{"project": id}, "", "NO-PERMISSION"), one.Refused(a, M{"project": "aaaaaaaaaa"}, "", "NO-PERMISSION"); x.Message != y.Message || !reflect.DeepEqual(x.Data, y.Data) {
+				t.Error(a, "tells that the project exists", x, y)
+			}
+			continue
+		}
+		one.Refused(a, M{"project": id}, "", "NOT-FOUND")
 	}
-	b.Dev.Refused("projects.stop", M{"project": id, "name": "secret-plan"}, "secret-plan", "NOT-FOUND")
-	raw, _ := b.Dev.Try("projects.list", M{}, "")
-	if strings.Contains(string(raw), "secret-plan") {
-		t.Error("listed")
+	for _, p := range []coretest.Caller{one, before} {
+		p.Refused("projects.stop", M{"project": id, "name": "secret-plan"}, "secret-plan", "NOT-FOUND")
+		p.Do("projects.get", M{"project": other}, "", nil)
+		if raw, err := p.Try("projects.list", M{}, ""); err != nil || strings.Contains(string(raw), "secret-plan") || !strings.Contains(string(raw), "other") {
+			t.Errorf("%s %v", raw, err)
+		}
 	}
 	// Who looks after the server sees it, but cannot work with its files.
 	adm := b.As("Administrator")

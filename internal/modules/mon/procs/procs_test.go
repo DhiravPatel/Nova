@@ -42,14 +42,19 @@ func TestMON03_Units(t *testing.T) {
 
 // A person's own program may call itself like a vital one; the group decides.
 func TestMON04_T04_VitalFollowsFromTheGroup(t *testing.T) {
+	// Shells run in the service of the account's worker, but are not NOVA's.
+	const worker = `/system.slice/system-nova\x2dworker.slice/nova-worker@anna.service`
+	if !Vital(904, false, "nova", UnitOf(worker)) || !Vital(905, false, "nova-keeper", UnitOf(worker)) || UnitOf(worker).ID != "nova" {
+		t.Error("the worker can be ended")
+	}
 	for _, c := range []struct {
 		id     int
 		kernel bool
 		group  string
 		want   bool
-	}{{1, false, "/init.scope", true}, {77, true, "/", true}, {500, false, "/system.slice/ssh.service", true}, {501, false, "/system.slice/dbus.service", true},
+	}{{1, false, "/init.scope", true}, {77, true, "/", true}, {903, false, worker, false}, {500, false, "/system.slice/ssh.service", true}, {501, false, "/system.slice/dbus.service", true},
 		{900, false, "/system.slice/nginx.service", false}, {901, false, "/user.slice/user-1000.slice/session-3.scope", false}, {902, false, "/nova.slice/nova-web.service", true}} {
-		if got := Vital(c.id, c.kernel, UnitOf(c.group)); got != c.want {
+		if got := Vital(c.id, c.kernel, "bash", UnitOf(c.group)); got != c.want {
 			t.Errorf("%+v: %v", c, got)
 		}
 	}

@@ -44,6 +44,8 @@ type Spec struct {
 	Tasks   int64    `json:"tasks,omitempty"`
 	Low     bool     `json:"low,omitempty"` // less processor than others
 	Sandbox *Sandbox `json:"sandbox,omitempty"`
+	// Limit ends the program after a time, also when nobody watches it any more.
+	Limit time.Duration `json:"limit,omitempty"`
 	// Handed: the program receives values that are not in this file.
 	Handed bool `json:"handed,omitempty"`
 	// Memory folder for files of a hand, chosen by Start.
@@ -75,6 +77,7 @@ const (
 	ByMemory = "memory" // the system stopped it
 	ByLoss   = "lost"   // the keeper is gone, for example after a restart of the server
 	ByStart  = "start"  // could not be started
+	ByTime   = "time"   // longer than Spec.Limit
 )
 
 type Listen struct {

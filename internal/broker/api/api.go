@@ -83,7 +83,9 @@ type Container struct {
 	Service string `json:"service,omitempty"`
 	Folder  string `json:"folder,omitempty"` // where the Compose file lies, as it says itself
 	// Tool names another program that manages this container.
-	Tool      string   `json:"tool,omitempty"`
+	Tool string `json:"tool,omitempty"`
+	// Release is set for a container that belongs to the Deployment Center.
+	Release   *Release `json:"release,omitempty"`
 	DependsOn []string `json:"dependsOn,omitempty"` // services of the same project
 
 	Status     string `json:"status"` // the engine's word: created, running, paused, restarting, exited, dead, removing

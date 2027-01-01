@@ -198,27 +198,50 @@ type query interface {
 }
 
 const personColumns = `i.id, i.login, i.name, i.state, i.account, i.full_control, i.handle,
-  coalesce((SELECT group_concat(role) FROM iam_grant WHERE person = i.id), '')`
+  coalesce((SELECT json_group_array(json_array(id, role, permission, scope, target, env, label, json(except_for), since, until, session, giver, reason))
+    FROM iam_right WHERE person = i.id AND ended_at = ''), '[]')`
 
+// scanPerson reads somebody with the rights that count without a session. A
+// rule that cannot be read makes the whole person unreadable: nothing is
+// permitted on a guess.
 func scanPerson(row interface{ Scan(...any) error }, more ...any) (*person, error) {
+	return scanPersonIn(row, new(string), more...)
+}
+
+// scanPersonIn adds the raised rights of the session whose identity is in
+// session after the scan.
+func scanPersonIn(row interface{ Scan(...any) error }, session *string, more ...any) (*person, error) {
 	var p person
-	var full, roles string
-	if err := row.Scan(append([]any{&p.ID, &p.login, &p.Name, &p.State, &p.Account, &full, &p.handle, &roles}, more...)...); err != nil {
+	var full, rights string
+	if err := row.Scan(append([]any{&p.ID, &p.login, &p.Name, &p.State, &p.Account, &full, &p.handle, &rights}, more...)...); err != nil {
 		return nil, err
 	}
 	if err := json.Unmarshal([]byte(full), &p.why); err != nil {
 		return nil, err
 	}
 	p.FullControl = len(p.why) > 0
-	if roles != "" {
-		p.Roles = strings.Split(roles, ",")
-		slices.SortFunc(p.Roles, func(a, b string) int { return slices.Index(catalog.Roles, a) - slices.Index(catalog.Roles, b) })
+	all, err := readGrants([]byte(rights))
+	if err != nil {
+		return nil, err
 	}
+	p.setGrants(slices.DeleteFunc(all, func(g core.Grant) bool { return g.Session != "" && g.Session != *session }))
 	return &p, nil
 }
 
 func (m *Module) person(ctx context.Context, q query, where string, arg any) (*person, error) {
 	return scanPerson(q.QueryRowContext(ctx, `SELECT `+personColumns+` FROM iam_identity i WHERE `+where, arg))
+}
+
+// PersonIn is Person with the raised rights of one session.
+func (m *Module) PersonIn(ctx context.Context, id, session string) (*core.Person, error) {
+	p, err := scanPersonIn(m.k.DB().QueryRowContext(ctx, `SELECT `+personColumns+` FROM iam_identity i WHERE i.id = ?`, id), &session)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fault.NotFound()
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p.Person, nil
 }
 
 // Person implements core.Identities.
@@ -242,7 +265,10 @@ func (m *Module) HasOwner(ctx context.Context) (bool, error) {
 
 // rank orders roles; a smaller number is stronger. Full control through the
 // account counts like an Administrator.
-func rank(p *core.Person) int {
+func rank(p *core.Person) int { return Rank(p) }
+
+// Rank is the strength of a person: 0 for an Owner, 1 for an Administrator.
+func Rank(p *core.Person) int {
 	r := len(catalog.Roles)
 	for _, x := range p.Roles {
 		if i := slices.Index(catalog.Roles, x); i >= 0 {
@@ -259,7 +285,7 @@ func rank(p *core.Person) int {
 // the person if they are not one of them.
 func (m *Module) tell(p *core.Person, name string, o core.Object, d core.Data) {
 	m.k.Emit(name, o, d)
-	if p != nil && !m.k.Allowed(p, manage) {
+	if p != nil && !m.k.Everywhere(p, manage) {
 		m.k.EmitTo(p.ID, name, o, d)
 	}
 }

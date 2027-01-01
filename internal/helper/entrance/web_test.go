@@ -21,6 +21,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -199,7 +200,7 @@ func world(t *testing.T) (*helper, *fake) {
 	write(t, filepath.Join(tree, "sites/odd.conf"), "server odd.example special")
 	srv := server{kind: entrance.Nginx, unit: "nginx.service", programs: []string{program}, first: first, tree: tree, test: []string{program, "-t"}, drops: []string{filepath.Join(tree, "sites/zz-nova-entrance.conf")}}
 	h := &helper{layout: entrance.Layout{Root: filepath.Join(dir, "etc"), Proof: filepath.Join(dir, "proof"), HTTP: 80, HTTPS: 443},
-		table: map[string]server{entrance.Nginx: srv}, patience: 400 * time.Millisecond, roots: func() []string { return []string{filepath.Join(dir, "www")} }}
+		table: map[string]server{entrance.Nginx: srv}, patience: 400 * time.Millisecond, shows: filepath.Join(dir, "shows"), roots: func() []string { return []string{filepath.Join(dir, "www")} }}
 	h.lang = language{
 		check: func(s *entrance.State, r entrance.Rules) error {
 			for _, x := range s.Sites {
@@ -425,7 +426,7 @@ func TestDOM02_KilledInTheMiddle(t *testing.T) {
 				}
 			}
 			count := f.count()
-			next := &helper{layout: h.layout, table: h.table, sys: f, lang: h.lang} // a new process
+			next := &helper{layout: h.layout, shows: h.shows, table: h.table, sys: f, lang: h.lang} // a new process
 			if err := next.recover(t.Context(), reload); err != nil {
 				t.Fatal(step, err)
 			}
@@ -687,7 +688,50 @@ func TestDOM02_FoldersOfSites(t *testing.T) {
 		}
 	}
 	in := entrance.State{Version: 1, Sites: []entrance.Site{{ID: "s", Routes: []entrance.Route{{Target: entrance.Target{Kind: entrance.Folder, Folder: www + "/link"}}}}}}
-	if _, _, err := h.render(h.table[entrance.Nginx], &in, h.layout); code(err) != "DOM-FOLDER" {
+	if _, _, err := h.render(t.Context(), h.table[entrance.Nginx], &in, h.layout); code(err) != "DOM-FOLDER" {
+		t.Fatal(err)
+	}
+}
+
+func TestDEP18_FolderOfARelease(t *testing.T) {
+	h, _ := world(t)
+	home := filepath.Dir(h.roots()[0]) + "/anna"
+	h.roots = func() []string { return []string{"/srv", "/var/www", home} }
+	good := home + "/.local/share/nova/releases/shop12345678/release12345"
+	_ = os.MkdirAll(good+"/sub", 0o755)
+	_ = os.MkdirAll(home+"/.ssh", 0o755)
+	_ = os.MkdirAll(home+"/public", 0o755)
+	to := func(name, target string) string {
+		p := filepath.Dir(good) + "/" + name
+		_ = os.Symlink(target, p)
+		return p
+	}
+	for p, ok := range map[string]bool{
+		good: true, to("another12345", good): true, home + "/public": true,
+		good + "/sub": false, filepath.Dir(good): false, filepath.Dir(filepath.Dir(good)): false, home + "/.local": false, home + "/.ssh": false, home: false,
+		to("sly123456789", home+"/.ssh"): false, to("open12345678", home+"/public"): false, to("etc123456789", "/etc"): false,
+		"/srv/.local/share/nova/releases/shop12345678/release12345": false, home + "x/.local/share/nova/releases/shop12345678/release12345": false,
+	} {
+		d, err := h.open(p)
+		if (err == nil) != ok {
+			t.Errorf("%q: %v", p, err)
+		}
+		if err == nil {
+			d.Close()
+		}
+	}
+	if l := h.homes(); !slices.Equal(l, []string{home}) {
+		t.Error(l)
+	}
+	// The rules reach the check, and never as "not checked".
+	h.roots = func() []string { return []string{"/srv"} }
+	h.lang.check = func(_ *entrance.State, r entrance.Rules) error {
+		if r.Homes == nil {
+			t.Error("releases of every home are allowed")
+		}
+		return nil
+	}
+	if _, _, err := h.render(t.Context(), h.table[entrance.Nginx], &entrance.State{Version: 1}, h.layout); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -1003,5 +1047,89 @@ func TestINS16_FarewellToNginx(t *testing.T) {
 	// Nobody takes the reports any more, so nginx must not send them.
 	if now, err := h.state(); err != nil || now.Traffic != nil || now.Sites[0].Record || now.Sites[0].Gate == nil || now.Sites[0].Certificate != "one" {
 		t.Fatal(now, err)
+	}
+}
+
+// Homes are closed to the web server, so it shows a copy with only what
+// visitors may see.
+func TestDEP18_CopyOfARelease(t *testing.T) {
+	h, _ := world(t)
+	home := filepath.Dir(h.roots()[0]) + "/anna"
+	h.roots = func() []string { return []string{home} }
+	h.lang.check = func(*entrance.State, entrance.Rules) error { return nil }
+	var seen string
+	h.lang.render = func(_ string, s *entrance.State, _ entrance.Layout) (map[string][]byte, error) {
+		seen = s.Sites[0].Routes[0].Target.Folder
+		return map[string][]byte{}, nil
+	}
+	release := func(id string) (folder string, s *entrance.State) {
+		folder = home + "/.local/share/nova/releases/shop12345678/" + id
+		if err := os.MkdirAll(folder+"/a/b", 0o700); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.MkdirAll(folder+"/.well-known", 0o700)
+		for n, b := range map[string]string{"index.html": "start of " + id, "a/b/c.txt": "deep", ".env": "SECRET", "a/.git": "SECRET", ".well-known/security.txt": "mail"} {
+			write(t, folder+"/"+n, b)
+		}
+		_ = os.Symlink("/etc/passwd", folder+"/link")
+		_ = os.Symlink("/etc", folder+"/links")
+		_ = syscall.Mkfifo(folder+"/pipe", 0o600)
+		return folder, &entrance.State{Version: 1, Sites: []entrance.Site{{ID: "x", Routes: []entrance.Route{{ID: "r", Path: "/", Target: entrance.Target{Kind: entrance.Folder, Folder: folder, Release: true}}}}}}
+	}
+	folder, state := release("release12345")
+	files, _, err := h.render(t.Context(), h.table[entrance.Nginx], state, h.layout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(seen, h.shows+"/") || state.Sites[0].Routes[0].Target.Folder != folder || !strings.Contains(string(files[stateFile]), folder) {
+		t.Fatalf("%s, %s", seen, files[stateFile])
+	}
+	var l []string
+	_ = filepath.WalkDir(seen, func(p string, e fs.DirEntry, _ error) error {
+		i, err := e.Info()
+		if err != nil {
+			t.Fatal(err)
+		}
+		l = append(l, strings.TrimPrefix(p, seen)+" "+i.Mode().String())
+		return nil
+	})
+	want := []string{" drwxr-xr-x", "/.well-known drwxr-xr-x", "/.well-known/security.txt -rw-r--r--", "/a drwxr-xr-x", "/a/b drwxr-xr-x", "/a/b/c.txt -rw-r--r--", "/index.html -rw-r--r--"}
+	if !slices.Equal(l, want) {
+		t.Fatalf("%q", l)
+	}
+	if text(seen+"/index.html") != "start of release12345" {
+		t.Fatal("another content")
+	}
+
+	// It is shown also when its own folder is gone, and one that never was is no error.
+	if err := os.RemoveAll(folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.publish(t.Context(), folder); err != nil {
+		t.Fatal(err)
+	}
+	state.Sites[0].Routes[0].Target.Folder += "x"
+	if _, _, err := h.render(t.Context(), h.table[entrance.Nginx], state, h.layout); err != nil || exists(seen) {
+		t.Fatal(err, seen)
+	}
+
+	// What a kept state names stays, and also what is new.
+	other, _ := release("release67890")
+	if err := h.publish(t.Context(), other); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.MkdirAll(h.at("versions", number12(1)), 0o700)
+	write(t, h.at("versions", number12(1), stateFile), string(files[stateFile]))
+	_ = os.MkdirAll(filepath.Join(h.shows, halfShown+"123"), 0o700)
+	if err := h.sweep(time.Hour); err != nil || !exists(h.shown(folder)) || !exists(h.shown(other)) || exists(filepath.Join(h.shows, halfShown+"123")) {
+		t.Fatal(err)
+	}
+	if err := h.sweep(0); err != nil || !exists(h.shown(folder)) || exists(h.shown(other)) {
+		t.Fatal(err)
+	}
+	c, stop := context.WithCancel(t.Context())
+	stop()
+	if err := h.publish(c, other); !errors.Is(err, context.Canceled) || exists(h.shown(other)) {
+		t.Fatal(err)
 	}
 }

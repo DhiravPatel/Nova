@@ -388,7 +388,7 @@ func (r *run) change(s judge.Statement, text string, args []db.Cell, e *entry, m
 	}
 	needs := needed(s)
 	for _, p := range needs {
-		if !c.Can(p) {
+		if !c.MayAt(p, x.place()) {
 			return false, fault.Forbidden(p)
 		}
 	}
@@ -634,7 +634,7 @@ func (m *Module) allow(c *core.Ctx, in AllowIn) (AllowOut, error) {
 	ok, rules := false, []string{}
 	for _, s := range l {
 		for _, p := range needed(s) {
-			if !s.Reads && !c.Can(p) {
+			if !s.Reads && !c.MayAt(p, x.place()) {
 				return AllowOut{}, fault.Forbidden(p)
 			}
 		}

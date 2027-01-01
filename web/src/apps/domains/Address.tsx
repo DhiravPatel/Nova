@@ -14,7 +14,7 @@ import { TrafficPage } from './Traffic.tsx';
 import type { Address, Details } from './types.ts';
 import { VersionsPage } from './Versions.tsx';
 import { RouteTarget } from './Ways.tsx';
-import { CertificateMark, gateName, has, live, OpenAddress, parts, ProblemNotice, reads, serverName, StateMark, useParams, type Part } from './work.tsx';
+import { CertificateMark, gateName, has, live, OpenAddress, parts, ProblemNotice, reads, serverName, StateMark, urlOf, useParams, type Part } from './work.tsx';
 
 export function AddressPage({ id }: { id: string }) {
   const t = useT('dom');
@@ -58,7 +58,10 @@ function Summary({ d }: { d: Details }) {
     <div className="max-w-4xl">
       {setting && <Steps d={d} />}
       {a.problem && !setting && <div className="mb-6"><ProblemNotice fault={a.problem} act={step && { label: t(`next.${step}`), run: () => set({ part: step }) }} /></div>}
-      {a.state === 'works' && a.notice === 'none' && !a.problem && <div className="mb-6"><Notice tone="success" title={t('address.works', { name: a.shown })}>{t(a.certificate ? 'address.padlock' : 'address.noPadlock')}</Notice></div>}
+      {a.state === 'works' && a.notice === 'none' && !a.problem && !main?.seen.notice && <div className="mb-6"><Notice tone="success" title={t('address.works', { name: a.shown })}>{t(a.certificate ? 'address.padlock' : 'address.noPadlock')}</Notice></div>}
+      {main?.seen.notice === 'maintenance' && a.state === 'works' && a.notice === 'none' && (
+        <div className="mb-6"><Notice tone="warning" title={t('notice.app')} action={main.seen.pass ? { label: t('notice.pass'), run: () => { window.open(`${urlOf(a)}/.nova-gate/start?to=/`, '_blank', 'noopener,noreferrer'); } } : undefined}>{t(main.seen.pass ? 'notice.appPass' : 'notice.appBody')}</Notice></div>
+      )}
       <Section title={t('part.overview')}>
         <KeyValue items={[
           { label: t('col.target'), value: main ? <RouteTarget r={main} /> : display(a.target) },

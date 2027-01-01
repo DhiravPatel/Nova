@@ -205,7 +205,16 @@ func (m *Module) connect(c *core.Ctx, in connectIn) (out addressOut, err error) 
 				project = id
 			}
 		}
+		if in.Target.Kind == release {
+			project = m.environments()[envKey{in.Target.App, in.Target.Env}].project
+		}
 	} else if m.projectName(project) == "" || !m.sees(c.Person, project) {
+		return out, fault.NotFound()
+	}
+	if !c.MayIn("domains.manage", project) {
+		if project == "" {
+			return out, fault.Forbidden("domains.manage").With("action", c.Action.Name)
+		}
 		return out, fault.NotFound()
 	}
 	if u := m.usedBy(c, l, ""); u != nil && (u.By == "found" || u.ID == "" || !in.Move) {
@@ -214,6 +223,9 @@ func (m *Module) connect(c *core.Ctx, in connectIn) (out addressOut, err error) 
 	now := core.Now()
 	r := &record{ID: core.NewID(), Names: l, ToMain: in.WWW == "redirect", Project: project, State: waiting, Since: now, Record: true, Notice: none, Protection: protection{Kind: none},
 		Routes: []Route{{ID: core.NewID(), Path: "/", Target: in.Target}}, At: now, By: c.Person.Name, Person: c.Person.ID}
+	if homeLike(c.Meta.Origin) {
+		r.Home = c.Meta.Origin
+	}
 	id := r.ID
 	err = m.exchange(c, func(d *draft) error {
 		x := r.clone()

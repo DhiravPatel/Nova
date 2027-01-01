@@ -1,5 +1,6 @@
 import { CircleCheck, Info, OctagonX, TriangleAlert, Undo2, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { accessDialog } from '@/sdk/access.ts';
 import { notifyFault } from '@/sdk/action.ts';
 import { dismissNotice, notices, type ShownNotice } from '@/sdk/notices.ts';
 import { questions, type Question } from '@/sdk/questions.ts';
@@ -7,6 +8,8 @@ import { useStore } from '@/sdk/store.ts';
 import { cx, toneText, useCore } from '@/ui/base.ts';
 import { Button, CodeBlock, Dialog, Disclosure, Field, IconButton, TextInput } from '@/ui';
 import { IdentityCheck } from '@/gate/identity.tsx';
+
+const AccessDialogs = lazy(() => import('./Access.tsx'));
 
 /** Short messages at the edge. They wait while somebody points at them or is inside with the keyboard. */
 export function Notices() {
@@ -54,7 +57,11 @@ function NoticeCard({ notice: n }: { notice: ShownNotice }) {
 /** Shows one open question at a time, never while somebody is typing in the middle of something else: questions only follow a click. */
 export function Questions() {
   const q = useStore(questions, (l) => l[0]);
-  if (!q) return null;
+  const access = useStore(accessDialog, (d) => !!d);
+  return <>{access && <Suspense><AccessDialogs /></Suspense>}{q && <OneQuestion q={q} />}</>;
+}
+
+function OneQuestion({ q }: { q: Question }) {
   return q.kind === 'identity' ? <IdentityCheck key={q.id} action={q.action} what={q.what} onDone={q.answer} /> : <AskDialog key={q.id} q={q} />;
 }
 

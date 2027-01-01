@@ -839,7 +839,7 @@ func ImageName(v string) (registry, name string) {
 
 func (j *judge) image(v string) {
 	id := regexp.MustCompile(`^(sha256:)?[0-9a-f]{64}$`).MatchString(v)
-	if l := j.Policy.Registries; len(l) > 0 {
+	if l := j.Policy.Registries; len(l) > 0 && !(j.Own && id) {
 		reg, name := ImageName(v)
 		if id || !slices.ContainsFunc(l, func(e string) bool { return within(reg+"/"+name, strings.TrimSuffix(e, "/")) }) {
 			j.add(Origin, "Image", v, "")

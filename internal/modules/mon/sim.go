@@ -31,7 +31,7 @@ func (s *simPrograms) Scan() ([]procs.Program, map[string]procs.Unit, error) {
 		units[u.ID] = u
 		p := procs.Program{ID: id, Start: uint64(id), Parent: parent, Name: name, Line: procs.Line([]byte(strings.ReplaceAll(line, " ", "\x00"))), Account: account, State: "sleeping",
 			Threads: 1 + id%7, CPU: math.Round(cpu*(1+0.5*math.Sin(t/9+float64(id)))*10) / 10, Memory: mb<<20 + uint64(id%5)<<18, Read: -1, Write: -1,
-			Started: core.FormatTime(time.Now().Add(-age).Truncate(time.Hour)), Group: u.ID, Vital: procs.Vital(id, name[0] == '[', u)}
+			Started: core.FormatTime(time.Now().Add(-age).Truncate(time.Hour)), Group: u.ID, Vital: procs.Vital(id, name[0] == '[', name, u)}
 		if account == me {
 			p.UID = uid
 			p.File, _, _ = strings.Cut(line, " ")

@@ -66,6 +66,8 @@ type Batch struct {
 	Minutes []Minute `json:"minutes"`
 	Pages   []Page   `json:"pages"`
 	Origins []Origin `json:"origins"`
+	// Ways divides the same requests by the port that answered.
+	Ways []Way `json:"ways,omitempty"`
 	// Lost are lines that did not fit into the limits or were no valid report.
 	Lost int64 `json:"lost"`
 }
@@ -80,6 +82,17 @@ type Minute struct {
 	Bytes    int64    `json:"bytes"`
 	// Times: requests by duration, with the upper bounds TimeBounds and one more for the rest.
 	Times [12]int64 `json:"times"`
+}
+
+// Way is what one port of this server answered in a minute; port 0 is the web
+// server itself. A trial compares its two sides with it (DEP-07).
+type Way struct {
+	Site     string    `json:"site"`
+	Port     int       `json:"port"`
+	At       int64     `json:"at"` // as in Minute
+	Requests int64     `json:"requests"`
+	Failed   int64     `json:"failed"` // 5xx
+	Times    [12]int64 `json:"times"`
 }
 
 // TimeBounds in milliseconds.

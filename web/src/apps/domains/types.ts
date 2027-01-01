@@ -1,10 +1,11 @@
 import type { Fault, Job } from '@/sdk';
 
-export type TargetKind = 'app' | 'container' | 'port' | 'folder' | 'redirect';
-export interface Target { kind: TargetKind; project?: string; service?: string; container?: string; port?: number; folder?: string; whole?: boolean; to?: string; permanent?: boolean }
+/** `closed` and `last` are what is left of a deleted application. Nobody can choose them. */
+export type TargetKind = 'release' | 'app' | 'container' | 'port' | 'folder' | 'redirect' | 'closed' | 'last';
+export interface Target { kind: TargetKind; app?: string; env?: string; title?: string; text?: string; project?: string; service?: string; container?: string; port?: number; folder?: string; whole?: boolean; to?: string; permanent?: boolean }
 export interface SideDoor { address: string; port: number; why: string }
-/** How the server sees a target now. */
-export interface Seen { label: string; address?: string; state: 'answers' | 'silent' | 'unknown'; shut?: { where: string; why: string }; project?: string; projectName?: string; sideDoor?: SideDoor }
+/** How the server sees a target now. `notice`: visitors get an answer of NOVA itself; `pass`: people who are signed in see the application meanwhile. */
+export interface Seen { label: string; address?: string; state: 'answers' | 'silent' | 'unknown'; shut?: { where: string; why: string }; project?: string; projectName?: string; sideDoor?: SideDoor; notice?: 'empty' | 'maintenance' | 'missing' | 'last' | 'closed'; pass?: boolean }
 export interface Way { target: Target; weight: number; seen: Seen }
 /** With `more`, the requests are spread over all targets by weight. */
 export interface Route extends Way { id: string; path: string; strip: boolean; more: Way[] }
@@ -43,6 +44,7 @@ export interface Dns { state: 'right' | 'wrong' | 'spreading' | 'missing' | 'shi
 export interface Version { version: number; at: string; by: string; what: string }
 export interface Details { address: Address; dns?: Dns; redirects: Redirect[]; more: boolean; versions: Version[] }
 export interface Targets {
+  releases: { app: string; env: string; name: string; label: string; style: string; live: boolean; project: string; projectName: string; suggest?: string }[];
   apps: { project: string; projectName: string; service: string; port: number; running: boolean; suggest?: string }[];
   containers: { name: string; ports: number[]; project?: string }[];
   ports: { port: number; program: string; project?: string }[];

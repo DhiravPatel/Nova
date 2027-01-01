@@ -1,11 +1,13 @@
 import { ChevronRight, CircleCheck, Info, Lock, OctagonX, SearchX, Sparkle, Square, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { askForAccess, explainAccess, needOf } from '@/sdk/access.ts';
 import { useAction } from '@/sdk/action.ts';
 import { isDenied, type Fault } from '@/sdk/fault.ts';
 import { format } from '@/sdk/format.ts';
 import { isOver, type Job } from '@/sdk/jobs.ts';
-import { useMe } from '@/sdk/me.ts';
+import { me, useMe } from '@/sdk/me.ts';
 import { ask } from '@/sdk/questions.ts';
+import { useStore } from '@/sdk/store.ts';
 import type { StreamState } from '@/sdk/streams.ts';
 import { useConnection } from '@/sdk/window.ts';
 import { cx, toneText, useCore, type Tone } from './base.ts';
@@ -37,6 +39,21 @@ export function Notice({ tone = 'info', title, children, action, onClose }: { to
   );
 }
 
+/** A refusal is not the end: ask for the right, or see which rule decided. Nothing for other faults. */
+function AccessButtons({ fault }: { fault: Fault }) {
+  const c = useCore();
+  const need = needOf(fault);
+  // Before the sign-in there is nobody who could ask.
+  const inside = useStore(me, (m) => !!m);
+  if (!need || !inside) return null;
+  return (
+    <div className="mt-2 flex flex-wrap gap-2">
+      <Button small onClick={() => askForAccess(need)}>{c('access.ask')}</Button>
+      <Button small variant="quiet" onClick={() => explainAccess(need)}>{c('access.why')}</Button>
+    </div>
+  );
+}
+
 function FaultText({ fault }: { fault: Fault }) {
   const c = useCore();
   const text = [fault.code, fault.message, fault.detail].filter(Boolean).join('\n');
@@ -44,6 +61,7 @@ function FaultText({ fault }: { fault: Fault }) {
     <>
       {fault.work && <p>{fault.work}</p>}
       {fault.next && <p className="text-soft">{fault.next}</p>}
+      <AccessButtons fault={fault} />
       <details className="mt-2 text-start text-small text-soft">
         <summary className="w-fit cursor-default rounded-sm">{c('fault.number', { code: fault.code })}</summary>
         <div className="mt-1 flex items-start gap-1 rounded-sm bg-sunken p-2">
@@ -168,6 +186,11 @@ export function View<T>({ state, children, isEmpty, empty, search, partial, tooM
   );
 }
 
+/** A view inside a dialog: its scroll area leaves room for the focus ring of the fields. */
+export function DialogView<T>({ children, ...rest }: ViewProps<T>) {
+  return <div className="-m-1"><View {...rest}>{(d) => <div className="p-1">{children(d)}</div>}</View></div>;
+}
+
 function Strip({ tone, children, action, onClose }: { tone: Tone; children: ReactNode; action?: Act; onClose?: () => void }) {
   const c = useCore();
   const Icon = noticeIcon[tone];
@@ -196,18 +219,25 @@ function Failed({ fault, retry }: { fault: Fault; retry?: () => void }) {
 
 function Denied({ fault }: { fault: Fault }) {
   const c = useCore();
-  const me = useMe();
-  const permission = String(fault.data?.['permission'] ?? '');
+  const { person, server } = useMe();
+  const need = needOf(fault);
   return (
     <div className="flex min-h-full items-center justify-center p-6">
       <div className="max-w-md">
         <Lock size={28} aria-hidden className="mb-3 text-soft" strokeWidth={1.25} />
         <h2 className="text-title font-semibold text-balance">{fault.message}</h2>
-        <p className="mt-1 text-soft">{permission ? c('view.deniedBy', { permission }) : c('view.denied')}</p>
-        <div className="mt-4 flex items-center gap-2">
-          <CopyButton small={false} label={c('view.copyRequest')} text={c('view.request', { name: me.person.name, permission: permission || '–', server: me.server.name })} />
-          <span className="text-small text-soft">{c('view.copyRequest')}</span>
-        </div>
+        <p className="mt-1 text-soft">{need ? c('view.deniedBy', { permission: need.permission }) : c('view.denied')}</p>
+        {need ? (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button variant="primary" onClick={() => askForAccess(need)}>{c('access.ask')}</Button>
+            <Button onClick={() => explainAccess(need)}>{c('access.why')}</Button>
+          </div>
+        ) : (
+          <div className="mt-4 flex items-center gap-2">
+            <CopyButton small={false} label={c('view.copyRequest')} text={c('view.request', { name: person.name, permission: '–', server: server.name })} />
+            <span className="text-small text-soft">{c('view.copyRequest')}</span>
+          </div>
+        )}
       </div>
     </div>
   );

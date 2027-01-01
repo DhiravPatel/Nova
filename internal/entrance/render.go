@@ -284,7 +284,7 @@ func answerFields(preset string) [][2]string {
 
 // html is a page without any character that means something in settings, so it
 // can stand inside of them.
-func html(title, text string) string {
+func html(title, text string, more ...string) string {
 	var b strings.Builder
 	esc := func(s string) {
 		for _, c := range s {
@@ -304,16 +304,22 @@ func html(title, text string) string {
 	esc(title)
 	b.WriteString("</h1><p>")
 	esc(text)
+	for _, m := range more {
+		if m != "" {
+			b.WriteString("</p><p>")
+			esc(m)
+		}
+	}
 	b.WriteString("</p></body></html>")
 	return b.String()
 }
 
-func waiting() (page string, retry int) {
-	return html("This address is being prepared", "It has no certificate for encrypted connections yet. Try again in a few minutes."), 120
+func waiting() (page, again string) {
+	return html("This address is being prepared", "It has no certificate for encrypted connections yet. Try again in a few minutes."), "120"
 }
 
-func closed() (page string, retry int) {
-	return html("This page is protected", "It cannot be checked right now who you are. Try again in a few seconds."), 5
+func closed() (page, again string) {
+	return html("This page is protected", "It cannot be checked right now who you are. Try again in a few seconds."), "5"
 }
 
 // kindOf says in one letter how a redirect answers: a and b are permanent;

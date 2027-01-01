@@ -26,6 +26,8 @@ type InspectOut struct {
 	Use        string     `json:"use"` // of the engine
 	Exception  *Exception `json:"exception,omitempty"`
 	Dependents []string   `json:"dependents"`
+	// Application as in Row.
+	Application string `json:"application,omitempty"`
 }
 
 func (m *Module) known(kind string) (*engine, error) {
@@ -55,7 +57,7 @@ func (m *Module) inspect(c *core.Ctx, in InspectIn) (out InspectOut, err error) 
 	}
 	m.apply(e, []api.Container{out.Container}, []string{in.ID})
 	if r, _, ok := m.row(in.Engine, in.ID); ok {
-		out.State, out.Reason, out.Crashes = r.State, r.Reason, r.Crashes
+		out.State, out.Reason, out.Crashes, out.Application = r.State, r.Reason, r.Crashes, r.Application
 		for _, d := range m.dependents([]Row{r}) {
 			out.Dependents = append(out.Dependents, d.Name)
 		}

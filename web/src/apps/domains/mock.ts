@@ -7,14 +7,15 @@ const own = '198.51.100.4';
 const other = '203.0.113.9';
 
 const targets: Targets = {
+  releases: [{ app: 'app1', env: 'production', name: 'shop', label: 'Production', style: 'node', live: true, project: 'shop', projectName: 'shop', suggest: 'shop.example' }, { app: 'app1', env: 'test', name: 'shop', label: 'Test', style: 'node', live: false, project: 'shop', projectName: 'shop' }],
   apps: [
     { project: 'shop', projectName: 'shop', service: 'web', port: 3000, running: true, suggest: 'shop.example' }, { project: 'shop', projectName: 'shop', service: 'api', port: 4000, running: false },
     { project: 'website1', projectName: 'website', service: 'web', port: 5173, running: true },
   ],
   containers: [{ name: 'grafana', ports: [3000] }, { name: 'worker', ports: [] }], ports: [{ port: 3000, program: 'node', project: 'shop' }, { port: 8090, program: 'grafana' }], folders: ['/srv/www', '/home/robin/projects/website/dist'],
 };
-const label = (x: Target) => ({ app: `${x.service} of ${x.project}`, container: `${x.container}:${x.port}`, port: `Port ${x.port}`, folder: x.folder, redirect: x.to })[x.kind] ?? '';
-const seen = (x: Target): Route['seen'] => (x.kind === 'app' && x.service === 'api' ? { label: label(x), state: 'silent', project: 'shop', projectName: 'shop' } : { label: label(x), address: '127.0.0.1:3000', state: 'answers', ...(x.kind === 'app' && { project: x.project, projectName: x.project === 'website1' ? 'website' : x.project }) });
+const label = (x: Target) => ({ app: `${x.service} of ${x.project}`, container: `${x.container}:${x.port}`, port: `Port ${x.port}`, folder: x.folder, redirect: x.to, release: targets.releases.filter((r) => r.app === x.app && r.env === x.env).map((r) => `${r.name}: ${r.label}`)[0], closed: 'Closed (410)', last: x.title })[x.kind] ?? '';
+const seen = (x: Target): Route['seen'] => (x.kind === 'release' && x.env === 'test' ? { label: label(x), state: 'unknown', project: 'shop', projectName: 'shop', notice: 'empty' } : x.kind === 'app' && x.service === 'api' ? { label: label(x), state: 'silent', project: 'shop', projectName: 'shop' } : { label: label(x), address: '127.0.0.1:3000', state: 'answers', ...(x.kind === 'app' && { project: x.project, projectName: x.project === 'website1' ? 'website' : x.project }) });
 const route = (path: string, target: Target, strip = false): Route => ({ id: `r${path}`, path, strip, target, weight: 1, seen: seen(target), more: [] });
 const web: Target = { kind: 'app', project: 'shop', service: 'web' };
 
@@ -87,7 +88,7 @@ export const domains = (how: 'ready' | 'none' | 'watch' = 'ready') => defineMock
     if (l.length === 1) return '';
     if (l.length > 10) return 'A route can lead to at most 10 targets.';
     if (l.some((w) => w.weight < 1 || w.weight > 100)) return 'A weight is a number from 1 to 100.';
-    if (l.some((w) => w.target.kind === 'folder' || w.target.kind === 'redirect')) return 'Visitors can only be spread over applications, containers and ports. A folder or a redirect needs a route of its own.';
+    if (l.some((w) => !['app', 'container', 'port'].includes(w.target.kind))) return 'Visitors can only be spread over applications, containers and ports. A release, a folder or a redirect needs a route of its own.';
     // A project and its port are the same place.
     const place = (x: Target) => (x.kind === 'container' ? label(x) : String(x.kind === 'port' ? x.port : targets.apps.find((a) => a.project === x.project && a.service === x.service)?.port));
     const twice = l.find((w, n) => l.findIndex((y) => place(y.target) === place(w.target)) !== n);
@@ -152,6 +153,7 @@ export const domains = (how: 'ready' | 'none' | 'watch' = 'ready') => defineMock
   });
   handle('domains.connect', (i: { name: string; www: string; main?: string; target: Target; project?: string; move?: boolean }, c) => {
     c.fresh();
+    if (i.target.kind === 'closed' || i.target.kind === 'last' || i.target.kind === 'release' && !label(i.target)) throw none();
     if (!kind) throw fault('DOM-NO-ENTRANCE', 'Nothing receives visitors on this server yet.', { next: 'Set up the entrance first.' });
     const names = i.www === 'none' ? [i.name] : i.main === 'www' ? [`www.${i.name}`, i.name] : [i.name, `www.${i.name}`];
     if (i.move) addresses = addresses.filter((x) => !x.names.includes(i.name));

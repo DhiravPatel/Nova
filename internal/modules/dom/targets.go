@@ -26,7 +26,7 @@ import (
 type Ports interface {
 	Of(project string) []prj.Entry
 	PortOf(port int) (project, name string, ok bool)
-	MaySee(person, project string) bool
+	MaySee(person *core.Person, project string) bool
 }
 
 // Projects is offered by PRJ as "dbs.projects".
@@ -75,14 +75,14 @@ func trafficPort() int { return diag.PreviewPort() + 1 }
 
 // sees tells whether a person may know of an address.
 func (m *Module) sees(p *core.Person, project string) bool {
-	if project == "" {
-		return true
-	}
 	if p == nil {
+		return project == ""
+	}
+	if !m.k.MayIn(p, "domains.read", project) {
 		return false
 	}
 	x, ok := m.portsOf()
-	return !ok || x.MaySee(p.ID, project)
+	return project == "" || !ok || x.MaySee(p, project)
 }
 
 func (m *Module) projectName(id string) string {
@@ -103,10 +103,11 @@ type around struct {
 	doors  []ctr.Door
 	sure   bool
 	names  map[string]string
+	envs   map[envKey]envOf
 }
 
 func (m *Module) around() *around {
-	a := &around{listen: map[int][]ports.Listener{}, names: map[string]string{}, sure: true}
+	a := &around{listen: map[int][]ports.Listener{}, names: map[string]string{}, sure: true, envs: m.environments()}
 	if l, err := m.table(); err == nil {
 		a.known = true
 		for _, x := range l {
@@ -177,6 +178,10 @@ func (m *Module) resolve(ctx context.Context, a *around, t Target, over map[stri
 	case app:
 		if n, _ := m.appPort(t.Project, t.Service, over); n > 0 {
 			return m.local(a, n)
+		}
+	case release: // the first way; the web server gets all of them, see lead
+		if s, ok := m.served(nil, envKey{t.App, t.Env}); ok && len(s.Ways) > 0 {
+			return m.local(a, s.Ways[0].Port)
 		}
 	case container:
 		k := doorKey{t.Container, t.Port}
@@ -313,6 +318,8 @@ func (m *Module) see(a *around, t Target) Seen {
 		m.mu.RUnlock()
 	case redirect:
 		s.Label, s.State = t.To, answers
+	case release, closed, last:
+		m.seeRelease(a, t, &s, listens)
 	}
 	return s
 }
@@ -323,8 +330,8 @@ func (m *Module) hide(p *core.Person, t Target, s Seen) (Target, Seen) {
 		return t, s
 	}
 	s.Project, s.ProjectName, s.SideDoor = "", "", nil
-	if t.Kind == app {
-		t.Project, t.Service, s.Label, s.Address = "", "", "another project", ""
+	if t.Kind == app || t.Kind == release {
+		t.Project, t.Service, t.App, t.Env, s.Label, s.Address = "", "", "", "", "another project", ""
 	}
 	return t, s
 }
@@ -335,7 +342,7 @@ func (m *Module) permitted(c *core.Ctx, t *Target) error {
 	clean := Target{Kind: t.Kind}
 	switch t.Kind {
 	case app:
-		if c.Person != nil && !m.sees(c.Person, t.Project) || t.Project == "" {
+		if c.Person != nil && !(m.sees(c.Person, t.Project) && c.MayIn("domains.manage", t.Project)) || t.Project == "" {
 			return fault.NotFound()
 		}
 		if n, _ := m.appPort(t.Project, t.Service, nil); n == 0 {
@@ -350,7 +357,8 @@ func (m *Module) permitted(c *core.Ctx, t *Target) error {
 			return err
 		}
 		if x, ok := m.portsOf(); ok && c.Person != nil {
-			if id, _, ok := x.PortOf(t.Port); ok && !x.MaySee(c.Person.ID, id) {
+			id, _, ok := x.PortOf(t.Port)
+			if ok && !x.MaySee(c.Person, id) || !c.MayIn("domains.manage", id) {
 				return fault.New(403, "DOM-FOREIGN", "This port belongs to a project of somebody else.", "Ask that person, or an administrator.")
 			}
 		}
@@ -360,7 +368,7 @@ func (m *Module) permitted(c *core.Ctx, t *Target) error {
 			return bad("Choose a container and a port inside of it.")
 		}
 		d := m.around().door(t.Container)
-		if d == nil {
+		if d == nil || c.Person != nil && !c.MayIn("domains.manage", d.Place.Project) {
 			return bad("There is no container “" + clip(t.Container, 80) + "”.")
 		}
 		if p, ok := published(d, t.Port); ok {
@@ -385,9 +393,15 @@ func (m *Module) permitted(c *core.Ctx, t *Target) error {
 		m.folders[f] = out
 		m.mu.Unlock()
 		if !out.Readable {
-			return fault.New(409, "DOM-FOLDER", "The web server may not read this folder.", "Let everybody pass through “"+out.Blocked+"”, or choose a folder below /var/www.").With("blocked", out.Blocked)
+			return unreadable(out)
 		}
 		clean.Folder, clean.Whole = f, t.Whole
+	case release:
+		e, ok := m.environments()[envKey{t.App, t.Env}]
+		if !ok || c.Person != nil && !(m.sees(c.Person, e.project) && c.MayIn("domains.manage", e.project)) {
+			return fault.NotFound()
+		}
+		clean.App, clean.Env = t.App, t.Env
 	case redirect:
 		to, err := address(t.To)
 		if err != nil {
@@ -395,7 +409,7 @@ func (m *Module) permitted(c *core.Ctx, t *Target) error {
 		}
 		clean.To, clean.Permanent = to, t.Permanent
 	default:
-		return bad("Choose an application, a container, a port, a folder or a redirect.")
+		return bad("Choose a release, an application, a container, a port, a folder or a redirect.")
 	}
 	*t = clean
 	return nil
@@ -414,6 +428,9 @@ func within(f, dir string) bool {
 
 func (m *Module) foldersFor(p *core.Person) []string {
 	out := slices.Clone(webFolders)
+	if p != nil && !m.k.Everywhere(p, "domains.manage") {
+		out = nil // the folders of all web sites
+	}
 	if x, ok := m.projectsOf(); ok {
 		l := x.All()
 		if p != nil {
@@ -435,7 +452,7 @@ func (m *Module) quiet(p *core.Person, t Target, s Seen) *fault.Fault {
 		f.Message = "The container “" + t.Container + "” is not running."
 		f.Next = "Start it. Visitors see an error until then."
 		return f
-	case app, port:
+	case app, port, release:
 		_, n, _ := strings.Cut(s.Address, ":")
 		f.Message = "Nothing answers on port " + n + "."
 		if n == "" {
@@ -471,15 +488,30 @@ type PortChoice struct {
 	Program string `json:"program"`
 	Project string `json:"project,omitempty"`
 }
+type ReleaseChoice struct {
+	Environment
+	Project     string `json:"project"`
+	ProjectName string `json:"projectName"`
+	Suggest     string `json:"suggest,omitempty"`
+}
 type Targets struct {
+	Releases   []ReleaseChoice   `json:"releases"`
 	Apps       []AppChoice       `json:"apps"`
 	Containers []ContainerChoice `json:"containers"`
 	Ports      []PortChoice      `json:"ports"`
 	Folders    []string          `json:"folders"`
 }
 
+func ofProject(x Ports, port int) bool {
+	if x == nil {
+		return false
+	}
+	_, _, ok := x.PortOf(port)
+	return ok
+}
+
 func (m *Module) targets(c *core.Ctx, _ struct{}) (Targets, error) {
-	out := Targets{Apps: []AppChoice{}, Containers: []ContainerChoice{}, Ports: []PortChoice{}, Folders: []string{}}
+	out := Targets{Releases: []ReleaseChoice{}, Apps: []AppChoice{}, Containers: []ContainerChoice{}, Ports: []PortChoice{}, Folders: []string{}}
 	a := m.around()
 	taken := map[int]bool{}
 	for _, n := range append(ownPorts(), 80, 443) {
@@ -501,11 +533,26 @@ func (m *Module) targets(c *core.Ctx, _ struct{}) (Targets, error) {
 				out.Apps = append(out.Apps, one)
 			}
 			out.Folders = append(out.Folders, p.Dir)
+			if y, ok := m.releases(); ok {
+				for _, e := range y.Environments(p.ID) {
+					one := ReleaseChoice{Environment: e, Project: p.ID, ProjectName: p.Name}
+					if l := m.suggest(c.Person, e.Name, ""); len(l) > 0 {
+						one.Suggest = l[0]
+					}
+					out.Releases = append(out.Releases, one)
+				}
+			}
 		}
 	}
-	out.Folders = append(out.Folders, webFolders...)
+	all := c.MayAll("domains.manage")
+	if all {
+		out.Folders = append(out.Folders, webFolders...)
+	}
 	if c.Can("containers.read") {
 		for _, d := range a.doors {
+			if !c.MayIn("containers.read", d.Place.Project) {
+				continue
+			}
 			l := []int{}
 			for _, p := range d.Ports {
 				taken[p.Port] = true
@@ -519,7 +566,7 @@ func (m *Module) targets(c *core.Ctx, _ struct{}) (Targets, error) {
 		slices.SortFunc(out.Containers, func(a, b ContainerChoice) int { return strings.Compare(a.Name, b.Name) })
 	}
 	for n := range a.listen {
-		if taken[n] {
+		if taken[n] || !all && !ofProject(x, n) {
 			continue
 		}
 		p := PortChoice{Port: n}
@@ -530,7 +577,7 @@ func (m *Module) targets(c *core.Ctx, _ struct{}) (Targets, error) {
 		}
 		if hasPorts {
 			if id, name, ok := x.PortOf(n); ok {
-				if !x.MaySee(c.Person.ID, id) {
+				if !x.MaySee(c.Person, id) {
 					continue
 				}
 				p.Project, p.Program = id, name

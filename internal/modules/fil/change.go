@@ -88,7 +88,7 @@ func (m *module) change() {
 	})
 	core.Handle(k, core.Action{Name: "files.undo", Feature: "FIL-08", Timeout: long}, m.undo)
 	core.Handle(k, core.Action{Name: "files.undo.list", Feature: "FIL-08", Permission: "files.read", Risk: core.View}, func(c *core.Ctx, _ struct{}) ([]undoEntry, error) {
-		rows, err := k.DB().QueryContext(c, `SELECT id,kind,title,count,at FROM fil_undo WHERE person=? AND done_at='' ORDER BY at DESC LIMIT 100`, c.Person.ID)
+		rows, err := k.DB().QueryContext(c, `SELECT id,kind,title,count,at,steps FROM fil_undo WHERE person=? AND done_at='' ORDER BY at DESC LIMIT 100`, c.Person.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -96,8 +96,12 @@ func (m *module) change() {
 		out := []undoEntry{}
 		for rows.Next() {
 			var e undoEntry
-			if err := rows.Scan(&e.ID, &e.Kind, &e.Title, &e.Count, &e.At); err != nil {
+			var steps string
+			if err := rows.Scan(&e.ID, &e.Kind, &e.Title, &e.Count, &e.At, &steps); err != nil {
 				return nil, err
+			}
+			if m.mayUndo(c, "files.read", steps) != nil {
+				continue
 			}
 			out = append(out, e)
 		}

@@ -151,7 +151,7 @@ func plan(rec *Record, o RemoveOptions, out io.Writer) {
 	fmt.Fprintln(out, "\nThis stays exactly as it is:")
 	fmt.Fprintln(out, "  - your projects, containers, databases, websites and their data")
 	fmt.Fprintln(out, "  - services, timers and web server files, also those that you created with NOVA")
-	fmt.Fprintln(out, "  - addresses of websites, with their settings and certificates in /etc/nova-entrance")
+	fmt.Fprintln(out, "  - addresses of websites, with their settings and certificates in /etc/nova-entrance and static releases in /var/lib/nova-sites")
 	fmt.Fprintln(out, "  - SSH, the firewall and the accounts of people")
 	if l := projectPrograms("/sys/fs/cgroup"); len(l) > 0 {
 		fmt.Fprintf(out, "\nThese accounts run programs of projects now, started in NOVA: %s.\n", strings.Join(l, ", "))
@@ -203,7 +203,8 @@ func (r *remover) gone(kind, name string) error {
 func (r *remover) stop() error {
 	patterns := []string{"nova-updater-resume.service", "nova-updater.service", "nova-updater-watch.service", "nova-helper.socket", "nova-helper.service",
 		"nova-core.socket", "nova-core.service", "nova-web.service", "nova-preview.service", "nova-broker.socket", "nova-broker.service",
-		"nova-sender.socket", "nova-sender.service", "nova-data.socket", "nova-data.service", "nova-names.socket", "nova-names.service", "nova-setup.service"}
+		"nova-sender.socket", "nova-sender.service", "nova-data.socket", "nova-data.service", "nova-names.socket", "nova-names.service",
+		"nova-builder.socket", "nova-builder-narrow.socket", "nova-builder@*.service", "nova-builder-narrow@*.service", "nova-builder-border.service", "novabuild.slice", "nova-setup.service"}
 	for _, u := range patterns {
 		_, _ = Systemctl(r.ctx, "stop", u) // units that do not exist are no error here
 	}
@@ -313,7 +314,8 @@ func (r *remover) pack() (err error) {
 	_, _ = Systemctl(r.ctx, "reset-failed", "nova-*")
 	_, _ = Systemctl(r.ctx, "stop", "nova.slice") // empty now, but it would stay until the next start
 	// Proofs for certificates; the settings of the web server stay, websites use them.
-	if err := errors.Join(os.RemoveAll(r.d.Run), os.RemoveAll(r.d.Lib), os.RemoveAll(entrance.ProofRoot)); err != nil {
+	if err := errors.Join(os.RemoveAll(r.d.Run), os.RemoveAll(r.d.Lib), os.RemoveAll(entrance.ProofRoot),
+		os.RemoveAll("/run/nova-builder"), os.RemoveAll("/run/systemd/system.control/novabuild.slice.d")); err != nil {
 		return err
 	}
 	if r.o.Data != KeepData {

@@ -223,17 +223,17 @@ func (m *Module) list(keep func(*Project) bool) []*Project {
 	return out
 }
 
-// sees decides about every project: its creator, people with the same Linux
-// account, and those who look after the server.
+// sees decides about every project: whoever holds a right that covers it is a
+// member (PRM-05). Who made it and whose Linux account it has does not matter.
 func (m *Module) sees(person *core.Person, p *Project) bool {
-	return person != nil && (p.Person == person.ID || person.Account != "" && p.Account == person.Account || m.k.Allowed(person, "projects.delete"))
+	return person != nil && m.k.Visible(person, p.object())
 }
 
 // find returns a project that the person may see. An unknown one and a hidden
 // one give the same answer.
 func (m *Module) find(c *core.Ctx, id string) (*Project, error) {
 	p := m.get(id)
-	if p == nil || !m.sees(c.Person, p) {
+	if p == nil || !c.Sees(p.object()) {
 		return nil, fault.NotFound()
 	}
 	if c.Target.ID == id {

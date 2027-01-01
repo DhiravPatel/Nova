@@ -76,10 +76,20 @@ export async function signOut(): Promise<void> {
 
 export async function refreshMe(): Promise<void> {
   try {
-    me.set(await wish<Me>('me.get', {}, { interactive: false, reading: true }));
+    const now = await wish<Me>('me.get', {}, { interactive: false, reading: true });
+    const before = me.get();
+    me.set(now);
+    // Other rights give other answers: every open view asks again.
+    if (before && before.permissions.toSorted().join() !== now.permissions.toSorted().join()) invalidateAll();
   } catch {
     // The old picture stays; the next event or connection asks again.
   }
 }
 
 live.onSignedOut = sessionEnded;
+// Several streams end at the same moment, so one question is enough.
+let soon: ReturnType<typeof setTimeout> | undefined;
+live.onWithdrawn = () => {
+  clearTimeout(soon);
+  soon = setTimeout(() => session.get().state === 'in' && void refreshMe(), 100);
+};

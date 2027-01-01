@@ -151,12 +151,15 @@ type Group struct {
 // Facts are looked up by the caller, because the settings do not show them.
 // Everything that is left out counts as unknown, which is never an advantage.
 type Facts struct {
-	Policy     Policy
-	Existing   bool   // the container exists; its settings come from inspect
-	Podman     bool   //
-	Project    string // the project the container belongs to, "" for none
-	Folder     string // folder of that project, decided by NOVA, "" for none
-	ImageUser  string // user that the image names
+	Policy    Policy
+	Existing  bool   // the container exists; its settings come from inspect
+	Podman    bool   //
+	Project   string // the project the container belongs to, "" for none
+	Folder    string // folder of that project, decided by NOVA, "" for none
+	ImageUser string // user that the image names
+	// Own: NOVA built the image or judged its origin when it fetched it. A bare
+	// fingerprint does not tell where an image comes from.
+	Own        bool
 	Production bool
 	Cloud      bool // the server is a rented machine with a description service
 	// Resolve follows links in a path of the server. Somebody who may write in

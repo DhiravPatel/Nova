@@ -12,6 +12,7 @@ import (
 	"github.com/nova-desktop/nova/internal/modules/bkp/plans"
 	"github.com/nova-desktop/nova/internal/modules/ctr"
 	"github.com/nova-desktop/nova/internal/modules/dbs"
+	"github.com/nova-desktop/nova/internal/modules/dep"
 	"github.com/nova-desktop/nova/internal/modules/dom"
 	"github.com/nova-desktop/nova/internal/modules/dsk"
 	"github.com/nova-desktop/nova/internal/modules/edt"
@@ -52,6 +53,7 @@ var all = []struct {
 	{"CTR", ctr.Register},
 	{"PRV", prv.Register},
 	{"DOM", dom.Register},
+	{"DEP", dep.Register},
 	{"MON", mon.Register},
 	{"SVC", svc.Register},
 	{"LOG", logs.Register},

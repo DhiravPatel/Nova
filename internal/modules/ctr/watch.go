@@ -55,6 +55,9 @@ type Row struct {
 	Crashes int `json:"crashes,omitempty"`
 	// Allowed: an administrator made an exception for exactly these findings.
 	Allowed bool `json:"allowed,omitempty"`
+	// Application is the name that people gave to what this container runs, if
+	// it belongs to a release. Its own name has only identities.
+	Application string `json:"application,omitempty"`
 
 	crashed []time.Time
 	rev     int64
@@ -65,8 +68,9 @@ func (r *Row) full() bool {
 	return slices.ContainsFunc(r.Findings, func(f guard.Finding) bool { return f.Critical })
 }
 
-func (r *Row) object() core.Object {
-	return core.Object{Kind: "container", ID: r.ID, Name: r.Name, Project: r.Project}
+// object is the container as events and alerts name it.
+func (m *Module) object(r *Row) core.Object {
+	return core.Object{Kind: "container", ID: r.ID, Name: r.Name, Project: m.place(r).Project}
 }
 
 func (r *Row) ref() api.Ref { return api.Ref{Engine: r.Engine, ID: r.ID, Name: r.Name} }
@@ -296,16 +300,20 @@ type change struct {
 func (m *Module) apply(e *engine, l []api.Container, ids []string) {
 	now := time.Now()
 	var changes []change
+	names := make([]string, len(l)) // asked before the lock: another module answers
+	for i := range l {
+		names[i] = m.application(l[i].Release)
+	}
 	m.mu.Lock()
 	first := !e.loaded
 	if first {
 		m.recall()
 	}
 	seen := map[string]bool{}
-	for _, x := range l {
+	for i, x := range l {
 		seen[x.ID] = true
 		old := e.rows[x.ID]
-		r := &Row{Container: x}
+		r := &Row{Container: x, Application: names[i]}
 		if old != nil {
 			r.crashed = old.crashed
 		}
@@ -512,18 +520,18 @@ func (m *Module) announce(c change) {
 	d := core.Data{"image": r.Image}
 	switch {
 	case r.State == Removed:
-		m.k.Emit("container.removed", r.object(), d)
+		m.k.Emit("container.removed", m.object(r), d)
 		return
 	case c.before == "":
-		m.k.Emit("container.created", r.object(), d)
+		m.k.Emit("container.created", m.object(r), d)
 	}
 	d = core.Data{"from": c.before, "to": r.State, "reason": r.Reason, "exitCode": code}
 	if c.by != "" {
 		d["by"] = c.by
 	}
-	m.k.Emit("container.state-changed", r.object(), d)
+	m.k.Emit("container.state-changed", m.object(r), d)
 	if r.State == Unhealthy {
-		m.k.Emit("container.unhealthy", r.object(), core.Data{"image": r.Image})
+		m.k.Emit("container.unhealthy", m.object(r), core.Data{"image": r.Image})
 	}
 }
 
@@ -648,18 +656,19 @@ func (m *Module) news(have map[string]int64, engines string) (Live, string, bool
 	return out, mark, mark != engines || len(out.Rows)+len(out.Gone) > 0
 }
 
-func (m *Module) list(*core.Ctx, struct{}) (Live, error) {
+func (m *Module) list(c *core.Ctx, _ struct{}) (Live, error) {
 	out, _, _ := m.news(map[string]int64{}, "-")
 	out.First = true
-	return out, nil
+	return m.only(c, out, map[string]bool{}), nil
 }
 
 func (m *Module) live(c *core.Ctx, _ struct{}, s *rpc.Stream) error {
 	ch, end := m.subscribe()
 	defer end()
-	have := map[string]int64{}
+	have, shown := map[string]int64{}, map[string]bool{}
 	first, mark, _ := m.news(have, "-")
 	first.First = true
+	first = m.only(c, first, shown)
 	if first.Engines == nil {
 		first.Engines = []EngineState{}
 	}
@@ -685,6 +694,9 @@ func (m *Module) live(c *core.Ctx, _ struct{}, s *rpc.Stream) error {
 			out, mark, send = m.news(have, mark)
 		}
 		if send {
+			if out = m.only(c, out, shown); out.Engines == nil && len(out.Rows)+len(out.Gone)+len(out.Use) == 0 {
+				continue
+			}
 			if err := s.Send(out); err != nil {
 				return err
 			}
@@ -740,15 +752,18 @@ func (m *Module) Label(u procs.Unit) (name, project, title string, ok bool) {
 	defer m.mu.Unlock()
 	for _, e := range m.engines {
 		if r := e.rows[id]; r != nil {
+			if p := m.place(r); p.Project != "" {
+				return r.Name, p.Project, r.Project, true
+			}
 			return r.Name, r.Project, r.Project, true
 		}
 	}
 	return
 }
 
-func (m *Module) find(_ *core.Ctx, q dsk.Query) (out []dsk.Found, err error) {
+func (m *Module) find(c *core.Ctx, q dsk.Query) (out []dsk.Found, err error) {
 	m.every(func(r *Row) {
-		if len(out) < 500 && (strings.Contains(strings.ToLower(r.Name+" "+r.Image+" "+r.Project), q.Text) || q.Text == "") {
+		if len(out) < 500 && m.may(c, "containers.read", r) && (strings.Contains(strings.ToLower(r.Name+" "+r.Image+" "+r.Project), q.Text) || q.Text == "") {
 			out = append(out, dsk.Found{Kind: "container", ID: r.ID, Name: r.Name, Place: r.Image, State: r.State, Project: r.Project})
 		}
 	})
@@ -767,9 +782,9 @@ func (m *Module) conditions(context.Context) (out []alr.Condition, err error) {
 		for _, r := range e.rows {
 			switch r.State {
 			case Unhealthy:
-				out = append(out, alr.Condition{Rule: "container-unhealthy", Object: r.object()})
+				out = append(out, alr.Condition{Rule: "container-unhealthy", Object: m.object(r)})
 			case Looping:
-				out = append(out, alr.Condition{Rule: "container-restarts-in-a-loop", Object: r.object(), Value: float64(max(r.Crashes, loopCrashes))})
+				out = append(out, alr.Condition{Rule: "container-restarts-in-a-loop", Object: m.object(r), Value: float64(max(r.Crashes, loopCrashes))})
 			}
 		}
 	}
@@ -779,7 +794,7 @@ func (m *Module) conditions(context.Context) (out []alr.Condition, err error) {
 func (m *Module) troubles(context.Context) (out []mon.Finding) {
 	m.every(func(r *Row) {
 		if why := map[string]string{Unhealthy: "container-unhealthy", Looping: "container-restarts"}[r.State]; why != "" {
-			out = append(out, mon.Finding{State: mon.Warning, Reason: why, Object: r.object()})
+			out = append(out, mon.Finding{State: mon.Warning, Reason: why, Object: m.object(r)})
 		}
 	})
 	return out

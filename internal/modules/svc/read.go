@@ -136,7 +136,7 @@ func (m *Module) view(l *look, u *units.Unit) Service {
 
 var rank = map[string]int{units.Failed: 0, units.Stopping: 1, units.Starting: 1, units.Running: 2, units.Waits: 3, units.Done: 4, units.Off: 5, units.Masked: 6}
 
-func (m *Module) build(l *look, own []*units.Unit, in listIn) listOut {
+func (m *Module) build(c *core.Ctx, l *look, own []*units.Unit, in listIn) listOut {
 	out := listOut{Services: []Service{}, Counts: map[string]int{units.Mine: 0, units.Applications: 0, units.System: 0, units.Failed: 0, units.Personal: 0}, Changes: []Waiting{}, Now: core.Now(), Minutes: m.k.Settings.Int(setMinutes)}
 	add := func(s Service) {
 		out.Counts[s.Group]++
@@ -148,8 +148,11 @@ func (m *Module) build(l *look, own []*units.Unit, in listIn) listOut {
 			out.Services = append(out.Services, s)
 		}
 	}
+	all := c.MayAll("services.read")
 	for _, u := range l.units {
-		add(m.view(l, u))
+		if all || c.MayAt("services.read", m.object(u)) {
+			add(m.view(l, u))
+		}
 	}
 	none := &look{}
 	for _, u := range own {
@@ -165,6 +168,9 @@ func (m *Module) build(l *look, own []*units.Unit, in listIn) listOut {
 	m.mu.Lock()
 	now := time.Now()
 	for _, w := range m.changes {
+		if u := l.units[w.Unit]; !all && (u == nil || !c.MayAt("services.read", m.object(u))) {
+			continue
+		}
 		w.Left = max(0, int(w.until.Sub(now)/time.Second))
 		out.Changes = append(out.Changes, w)
 	}
@@ -284,13 +290,15 @@ func (m *Module) details(c *core.Ctx, in unitIn) (out details, err error) {
 		return out, err
 	}
 	out = details{Service: m.view(l, u), File: u.File, Account: u.Account, Effects: map[string]Effect{}, Ports: []int{}}
-	service := func(n string) bool { return n != u.Name && l.units[n] != nil }
+	service := func(n string) bool {
+		return n != u.Name && l.units[n] != nil && c.MayAt("services.read", m.object(l.units[n]))
+	}
 	out.Aliases = only(u.Names, func(n string) bool { return n != u.Name })
 	out.Needs = only(slices.Concat(u.Requires, u.Wants, u.BindsTo), service)
 	out.NeededBy = only(slices.Concat(u.RequiredBy, u.BoundBy, u.ConsistsOf), service)
 	out.Conflicts = only(slices.Concat(u.Conflicts, u.ConflictedBy), service)
 	for a, e := range effects {
-		x := Effect{Others: only(e.Others, func(string) bool { return true }), Class: e.Class, By: e.By}
+		x := Effect{Others: only(e.Others, func(n string) bool { return l.units[n] == nil || c.MayAt("services.read", m.object(l.units[n])) }), Class: e.Class, By: e.By}
 		out.Effects[a] = x
 	}
 	if out.State == units.Running && c.Can("ports.read") {
@@ -307,7 +315,27 @@ func (m *Module) details(c *core.Ctx, in unitIn) (out details, err error) {
 	return out, nil
 }
 
+// locate finds the project of a service.
+func (m *Module) locate(ctx context.Context, _ *core.Person, o core.Object) ([]core.Object, bool) {
+	u, _, err := m.find(ctx, o.ID)
+	if err != nil {
+		return nil, false
+	}
+	return []core.Object{m.object(u)}, true
+}
+
 func (m *Module) registerRead() {
+	m.k.Locate("service", m.locate)
+	m.k.Lists("service", func(ctx context.Context) (out []core.Object) {
+		l, err := m.present(ctx)
+		if err != nil {
+			return nil
+		}
+		for _, u := range l.units {
+			out = append(out, m.object(u))
+		}
+		return out
+	})
 	see := func(name string) core.Action { return core.Action{Name: name, Feature: "SVC-01"} }
 	core.Handle(m.k, see("services.list"), func(c *core.Ctx, in listIn) (listOut, error) {
 		if err := in.check(); err != nil {
@@ -318,7 +346,7 @@ func (m *Module) registerRead() {
 			return listOut{}, err
 		}
 		own, missing := m.personal(c)
-		out := m.build(l, own, in)
+		out := m.build(c, l, own, in)
 		out.Personal = missing
 		return out, nil
 	})
@@ -344,7 +372,7 @@ func (m *Module) registerRead() {
 					own, missing = m.personal(c)
 					asked = time.Now()
 				}
-				out := m.build(l, own, in)
+				out := m.build(c, l, own, in)
 				out.Personal = missing
 				if p := out.print(); p != print {
 					print = p

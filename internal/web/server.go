@@ -57,6 +57,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/v1/up/{action}", s.up)
 	m.HandleFunc("GET /api/v1/down/{action}", s.down)
 	m.HandleFunc("GET /api/v1/live", s.live)
+	m.HandleFunc("POST /hook/{id}", s.hook(newMessages()))
 	m.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { writeFault(w, fault.NotFound()) })
 	m.HandleFunc("/", s.static)
 	return s.guard(m)

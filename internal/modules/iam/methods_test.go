@@ -451,8 +451,8 @@ func TestIAM10_NeverWithoutAnOwner(t *testing.T) {
 	x := newKit(t)
 	id := x.person("dana", "Owner")
 	for _, q := range []string{
-		`UPDATE iam_identity SET state = 'suspended'`, `DELETE FROM iam_grant`, `DELETE FROM iam_identity`,
-		`UPDATE iam_grant SET role = 'Viewer'`, `UPDATE iam_identity SET state = 'removed'`,
+		`UPDATE iam_identity SET state = 'suspended'`, `DELETE FROM iam_right`, `UPDATE iam_right SET ended_at = 'now'`, `DELETE FROM iam_identity`,
+		`UPDATE iam_right SET role = 'Viewer'`, `UPDATE iam_identity SET state = 'removed'`,
 	} {
 		if err := x.exec(q); err == nil {
 			t.Errorf("the database allows %q", q)
@@ -464,7 +464,7 @@ func TestIAM10_NeverWithoutAnOwner(t *testing.T) {
 	var wg sync.WaitGroup
 	for _, p := range []string{id, second} {
 		wg.Go(func() {
-			if x.exec(`DELETE FROM iam_grant WHERE person = ? AND role = 'Owner'`, p) == nil {
+			if x.exec(`UPDATE iam_right SET ended_at = 'now' WHERE person = ? AND role = 'Owner' AND ended_at = ''`, p) == nil {
 				ok.Add(1)
 			}
 		})

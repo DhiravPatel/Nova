@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { toFault, type NovaFault } from './fault.ts';
+import { isDenied, toFault, type NovaFault } from './fault.ts';
 import { live } from './live.ts';
 import { fits, stable, useStore } from './store.ts';
 import { onEvent } from './streams.ts';
@@ -54,6 +54,8 @@ async function load(e: Entry, interactive = false) {
   } catch (x) {
     if (run !== e.run) return;
     e.fault = toFault(x);
+    // What somebody may no longer see does not stay on the screen as an old value.
+    if (isDenied(e.fault)) e.data = undefined;
   }
   e.busy = false;
   changed(e);

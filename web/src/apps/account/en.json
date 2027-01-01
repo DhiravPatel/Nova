@@ -6,11 +6,10 @@
       "password": "Change password", "passwordWords": "passphrase, secret",
       "recovery": "Create recovery codes", "recoveryWords": "backup codes, lost phone, emergency",
       "sessions": "See and end sessions", "sessionsWords": "sign out everywhere, devices, browsers, log out",
-      "people": "Link a person to a Linux account", "peopleWords": "users, account, root, sudo",
       "blocks": "See blocked networks", "blocksWords": "brute force, attack, guessing, unblock"
     }
   },
-  "tabs": { "label": "Parts of your account", "methods": "Sign-in methods", "sessions": "Sessions", "people": "People", "blocks": "Blocked networks" },
+  "tabs": { "label": "Parts of your account", "methods": "Sign-in methods", "sessions": "Sessions", "blocks": "Blocked networks" },
   "who": { "name": "Name", "login": "User name", "account": "Linux account", "none": "No Linux account" },
   "full": {
     "title": "The account {account} has full control of the server.", "short": "Full control",
@@ -71,15 +70,7 @@
     "ended": "{ended, plural, =0 {There was no other session.} one {# session has ended.} other {# sessions have ended.}}",
     "count": "{count, plural, one {# session} other {# sessions}}", "actions": "More"
   },
-  "people": {
-    "about": "Every person works under their own Linux account. It decides whose files they see and what they may do outside of NOVA.",
-    "name": "Name", "account": "Linux account", "rights": "Rights", "seen": "Last seen", "never": "Never", "ordinary": "Ordinary account", "missing": "Not linked",
-    "link": "Link to account", "linkTitle": "Link {name} to a Linux account", "choose": "Account", "chooseHint": "New windows use it at once, open terminals after they are opened again. Files stay with the account that owns them.",
-    "usedBy": "Used by {name}", "submit": "Link account",
-    "fullBody": "Whoever works under it can change everything on the server, past every role in NOVA. Only an owner or administrator can have such an account.",
-    "ask": "Link {name} to {account}?", "askBody": "Files, terminals and programs of {name} will belong to {account}. Programs that run under {previous} keep running there.", "askBodyNew": "Files, terminals and programs of {name} will belong to {account}.", "keep": "Leave as it is",
-    "done": "{name} now works as {account}.", "count": "{count, plural, one {# person} other {# people}}", "noAccounts": "This server has no free ordinary account. Create one on the server, for example with “sudo adduser”."
-  },
+  "people": { "open": "People", "mine": "My access" },
   "blocks": {
     "about": "Networks that tried too many passwords. Browsers you know and the SSH tunnel are never blocked.",
     "network": "Network", "until": "Blocked until", "accounts": "Accounts tried", "failures": "Wrong attempts", "remove": "Remove block",

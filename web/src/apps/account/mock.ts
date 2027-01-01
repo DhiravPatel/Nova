@@ -80,25 +80,6 @@ export default defineMock(({ handle, emit }) => {
     if (!sessions.some((s) => s.current)) c.server.endSession();
     return { ended: before - sessions.length };
   });
-  const people = [
-    { id: 'p1', name: 'Robin Example', login: 'robin', state: 'active', account: 'robin', roles: ['Owner'], fullControl: ['sudo'], strong: true, seenAt: ago(0) },
-    { id: 'p2', name: 'Sam Example', login: 'sam', state: 'active', account: '', roles: ['Developer'], fullControl: [], strong: false, seenAt: '' },
-  ];
-  handle('prm.people.list', () => structuredClone(people));
-  handle('prm.accounts.list', () => [
-    { name: 'robin', fullName: 'Robin Example', home: '/home/robin', shell: '/bin/bash', fullControl: ['sudo'], usedBy: 'Robin Example' },
-    { name: 'sam', fullName: '', home: '/home/sam', shell: '/bin/bash', fullControl: [], usedBy: '' },
-  ]);
-  handle('prm.account.link', ({ person, name, account: to }, c) => {
-    c.confirm('Critical', name);
-    c.fresh();
-    const p = people.find((x) => x.id === person)!;
-    if (to === 'robin' && p.id !== 'p1') throw fault('PRM-02-E3', 'Robin Example already uses this account.', { data: { field: 'account' } });
-    const previous = p.account;
-    p.account = to;
-    emit('person.account-linked', { kind: 'person', id: person, name });
-    return { account: to, previous, fullControl: [] };
-  });
   let blocks = [{ network: '203.0.113.7/32', at: ago(20), until: ago(-40), accounts: 9, failures: 44 }];
   handle('iam.blocks.list', () => blocks);
   handle('iam.blocks.remove', ({ network }, c) => {

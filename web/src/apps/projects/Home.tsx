@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useT } from '@/i18n';
 import { can, format, isOver, openApp, openObject, useAction, useJobs, useRun, useStream, useWindow, useWish, type WishState } from '@/sdk';
 import { display } from '@/shared/names';
+import { ProjectReleases } from '@/shared/releases';
 import { Badge, Button, Card, IconButton, JobProgress, KeyValue, LogView, Menu, Notice, Page, Section, Segmented, State as Mark, streamState, Tabs, Time, Toolbar, View, type MenuItem } from '@/ui';
 import { Dependencies } from './Dependencies.tsx';
 import { SettingsTab } from './Settings.tsx';
@@ -102,6 +103,7 @@ function Overview({ p, show, start }: { p: Project; show: (tab: string, part?: s
       {doors.length > 0 && <Section title={t('home.work')}><div className="flex flex-wrap gap-2">{doors.map((d) => <Button key={d.app} icon={d.icon} onClick={() => openApp(d.app, d.params)}>{t(`home.${d.app}`)}</Button>)}</div></Section>}
       {p.mine && can('git.use') && <Git project={p.id} />}
       {p.mine && <Languages project={p.id} show={show} />}
+      <ProjectReleases project={p.id} trusted={p.trusted} mine={p.mine} />
       {can('backups.read') && <Backup project={p.id} />}
       <Section title={t('home.about')}>
         <KeyValue items={[

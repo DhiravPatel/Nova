@@ -129,8 +129,18 @@ func caddySite(p *page, s *State, l Layout, x *site) {
 	}
 	p.put(`route {`)
 	caddyStart(p)
+	if x.Hooks {
+		p.put("@hook path_regexp `^%s(?:/|$)`", literal(strings.TrimSuffix(HookPath, "/")))
+		p.put(`route @hook {`)
+		p.put(`vars nova_stage hook`)
+		p.put(`request_body {`)
+		p.put(`max_size %d`, HookMax)
+		p.put(`}`)
+		caddyHand(p, l, x)
+		p.put(`}`)
+	}
 	if x.Notice != nil {
-		caddyPage(p, html(x.Notice.Title, x.Notice.Text), x.Notice.Retry)
+		caddyPage(p, html(x.Notice.Title, x.Notice.Text), x.Notice.again())
 		p.put(`}`)
 		p.put(`}`)
 		return
@@ -157,19 +167,21 @@ func caddySite(p *page, s *State, l Layout, x *site) {
 	gate := literal(strings.TrimSuffix(GatePath, "/"))
 	p.put("@gate path_regexp `^%s(?:/|$)`", gate)
 	p.put(`route @gate {`)
-	if x.Gate == nil {
+	if x.Gate == nil && !x.asks() {
 		p.put(`respond 404`)
 	} else {
 		p.put(`vars nova_stage ask`)
-		p.put(`reverse_proxy unix/%s {`, l.GateSocket)
-		p.put(`header_up %s %s`, gateSite, p.q(x.ID))
-		p.put(`header_up %s {http.request.remote.host}`, gateAddress)
-		caddyPatience(p)
-		p.put(`}`)
+		caddyHand(p, l, x)
 	}
 	p.put(`}`)
+	for _, i := range x.noticed() {
+		caddyNotice(p, l, x, i)
+	}
 	if x.Gate != nil {
 		caddyGate(p, l, x)
+	}
+	if x.Gate != nil || x.asks() {
+		caddyCut(p)
 	}
 	for _, f := range spellings(gateFields...) {
 		p.put(`request_header -%s`, f)
@@ -186,7 +198,15 @@ func caddySite(p *page, s *State, l Layout, x *site) {
 	p.put(`}`)
 	p.put(`handle_errors {`)
 	p.put(`route {`)
-	if x.Gate != nil {
+	for _, i := range x.noticed() {
+		if n := x.lanes[i].route.Notice; n.People { // the gate did not answer
+			p.put(`@notice_%d vars nova_stage notice_%d`, i, i)
+			p.put(`route @notice_%d {`, i)
+			caddyWords(p, n)
+			p.put(`}`)
+		}
+	}
+	if x.Gate != nil || x.asks() {
 		// The gate did not answer: closed, never open.
 		p.put(`@ask vars nova_stage ask`)
 		p.put(`route @ask {`)
@@ -198,6 +218,74 @@ func caddySite(p *page, s *State, l Layout, x *site) {
 	p.put(`}`)
 	p.put(`}`)
 	p.put(`}`)
+}
+
+// caddyHand gives a request to the gate as it is.
+func caddyHand(p *page, l Layout, x *site) {
+	p.put(`reverse_proxy unix/%s {`, l.GateSocket)
+	p.put(`header_up %s %s`, gateSite, p.q(x.ID))
+	p.put(`header_up %s {http.request.remote.host}`, gateAddress)
+	caddyPatience(p)
+	p.put(`}`)
+}
+
+// caddyAsk begins the question to the gate.
+func caddyAsk(p *page, l Layout, x *site) {
+	p.put(`reverse_proxy unix/%s {`, l.GateSocket)
+	p.put(`method GET`)
+	p.put(`rewrite %s`, gateCheck)
+	p.put(`header_up %s %s`, gateSite, p.q(x.ID))
+	p.put(`header_up %s {http.request.remote.host}`, gateAddress)
+	p.put(`header_up %s {http.request.method}`, gateMethod)
+	p.put(`header_up %s %s`, gateURI, caddyURI)
+	caddyPatience(p)
+}
+
+// caddyNotice shows the notice of a route before anything else is looked at.
+// Whoever the gate knows goes on, if the notice says so.
+func caddyNotice(p *page, l Layout, x *site, i int) {
+	r := x.lanes[i]
+	n := r.route.Notice
+	p.put(`@n%d {`, i)
+	p.put("path_regexp `%s`", r.expr())
+	if i > 0 { // the routes that come first
+		p.put(`not {`)
+		all := make([]string, i)
+		for j, o := range x.lanes[:i] {
+			all[j] = "(?:" + strings.TrimPrefix(o.expr(), "^") + ")"
+		}
+		p.put("path_regexp `^(?:%s)`", strings.Join(all, "|"))
+		p.put(`}`)
+	}
+	p.put(`}`)
+	p.put(`route @n%d {`, i)
+	if n.People {
+		p.put(`vars nova_stage notice_%d`, i)
+		caddyAsk(p, l, x)
+		p.put(`header_up -%s`, gateToken) // programs do not pass
+		p.put(`@yes status 200`)
+		p.put(`handle_response @yes {`)
+		p.put(`vars nova_stage answered`)
+		p.put(`}`)
+		p.put(`handle_response {`)
+		caddyWords(p, n)
+		p.put(`}`)
+		p.put(`}`)
+	} else {
+		caddyWords(p, n)
+	}
+	p.put(`}`)
+}
+
+func caddyWords(p *page, n *Notice) {
+	p.put(`@data {`)
+	p.put("header_regexp Accept `(?i:%s)`", wantsData)
+	p.put("not header_regexp Accept `(?i:%s)`", wantsPage)
+	p.put(`}`)
+	p.put(`route @data {`)
+	caddyAnswer(p, "application/json", "`"+p.raw(n.data())+"`", n.again())
+	p.put(`}`)
+	caddyPage(p, n.page(), n.again())
 }
 
 func caddyPatience(p *page) {
@@ -224,14 +312,7 @@ func caddyGate(p *page, l Layout, x *site) {
 	}
 	p.put(`route %s {`, ask)
 	p.put(`vars nova_stage ask`)
-	p.put(`reverse_proxy unix/%s {`, l.GateSocket)
-	p.put(`method GET`)
-	p.put(`rewrite %s`, gateCheck)
-	p.put(`header_up %s %s`, gateSite, p.q(x.ID))
-	p.put(`header_up %s {http.request.remote.host}`, gateAddress)
-	p.put(`header_up %s {http.request.method}`, gateMethod)
-	p.put(`header_up %s %s`, gateURI, caddyURI)
-	caddyPatience(p)
+	caddyAsk(p, l, x)
 	if x.Gate.PassName {
 		p.put(`@named {`)
 		p.put(`status 200`)
@@ -264,7 +345,10 @@ func caddyGate(p *page, l Layout, x *site) {
 	p.put(`}`)
 	p.put(`}`)
 	p.put(`}`)
-	// The cookie of the gate is cut.
+}
+
+// caddyCut takes the cookie of the gate out.
+func caddyCut(p *page) {
 	// An empty word would mean something else, so the group that finds nothing stands for nothing.
 	p.put("request_header Cookie `(); *%s=[^;]*` $1", GateCookie)
 	p.put("request_header Cookie `^() *%s=[^;]*(?:; *)?` $1", GateCookie)
@@ -341,6 +425,8 @@ func caddyRoute(p *page, l Layout, i int, r lane) {
 		}
 	}
 	switch t.Kind {
+	case Gone:
+		p.put(`respond 410`)
 	case Leads:
 		if r.to.rest {
 			caddyKeep(p, "{nova_rest}", caddyURI, r.restExpr())
@@ -352,7 +438,12 @@ func caddyRoute(p *page, l Layout, i int, r lane) {
 		p.put(`reverse_proxy %s {`, strings.Join(shares(t.Ports), " "))
 		p.put(`header_up X-Real-IP {http.request.remote.host}`)
 		if len(t.Ports) > 1 {
-			p.put(`lb_policy round_robin`)
+			if t.sticks() {
+				// The first time the shares decide, then the cookie.
+				p.put(`lb_policy cookie %s`, WayCookie)
+			} else {
+				p.put(`lb_policy round_robin`)
+			}
 			p.put(`lb_try_duration 3s`)
 			p.put(`fail_duration 5s`)
 		}
@@ -387,7 +478,18 @@ func caddyRoute(p *page, l Layout, i int, r lane) {
 		p.put("not path_regexp `[\\\\]`")
 		p.put(`file {http.request.uri.path}`)
 		p.put(`}`)
+		if t.Release {
+			p.put(`@keep {`)
+			p.put("path_regexp `%s`", t.keepExpr())
+			p.put("not path_regexp `%s`", pageExpr)
+			p.put(`}`)
+		}
 		serve := func() {
+			if t.Release {
+				// Not before the file is found, so that no error is kept.
+				p.put(`header Cache-Control "%s"`, keepNot)
+				p.put(`header @keep Cache-Control "%s"`, keepLong)
+			}
 			p.put(`file_server {`)
 			p.put(`disable_canonical_uris`)
 			p.put(`}`)
@@ -395,6 +497,9 @@ func caddyRoute(p *page, l Layout, i int, r lane) {
 		p.put(`route @there {`)
 		serve()
 		p.put(`}`)
+		if t.Release {
+			p.put(`respond @keep 404`)
+		}
 		if t.Whole {
 			p.put(`@whole file /index.html`)
 			p.put(`route @whole {`)
@@ -435,13 +540,17 @@ func shares(list []Backend) []string {
 	return out
 }
 
-func caddyPage(p *page, text string, retry int) {
-	p.put(`header Content-Type "text/html; charset=utf-8"`)
+func caddyPage(p *page, text, again string) {
+	caddyAnswer(p, "text/html; charset=utf-8", `"`+text+`"`, again)
+}
+
+func caddyAnswer(p *page, kind, quoted, again string) {
+	p.put(`header Content-Type "%s"`, kind)
 	p.put(`header Cache-Control no-store`)
-	if retry > 0 {
-		p.put(`header Retry-After %d`, retry)
+	if again != "" {
+		p.put(`header Retry-After %s`, p.q(again))
 	}
-	p.put(`respond "%s" 503`, text)
+	p.put(`respond %s 503`, quoted)
 }
 
 // caddyTraffic: Caddy 2.6 writes only its own fields. user_id is free here, as
@@ -457,7 +566,7 @@ func caddyTraffic(p *page, t *Traffic, x *site) {
 	p.put(`default ""`)
 	p.put(`}`)
 	p.put(`map {http.request.host} {http.auth.user.id} {`)
-	p.put(`default "%s {nova_origin} {nova_agent}"`, x.ID)
+	p.put(`default "%s:{http.reverse_proxy.upstream.port} {nova_origin} {nova_agent}"`, x.ID)
 	p.put(`}`)
 	p.put(`log {`)
 	p.put(`output net udp/127.0.0.1:%d`, t.Port)

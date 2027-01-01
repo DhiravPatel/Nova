@@ -36,8 +36,8 @@ function Fields({ o, p }: { o: Overview; p: Params }) {
   useEffect(() => {
     if (!targets.data || proposed.current) return;
     proposed.current = true;
-    setTarget(firstTarget(targets.data, { project: p.project, service: p.service, container: p.container, port: Number(p.port) || undefined }));
-  }, [targets.data, p.project, p.service, p.container, p.port]);
+    setTarget(firstTarget(targets.data, { project: p.project, service: p.service, container: p.container, port: Number(p.port) || undefined, app: p.app, env: p.env }));
+  }, [targets.data, p.project, p.service, p.container, p.port, p.app, p.env]);
 
   const tidy = tidyName(text);
   // A name below another name rarely has a "www" of its own.
@@ -51,12 +51,12 @@ function Fields({ o, p }: { o: Overview; p: Params }) {
   const known = tidy && check.data?.name === tidy.name ? check.data : undefined;
   const { name: answered, www: byItself } = known ?? {};
   useEffect(() => { if (answered !== undefined) setOwn({ name: answered, www: !!byItself }); }, [answered, byItself]);
-  const start = target.kind === 'app' ? targets.data?.apps.find((x) => x.project === target.project && x.service === target.service)?.suggest : undefined;
+  const start = target.kind === 'app' ? targets.data?.apps.find((x) => x.project === target.project && x.service === target.service)?.suggest : target.kind === 'release' ? targets.data?.releases.find((x) => x.app === target.app && x.env === target.env)?.suggest : undefined;
   const connect = useAction<ConnectIn, { address: Address }>('domains.connect', {
     faults: 'inline', invalidate: reads, done: (r) => t('connect.done', { name: r.address.shown }), undo: (r) => ({ action: 'domains.disconnect', input: { id: r.address.id } }), onDone: (r) => go({ address: r.address.id }, { replace: true }),
   });
   const send = (move?: boolean) => tidy && void connect.run({
-    name: tidy.name, www: www === 'none' ? 'none' : www === 'both' ? 'both' : 'redirect', ...(www !== 'none' && { main: www === 'toWww' ? 'www' : 'name' }), target: cleanTarget(target), ...(project && { project }), ...(move && { move: true }),
+    name: tidy.name, www: www === 'none' ? 'none' : www === 'both' ? 'both' : 'redirect', ...(www !== 'none' && { main: www === 'toWww' ? 'www' : 'name' }), target: cleanTarget(target), ...(project && target.kind !== 'release' && { project }), ...(move && { move: true }),
   });
   const used = known?.used ?? (connect.fault?.code === 'DOM-USED' ? (connect.fault.data as unknown as Checked['used']) : undefined);
   const shown = tidy?.shown ?? '';
@@ -88,7 +88,7 @@ function Fields({ o, p }: { o: Overview; p: Params }) {
         </Field>
       )}
       <TargetFields value={target} onChange={setTarget} />
-      {target.kind !== 'app' && o.projects.length > 0 && (
+      {target.kind !== 'app' && target.kind !== 'release' && o.projects.length > 0 && (
         <Field label={t('connect.project')} hint={t('connect.projectHint')}><Select label={t('connect.project')} value={project} onChange={setProject} options={[{ value: '', label: t('connect.noProject') }, ...o.projects.map((x) => ({ value: x.id, label: display(x.name) }))]} /></Field>
       )}
     </Form>

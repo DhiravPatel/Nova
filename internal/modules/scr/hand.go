@@ -17,46 +17,65 @@ import (
 // value, nothing is returned and the program must not start. The caller has
 // checked that the person may start the program.
 func (m *Module) Hand(ctx context.Context, project, env, program string) (*unit.Hand, error) {
-	l, err := m.uses(ctx, `WHERE project=? AND env=? AND kind=? AND target IN (?,?)`, project, env, part, program, Every)
+	h, _, _, err := m.HandAt(ctx, project, env, []string{program}, nil)
+	return h, err
+}
+
+// HandAt is Hand for a release. It counts as each of the given programs, a
+// later one before an earlier one. at names the versions of an earlier start
+// (nil: today's values); names whose value of that time is not kept any more
+// are returned as gone, and then nothing is handed over. used are the versions
+// that were handed over.
+func (m *Module) HandAt(ctx context.Context, project, env string, programs []string, at map[string]int) (h *unit.Hand, used map[string]int, gone []string, err error) {
+	rank := func(target string) int { return slices.Index(programs, target) } // Every is -1
+	all, err := m.uses(ctx, `WHERE project=? AND env=? AND kind=?`, project, env, part)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
-	h := &unit.Hand{Env: map[string]string{}, Files: map[string]string{}}
+	all = slices.DeleteFunc(all, func(u use) bool { return u.target != Every && rank(u.target) < 0 })
 	// What is said for one program comes after what is said for all.
-	slices.SortStableFunc(l, func(a, b use) int {
-		if a.target == b.target {
-			return 0
-		}
-		if a.target == Every {
-			return -1
-		}
-		return 1
-	})
-	own := map[string]bool{}
-	for _, u := range l {
-		own[u.name] = own[u.name] || u.target != Every
+	slices.SortStableFunc(all, func(a, b use) int { return rank(a.target) - rank(b.target) })
+	best := map[string]int{}
+	for _, u := range all {
+		best[u.name] = rank(u.target)
 	}
+	h, used = &unit.Hand{Env: map[string]string{}, Files: map[string]string{}}, map[string]int{}
 	ids := []string{}
-	for _, u := range l {
-		if u.target == Every && own[u.name] {
+	for _, u := range all {
+		if rank(u.target) != best[u.name] {
 			continue
+		}
+		n, then := at[u.name]
+		if at != nil && !then {
+			continue // it did not exist at that time
 		}
 		s, err := m.named(ctx, project, env, u.name)
 		if err != nil {
-			return nil, err
+			return nil, nil, nil, err
 		}
 		if s == nil {
-			return nil, missing(u.name, env)
+			if then {
+				gone = append(gone, u.name)
+				continue
+			}
+			return nil, nil, nil, missing(u.name, env)
 		}
 		if s.Off {
 			f := missing(u.name, env)
 			f.Message = "“" + u.name + "” is switched off in " + env + "."
 			f.Next = "Nothing was started. Switch it on again, or take the secret away from this program."
-			return nil, f
+			return nil, nil, nil, f
 		}
-		v, err := m.value(ctx, s.ID, s.Version)
+		if !then {
+			n = s.Version
+		}
+		v, err := m.value(ctx, s.ID, n)
+		if f := (*fault.Fault)(nil); then && errors.As(err, &f) && f.Code == "SCR-VERSION-GONE" {
+			gone = append(gone, u.name)
+			continue
+		}
 		if err != nil {
-			return nil, err
+			return nil, nil, nil, err
 		}
 		if delete(h.Env, u.under); u.form == "file" {
 			h.Files[u.under] = v
@@ -65,11 +84,21 @@ func (m *Module) Hand(ctx context.Context, project, env, program string) (*unit.
 		}
 		h.Hide = append(h.Hide, v)
 		ids = append(ids, s.ID)
+		used[u.name] = n
+	}
+	for n := range at {
+		if !slices.ContainsFunc(all, func(u use) bool { return u.name == n }) {
+			gone = append(gone, n)
+		}
+	}
+	if len(gone) > 0 {
+		slices.Sort(gone)
+		return nil, nil, slices.Compact(gone), nil
 	}
 	if len(ids) == 0 {
-		return nil, nil
+		return nil, used, nil, nil
 	}
-	return h, m.k.Tx(context.WithoutCancel(ctx), func(tx *sql.Tx) error {
+	return h, used, nil, m.k.Tx(context.WithoutCancel(ctx), func(tx *sql.Tx) error {
 		for _, id := range ids {
 			if _, err := tx.Exec(`UPDATE scr_secrets SET used_at=? WHERE id=?`, core.Now(), id); err != nil {
 				return err
@@ -77,6 +106,29 @@ func (m *Module) Hand(ctx context.Context, project, env, program string) (*unit.
 		}
 		return nil
 	})
+}
+
+// VersionsOf tells which version each secret of an environment has now that
+// one of the programs receives. No value is opened.
+func (m *Module) VersionsOf(ctx context.Context, project, env string, programs []string) (map[string]int, error) {
+	l, err := m.uses(ctx, `WHERE project=? AND env=? AND kind=?`, project, env, part)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]int{}
+	for _, u := range l {
+		if u.target != Every && !slices.Contains(programs, u.target) {
+			continue
+		}
+		s, err := m.named(ctx, project, env, u.name)
+		if err != nil {
+			return nil, err
+		}
+		if s != nil {
+			out[u.name] = s.Version
+		}
+	}
+	return out, nil
 }
 
 // Have tells which names have a value that at least one program of the project

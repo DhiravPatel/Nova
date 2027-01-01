@@ -75,6 +75,7 @@ func (h *helper) nothing() error {
 			err = errors.Join(err, os.RemoveAll(h.at(name)))
 		}
 	}
+	err = errors.Join(err, os.RemoveAll(h.shows))
 	_ = os.Remove(h.layout.Root) // stays if something unknown is in it
 	return err
 }
@@ -162,6 +163,7 @@ func (h *helper) farewell(ctx context.Context, deep bool, out io.Writer) error {
 				err = errors.Join(err, os.RemoveAll(h.at("versions", e.Name())))
 			}
 		}
+		err = errors.Join(err, h.sweep(0))
 	}
 	return err
 }
@@ -180,7 +182,7 @@ func (h *helper) release(ctx context.Context, srv server, n note, s entrance.Sta
 	for i := range s.Sites {
 		s.Sites[i].Record = false
 	}
-	files, closed, err := h.render(srv, &s, l)
+	files, closed, err := h.render(ctx, srv, &s, l)
 	if err != nil {
 		return nil, err
 	}

@@ -1,0 +1,434 @@
+{
+  "app": {
+    "title": "Deployment Center",
+    "command": {
+      "release": "Release an application",
+      "releaseWords": "deploy, publish, ship, go live, production, rollout, push",
+      "back": "Go back to a former release",
+      "backWords": "rollback, revert, undo, broken, restore version",
+      "history": "Show the history of releases",
+      "historyWords": "deployments, log, versions, who released, compare",
+      "prepare": "Prepare a first release",
+      "prepareWords": "new application, build, set up, deploy, hosting"
+    }
+  },
+  "again": "Try again",
+  "yes": "Yes",
+  "no": "No",
+  "name": "Name",
+  "nameTaken": "There is already an application with this name.",
+  "unit": { "seconds": "seconds", "minutes": "minutes" },
+  "tab": { "overview": "Overview", "history": "History", "output": "Output", "settings": "Settings" },
+  "col": {
+    "app": "Application", "state": "State", "live": "Live release", "address": "Address", "last": "Last change",
+    "release": "Release", "result": "Result", "kind": "Kind", "env": "Environment", "by": "Started by", "took": "Duration", "at": "Started"
+  },
+  "home": {
+    "title": "Applications",
+    "all": "All applications",
+    "open": "Open",
+    "search": "Search applications",
+    "clear": "Clear the search",
+    "count": "{count, plural, one {# environment} other {# environments}}",
+    "empty": "No application yet.",
+    "emptyBody": "Choose a project and prepare its first release.",
+    "noMatch": "No application matches.",
+    "noMatchBody": "You searched for “{text}”."
+  },
+  "choose": { "release": "What do you want to release?", "back": "Which application should go back?", "noBack": "No application has a live release." },
+  "app_": {
+    "of": "{style} of the project {project}",
+    "parts": "Parts of the application",
+    "gone": "This application does not exist any more.",
+    "goneBody": "It was deleted, or you may not see it.",
+    "ended": "This application has ended.",
+    "endedBody": "Its history stays, but nothing of it runs any more."
+  },
+  "style": {
+    "folder": "Program", "folderHint": "A program of your project runs on this server and answers visitors.",
+    "static": "Static files", "staticHint": "Visitors receive finished files. No program runs.",
+    "container": "Container", "containerHint": "The program runs in a container of its own image."
+  },
+  "why": {
+    "build-file": "The project has a build file.", "next": "The project uses Next.js.", "vite": "The project uses Vite.", "django": "The project uses Django.", "plain-files": "The project consists of finished web pages."
+  },
+  "env": {
+    "title": "Environment",
+    "all": "Environments",
+    "body": "Every environment has its own release, its own values and its own address.",
+    "test": "Test", "production": "Production", "own": "Another one",
+    "add": "Add an environment",
+    "most": "An application can have at most ten environments.",
+    "change": "Change", "changeName": "Change {env}",
+    "save": "Save environment", "saved": "The environment was saved.",
+    "remove": "Remove", "removeVerb": "Remove {env}", "removeAsk": "Remove the environment “{env}”?",
+    "removeBody": "Its release stops, and its addresses show a notice. You can bring it back for seven days.",
+    "keep": "Keep it", "removed": "The environment was removed.",
+    "gone": "Removed environments", "goneUntil": "Can come back until {time}.",
+    "back": "Bring back", "backName": "Bring back {env}", "isBack": "“{env}” is back.",
+    "label": "Label", "labelHint": "For example Test, Preview or Production. The label stands beside everything that belongs to it.",
+    "labelWrong": "The label needs at least one letter from a to z.", "taken": "There is already an environment with this label.",
+    "colour": "Colour", "looks": "This is how it looks:",
+    "values": "Values of the project", "valuesHint": "These variables and secrets of the project are used.",
+    "strict": "Be strict", "strictHint": "A release needs a proof of health, and afterwards NOVA asks for its reason.",
+    "strictOn": "A proof of health is needed.", "strictOff": "A proof of health is not needed.",
+    "shared": "Shares its data with another environment",
+    "nothing": "Nothing is live", "nothingYet": "Nothing was released here yet.",
+    "more": "More for {env}",
+    "compare": "Compare two environments", "with": "with", "sameChosen": "Choose two different environments.",
+    "state": {
+      "live": "Live", "empty": "Not released", "stopped": "Stopped", "down": "Does not run", "waiting": "A release waits", "releasing": "Release is running",
+      "back": "Is going back", "watching": "Live and watched", "frozen": "Automatic releases paused", "maintenance": "Maintenance page", "over": "Maintenance should be over"
+    }
+  },
+  "values": { "production": "Uses the production values.", "test": "Uses the test values.", "development": "Uses the development values." },
+  "colour": { "graphite": "Graphite", "blue": "Blue", "teal": "Teal", "green": "Green", "amber": "Amber", "orange": "Orange", "red": "Red", "magenta": "Magenta" },
+  "data": {
+    "title": "Data",
+    "own": "Own data", "ownHint": "It has its own database and its own kept folders.",
+    "copied": "Copied data", "copiedHint": "It works with a copy of the data of another environment.",
+    "shared": "Shared data", "sharedHint": "It reads and changes the same data as another environment.",
+    "danger": "A test can then change or delete real data.",
+    "dangerBody": "What is deleted here is gone in the other environment too. Own or copied data is safer.",
+    "known": "I know that both environments change the same data.",
+    "first": "Confirm first that both environments change the same data."
+  },
+  "same": { "same": "Same value", "differs": "Other value", "missing": "Missing", "secret": "Secret" },
+  "address": { "connect": "Connect an address", "none": "No address" },
+  "prepare": {
+    "title": "Prepare a release", "open": "Prepare an application",
+    "mayNot": "You may not prepare applications.", "mayNotBody": "Ask an administrator for the permission to manage applications.",
+    "which": "Which project?", "whichBody": "NOVA looks at the project and proposes how to release it. Nothing is changed yet.",
+    "noProject": "You have no project yet.", "noProjectBody": "Create or import a project first.", "newProject": "Create a project", "untrusted": "Not trusted yet",
+    "noCommit": "This project has no commit yet.", "noCommitBody": "A release is always made from a commit, so that you can go back to exactly this state.", "openGit": "Open Git",
+    "nothing": "NOVA does not know how to release this project.", "nothingBody": "No start command, no build file and no web page was found. Add one of them to the project and look again.", "lookAgain": "Look again",
+    "deployed": "This project already seems to be released in another way: {list}", "deployedBody": "NOVA does not change that. Both can run beside each other until you decide.",
+    "unsent": "Some files are changed but not in a commit. They are not part of the release.",
+    "several": "{count, plural, one {# application was found in this project} other {# applications were found in this project}}", "severalHint": "Each one is released on its own.", "folder": "Folder", "root": "Main folder of the project",
+    "unsure": "There are two good ways to release this project.", "unsureBody": "Choose the one that fits. You can change it later.",
+    "broken": "The build file cannot be read.", "brokenBody": "Repair it, or choose another kind.",
+    "kind": "Kind of application", "plan": "This is what will happen", "planBody": "NOVA found this in your project.", "change": "Change the plan",
+    "env": "First environment", "envHint": "Test is a good start: you can look at everything before visitors see it.", "envHintShort": "Where the first release goes.",
+    "variables": "{count, plural, one {A value is missing} other {# values are missing}}",
+    "noDeploy": "You can prepare this application, but another person has to release it.",
+    "submit": "Create and try the build"
+  },
+  "room": { "tight": "This server is short of memory: {need} are needed and {free} are free.", "tightBody": "The build may be slow or stop. A finished image from a registry needs less." },
+  "method": {
+    "title": "How is it built?",
+    "automatic": "Automatically", "automaticHint": "NOVA uses the usual steps of this kind of project.",
+    "commands": "With my own steps", "commandsHint": "Exactly these commands run, one after the other.",
+    "plain": "Nothing to build", "plainHint": "The files of the commit are released as they are.",
+    "file": "With a build file", "fileHint": "The Dockerfile of your project describes the image.",
+    "image": "Finished image", "imageHint": "Nothing is built here. The image comes from a registry."
+  },
+  "plan": {
+    "style": { "folder": "A program of your project will run on this server.", "static": "Visitors will receive finished files.", "container": "The program will run in a container." },
+    "dir": "It lies in the folder “{dir}”.",
+    "runtimes": "It uses {list}.",
+    "image": "The finished image is", "file": "The image is built with", "steps": "{count, plural, one {One step builds it:} other {# steps build it, in this order:}}",
+    "plain": "Nothing has to be built.",
+    "output": "The folder “{folder}” is published.", "outputAll": "The whole folder is published.",
+    "single": "Unknown addresses show the start page, as single-page applications need it.", "pages": "Unknown addresses show a page that says so.",
+    "start": "Then this command starts it:", "startImage": "The image itself knows how it starts.", "port": "The program listens on port {port}.",
+    "kept": "{count, plural, one {The folder {list} is kept from release to release.} other {The folders {list} are kept from release to release.}}",
+    "memory": "It may use at most {size} of memory.",
+    "version": "Version of {lang}", "versionWrong": "Write a version such as 22 or 3.12.",
+    "stepsTitle": "Steps of the build", "command": "Step {n} {title}", "up": "Move step {n} up", "first": "This is already the first step.", "removeStep": "Remove step {n}", "addStep": "Add a step",
+    "imageName": "Image", "imageHint": "For example ghcr.io/example/shop:1.4", "imageWrong": "The name of an image has no spaces.",
+    "fileName": "Build file", "fileHint": "Path inside the project, for example Dockerfile.",
+    "startTitle": "Start command", "startHint": "The program must listen on the port in the variable PORT.", "startHintImage": "Leave this empty to use the command of the image.",
+    "portTitle": "Port in the container", "portHint": "The program in the container listens on this port.", "portWrong": "Write a port from 1 to 65535.",
+    "outputTitle": "Folder to publish", "outputHint": "Where the finished files are after the build. Leave it empty for the whole folder.",
+    "singleTitle": "Single-page application", "singleHint": "Addresses that are no file show the start page.",
+    "assets": "Folders with files that never change", "assetsHint": "One folder in each line. Browsers keep these files for a long time.",
+    "keptTitle": "Folders that are kept", "keptHint": "One folder in each line, for example uploads. All other changes of the program are gone after the next release.",
+    "keptHintImage": "One path of the container in each line, for example /app/uploads.", "keptWrong": "Write one folder in each line, without “..”.",
+    "folderWrong": "Write a path inside the project, without “..” and without a slash at the beginning.",
+    "memoryTitle": "Most memory", "memoryHint": "Leave it empty for no limit.", "memoryWrong": "A program needs at least 32 MB.",
+    "store": "Keep downloaded packages for the next build", "storeHint": "The next build is faster. The packages take some room on the disk.",
+    "field": { "style": "kind of application", "method": "way of building", "dir": "folder", "runtimes": "versions of languages", "steps": "steps of the build", "start": "start command", "output": "published folder", "single": "page for unknown addresses", "file": "build file", "image": "image", "port": "port", "kept": "kept folders", "assets": "folders that never change", "memoryMB": "most memory", "store": "kept packages" }
+  },
+  "checks": {
+    "title": "Proof of health", "why": "A new release receives visitors only after it has proved that it works.", "change": "Change the proof",
+    "number": "Check {n}", "kind": "What is checked", "address": "An address answers", "port": "The port answers", "command": "A command succeeds",
+    "path": "Address", "pathHint": "For example /health. A page that also asks the database proves more.", "pathWrong": "Begin with a slash, and leave out the domain.",
+    "word": "Text in the answer", "wordHint": "Leave it empty if every text is fine.",
+    "status": "Expected status", "statusHint": "Leave it empty for every success from 200 to 299.", "statusWrong": "A status lies between 100 and 599.",
+    "commandTitle": "Command", "commandHint": "It runs beside the new version and has to end without an error.",
+    "seconds": "Time for one answer", "add": "Add a check", "remove": "Remove check {n}",
+    "row": "Successes in a row", "rowHint": "So many times in a row every check has to succeed.",
+    "within": "Healthy within", "withinHint": "If it takes longer, the release fails and the former version stays.",
+    "range": "Choose a number from {from} to {to}.",
+    "none": "Nothing is checked.", "needed": "Without a check, NOVA cannot notice a broken release.", "success": "a success",
+    "words": {
+      "port": "The port of the program answers.", "command": "This command succeeds:",
+      "address": "{path} answers with {status}.", "word": "{path} answers with {status}, and the answer contains “{word}”.",
+      "row": "{count, plural, one {It has to succeed once} other {It has to succeed # times in a row}} within {time}."
+    },
+    "result": {
+      "refused": "Nothing answered at the port.", "time": "There was no answer within {time}.", "status": "The answer had the status {status}.", "redirect": "The answer led to {to}.",
+      "word": "The expected text was not in the answer.", "exit": "The command ended with an error."
+    },
+    "passed": "Passed in {time}", "notYet": "No check has run yet.", "database": "The answer names a problem with the database.",
+    "test": "Test of your own", "testHint": "This command runs in the new version before visitors see it. Leave it empty for none.",
+    "save": "Save proof", "saved": "The proof of health was saved.",
+    "pause": "Pause the checks", "pauseTitle": "Pause the checks?", "pauseBody": "Until you switch them on again, a broken release can reach your visitors.", "keep": "Keep checking",
+    "paused": "The checks are paused.", "pausedNow": "The checks are paused now.", "resume": "Switch on again", "onAgain": "The checks work again.",
+    "warn": {
+      "easy-check": "It succeeds even for an address that cannot exist. Choose a page of your application, or add a text that only the right answer has.",
+      "foreign-check": "If the other service has a problem, a good release fails too. Check only what belongs to this application."
+    }
+  },
+  "ready": {
+    "title": "Ready for visitors?", "body": "What is still missing for a safe release.", "open": "Still open", "none": "There is nothing to check.",
+    "needed": "Needed", "settings": "Change", "backup": "Set up a backup", "alert": "Set up a message", "project": "Open the project",
+    "state": { "ok": "Done", "open": "Open", "warning": "Look at this" }
+  },
+  "point": {
+    "health": "There is no proof of health.", "address": "There is no address.", "variables": "Some variables have no value.", "secrets": "Some variables look like secrets but are stored openly.",
+    "database": "The database is not copied before its steps.", "backup": "The project has no backup yet.", "alert": "Nobody is told when something fails.", "tested": "No release has worked anywhere yet.",
+    "memory": "The memory may be too small for two versions at once.", "disk": "The disk is nearly full.", "trusted": "The project is not trusted yet.",
+    "easy-check": "The check succeeds for every address, so it proves little.", "foreign-check": "The check depends on another service.", "mail": "This environment could send real mail.",
+    "container-address": "These variables lead to “localhost”. Inside a container that is the container itself, so it cannot reach a database or service of this server there.",
+    "ok": {
+      "health": "A proof of health is set up.", "address": "An address leads here.", "variables": "All variables have a value.", "secrets": "No secret is stored openly.",
+      "database": "The database is copied before its steps.", "backup": "The project has a backup.", "alert": "You are told when something fails.", "tested": "A release has worked before.",
+      "memory": "There is enough memory for two versions at once.", "disk": "There is enough room on the disk.", "trusted": "The project is trusted.",
+      "easy-check": "The check can tell a good answer from a bad one.", "foreign-check": "The check depends only on this application.", "mail": "No real mail is sent from here."
+    }
+  },
+  "first": {
+    "title": "The way to the first release", "body": "Nothing is visible to visitors until you release.",
+    "trial": "Try the build", "trialBody": "NOVA builds the application, starts it and checks its health. Nobody else sees it.", "try": "Try the build", "tryAgain": "Try again", "steps": "Show the steps",
+    "ready": "Look at what is open", "readyBody": "The list below says what is still missing and where you can add it.",
+    "release": "Release", "releaseBody": "The tested result goes live. You can always go back later."
+  },
+  "forget": { "verb": "Forget application", "ask": "Forget “{app}”?", "body": "Its description and its trial builds are removed. Your project stays as it is.", "keep": "Keep it", "done": "“{app}” was forgotten." },
+  "release": {
+    "open": "Release", "title": "Release {app}", "where": "Where", "now": "Live now: {release}", "goesTo": "This release goes to",
+    "version": "What", "from": { "commit": "Commit", "tag": "Tag", "release": "Former release", "image": "Image", "other": "Other" },
+    "none": { "commit": "The project has no commit.", "tag": "The project has no tag.", "release": "No release is stored." },
+    "other": "Branch or commit", "otherHint": "The name of a branch, or at least seven characters of a commit.", "image": "Image", "imageHint": "Name with a tag, for example ghcr.io/example/shop:1.4",
+    "older": "Show older ones", "stored": "Stored {time}", "noVersion": "Choose what to release.",
+    "running": "Another release is running here.", "tickFirst": "Read the warnings and tick them first.", "busy": "{person} is releasing here right now.",
+    "reason": "Note", "reasonHint": "Optional. It stands in the history.",
+    "ask": "Release {app} to {env}?", "askBody": "Visitors of {env} get the new version as soon as it is healthy. Until then the present one stays.", "askFirst": "{env} goes live for the first time.",
+    "verb": "Release to {env}", "keep": "Do not release",
+    "group": "Also release the other applications of “{group}”", "groupHint": "One after the other, in their order. The first failure ends the row.",
+    "short": "There is not enough memory for both versions at once. The old one can stop first. Visitors then see a notice for a short time.", "shortGo": "Release with a short break"
+  },
+  "commits": { "all": "{count, plural, one {Show # commit} other {Show all # commits}}", "more": "And {count, number} more.", "hint": "{id}, {author}, {time}" },
+  "changes": {
+    "title": "What changes in {env}", "list": "Commits", "commits": "{count, plural, one {# new commit} other {# new commits}}", "undone": "{count, plural, one {# commit is taken back} other {# commits are taken back}}",
+    "none": "There are no new commits.", "first": "This is the first release here.",
+    "older": "This version is older than the live one.", "olderBody": "To undo a release, “Go back” is faster and also brings back the settings.",
+    "jump": "The branch was rewritten since the last release.", "gone": "The commit of the former release does not exist any more, so the commits cannot be compared.",
+    "built": "Already built. This release is quick.", "plan": "Also changed: {list}."
+  },
+  "variables": {
+    "title": "Variables", "open": "Open the variables",
+    "missing": "{name} has a value in {in}, but not in {env}.", "missingAll": "{name} has no value.",
+    "changed": "Changed since the last release: {list}.", "shared": "The same data is used in {list}."
+  },
+  "danger": {
+    "drop-column": "Removes a column", "drop-table": "Removes a table", "rename": "Renames something", "type": "Changes a type", "not-null": "Forbids empty values", "lock-table": "Locks a table", "delete": "Deletes rows",
+    "unread": "Could not be read. Look at it yourself.",
+    "title": "The version that is live now may break.", "two": "It still runs while the database changes. Safer are two releases: the first stops using the old column or table, the second removes it."
+  },
+  "warn": {
+    "title": "Read this before you release",
+    "variables": "I release although values are missing.", "memory": "I release although the memory is tight.", "disk": "I release although the disk is nearly full.",
+    "dangerous": "I have read the dangerous database steps.", "shared": "I release although both environments change the same data.", "older": "I want to release an older version.", "jump": "I release although the branch was rewritten.", "copy": "I release without a copy of the database.", "no-database-step": "I release although nothing runs the new database steps.", "easy-check": "I release although the check proves little."
+  },
+  "promote": { "open": "Take over to {env}", "title": "Take over a tested release of {app}", "body": "Exactly the files that were tested in {from} are released. Nothing is built again.", "what": "This release is taken over:" },
+  "run": {
+    "title": "Release run", "back": "Back to the application", "parts": "Parts of this run", "follow": "Follow the steps", "stop": "Stop", "stopping": "The release is being stopped.", "again": "Release again",
+    "full": "More room for the log", "less": "Show the summary",
+    "page": { "steps": "Steps", "changes": "Changes", "checks": "Checks", "about": "Details" },
+    "kind": { "release": "Release {release}", "back": "Go back to {release}", "automatic": "Automatic way back to {release}", "promote": "Take over {release}", "trial": "Trial of {release}", "restart": "Restart of {release}" },
+    "word": { "release": "Release", "back": "Went back", "automatic": "Went back by itself", "promote": "Taken over", "trial": "Trial", "restart": "Restart" },
+    "state": { "waiting": "Waits", "running": "Running", "watching": "Live and watched", "done": "Succeeded", "failed": "Failed", "stopped": "Stopped", "reversed": "Taken back", "tried": "The trial succeeded" },
+    "origin": { "person": "A person", "push": "A push", "tag": "A new tag", "watch": "NOVA" },
+    "warn": {
+      "jump": "The branch was rewritten since the last release.", "left-out": "Files that hold secrets were left out of the release.", "no-copy": "No copy of the database was made.",
+      "worse": "The new version is worse than the former one. As you chose, NOVA only tells you.", "easy-check": "The check succeeds for every address, so it proves little.", "slower": "The new version answers much more slowly than the former one."
+    },
+    "oldRuns": "Visitors still see {release}.", "reversed": "This release was taken back.", "lastFailed": "The last release failed.",
+    "waiting": "This release waits its turn.", "waitingBody": "It begins by itself as soon as the one before it is done.",
+    "copy": "A copy of the database was made before this release.", "skipped": "{count, plural, one {# newer commit was left out, because it asks for no release.} other {# commits were left out, because a newer one came in the meantime.}}"
+  },
+  "step": {
+    "state": { "waiting": "Waits", "running": "Running", "done": "Done", "failed": "Failed", "skipped": "Skipped" },
+    "kind": { "fetch": "Fetch the commit", "build": "Build", "store": "Store the release", "database": "Change the database", "start": "Start the new version", "check": "Check its health", "test": "Run your own test", "switch": "Lead visitors over", "finish": "Let the old version finish", "watch": "Watch the new version" }
+  },
+  "log": {
+    "title": "Steps and their output", "bar": "Log", "show": "Show", "only": { "steps": "Steps", "all": "Everything", "errors": "Only errors" },
+    "search": "Search the log", "found": "{count, plural, =0 {No line matches} one {# line matches} other {# lines match}}",
+    "look": "Look of the log", "colours": "Colours", "times": "Times", "wrap": "Wrap long lines", "copy": "Copy the shown lines", "save": "Save the whole log", "open": "Open {file}, line {line}",
+    "toCause": "Show the line", "silent": "{count, plural, one {No output for # minute.} other {No output for # minutes.}} The step still runs.",
+    "cut": "The beginning was too long and is not stored.", "dropped": "{count, plural, one {# earlier line is only in the saved log.} other {# earlier lines are only in the saved log.}}",
+    "spoken": "Step {n} of {total}: {title}. {state}."
+  },
+  "known": {
+    "other": { "title": "“{step}” failed. This line looks like the cause." },
+    "memory": { "title": "The build ran out of memory.", "body": "Give it more memory in the settings, or build elsewhere and release a finished image." },
+    "disk": { "title": "The disk is full.", "body": "Remove releases that nobody needs, or make room on this server." },
+    "peer": { "title": "Two packages need different versions of a third one.", "body": "Update the package that npm names below, or choose a version that fits both. Then send the changed lock file." },
+    "lock": { "title": "The lock file does not fit the list of packages.", "body": "Install the packages once in your project and put the changed lock file into a commit." },
+    "package": { "title": "A package or its version does not exist.", "body": "Look for a typing error in the name or the version. A private package also needs access data." },
+    "wheel": { "title": "A package has to be compiled here, and that failed.", "body": "Choose a version of the language for which the package is offered ready to use, or install the missing build tools." },
+    "module": { "title": "A module is missing.", "body": "Add it to the packages of the project. If it is a file of yours, compare capital and small letters: this server tells them apart." },
+    "port": { "title": "The port is already in use.", "body": "Let the program listen on the port in the variable PORT. NOVA gives every release its own." },
+    "variable": { "title": "A variable is missing.", "body": "Add its value to the variables of the project. If the build needs it, also name it in the settings of the build." },
+    "database": { "title": "The database cannot be reached.", "body": "Check that it runs, and that address, name and password in the variables are right." },
+    "types": { "title": "TypeScript found an error in the code.", "body": "Open the named line, repair it and put the change into a commit." },
+    "network": { "title": "Another server cannot be reached.", "body": "This is often over after a few minutes. If not, look at the network and the name servers of this server." },
+    "rights": { "title": "A file or folder may not be used.", "body": "A release can only write into its kept folders. Add the folder there, or change its owner." },
+    "command": { "title": "A command does not exist.", "body": "Look for a typing error, or add the package that brings this command." },
+    "syntax": { "title": "The code cannot be read.", "body": "Open the named line. Sometimes the version of the language is too old for the code." }
+  },
+  "about": {
+    "release": "Release", "commit": "Commit", "image": "Image", "by": "Started by", "started": "Started", "switched": "Live since", "former": "Before that", "reason": "Reason", "tools": "Built with", "size": "Size",
+    "files": "{size} in {count, plural, one {# file} other {# files}}", "built": "Time to build", "digest": "Fingerprint", "copy": "Copy of the database", "copyThere": "Stored with the backups"
+  },
+  "watch": {
+    "title": "After the switch", "body": "NOVA compares the new version with the hour before.",
+    "back": "NOVA watches for another {time} and goes back by itself if the new version is worse.", "tell": "NOVA watches for another {time} and tells you if the new version is worse.",
+    "trial": "{share} of the visitors try the new version.", "trialBody": "If it is worse than the present one, all visitors go back to it.",
+    "what": "What is measured", "before": "Hour before", "since": "Since the switch", "errors": "Requests with errors", "speed": "Time for an answer", "requests": "Requests", "few": "There are only a few requests yet, so these numbers say little.",
+    "minutes": "Watch for", "minutesHint": "So long the former version stays ready.", "signs": "Signs of a problem", "then": "If the new version is worse", "oneSign": "Choose at least one sign.",
+    "exception": "If a dangerous database step was part of the release, NOVA never goes back by itself. It tells you instead.", "save": "Save watching", "saved": "Watching was saved."
+  },
+  "sign": {
+    "checks": "Failed checks", "checksHint": "The proof of health fails several times in a row.", "restarts": "Restarts", "restartsHint": "The program ends by itself again and again.",
+    "errors": "Errors", "errorsHint": "Clearly more requests fail than before.", "slow": "Slow answers", "slowHint": "Answers take much longer than before."
+  },
+  "then": { "back": "Go back", "tell": "Only tell me" },
+  "back": {
+    "open": "Go back", "openName": "Go back with {app} in {env}", "title": "Go back with {app}", "stops": "{release} is live now.", "keep": "Keep the present release",
+    "verb": "Go back to {release}", "looking": "NOVA still looks for the former release.", "none": "There is no release to go back to.",
+    "to": "Go back to", "worked": "Worked, {time}", "untested": "Was never live, {time}", "starred": "Protected, {time}",
+    "undone": "{count, plural, =0 {No commit is taken back} one {# commit is taken back} other {# commits are taken back}}", "lost": "Commits that are taken back",
+    "database": "{count, plural, one {A database step lies in between} other {# database steps lie in between}}", "databaseBody": "The database stays as it is. The former version has to get along with it.",
+    "settings": "Settings", "then": "As they were then", "today": "As they are today",
+    "secretGone": "A former secret does not exist any more.", "secretGoneBody": "With the settings of today, the former version can start.", "withToday": "Go back with the settings of today",
+    "cleaned": "This release was cleaned up.", "cleanedBody": "Its files are gone. The nearest release that is still stored works too.", "nearest": "Take {release}",
+    "nothing": "There is no former release.", "nothingBody": "This is the first one that is live here.",
+    "group": "Also go back with the other applications of “{group}”", "freeze": "Afterwards nothing is released automatically until you allow it again."
+  },
+  "setting": { "value": "has another value today", "added": "is new since then", "removed": "does not exist any more", "gone": "was a secret that does not exist any more" },
+  "reason": { "title": "What was the reason?", "body": "One sentence is enough. It helps the next person who looks at the history.", "label": "Reason", "save": "Save reason", "first": "Write a reason first.", "done": "Thank you. The reason was saved." },
+  "freeze": {
+    "title": "Nothing is released automatically.", "until": "Nothing is released automatically until {time}.", "end": "Release automatically again", "ended": "Automatic releases work again.",
+    "why": { "back": "Somebody went back to a former release.", "automatic": "NOVA went back to the former release by itself.", "person": "A person paused it." }
+  },
+  "maintenance": {
+    "open": "Show a maintenance page", "title": "Maintenance page for {app} in {env}", "body": "Visitors see this text instead of the application. Search engines are told that it is only for a while.",
+    "text": "Text for visitors", "template": "We are working on {app}. We will be back soon.", "time": "How long", "timeHint": "It never ends by itself. When the time is over, NOVA asks you.", "open_": "Until I end it",
+    "people": "People who are signed in to NOVA see the application", "noPass": "This is not possible at {list}. There you see the maintenance page too.", "peopleHint": "So you can look at everything before it is over.", "show": "Show maintenance page", "leave": "Leave it as it is", "done": "Visitors of {env} see the maintenance page.",
+    "on": "Visitors see the maintenance page.", "over": "The maintenance should be over by now.", "until": "Planned until {time}", "end": "End maintenance", "extend": "Half an hour more",
+    "offAsk": "End the maintenance of {env}?", "offBody": "Visitors see the application again at once.", "off": "Visitors see the application again.", "longer": "The maintenance page stays half an hour longer.", "longerAsk": "Keep the maintenance page for another half hour?"
+  },
+  "stop": { "open": "Stop application", "title": "Stop {app} in {env}?", "body": "The program ends. Releases, data and settings stay, and you can start it again at any time.", "verb": "Stop {env}", "keep": "Keep it running", "done": "{env} was stopped.", "start": "Start", "starting": "The application is starting." },
+  "visitors": {
+    "title": "What do visitors see?", "notice": "A notice", "noticeHint": "A page says that the application is not available.", "redirect": "Another address", "redirectHint": "Visitors are led to another place.",
+    "nothing": "Nothing", "nothingHint": "The address no longer answers.", "to": "Lead to", "toHint": "A complete address, for example https://example.org/", "toWrong": "Write a complete address that begins with https://"
+  },
+  "output": { "open": "Show the output", "title": "Output of {env}", "empty": "The program has written nothing yet.", "emptyBody": "What it writes appears here." },
+  "history": {
+    "title": "History", "open": "Show the history", "choose": "Choose an application to see its history.", "empty": "Your first release will appear here.", "noMatch": "No release matches this filter.", "clear": "Clear the filter",
+    "filter": "Filter", "anyEnv": "All environments", "result": "Result", "anyResult": "All results", "person": "Person", "anyPerson": "Everybody", "period": "Time", "always": "Since the beginning",
+    "days": "{count, plural, one {Last 24 hours} other {Last # days}}", "search": "Search commit, tag or text", "count": "{count, plural, one {# release} other {# releases}}", "more": "Show more",
+    "live": "Live", "steps": "Show the steps", "back": "Back to the history"
+  },
+  "line": {
+    "title": "Errors, load and speed", "empty": "There are no numbers yet.", "emptyBody": "They appear as soon as visitors use the application.",
+    "errors": "Requests with errors", "load": "Requests", "speed": "Time for an answer", "marks": "Releases and alerts in this time",
+    "mark": { "release": "Release: {title}", "back": "Went back: {title}", "alert": "Alert: {title}" }
+  },
+  "compare": {
+    "open": "Compare two releases", "former": "Compare with the one before", "title": "Compare two releases", "before": "Before", "after": "After", "few": "Two stored releases are needed to compare.", "same": "Choose two different releases.",
+    "commits": "{count, plural, =0 {No commits in between} one {# commit in between} other {# commits in between}}", "back": "The second release is older than the first one.", "files": "{count, plural, one {# changed file} other {# changed files}}",
+    "onlyNames": "Only names are compared here. Values are never shown.", "noVariables": "All variables are the same.", "packages": "Packages", "noPackages": "All packages are the same.", "runtimes": "Languages and tools", "noRuntimes": "All versions are the same.",
+    "image": "Image", "name": "Name", "absent": "Not there"
+  },
+  "settings": {
+    "parts": "Parts of the settings", "build": "Build", "checks": "Health", "database": "Database steps", "triggers": "Automatic releases", "environments": "Environments", "switch": "Switch and watch", "storage": "Storage", "end": "Stop or delete",
+    "saved": "The settings were saved. They count from the next release on.", "mayNot": "You may look at these settings, but not change them."
+  },
+  "build": {
+    "plan": "The plan", "planBody": "Every release follows it.", "took": "The last build took {time}.", "save": "Save plan", "lookAgain": "Look at the project again",
+    "foundTitle": "What fits the project today", "foundBody": "NOVA looked at the newest commit. Nothing changes until you take one of these plans over.", "looking": "NOVA looks at the project.", "use": "Use this plan",
+    "limits": "Limits of a build", "limitsBody": "A build runs apart from everything else, with as little access as possible.", "saveLimits": "Save limits",
+    "memory": "Most memory", "minutes": "Longest time", "zero": "0 uses the value in the settings of NOVA.", "memoryWrong": "Choose 0, or at least 128 MB.",
+    "variables": "Variables for the build", "variablesHint": "One name in each line. The build receives only these. Their values can end up in files that visitors download.", "variablesWrong": "These are not names of variables.",
+    "packages": "Network only for packages", "packagesHint": "The build reaches only the usual sources of packages.",
+    "about": "Name and group", "saveAbout": "Save name and group", "group": "Group", "groupHint": "Applications of one group can go back together.", "order": "Order in the group", "orderHint": "Small numbers are released first."
+  },
+  "database": {
+    "body": "These steps change the structure of the database, for example migrations.", "none": "No database steps are set up.", "add": "Add database steps",
+    "command": "Command", "commandHint": "For example npx prisma migrate deploy", "when": "When", "whenHint": "Before the switch, the old version still runs with the changed database.", "before": "Before the switch", "after": "After the switch",
+    "copy": "Copy the database first", "copyHint": "If a step fails, you can restore this copy.", "noCopy": "Without a copy, a failed step cannot be undone.", "minutes": "Longest time", "minutesHint": "A step that takes longer is stopped.",
+    "save": "Save database steps", "saved": "The database steps were saved.", "ask": "Change the database steps of {app}?", "askBody": "With every release this command changes your data.", "keep": "Leave it as it is",
+    "remove": "Remove database steps", "removed": "The database steps were removed.", "askRemove": "Remove the database steps of {app}?", "askRemoveBody": "Releases no longer change the database. Already changed data stays as it is.",
+    "steps": "Database steps", "new": "{count, plural, one {# new step will run.} other {# new steps will run.}}", "notRun": "{count, plural, one {# new step was found, but no command is set up to run it.} other {# new steps were found, but no command is set up to run them.}}",
+    "copied": "The database is copied first.", "uncopied": "The database is not copied first.", "gone": "{count, plural, one {# step of the live release is not part of this version. It stays in the database.} other {# steps of the live release are not part of this version. They stay in the database.}}"
+  },
+  "trigger": {
+    "title": "Release automatically", "body": "A new version can go live without a click, as soon as it is on the code host.", "none": "Releases begin only by hand.", "add": "Release automatically", "change": "Change", "save": "Save", "saved": "Automatic releases were saved.",
+    "words": { "push": "Every push to “{branch}” is released.", "tag": "Every new tag that fits “{tags}” is released.", "checks": "Every push to “{branch}” is released after the checks of the code host have succeeded.", "paths": "Only if something changes in {list}." },
+    "on": "Automatic releases", "onHint": "Switch it off to release only by hand for a while.", "paused": "Paused", "pausedNow": "Nothing is released automatically now.", "onAgain": "Automatic releases work again.",
+    "when": "When", "push": "After every push", "pushHint": "Fast, but nobody has tested the version before.", "tag": "For a new tag", "tagHint": "You decide with a tag what is released.", "checks": "After successful checks", "checksHint": "Only versions that passed the tests at the code host.",
+    "branch": "Branch", "branchWrong": "This is not the name of a branch.", "tags": "Which tags", "tagsHint": "For example v*. Leave it empty for all.",
+    "paths": "Only for these folders", "pathsHint": "One folder in each line. Leave it empty for all.",
+    "how": "How NOVA hears of it", "message": "The code host sends a message", "messageHint": "At once. The code host has to reach this server.", "ask": "NOVA asks", "askHint": "Every minute. This also works behind a firewall.",
+    "straight": "Every push reaches your visitors without a test before.", "seen": "Last message", "never": "Never", "last": "Last commit",
+    "test": "Test the connection", "works": "The connection to {host} works.", "reads": "NOVA can read the repository.", "noAccess": "{host} does not give access yet.", "testAsks": "NOVA asks for new versions every minute.", "testReached": "Messages of the code host arrive here.",
+    "refused": "{count, plural, one {# message was refused} other {# messages were refused}}", "refusedBody": "Such messages never start a release."
+  },
+  "refusal": { "signature": "The signature was wrong.", "repository": "It came from another repository.", "branch": "It was about another branch." },
+  "once": { "title": "Enter this at your code host", "body": "The secret is shown only now. If you lose it, save the automatic releases again and you get a new one.", "address": "Address for messages", "secret": "Secret", "copy": { "address": "Copy the address", "secret": "Copy the secret" }, "kept": "I have stored the secret.", "first": "Store the secret first.", "done": "Done" },
+  "host": {
+    "title": "Access to the code host", "body": "With it NOVA reads the state of checks and sets up the message. It is stored encrypted and never shown again.", "none": "Not set up", "is": "Set up for {host}", "as": "Set up for {host} as {user}", "set": "Set access data",
+    "user": "User name", "userHint": "Only some code hosts need it.", "secret": "Access token", "secretHint": "Give it as few rights as possible.", "save": "Save access data", "saved": "The access data was saved."
+  },
+  "switch": {
+    "title": "How visitors move over", "body": "The new version starts and proves its health before anybody sees it.", "static": "Static files are exchanged in one moment. Nothing has to be set here.", "strategy": "Way of switching",
+    "finish": "Time for open requests", "finishHint": "So long the old version may finish what it has begun.", "trial": "Visitors who try it first", "trialHint": "For some minutes only this part gets the new version. 0 leads everybody over at once.",
+    "database": "Both versions use the same database for a short time.", "save": "Save switching", "saved": "The way of switching was saved."
+  },
+  "strategy": { "beside": "Side by side", "besideHint": "Both versions run for a moment. Visitors notice nothing.", "stop": "Stop, then start", "stopHint": "Needs less memory. Visitors see a notice for a short time." },
+  "storage": {
+    "title": "How much is kept", "body": "The live release, the one before it and protected ones are never removed by themselves.", "working": "Releases that worked", "workingHint": "You can go back to these at once.", "failed": "Releases that failed", "failedHint": "To look for the cause. 0 keeps none.",
+    "save": "Save storage", "saved": "The storage was saved.", "stored": "Stored releases", "starHint": "A protected release stays until you remove the protection.", "star": "Protect {release}", "unstar": "Remove the protection of {release}", "starred": "The release is protected.", "unstarred": "The protection was removed.",
+    "protected": "Protected", "live": "Live in {list}", "standby": "Ready to go back", "untested": "Was never live"
+  },
+  "clean": {
+    "title": "Clean up", "body": "Remove releases that nobody needs. Their history stays.", "used": "Used by releases", "of": "{used} used, {free} free", "tight": "There is little room for the next release.", "tightBody": "NOVA needs room for a new release beside the present one.",
+    "frees": "Frees {size}", "nothing": "No release can be removed.", "store": "Downloaded packages", "storeHint": "Frees {size}. The next build takes longer.", "again": "Look at the list again", "choose": "Choose what to remove.", "verb": "Remove", "go": "Remove and free {size}"
+  },
+  "end": {
+    "done": "The application was deleted.",
+    "stop": "Stop", "stopBody": "The program ends, and everything stays. You can start it again.", "nothingRuns": "Nothing is running.", "delete": "Delete the application", "deleteBody": "First you see everything that belongs to it, and you decide what stays.", "open": "Show what would be deleted",
+    "title": "Delete {app}", "titleBody": "This is everything that belongs to the application.", "addresses": "Addresses", "triggers": "Automatic releases", "secrets": "Secrets", "databases": "Databases", "none": "none",
+    "callers": "{count, plural, one {Another application uses this one: {list}} other {# other applications use this one: {list}}}", "callersBody": "They will not reach it any more.",
+    "triggersGo": "Automatic releases are removed, also at the code host.", "databasesStay": "Databases stay. You can remove them in the application Databases.",
+    "backup": "Make a last copy first", "backupHint": "A copy of the kept folders and the databases.", "freeAddresses": "Also remove the addresses", "freeAddressesHint": "Otherwise they stay and show what you choose below.",
+    "freeSecrets": "Also remove the secrets", "freeSecretsHint": "Only those that nothing else uses.", "freeKept": "Also delete the kept folders ({size})", "freeKeptHint": "For example files that visitors have uploaded.",
+    "next": "Continue", "keep": "Keep the application", "ask": "Delete “{app}”?", "askBody": "The application, its releases and its automatic releases are removed. The project stays.", "verb": "Delete {app}",
+    "releases": "{count, plural, one {# stored release} other {# stored releases}}", "keptData": "Kept folders", "copyBefore": "A copy is made first."
+  },
+  "fault": {
+    "anyway": "Release anyway", "repaired": "Release a repaired version",
+    "to": { "build": "Open the build settings", "triggers": "Open the automatic releases", "checks": "Open the proof of health", "storage": "Open the storage" },
+    "realPort": "The program listens on {ports} instead.", "noPort": "The program listens on no port at all.", "watch": "Watch this release", "log": "Show the log",
+    "frozenAsk": "Ask a person who manages this application to allow releases again.", "memory": "Give the build more memory, or build elsewhere and release a finished image.", "stoodStill": "It stood still in the step “{step}”.",
+    "redirect": "The check was led to {to}. Check this address directly.", "names": "It is about {names}.", "copy": "A copy from before this step exists.", "noCopy": "There is no copy from before this step.", "openCopy": "Open the copy",
+    "lock": "{program} (process {pid}) holds the lock.", "folders": "These folders are not kept yet: {folders}."
+  },
+  "project": {
+    "title": "Releases", "none": "This project was not released yet.", "release": "Release", "trust": "Trust the project first.", "unknown": "The releases cannot be read right now.",
+    "open": "{count, plural, one {# point is open for a safe release} other {# points are open for a safe release}}", "ready": "Ready for visitors"
+  }
+}

@@ -1,0 +1,41 @@
+# Runs before each build, takes nothing from anybody and ends: writes the name
+# servers for builds to /run/nova-builder and closes the present addresses of
+# this server for novabuild.slice.
+[Unit]
+Description=NOVA Builder: closes the network of builds
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nova builder-border
+TimeoutStartSec=30
+RuntimeDirectory=nova-builder
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+Slice=nova.slice
+UMask=0022
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=-/var/lib/nova
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+IPAddressDeny=any
+# The addresses of this machine come by netlink.
+RestrictAddressFamilies=AF_UNIX AF_NETLINK

@@ -299,7 +299,7 @@ func (m *Module) copyBack(c *core.Ctx, in CopyIn) (ChangedOut, error) {
 	}
 	c.Note("table", n.Name)
 	c.Note("rows", len(l))
-	if len(undoList(undo)) > 0 && !c.Can("databases.structure") {
+	if len(undoList(undo)) > 0 && !c.MayAt("databases.structure", x.place()) {
 		return ChangedOut{}, fault.Forbidden("databases.structure")
 	}
 	err = m.change(c, x, func(ctx context.Context, s *db.Session, d dialect.Dialect) error {

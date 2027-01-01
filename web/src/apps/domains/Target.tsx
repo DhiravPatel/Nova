@@ -1,19 +1,22 @@
-import { AppWindow, ArrowRightLeft, Box, Folder, Plug } from 'lucide-react';
+import { AppWindow, ArrowRightLeft, Box, Folder, Plug, Rocket } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useWish } from '@/sdk';
 import { display } from '@/shared/names';
 import { Checkbox, Combobox, Field, Notice, NumberInput, Select, State, Switch, TextInput, View } from '@/ui';
 import type { Target, TargetKind, Targets } from './types.ts';
 
-const kinds = ['app', 'container', 'port', 'folder', 'redirect'] as const;
+const kinds = ['release', 'app', 'container', 'port', 'folder', 'redirect'] as const;
 /** Kinds that can share the requests of a route. */
 export const spreadable = (k: TargetKind) => k === 'app' || k === 'container' || k === 'port';
-const icons = { app: AppWindow, container: Box, port: Plug, folder: Folder, redirect: ArrowRightLeft };
-export const useTargets = () => useWish<Targets>('domains.targets', {}, { on: ['project.*', 'container.*', 'service.*'], keep: true });
+const icons = { release: Rocket, app: AppWindow, container: Box, port: Plug, folder: Folder, redirect: ArrowRightLeft };
+export const useTargets = () => useWish<Targets>('domains.targets', {}, { on: ['project.*', 'container.*', 'service.*', 'app.*', 'release.*'], keep: true });
 
 /** Only the fields that belong to the kind, as the server takes them. */
 export function cleanTarget(x: Target): Target {
   switch (x.kind) {
+    case 'release': return { kind: 'release', app: x.app, env: x.env };
+    case 'closed': return { kind: 'closed' };
+    case 'last': return { kind: 'last', title: x.title, text: x.text };
     case 'app': return { kind: 'app', project: x.project, service: x.service };
     case 'container': return { kind: 'container', container: x.container, port: x.port };
     case 'port': return { kind: 'port', port: x.port };
@@ -24,6 +27,8 @@ export function cleanTarget(x: Target): Target {
 
 /** The first application of the project, or whatever there is, so that most people change nothing. */
 export function firstTarget(d: Targets, wish: Partial<Target> & { project?: string; service?: string }): Target {
+  const release = wish.app ? d.releases.find((r) => r.app === wish.app && (!wish.env || r.env === wish.env)) : undefined;
+  if (release) return { kind: 'release', app: release.app, env: release.env };
   if (wish.container) return { kind: 'container', container: wish.container, port: wish.port ?? d.containers.find((c) => c.name === wish.container)?.ports[0] };
   if (wish.port) return { kind: 'port', port: wish.port };
   const app = d.apps.find((a) => (!wish.project || a.project === wish.project) && (!wish.service || a.service === wish.service)) ?? (wish.project ? undefined : d.apps[0]);
@@ -38,6 +43,7 @@ export function TargetFields({ value: x, several, onChange }: { value: Target; s
   const t = useT('dom');
   const state = useTargets();
   const kindOf = (kind: TargetKind, d: Targets): Target => {
+    if (kind === 'release') { const r = d.releases[0]; return { kind, app: r?.app, env: r?.env }; }
     if (kind === 'app') { const a = d.apps[0]; return { kind, project: a?.project, service: a?.service }; }
     if (kind === 'container') { const c = d.containers[0]; return { kind, container: c?.name, port: c?.ports[0] }; }
     return { kind, port: kind === 'port' ? d.ports[0]?.port : undefined };
@@ -47,13 +53,20 @@ export function TargetFields({ value: x, several, onChange }: { value: Target; s
       {(d) => {
         const app = d.apps.find((a) => a.project === x.project && a.service === x.service);
         const container = d.containers.find((c) => c.name === x.container);
+        const release = d.releases.find((r) => r.app === x.app && r.env === x.env);
         const port = d.ports.find((p) => p.port === x.port);
         const apps = d.apps.map((a) => ({ value: `${a.project} ${a.service}`, label: t('target.appName', { service: display(a.service), project: display(a.projectName) }), hint: t(a.running ? 'target.appRuns' : 'target.appStopped', { port: String(a.port) }) }));
         return (
           <div className="flex flex-col gap-4">
             <Field label={t('target.label')} required hint={t(`target.kind.${x.kind}Hint`)}>
-              <Select<TargetKind> label={t('target.label')} value={x.kind} onChange={(kind) => onChange(kindOf(kind, d))} options={kinds.filter((k) => !several || spreadable(k)).map((value) => ({ value, label: t(`target.kind.${value}`), icon: icons[value] }))} />
+              <Select<TargetKind> label={t('target.label')} value={x.kind} onChange={(kind) => onChange(kindOf(kind, d))} options={kinds.filter((k) => (!several || spreadable(k)) && (k !== 'release' || d.releases.length > 0 || x.kind === k)).map((value) => ({ value, label: t(`target.kind.${value}`), icon: icons[value] }))} />
             </Field>
+            {x.kind === 'release' && (d.releases.length ? (
+              <Field label={t('target.release')} required hint={release && <State tone={release.live ? 'success' : 'neutral'}>{t(release.live ? 'target.releaseLive' : 'target.releaseEmpty')}</State>}>
+                <Select label={t('target.release')} value={x.app ? `${x.app} ${x.env}` : ''} onChange={(v) => { const at = v.indexOf(' '); onChange({ kind: 'release', app: v.slice(0, at), env: v.slice(at + 1) }); }}
+                  options={d.releases.map((r) => ({ value: `${r.app} ${r.env}`, label: t('target.releaseName', { name: display(r.name), env: display(r.label || r.env) }), hint: display(r.projectName) }))} />
+              </Field>
+            ) : <Notice title={t('target.noReleases')}>{t('target.noReleasesBody')}</Notice>)}
             {x.kind === 'app' && (d.apps.length ? (
               <Field label={t('target.app')} required hint={app && <State tone={app.running ? 'success' : 'warning'}>{t(app.running ? 'target.appRuns' : 'target.appStopped', { port: String(app.port) })}</State>}>
                 <Select label={t('target.app')} value={x.project ? `${x.project} ${x.service}` : ''} onChange={(v) => { const at = v.indexOf(' '); onChange({ kind: 'app', project: v.slice(0, at), service: v.slice(at + 1) }); }} options={apps} />

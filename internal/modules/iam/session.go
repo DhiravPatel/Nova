@@ -67,10 +67,10 @@ func (m *Module) Authenticate(ctx context.Context, token string, meta core.Meta)
 	var r row
 	var created, seen, cAt, cUntil string
 	h := digest(token)
-	p, err := scanPerson(m.k.DB().QueryRowContext(ctx, `SELECT `+personColumns+`,
+	p, err := scanPersonIn(m.k.DB().QueryRowContext(ctx, `SELECT `+personColumns+`,
 	    s.id, s.state, s.mode, s.must, s.stay, s.created_at, s.seen_at, s.confirmed_at, s.confirmed_until, s.confirmed_for, s.confirmed_by, s.confirmed_ip, s.confirmed_once
 	  FROM iam_session s JOIN iam_identity i ON i.id = s.person WHERE s.token = ?`, h),
-		&r.id, &r.state, &r.mode, &r.must, &r.stay, &created, &seen, &cAt, &cUntil, &r.confirmedFor, &r.confirmedBy, &r.confIP, &r.once)
+		&r.id, &r.id, &r.state, &r.mode, &r.must, &r.stay, &created, &seen, &cAt, &cUntil, &r.confirmedFor, &r.confirmedBy, &r.confIP, &r.once)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, fault.SignedOut()
 	}
@@ -100,7 +100,7 @@ func (m *Module) Authenticate(ctx context.Context, token string, meta core.Meta)
 	if r.must != "" {
 		// Nothing is permitted until the person has done it.
 		q := p.Person
-		q.Roles = nil
+		q.Roles, q.Grants = nil, []core.Grant{}
 		return s, &q, nil
 	}
 	return s, &p.Person, nil

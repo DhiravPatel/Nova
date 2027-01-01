@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/entrance"
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/rpc"
@@ -37,6 +38,7 @@ type fake struct {
 	asks, enters atomic.Int64
 	last         EnterIn
 	batches      chan Batch
+	wishes       chan core.Wish
 	stop         func()
 }
 
@@ -54,7 +56,7 @@ func newFake(t testing.TB) *fake {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	f := &fake{t: t, path: filepath.Join(dir, "core"), push: make(chan struct{}), batches: make(chan Batch, 100),
+	f := &fake{t: t, path: filepath.Join(dir, "core"), push: make(chan struct{}), batches: make(chan Batch, 100), wishes: make(chan core.Wish, 100),
 		sites: Sites{Sites: []Site{
 			{ID: "s1", Names: []string{"a.example", "www.a.example"}, Kind: "people", Home: "https://nova.example"},
 			{ID: "s2", Names: []string{"b.example"}, Kind: "password", Home: "https://nova.example"},
@@ -104,6 +106,11 @@ func (f *fake) answer(ctx context.Context, _ rpc.Peer, r rpc.Request, s *rpc.Str
 				return nil, ctx.Err()
 			}
 		}
+	case core.OpWish:
+		var w core.Wish
+		_ = json.Unmarshal(r.Params, &w)
+		f.wishes <- w
+		return nil, fault.NotFound() // as for an id that nobody has
 	case OpAsk:
 		var in AskIn
 		_ = json.Unmarshal(r.Params, &in)

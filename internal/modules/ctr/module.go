@@ -76,6 +76,11 @@ func (m *Module) register() error {
 	}
 	k.EventsNeed("CTR", "containers.read")
 	k.Provide("ctr", m)
+	k.Locate("container", m.locate)
+	k.Lists("container", func(context.Context) (out []core.Object) {
+		m.every(func(r *Row) { out = append(out, m.place(r)) })
+		return out
+	})
 	k.Provide("ctr.labels", mon.Labeller(m))
 	k.OnStart(m.start)
 
@@ -195,19 +200,19 @@ func (m *Module) look(c *core.Ctx, _ struct{}) (out enginesOut, err error) {
 			v.Use = x.use
 		}
 		m.mu.Unlock()
-		if e.State == api.Stopped && c.Can("logs.read") {
+		if e.State == api.Stopped && c.MayAll("logs.read") {
 			v.LastError = m.lastWords(c, e.Kind)
 		}
 		out.Engines = append(out.Engines, v)
 	}
-	if c.Can("engine.manage") {
+	if c.MayAll("engine.manage") {
 		out.Accounts = m.direct()
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, e := range m.engines {
 		for _, r := range e.rows {
-			if r.full() && r.Status == "running" {
+			if r.full() && r.Status == "running" && m.may(c, "containers.read", r) {
 				out.Risky++
 			}
 		}

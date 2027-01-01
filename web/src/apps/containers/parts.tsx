@@ -27,7 +27,7 @@ export function useMenu(open: (r: Row, tab?: string) => void, viewOnly: (engine:
   const logs = useCan('containers.logs');
   const item = (verb: Verb, icon: typeof Play, rows: Row[], project?: string): MenuItem => ({
     label: t(`verb.${verb}`), icon, run: () => act({ verb, rows, project }),
-    disabledReason: !may ? t('no.right') : rows.some((r) => viewOnly(r.engine)) ? t('no.view') : rows.find((r) => r.tool) ? t('no.tool', { tool: rows.find((r) => r.tool)!.tool! }) : undefined,
+    disabledReason: !may ? t('no.right') : rows.some((r) => viewOnly(r.engine)) ? t('no.view') : rows.some((r) => r.release) ? t('no.release') : rows.find((r) => r.tool) ? t('no.tool', { tool: rows.find((r) => r.tool)!.tool! }) : undefined,
   });
   const verbs = (rows: Row[], project?: string): MenuItem[] => {
     const on = rows.filter(running);

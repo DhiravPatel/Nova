@@ -184,7 +184,7 @@ func (m *Module) lastBackups(c *core.Ctx, l []*Connection) {
 
 func (m *Module) seesProject(p *core.Person, project string) bool {
 	if project == "" {
-		return true
+		return p == nil || m.k.Everywhere(p, "databases.read")
 	}
 	_, err := m.project(p, project)
 	return err == nil

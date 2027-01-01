@@ -163,7 +163,12 @@ func (m *Module) act(c *core.Ctx, verb string, in ActIn) (core.JobInfo, error) {
 	if err != nil {
 		return core.JobInfo{}, err
 	}
-	admin := c.Can("engine.manage")
+	for i := range rows { // also those that came along because they need another one
+		if c.Person != nil && !m.may(c, c.Action.Permission, &rows[i]) {
+			return core.JobInfo{}, fault.NotFound()
+		}
+	}
+	admin := c.MayAll("engine.manage")
 	if in.Reason != "" {
 		if in.Reason, err = reasonOf(in.Reason); err != nil {
 			return core.JobInfo{}, err
@@ -175,6 +180,9 @@ func (m *Module) act(c *core.Ctx, verb string, in ActIn) (core.JobInfo, error) {
 		names, ids, locks = append(names, r.Name), append(ids, r.ID), append(locks, "container:"+r.ID)
 		if r.Tool != "" {
 			return core.JobInfo{}, fault.New(409, "CTR-OTHER-TOOL", "The container "+r.Name+" is managed by "+r.Tool+".", "Change it there, so that two programs do not work against each other.").With("tool", r.Tool)
+		}
+		if r.Release != nil {
+			return core.JobInfo{}, fault.From(api.OfRelease(r.Release)).With("name", r.Name).With("application", r.Application)
 		}
 		if verb == "stop" || verb == "pause" {
 			continue
@@ -249,7 +257,7 @@ func (m *Module) refusedByGuard(c *core.Ctx, r *Row, err error) error {
 	}
 	l, _ := f.Data["findings"].([]guard.Finding)
 	for _, x := range l {
-		c.EmitFor("engine.guard-refused", r.object(), core.Data{"rule": x.Rule, "setting": x.Setting})
+		c.EmitFor("engine.guard-refused", m.object(r), core.Data{"rule": x.Rule, "setting": x.Setting})
 	}
 	return f
 }
@@ -342,7 +350,7 @@ func (m *Module) endedAtOnce(c *core.Ctx, x *Row) error {
 	f := fault.Spec("CTR-04-E2").With("container", x.ID).With("exitCode", x.ExitCode).With("cause", cause(x))
 	f.Message = fmt.Sprintf("It stopped after %s with code %d.", n, x.ExitCode)
 	f.Next = "Read its last lines."
-	if l, err := m.logCenter(); err == nil && c.Can("containers.logs") {
+	if l, err := m.logCenter(); err == nil && m.may(c, "containers.logs", x) {
 		if e, err := l.Tail(c, m.source(c, x.ref(), ""), logapi.Place{Lines: 50, Limit: 50}); err == nil {
 			lines := make([]string, len(e))
 			for i := range e {

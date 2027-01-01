@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -72,6 +73,10 @@ type Kernel struct {
 	internal map[string]func(context.Context, []byte, *rpc.Stream) (any, error)
 	evPerm   map[string]string
 	evSee    map[string]func(*Person, Event) bool
+	places   map[string]Locator // by kind of object
+	lists    map[string]func(context.Context) []Object
+	works    []Work
+	reach    map[string]Reach // by action
 
 	idem     idemCache
 	single   keyLock
@@ -83,8 +88,16 @@ type Kernel struct {
 }
 
 type openStream struct {
-	session, person, permission string
-	cancel                      context.CancelCauseFunc
+	session, person string
+	e               *entry
+	input           []byte
+	live            *atomic.Pointer[[]Grant]
+	who             *Person
+	cancel          context.CancelCauseFunc
+	timer           *time.Timer // the next end of a right
+
+	mu    sync.Mutex
+	needs []need // what the action asked for with While
 }
 
 // Dials tells how the other parts are reached.
@@ -119,7 +132,7 @@ func New(ctx context.Context, o Options) (*Kernel, error) {
 	k := &Kernel{Log: o.Log, Dirs: o.Dirs, Version: o.Version, Records: rec, Volatile: vol,
 		issuer: ticket.NewIssuer(o.Key), dials: o.Dials,
 		actions: map[string]*entry{}, internal: map[string]func(context.Context, []byte, *rpc.Stream) (any, error){},
-		evPerm: map[string]string{}, evSee: map[string]func(*Person, Event) bool{}, streams: map[*openStream]struct{}{}}
+		evPerm: map[string]string{}, evSee: map[string]func(*Person, Event) bool{}, places: map[string]Locator{}, lists: map[string]func(context.Context) []Object{}, streams: map[*openStream]struct{}{}}
 	k.ctx, k.cancel = context.WithCancel(ctx)
 	k.ready = make(chan struct{})
 	k.Audit = OpenAudit(rec, o.Dirs.MasterKey())
@@ -269,6 +282,9 @@ func (k *Kernel) Close() error {
 	}
 	return joinErr(append(errs, k.Records.Close(), k.Volatile.Close())...)
 }
+
+// Streams tells whether the action keeps a stream open.
+func (a Action) Streams() bool { return a.stream }
 
 // Actions lists what is registered, for tests, help and the interface for
 // programs.
@@ -477,7 +493,7 @@ func (k *Kernel) admit(ctx context.Context, w *Wish, stream bool) (*entry, *Ctx,
 	if e == nil || e.stream != stream || (e.Permission == Local) != w.local {
 		return nil, nil, fault.NotFound()
 	}
-	c := &Ctx{Context: ctx, K: k, Meta: w.Meta, Action: e.Action, After: w.After, token: w.Token, auditID: NewID()}
+	c := &Ctx{Context: ctx, K: k, Meta: w.Meta, Action: e.Action, After: w.After, token: w.Token, auditID: NewID(), begun: time.Now()}
 	if e.Permission != Public && e.Permission != Local {
 		s, p, err := k.IDs.Authenticate(ctx, w.Token, w.Meta)
 		if err != nil {
@@ -490,11 +506,17 @@ func (k *Kernel) admit(ctx context.Context, w *Wish, stream bool) (*entry, *Ctx,
 		return nil, nil, err
 	}
 	c.Target = o
-	if c.Person != nil && !k.Allowed(c.Person, e.Permission) {
-		if e.Risk > View || k.refusedLook(c) {
-			_ = k.audit(c, "refused", Data{"permission": e.Permission})
+	if c.Person != nil {
+		d, err := k.within(ctx, c.Person, e, w.Input, c.begun)
+		if err != nil {
+			return nil, nil, err
 		}
-		return nil, nil, fault.Forbidden(e.Permission)
+		if !d.Allowed {
+			if e.Risk > View || k.refusedLook(c) {
+				_ = k.audit(c, "refused", Data{"permission": e.Permission, "rule": d.Rule})
+			}
+			return nil, nil, k.refuse(c.Person, e, d, c.begun)
+		}
 	}
 	if k.Closed != nil {
 		if err := k.Closed(e.Feature); err != nil {
@@ -530,6 +552,16 @@ func (k *Kernel) audit(c *Ctx, phase string, d Data) error {
 	}
 	if c.Session != nil {
 		e.Session = c.Session.ID
+	}
+	if c.Person != nil {
+		// Everything that happens with raised rights stands under their reason.
+		if g := c.Person.Raised(c.moment()); g != nil {
+			d = maps.Clone(d)
+			if d == nil {
+				d = Data{}
+			}
+			d["raised"], d["raisedFor"] = g.ID, g.Reason
+		}
 	}
 	return k.Audit.write(context.WithoutCancel(c.Context), e, d)
 }
@@ -731,14 +763,31 @@ func (k *Kernel) DoStream(ctx context.Context, w Wish, s *rpc.Stream) error {
 	defer cancel(nil)
 	c.Context = sctx
 	if c.Session != nil {
-		o := &openStream{session: c.Session.ID, person: c.Person.ID, permission: e.Permission, cancel: cancel}
+		o := &openStream{session: c.Session.ID, person: c.Person.ID, e: e, input: w.Input, cancel: cancel, live: new(atomic.Pointer[[]Grant])}
+		// From here on the grants of this person are always the present ones,
+		// wherever the action passes the person on.
+		g := c.Person.grants()
+		o.live.Store(&g)
+		who := *c.Person
+		who.live = o.live
+		o.who, c.Person, c.begun, c.stream = &who, &who, time.Time{}, o
 		k.smu.Lock()
 		k.streams[o] = struct{}{}
 		k.smu.Unlock()
-		defer func() { k.smu.Lock(); delete(k.streams, o); k.smu.Unlock() }()
+		defer func() {
+			k.smu.Lock()
+			defer k.smu.Unlock()
+			delete(k.streams, o)
+			if o.timer != nil {
+				o.timer.Stop()
+			}
+		}()
 		// The session may have ended between the check and the entry above.
 		if _, _, err := k.IDs.Authenticate(ctx, w.Token, w.Meta); err != nil {
 			return err
+		}
+		if k.recheck(ctx, o); context.Cause(sctx) != nil {
+			return context.Cause(sctx)
 		}
 	}
 	if e.Fresh == Yes && c.Session != nil && (e.Risk == Critical || c.Session.Once) {
@@ -783,32 +832,80 @@ func (k *Kernel) EndSession(session string) {
 	}
 }
 
-// Recheck ends the streams of a person that are no longer allowed.
+// Recheck brings a change of rights to all open streams of a person at once
+// and ends those that are no longer allowed. Whoever changes grants calls it.
 func (k *Kernel) Recheck(ctx context.Context, person string) {
-	p, err := k.IDs.Person(ctx, person)
 	k.smu.Lock()
-	defer k.smu.Unlock()
+	var list []*openStream
 	for o := range k.streams {
-		if o.person == person && (err != nil || p.State != "active" || !k.Allowed(p, o.permission)) {
-			o.cancel(ErrWithdrawn)
+		if o.person == person {
+			list = append(list, o)
 		}
+	}
+	k.smu.Unlock()
+	for _, o := range list {
+		k.recheck(ctx, o)
 	}
 }
 
-// Allowed is the first gate: does a role of the person contain the permission?
-func (k *Kernel) Allowed(p *Person, permission string) bool {
-	switch permission {
-	case SignedIn:
-		return true
-	case Public, Local:
-		return false
+// longestLook is how long a stream goes on at most before its limited rights
+// are compared with the clock, which can be set or stand still for a while.
+const longestLook = 30 * time.Second
+
+func (k *Kernel) recheck(ctx context.Context, o *openStream) {
+	ctx = context.WithoutCancel(ctx)
+	p, err := k.personIn(ctx, o.person, o.session)
+	if err == nil && p.State != "active" {
+		err = ErrWithdrawn
 	}
-	for _, r := range p.Roles {
-		if catalog.RoleHas(r, permission) {
-			return true
+	if err != nil {
+		o.cancel(ErrWithdrawn)
+		return
+	}
+	g := p.grants()
+	o.live.Store(&g)
+	now := time.Now()
+	if d, err := k.within(ctx, o.who, o.e, o.input, now); err != nil || !d.Allowed {
+		o.cancel(ErrWithdrawn)
+		return
+	}
+	o.mu.Lock()
+	needs := slices.Clone(o.needs)
+	o.mu.Unlock()
+	for _, n := range needs {
+		if !k.decide(ctx, o.who, n.permission, n.object, now, false).Allowed {
+			o.cancel(ErrWithdrawn)
+			return
 		}
 	}
-	return false
+	wait := time.Duration(0)
+	for i := range g {
+		if left := g[i].Until.Sub(now); !g[i].Until.IsZero() && left > 0 && (wait == 0 || left < wait) {
+			wait = left
+		}
+	}
+	if wait == 0 {
+		return
+	}
+	k.smu.Lock()
+	defer k.smu.Unlock()
+	if _, open := k.streams[o]; !open {
+		return
+	}
+	if o.timer != nil {
+		o.timer.Stop()
+	}
+	o.timer = time.AfterFunc(min(wait+time.Millisecond, longestLook), func() { k.recheck(k.ctx, o) })
+}
+
+// personIn loads somebody with the rights of one session, which can be raised.
+func (k *Kernel) personIn(ctx context.Context, person, session string) (*Person, error) {
+	if x, ok := k.IDs.(interface {
+		PersonIn(ctx context.Context, person, session string) (*Person, error)
+	}); ok {
+		return x.PersonIn(ctx, person, session)
+	}
+	return k.IDs.Person(ctx, person)
 }
 
 // Permissions lists all permissions of a person.

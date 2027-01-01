@@ -13,11 +13,11 @@ const identity = async () => {
   await user.click(screen.getByRole('button', { name: 'Confirm with code' }));
 };
 
-it.each(['methods', 'sessions', 'people', 'blocks'])('%s has no problems for aids', async (tab) => {
+it.each(['methods', 'sessions', 'blocks'])('%s has no problems for aids', async (tab) => {
   await mock(accountMock);
   await renderApp(app, { texts, params: { tab } });
   await screen.findAllByRole('tab');
-  await screen.findAllByText({ methods: 'Work laptop', sessions: /Firefox on Linux/, people: /Sam Example/, blocks: /203\.0\.113/ }[tab]!);
+  await screen.findAllByText({ methods: 'Work laptop', sessions: /Firefox on Linux/, blocks: /203\.0\.113/ }[tab]!);
   expect(await problems()).toEqual([]);
 });
 
@@ -61,7 +61,7 @@ it('IAM-06: ends one session after a question', async () => {
   expect(await screen.findByText('1 session has ended.')).toBeTruthy();
 });
 
-it('hides people and blocks from others', async () => {
+it('hides blocks from others, and leads to the people', async () => {
   const server = await mock(accountMock);
   onlyPermissions(server, []);
   await renderApp(app, { texts, params: { tab: 'people' } });

@@ -344,7 +344,7 @@ func (m *Module) setVariable(c *core.Ctx, in VariableIn) (VariableOut, error) {
 	out := VariableOut{}
 	s, _ := core.Use[*scr.Module](m.k, "scr")
 	if in.Secret {
-		if s == nil || !c.Can("secrets.write") {
+		if s == nil || !c.MayIn("secrets.write", p.ID) {
 			return out, fault.Forbidden("secrets.write")
 		}
 		r, err := s.Store(c, scr.StoreIn{ValueIn: scr.ValueIn{Value: in.Value, Anyway: true}, Project: p.ID, Envs: in.Envs, Name: in.Name, Replace: true, Use: []string{scr.Every}})
@@ -528,10 +528,16 @@ func (s forSecrets) Programs(id string) []scr.Program {
 		}
 		out = append(out, g)
 	}
+	if a, ok := core.Use[applications](s.m.k, "dep.programs"); ok {
+		out = append(out, a.Programs(id)...)
+	}
 	return out
 }
 
 func (s forSecrets) Restart(c *core.Ctx, id, program string) error {
+	if a, ok := core.Use[applications](s.m.k, "dep.programs"); ok && slices.ContainsFunc(a.Programs(id), func(x scr.Program) bool { return x.ID == program }) {
+		return a.Restart(c, id, program)
+	}
 	p, err := s.m.own(c, id)
 	if err != nil {
 		return err

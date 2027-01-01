@@ -281,12 +281,12 @@ func (m *Module) search() {
 	if !ok {
 		return
 	}
-	s.Add(dsk.Finder{Name: "ALR", Kinds: []string{"alert"}, Permission: "alerts.read", Find: func(_ *core.Ctx, q dsk.Query) ([]dsk.Found, error) {
+	s.Add(dsk.Finder{Name: "ALR", Kinds: []string{"alert"}, Permission: "alerts.read", Find: func(c *core.Ctx, q dsk.Query) ([]dsk.Found, error) {
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		out := []dsk.Found{}
 		for _, a := range m.live {
-			if a.active() {
+			if a.active() && seen(c, a) {
 				out = append(out, dsk.Found{Kind: "alert", ID: a.ID, Name: a.Title, State: a.State})
 			}
 		}

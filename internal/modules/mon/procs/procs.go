@@ -153,7 +153,11 @@ func UnitOf(group string) Unit {
 	case last == "" || last == "init.scope" && !personal:
 		return Unit{ID: "system", Kind: "system", Name: "system"}
 	case strings.HasPrefix(name, "nova") && !personal && strings.HasSuffix(name, ".service"):
-		return Unit{ID: "nova", Kind: "nova", Name: "NOVA"}
+		u := Unit{ID: "nova", Kind: "nova", Name: "NOVA"}
+		if strings.HasPrefix(name, "nova-worker@") {
+			u.Extra = workerUnit
+		}
+		return u
 	case personal && (strings.HasPrefix(last, "user@") || last == "init.scope"):
 		return Unit{ID: "session:" + strconv.Itoa(int(uid)), Kind: "session", UID: uid}
 	case personal && strings.HasSuffix(last, ".service"):
@@ -190,9 +194,18 @@ var vitalUnits = map[string]bool{
 	"ssh.service": true, "sshd.service": true, "polkit.service": true, "systemd-oomd.service": true, "dhcpcd.service": true, "wpa_supplicant.service": true,
 }
 
+// workerUnit marks the service of an account in which its terminals run, too.
+const workerUnit = "worker"
+
 // Vital tells whether ending the program would harm the server. The answer
-// follows from the kernel and the control group and never from the name.
-func Vital(id int, kernel bool, u Unit) bool {
+// follows from the kernel and the control group and not from the name. Only
+// among the programs of one account does the name tell NOVA's two from what the
+// person has started in a terminal: a false name there protects nothing but
+// that program of theirs.
+func Vital(id int, kernel bool, name string, u Unit) bool {
+	if u.Kind == "nova" && u.Extra == workerUnit && name != "nova" && name != "nova-keeper" {
+		return false
+	}
 	return id <= 2 || kernel || u.Kind == "system" || u.Kind == "nova" || u.Kind == "service" && vitalUnits[u.Name]
 }
 

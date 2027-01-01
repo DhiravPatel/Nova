@@ -16,6 +16,7 @@ const first = (): Row[] => [
   row(5, 'mailer', 'looping', { exitCode: 1, reason: 'error', crashes: 5, restarts: 12 }),
   row(6, 'portainer-agent', 'running', { image: 'portainer/agent:2.21', findings: [f('engine-socket', 'HostConfig.Binds', '/var/run/docker.sock:/var/run/docker.sock', { others: 'refused', admins: 'asks', critical: true })] }),
   row(7, 'worker', 'crashed', { exitCode: 137, reason: 'memory', finishedAt: ago(12) }),
+  row(8, 'nova-a1-production-r1', 'running', { application: 'Newsletter', release: { app: 'a1', env: 'production', release: 'r1' }, image: 'nova/a1:r1', ports: [{ address: '127.0.0.1', port: 41800, inside: 8080, protocol: 'tcp' }] }),
 ];
 
 export default defineMock(({ handle, stream, emit, job }) => {

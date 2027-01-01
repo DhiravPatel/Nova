@@ -1,0 +1,25 @@
+# Written by NOVA. Changes made here are lost; use the application Addresses.
+map $nova_c1 $nova_s6_x1 {
+	default "";
+	"/soon/old|" "/soon/old|c|/x|";
+	"/team/old|" "/team/old|c|/x|";
+}
+map "$nova_s6_x1#$uri" $nova_s6_e {
+	"~^(?:[^|#]*[|][^|#]*[|][^|#]*[|])*?(?<nova_x>/[^|#]*)[|](?<nova_y>[^|#]*)[|](?<nova_z>[^|#]*)[|][^#]*#(?P=nova_x)$" "$nova_y$nova_z";
+	default "";
+}
+map $uri $nova_s6_q {
+	default "";
+}
+map "$nova_s6_q:$request_uri" $nova_s6_w {
+	default "";
+}
+map $nova_s6_e $nova_s6_v {
+	"" $nova_s6_w;
+	default $nova_s6_e;
+}
+map $nova_s6_v $nova_s6_to {
+	"~^[ac](?<nova_x>.*)$" "$nova_x$is_args$args";
+	"~^[bd](?<nova_x>.*)$" "$nova_x$nova_and";
+	default "";
+}

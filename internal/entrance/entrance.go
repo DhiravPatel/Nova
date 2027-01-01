@@ -54,12 +54,20 @@ type Site struct {
 	Headers string `json:"headers"`
 	// Notice replaces every answer with a page and status 503.
 	Notice *Notice `json:"notice,omitempty"`
+	// Hooks: messages of a code host at HookPath go to the gate.
+	Hooks bool `json:"hooks,omitempty"`
 }
 
 type Notice struct {
 	Title string `json:"title"`
 	Text  string `json:"text"`
 	Retry int    `json:"retry"` // seconds for Retry-After; 0: none
+	// Until is the expected end (RFC 3339, UTC) and stands in Retry-After instead
+	// of Retry. Only for the notice of a route, as is People: whoever is
+	// signed in at the gate passes. Apache cannot ask it and shows the notice
+	// to everybody.
+	Until  string `json:"until,omitempty"`
+	People bool   `json:"people,omitempty"`
 }
 
 // Route leads a part of the paths to a target. The longest match wins.
@@ -70,6 +78,9 @@ type Route struct {
 	Path   string `json:"path"`
 	Strip  bool   `json:"strip"` // pass the path on without the beginning; not for patterns
 	Target Target `json:"target"`
+	// Notice is shown instead of the target, with status 503; programs that
+	// ask for JSON get JSON.
+	Notice *Notice `json:"notice,omitempty"`
 }
 
 // Kinds of targets for the web server. Applications and containers are
@@ -78,15 +89,23 @@ const (
 	Ports  = "ports"
 	Folder = "folder"
 	Leads  = "redirect"
+	Gone   = "gone" // answers with 410
 )
 
 type Target struct {
 	Kind  string    `json:"kind"`
 	Ports []Backend `json:"ports,omitempty"`
+	// Sticky: a visitor stays with one of Ports (see docs/decisions/domains.md).
+	Sticky bool `json:"sticky,omitempty"`
 	// Folder is absolute. Names that begin with a dot are never served, except
 	// /.well-known. Whole: every missing path shows /index.html.
 	Folder string `json:"folder,omitempty"`
 	Whole  bool   `json:"whole,omitempty"`
+	// Release: Folder is that of a static release (HomeOfRelease). Browsers
+	// keep the files below Assets and those with a fingerprint in their name
+	// for a year, and ask for all others each time.
+	Release bool     `json:"release,omitempty"`
+	Assets  []string `json:"assets,omitempty"`
 	// To is a full address or a path on the same name.
 	To        string `json:"to,omitempty"`
 	Permanent bool   `json:"permanent,omitempty"`

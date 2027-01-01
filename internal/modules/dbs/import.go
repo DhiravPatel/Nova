@@ -670,7 +670,7 @@ func (m *Module) importStart(c *core.Ctx, in ImportIn) (core.JobInfo, error) {
 		return m.startStatements(c, x, in, s, spec)
 	}
 	c.Target = core.Object{Kind: "table", ID: x.ID, Name: in.Name, Project: x.Project}
-	if len(in.Make) > 0 && !c.Can("databases.structure") {
+	if len(in.Make) > 0 && !c.MayAt("databases.structure", x.place()) {
 		return core.JobInfo{}, fault.Forbidden("databases.structure")
 	}
 	// What can be refused is refused at once and not in a job.

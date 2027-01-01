@@ -313,3 +313,25 @@ func noSockets() error {
 	f := unix.SockFprog{Len: uint16(len(p)), Filter: &p[0]}
 	return unix.Prctl(unix.PR_SET_SECCOMP, unix.SECCOMP_MODE_FILTER, uintptr(unsafe.Pointer(&f)), 0, 0) //nolint:gosec // the interface of the library or the kernel
 }
+
+// Used is the memory of a unit of systemd in bytes, with everything that its
+// program has started, or 0 if that is not known.
+func Used(s State) int64 {
+	if s.Unit == "" || s.Pid <= 0 {
+		return 0
+	}
+	b, err := os.ReadFile("/proc/" + strconv.Itoa(s.Pid) + "/cgroup")
+	if err != nil {
+		return 0
+	}
+	for l := range strings.Lines(string(b)) {
+		p, ok := strings.CutPrefix(strings.TrimSpace(l), "0::")
+		// The number of a process may belong to another one by now.
+		if i := strings.Index(p, "/"+s.Unit); ok && i >= 0 {
+			b, _ := os.ReadFile(filepath.Join("/sys/fs/cgroup", p[:i+1+len(s.Unit)], "memory.current"))
+			n, _ := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
+			return n
+		}
+	}
+	return 0
+}

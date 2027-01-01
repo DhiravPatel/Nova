@@ -21,6 +21,17 @@ type MeOut struct {
 	Must string `json:"must,omitempty"`
 	// Recovery tells whether the reminder of IAM-04 has to be shown.
 	Recovery RecoveryState `json:"recovery"`
+	// Raised are the raised rights of this session (PRM-08).
+	Raised *MeRaised `json:"raised,omitempty"`
+	// EndsAt is when the last right of the person ends (PRM-06).
+	EndsAt string `json:"endsAt,omitempty"`
+}
+
+type MeRaised struct {
+	ID     string `json:"id"`
+	Since  string `json:"since"`
+	Until  string `json:"until"`
+	Reason string `json:"reason"`
 }
 
 type MePerson struct {
@@ -83,6 +94,26 @@ func (m *Module) me(c *core.Ctx, _ empty) (out MeOut, err error) {
 	}
 	if !c.Session.ConfirmedUntil.IsZero() {
 		out.Session.ConfirmedUntil = core.FormatTime(c.Session.ConfirmedUntil)
+	}
+	now := m.now()
+	if g := p.Raised(now); g != nil {
+		out.Raised = &MeRaised{g.ID, core.FormatTime(g.Since), core.FormatTime(g.Until), g.Reason}
+	}
+	last := time.Time{}
+	for _, g := range p.Rights(now) {
+		if g.Session != "" {
+			continue
+		}
+		if g.Until.IsZero() {
+			last = time.Time{}
+			break
+		}
+		if g.Until.After(last) {
+			last = g.Until
+		}
+	}
+	if !last.IsZero() {
+		out.EndsAt = core.FormatTime(last)
 	}
 	if err := m.k.DB().QueryRowContext(c, `SELECT must FROM iam_session WHERE id = ?`, c.Session.ID).Scan(&out.Must); err != nil {
 		return out, err

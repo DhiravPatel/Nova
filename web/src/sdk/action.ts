@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import { tr } from '@/i18n';
 import { invalidate } from './cache.ts';
-import { isCancelled, toFault, type NovaFault } from './fault.ts';
+import { askForAccess, needOf } from './access.ts';
+import { isCancelled, isDenied, toFault, type NovaFault } from './fault.ts';
 import { notify } from './notices.ts';
 import type { Ask } from './questions.ts';
 import { wish } from './wish.ts';
@@ -32,7 +33,11 @@ export interface ActionState<In, Out> {
 export function notifyFault(e: unknown): void {
   const f = toFault(e);
   if (isCancelled(f) || f.code === 'SIGNED-OUT') return;
-  notify({ tone: 'danger', text: f.message, body: [f.work, f.next].filter(Boolean).join(' '), detail: [f.code, f.detail].filter(Boolean).join('\n'), key: `fault-${f.code}` });
+  const need = isDenied(f) ? needOf(f) : null;
+  notify({
+    tone: 'danger', text: f.message, body: [f.work, f.next].filter(Boolean).join(' '), detail: [f.code, f.detail].filter(Boolean).join('\n'), key: `fault-${f.code}`,
+    action: need ? { label: tr('core', 'access.ask'), run: () => askForAccess(need) } : undefined,
+  });
 }
 
 /** A change. Handles questions, identity checks, notices and undo. */

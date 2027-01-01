@@ -86,21 +86,36 @@ func (m *Module) open(ctx context.Context, in Ref) (*Repo, error) {
 		// A link or a file sends git to another place.
 		return nil, suspicious([]string{".git"})
 	}
-	bad := []string{}
+	bad, off, err := m.settings(ctx, filepath.Join(r.Dir, ".git"), false)
+	if err != nil {
+		return nil, err
+	}
+	if len(bad) > 0 {
+		return nil, suspicious(bad)
+	}
+	r.off = off
+	return r, nil
+}
+
+// settings judges the settings in the folder of a repository. inner: it belongs
+// to a repository inside of another one, whose settings name its working
+// folder; every call has to replace that.
+func (m *Module) settings(ctx context.Context, git string, inner bool) (bad []string, off [][2]string, err error) {
+	bad = []string{}
 	for _, f := range []string{"commondir", "config.worktree"} {
-		if _, err := os.Lstat(filepath.Join(r.Dir, ".git", f)); err == nil {
+		if _, err := os.Lstat(filepath.Join(git, f)); err == nil {
 			bad = append(bad, ".git/"+f)
 		}
 	}
-	cfg := filepath.Join(r.Dir, ".git", "config")
+	cfg := filepath.Join(git, "config")
 	if st, err := os.Lstat(cfg); errors.Is(err, fs.ErrNotExist) {
-		return nil, fault.Spec("GIT-03-E1")
+		return nil, nil, fault.Spec("GIT-03-E1")
 	} else if err != nil || !st.Mode().IsRegular() || st.Size() > 1<<20 {
-		return nil, suspicious([]string{".git/config"})
+		return []string{".git/config"}, nil, nil //nolint:nilerr // told as a setting that is not trusted
 	}
 	out, err := m.must(ctx, call{dir: "/", args: []string{"config", "--file", cfg, "--no-includes", "--null", "--list"}})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for kv := range strings.SplitSeq(string(out), "\x00") {
 		if kv == "" {
@@ -108,21 +123,18 @@ func (m *Module) open(ctx context.Context, in Ref) (*Repo, error) {
 		}
 		k, v, _ := strings.Cut(kv, "\n")
 		lower := lowerKey(k)
-		if lower == "core.bare" && v == "false" || lower == "core.worktree" && v == "" || harmless.MatchString(lower) {
+		if lower == "core.bare" && v == "false" || lower == "core.worktree" && (v == "" || inner) || harmless.MatchString(lower) {
 			continue
 		}
 		if to, ok := switchOff(lower); ok {
-			r.off = append(r.off, [2]string{k, to})
+			off = append(off, [2]string{k, to})
 			continue
 		}
 		if !slices.Contains(bad, k) {
 			bad = append(bad, k)
 		}
 	}
-	if len(bad) > 0 {
-		return nil, suspicious(bad)
-	}
-	return r, nil
+	return bad, off, nil
 }
 
 // lowerKey: section and name are the same in any case, the middle is not.

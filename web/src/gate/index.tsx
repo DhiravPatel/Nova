@@ -51,7 +51,7 @@ export default function Gate({ hello, reason, onSignedIn }: GateProps) {
   return <SignIn hello={hello} expired={reason === 'expired'} note={note} onSignedIn={leave} onCode={() => setPage('claim')} />;
 }
 
-function Unsafe({ hello }: { hello: Hello }) {
+export function Unsafe({ hello }: { hello: Hello }) {
   const t = useGate();
   return (
     <Frame title={t('unsafe.title')} hello={hello}>

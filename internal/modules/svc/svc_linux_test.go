@@ -366,3 +366,24 @@ func TestSVC11_Vital(t *testing.T) {
 		t.Errorf("%+v", w)
 	}
 }
+
+// With a right on one service, people see and control only that one.
+func TestPRM05_Services(t *testing.T) {
+	b := begin(t, map[string]string{"a.service": service("/bin/sleep 600", ""), "b.service": service("/bin/sleep 600", "")})
+	b.Reaches(map[string]core.Reach{"services.list": {Mode: core.ReachItself}, "services.get": {Mode: core.ReachAt, At: []string{"service:unit"}}, "services.start": {Mode: core.ReachAt, At: []string{"service:unit", "service:also"}}})
+	c := b.Person(core.Person{ID: "one", Name: "One", Account: coretest.Account, Grants: []core.Grant{{Role: "Operator", Scope: core.Scope{Kind: core.ScopeService, ID: mark + "a.service"}}}})
+	var l listOut
+	c.Do("services.list", listIn{}, "", &l)
+	if len(l.Services) != 1 || l.Services[0].Unit != mark+"a.service" {
+		t.Fatalf("%d services", len(l.Services))
+	}
+	c.Do("services.get", map[string]string{"unit": mark + "a.service"}, "", nil)
+	c.Refused("services.get", map[string]string{"unit": mark + "b.service"}, "", "NOT-FOUND")
+	c.Refused("services.start", controlIn{Unit: mark + "b.service"}, "", "NOT-FOUND")
+	c.Refused("services.start", controlIn{Unit: mark + "a.service", Also: []string{mark + "b.service"}}, "", "NOT-FOUND")
+	var j core.JobInfo
+	c.Do("services.start", controlIn{Unit: mark + "a.service"}, "", &j)
+	if i := b.WaitJob(j.ID); i.State != "succeeded" {
+		t.Errorf("%+v", i)
+	}
+}

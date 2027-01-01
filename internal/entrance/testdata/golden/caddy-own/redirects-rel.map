@@ -1,0 +1,5 @@
+# Written by NOVA. Changes made here are lost; use the application Addresses.
+map {re.nova.1} {nova_to} {
+	"/soon/old" "c/x"
+	"/team/old" "c/x"
+}

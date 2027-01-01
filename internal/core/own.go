@@ -21,7 +21,7 @@ func (k *Kernel) eventVisible(c *Ctx, e Event) bool {
 		return e.Person == c.Person.ID
 	}
 	p := k.evPerm[e.Module]
-	return p != "" && k.Allowed(c.Person, p) && (k.evSee[e.Module] == nil || k.evSee[e.Module](c.Person, e))
+	return p != "" && c.May(p, e.Object) && (k.evSee[e.Module] == nil || k.evSee[e.Module](c.Person, e))
 }
 
 func (k *Kernel) registerOwn() {

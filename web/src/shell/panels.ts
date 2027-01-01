@@ -8,3 +8,4 @@ export const searchOpen = store<false | 'all' | 'windows'>(false);
 export const keysOpen = store(false);
 export const lookOpen = store(false);
 export const togglePanel = (p: Exclude<Panel, null>): void => panel.set((x) => (x === p ? null : p));
+export const raiseOpen = store(false);

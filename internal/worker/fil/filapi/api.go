@@ -114,6 +114,12 @@ type PathIn struct {
 	Path Name `json:"path"`
 }
 
+// Real is a path without links, and the home folder of the account.
+type Real struct {
+	Path Name `json:"path"`
+	Home Name `json:"home"`
+}
+
 type PathsIn struct {
 	Paths []Name `json:"paths"`
 }

@@ -299,7 +299,7 @@ func TestDOM12_T01_Reports(t *testing.T) {
 			if !ok {
 				t.Fatalf("not understood: %s", buf[:n])
 			}
-			if strings.Contains(string(buf[:n]), "secret") || strings.Contains(string(buf[:n]), "127.0.0.1") {
+			if strings.Contains(string(buf[:n]), "secret") || strings.Contains(strings.Replace(string(buf[:n]), `"u":"127.0.0.1:`, "", 1), "127.0.0.1") {
 				t.Errorf("too much is reported: %s", buf[:n])
 			}
 			return r
@@ -307,7 +307,7 @@ func TestDOM12_T01_Reports(t *testing.T) {
 		began = time.Now()
 		hit(agent)
 		r := next()
-		want := Report{Key: "key-of-the-reports-1", Site: "shop", At: r.At, Method: "GET", Path: "/seen//%2Fx", Status: 200, Bytes: r.Bytes, Took: r.Took, Visitor: "127.0.0.0", Origin: "ref.example", Agent: r.Agent}
+		want := Report{Key: "key-of-the-reports-1", Site: "shop", At: r.At, Method: "GET", Path: "/seen//%2Fx", Status: 200, Bytes: r.Bytes, Took: r.Took, Visitor: "127.0.0.0", Origin: "ref.example", Agent: r.Agent, Port: 18101}
 		if r != want || r.Bytes < 100 || r.Took < 0 || r.Took == 0 && b.kind != Nginx || r.Took > 2*time.Second || r.At.Sub(began).Abs() > 3*time.Second || !strings.HasPrefix(r.Agent, `Agent "x" \ ü {env.HOME} aaa`) || len(r.Agent) > 200 {
 			t.Errorf("%+v", r)
 		}

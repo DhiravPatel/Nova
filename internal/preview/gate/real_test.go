@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/nova-desktop/nova/internal/entrance"
+	"github.com/nova-desktop/nova/internal/release/hook"
 	"github.com/nova-desktop/nova/internal/rpc"
 )
 
@@ -92,6 +93,8 @@ func TestDOM08_T01_RealWebServers(t *testing.T) {
 func real1(t *testing.T, root, kind, bin, version string) {
 	f := newFake(t)
 	f.sites.Traffic = &Traffic{Port: realPort, Key: webKey}
+	f.sites.Sites = append(f.sites.Sites, Site{ID: "s4", Names: []string{"work.example"}, Kind: "people", Home: "https://nova.example"})
+	f.good["s4 "+tokenA] = "ann"
 	dir := filepath.Dir(f.path)
 	if err := os.Chmod(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -134,8 +137,12 @@ func real1(t *testing.T, root, kind, bin, version string) {
 	go srv.Serve(app)
 	t.Cleanup(func() { srv.Close() })
 
+	// A site without protection, during maintenance.
+	work := protected("s4", "work.example")
+	work.Gate, work.Hooks = nil, true
+	work.Routes[0].Notice = &entrance.Notice{Title: "Back <soon>", Text: "New shelves.", Retry: 300, People: true}
 	state := &entrance.State{Version: 7, Oldest: "1.2", Traffic: &entrance.Traffic{Port: realPort, Key: webKey, Visitors: entrance.Shortened},
-		Sites: []entrance.Site{protected("s1", "a.example"), protected("s2", "b.example")}}
+		Sites: []entrance.Site{protected("s1", "a.example"), protected("s2", "b.example"), work}}
 	l := entrance.Layout{Root: dir + "/root", Proof: dir + "/proof", GateSocket: dir + "/gate", HTTP: realHTTP, HTTPS: realHTTPS, Alone: true, Version: version}
 	startServer(t, root, kind, bin, dir, l, state)
 
@@ -263,6 +270,48 @@ func real1(t *testing.T, root, kind, bin, version string) {
 	f.mu.Unlock()
 	r, body = get("GET", siteB+"/page", "")
 	expect("after the password", r, body, 200, "", "app /page")
+
+	// DEP-20: the notice, and people who pass it. DEP-03: messages of a code host.
+	siteW := strings.Replace(siteA, "a.example", "work.example", 1)
+	r, body = get("GET", siteW+"/cart", "")
+	expect("notice", r, body, 503, "", "Back &#60;soon&#62;")
+	if r.Header.Get("Retry-After") != "300" {
+		t.Error("Retry-After:", r.Header.Get("Retry-After"))
+	}
+	r, body = get("GET", siteW+"/cart", "", "Nova-Gate-Token: "+tokenA)
+	expect("a token in a field", r, body, 503, "", "New shelves.")
+	r, body = get("GET", siteW+"/.nova-gate/start?to=/cart", "")
+	if to := r.Header.Get("Location"); r.StatusCode != 302 || !strings.HasPrefix(to, "https://nova.example/gate/s4?to=%2Fcart") {
+		t.Fatal(r.StatusCode, to, body)
+	}
+	r, body = get("GET", siteW+"/cart", "", "Cookie: mine=1; "+entrance.GateCookie+"="+tokenA)
+	expect("signed in during maintenance", r, body, 200, "", "app /cart")
+	if strings.Contains(body, "nova-gate") || !strings.Contains(body, "mine=1") {
+		t.Fatal(body)
+	}
+	r, body = get("GET", siteW+"/cart", "", "Cookie: "+entrance.GateCookie+"="+tokenB)
+	expect("a wrong token during maintenance", r, body, 503, "", "New shelves.")
+	id := "abcdefghijklmnopqrstuvwxyz"
+	r, body = get("POST", siteW+entrance.HookPath+id, `{"ref":"refs/heads/main"}`, "X-Hub-Signature-256: sha256=00", "Cookie: secret=1")
+	expect("message", r, body, 204, "", "")
+	select {
+	case w := <-f.wishes:
+		if w.Action != hook.Action || !strings.Contains(string(w.Input), id) || !strings.Contains(string(w.Input), "sha256=00") || strings.Contains(string(w.Input), "secret=1") || w.Meta.IP.String() != "127.0.0.1" {
+			t.Fatalf("%+v %s", w, w.Input)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the message did not arrive")
+	}
+	r, body = get("GET", siteW+entrance.HookPath+id, "")
+	expect("a browser at the place for messages", r, body, 404, "", "")
+	r, body = get("POST", siteW+entrance.HookPath+id, strings.Repeat("x", hook.MaxBody+1))
+	if r.StatusCode != 413 {
+		t.Fatal("too large:", r.StatusCode, body)
+	}
+	r, _ = get("POST", siteB+entrance.HookPath+id, "{}")
+	if r.StatusCode == 204 {
+		t.Fatal("a site without releases takes messages")
+	}
 
 	// What the question adds to a request.
 	speed := func(u string) time.Duration {

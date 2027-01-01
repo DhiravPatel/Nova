@@ -334,9 +334,9 @@ func (h *helper) selinux(ctx context.Context, n *note) error {
 	return err
 }
 
-// selinuxGate installs the module, once, if a site has a gate.
+// selinuxGate installs the module, once, if a site needs the gate.
 func (h *helper) selinuxGate(ctx context.Context, n *note, s *entrance.State) error {
-	gate := slices.ContainsFunc(s.Sites, func(x entrance.Site) bool { return x.Gate != nil })
+	gate := slices.ContainsFunc(s.Sites, func(x entrance.Site) bool { return x.NeedsGate() })
 	if !gate || slices.Contains(n.SELinux, seModule) || !exists(seFolder+"/enforce") {
 		return nil
 	}

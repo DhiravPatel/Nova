@@ -18,6 +18,7 @@ import { Dock } from './Dock.tsx';
 import { notes, startFeeds } from './feeds.ts';
 import { Launcher } from './Launcher.tsx';
 import { launcherOpen, panel, searchOpen, togglePanel } from './panels.ts';
+import { RaiseDialog, RaisedEdge } from './Raise.tsx';
 import { loadLayout, startSaving } from './persist.ts';
 import { allowedApp, allowedApps, knownApp } from './registry.ts';
 import { Search } from './Search.tsx';
@@ -60,7 +61,7 @@ export function Shell() {
     });
     const feeds = startFeeds();
     sweepDrafts();
-    const rights = onEvent(['person.role-changed', 'role.changed', 'grant.expired', 'server.labelled', 'module.switched'], () => void refreshMe(), () => void refreshMe());
+    const rights = onEvent(['person.role-changed', 'role.changed', 'grant.expired', 'access.elevated', 'access.answered', 'server.ownership-changed', 'session.*', 'server.labelled', 'module.switched'], () => void refreshMe(), () => void refreshMe());
     const projects = onEvent('project.deleted', (e) => setPins((l) => (l.some((p) => 'object' in p && p.object.id === e.object.id) ? l.map((p) => ('object' in p && p.object.id === e.object.id ? { ...p, gone: true } : p)) : l)));
     live.onRestart = () => notify({ text: tr('core', 'conn.restarted'), tone: 'info', key: 'restart' });
     return () => { gone = true; off(); feeds(); rights(); projects(); };
@@ -87,12 +88,12 @@ export function Shell() {
   }, [foot]);
   return (
     <div className="flex h-full flex-col">
-      <div ref={bar} className="shrink-0"><Bar single={single} /><LostBanner /><FullBanner /></div>
+      <div ref={bar} className="shrink-0"><RaisedEdge /><Bar single={single} /><LostBanner /><FullBanner /></div>
       <div className={cx('flex min-h-0 flex-1', side ? (dockPosition === 'left' ? 'flex-row-reverse' : 'flex-row') : 'flex-col')}>
         <Area single={single} ready={ready} />
         {single ? <BottomBar /> : <Dock />}
       </div>
-      <Launcher /><Search /><NotificationPanel /><JobPanel /><LookDialog /><KeysDialog /><ServerDialog />
+      <Launcher /><Search /><NotificationPanel /><JobPanel /><LookDialog /><KeysDialog /><ServerDialog /><RaiseDialog />
     </div>
   );
 }

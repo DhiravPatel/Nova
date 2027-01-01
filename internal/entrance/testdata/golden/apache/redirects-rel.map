@@ -1,0 +1,3 @@
+# Written by NOVA. Changes made here are lost; use the application Addresses.
+RewriteRule "^/soon/old$" "https://%{SERVER_NAME}/x" [R=302,NE,L]
+RewriteRule "^/team/old$" "https://%{SERVER_NAME}/x" [R=302,NE,L]

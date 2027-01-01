@@ -23,7 +23,8 @@ import (
 )
 
 // Sites may show folders in /srv and /var/www, which exist for this, and below
-// the homes of people, where projects and their releases lie. Settings, logs,
+// the homes of people, where projects lie. Hidden parts are never shown, except
+// the folder of one release (entrance.HomeOfRelease). Settings, logs,
 // databases and NOVA's own records are elsewhere, so no state can lead there.
 // The web server reads with its own account, so a file that this account may
 // not read is not shown; NOVA never changes the rights of a file for a site.
@@ -65,7 +66,7 @@ func (h *helper) open(p string) (*safefs.Dir, error) {
 		return nil, err
 	}
 	real, err := d.Path()
-	if err != nil || !h.permitted(string(real)) {
+	if err != nil || !h.permitted(string(real)) || hides(p) && !hides(string(real)) {
 		d.Close()
 		return nil, refused
 	}
@@ -80,8 +81,19 @@ func (h *helper) permitted(p string) bool {
 			}
 		}
 	}
-	return false // also for a root itself, as in entrance.Check
+	home, ok := entrance.HomeOfRelease(p)
+	return ok && slices.ContainsFunc(h.homes(), func(r string) bool { return home == r || home == resolved(r) })
+	// It is false also for a root itself, as in entrance.Check.
 }
+
+// homes are the roots below which releases may lie: those of people.
+func (h *helper) homes() []string {
+	return slices.DeleteFunc(slices.Clone(h.roots()), func(r string) bool { return r == "/srv" || r == "/var/www" })
+}
+
+// hides tells whether a folder is that of a static release, the only one in a
+// hidden place that a site may show.
+func hides(p string) bool { _, ok := entrance.HomeOfRelease(p); return ok }
 
 // resolved is where a root really is: an administrator may have moved it.
 func resolved(p string) string {
@@ -171,7 +183,7 @@ func (h *helper) close(s *entrance.State) (entrance.State, []api.Closed, error) 
 		out.Sites[i].Routes = slices.Clone(x.Routes)
 		for j, r := range x.Routes {
 			p := r.Target.Folder
-			if r.Target.Kind != entrance.Folder {
+			if r.Target.Kind != entrance.Folder || r.Target.Release { // a copy of root's own
 				continue
 			}
 			a, ok := asked[p]

@@ -278,7 +278,7 @@ type Labeller interface {
 }
 
 func (m *Module) label(u *Use) {
-	for _, n := range []string{"ctr.labels", "svc.labels", "prj.labels"} {
+	for _, n := range []string{"ctr.labels", "svc.labels", "prj.labels", "dep.labels"} {
 		if l, ok := core.Use[Labeller](m.k, n); ok {
 			if name, id, title, ok := l.Label(u.Unit); ok {
 				if name != "" {

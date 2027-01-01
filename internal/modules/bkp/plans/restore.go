@@ -112,13 +112,11 @@ func (o *opened) part(c *core.Ctx, kind, id string) (*vault.Part, error) {
 // mayPart: people see what belongs to their own account, and those who may
 // restore see everything.
 func (m *Module) mayPart(c *core.Ctx, kind, id, account string) error {
-	if kind == kindDatabase && !c.Can("backups.restore") {
+	restore := m.covered(c, "backups.restore", kind, id)
+	if kind == kindDatabase && !restore {
 		return fault.NotFound() // it holds everything, whatever single rights say
 	}
-	if c.Can("backups.restore") || c.Person != nil && c.Person.Account != "" && c.Person.Account == account {
-		return nil
-	}
-	if pr, ok := m.projects(); ok && kind == kindProject && pr.Sees(c.Person, id) {
+	if restore || c.Person.Account != "" && c.Person.Account == account && m.covered(c, "backups.read", kind, id) {
 		return nil
 	}
 	return fault.NotFound()
@@ -161,6 +159,9 @@ func seenOf(f vault.File) Seen {
 // browse shows a folder as it was (BKP-07).
 func (m *Module) browse(c *core.Ctx, in PartIn) (BrowseOut, error) {
 	out := BrowseOut{Entries: []Seen{}, Failed: []safefs.Name{}}
+	if !m.covered(c, "backups.read", in.Kind, in.ID) {
+		return out, fault.NotFound() // before the copy is opened, so that a missing key says nothing about it
+	}
 	o, err := m.openCopy(c, in.Copy)
 	if err != nil {
 		return out, err
@@ -212,6 +213,9 @@ func (h *head) Write(p []byte) (int, error) {
 // do that without restoring it, because contents can be private.
 func (m *Module) peek(c *core.Ctx, in PartIn) (ViewOut, error) {
 	out := ViewOut{}
+	if !m.covered(c, "backups.read", in.Kind, in.ID) {
+		return out, fault.NotFound() // before the copy is opened, so that a missing key says nothing about it
+	}
 	o, err := m.openCopy(c, in.Copy)
 	if err != nil {
 		return out, err
@@ -391,6 +395,9 @@ func (m *Module) namedCopy(c *core.Ctx, id, name string) (*Copy, error) {
 	if err != nil {
 		return nil, err
 	}
+	if !c.MayAll("backups.read") && len(m.visible(c, x.Parts)) == 0 {
+		return nil, fault.NotFound()
+	}
 	if x.name() != name {
 		return nil, fault.Invalid("name", "This is not the moment of the copy.").With("object", x.name())
 	}
@@ -409,6 +416,12 @@ func (m *Module) restoreFiles(c *core.Ctx, in FilesIn) (core.JobInfo, error) {
 		return none, fault.NotFound()
 	}
 	p := x.Parts[i]
+	if !m.covered(c, "backups.restore", p.Kind, p.ID) {
+		return none, fault.NotFound()
+	}
+	if in.To != "" && !c.May("backups.restore", core.Object{Kind: "file", ID: string(in.To)}) {
+		return none, fault.Invalid("to", "Choose a folder of a project in which you may restore.")
+	}
 	if in.How != "beside" && in.How != "replace" {
 		return none, fault.Invalid("how", "Choose beside or replace.")
 	}
@@ -670,6 +683,9 @@ func (m *Module) restoreProject(c *core.Ctx, in ProjectIn) (core.JobInfo, error)
 		return none, f
 	}
 	p := x.Parts[i]
+	if !m.covered(c, "backups.restore", kindProject, p.ID) || in.As == "copy" && !c.MayAll("projects.create") {
+		return none, fault.NotFound()
+	}
 	at := slices.IndexFunc(pr.All(c), func(q Project) bool { return q.ID == in.Project })
 	acting := c.Person.ID
 	switch in.As {

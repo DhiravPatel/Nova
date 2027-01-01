@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"database/sql"
+	"maps"
 	"net/netip"
 	"net/url"
 	"slices"
@@ -180,7 +181,7 @@ func (m *Module) lookProtection(c *core.Ctx, in protectionLookIn) (ProtectionLoo
 			if s := m.see(a, w.Target); s.SideDoor != nil && !slices.Contains(out.SideDoors, *s.SideDoor) {
 				out.SideDoors = append(out.SideDoors, *s.SideDoor)
 			}
-			if w.Target.Kind == app || w.Target.Kind == port || w.Target.Kind == container {
+			if w.Target.Kind == app || w.Target.Kind == port || w.Target.Kind == container || w.Target.Kind == release {
 				if b := m.resolve(c, a, w.Target, over); b != nowhere && len(l) < 10 {
 					l = append(l, names.Probe{Address: b.Address, Port: b.Port, Name: r.name(), Path: "/"})
 				}
@@ -299,6 +300,15 @@ func (m *Module) setProtection(c *core.Ctx, in protectionIn) (out addressOut, er
 	return out, nil
 }
 
+// endStays is endGate for an address where nobody signs in any more. Mostly
+// nobody did.
+func (m *Module) endStays(address string) {
+	n := 0
+	if m.k.DB().QueryRow(`SELECT count(*) FROM dom_session WHERE address=?`, address).Scan(&n) == nil && n > 0 {
+		m.endGate(address)
+	}
+}
+
 // endGate ends all stays at an address, for example after a new password.
 func (m *Module) endGate(address string) {
 	if _, err := m.k.Records.Exec(context.Background(), `DELETE FROM dom_session WHERE address=?`, address); err != nil {
@@ -387,11 +397,14 @@ func (m *Module) givePass(c *core.Ctx, in passIn) (struct {
 		URL string `json:"url"`
 	}
 	r := m.get(in.Site)
-	if r == nil || r.State == off || r.Protection.Kind != people {
+	if r == nil {
+		return out, fault.NotFound()
+	}
+	if s, ok := m.guarded(nil, r); !ok || s.Kind != people {
 		return out, fault.NotFound()
 	}
 	c.Target = core.Object{Kind: "address", ID: r.ID, Name: r.name()}
-	if !allowed(c.Person, r.Protection) {
+	if !m.may(c.Person, r) {
 		return out, fault.New(403, "DOM-GATE-CLOSED", "You are signed in to NOVA, but you may not use this application.", "Ask the person who runs this server.")
 	}
 	t := newToken()
@@ -433,7 +446,7 @@ func (m *Module) enter(ctx context.Context, in gate.EnterIn) (gate.Entered, erro
 	now := m.now()
 	person, session, to, stay := "", "", "/", peopleStay
 	switch {
-	case r.Protection.Kind == people && in.Pass != "":
+	case r.Protection.Kind != password && in.Pass != "": // stays says whether anybody may
 		k := digest(in.Pass)
 		m.gmu.Lock()
 		p, ok := m.passes[k]
@@ -479,7 +492,11 @@ func (m *Module) enter(ctx context.Context, in gate.EnterIn) (gate.Entered, erro
 		}
 		return gate.Entered{}, err
 	}
-	m.recordGate(ctx, r, core.Data{"kind": r.Protection.Kind, "result": "entered", "person": person, "address": in.Address})
+	kind := r.Protection.Kind
+	if kind == none {
+		kind = people // during maintenance
+	}
+	m.recordGate(ctx, r, core.Data{"kind": kind, "result": "entered", "person": person, "address": in.Address})
 	return gate.Entered{Token: t, Until: until, To: to}, nil
 }
 
@@ -497,12 +514,12 @@ func (m *Module) stays(ctx context.Context, r *record, person, session string) b
 		return false
 	}
 	p, err := m.k.IDs.Person(ctx, person)
-	return err == nil && allowed(p, r.Protection)
+	return err == nil && m.may(p, r)
 }
 
 func (m *Module) askGate(ctx context.Context, in gate.AskIn) (gate.Verdict, error) {
 	r := m.get(in.Site)
-	if r == nil || r.State == off || r.Protection.Kind == none || in.Token == "" || len(in.Token) > 500 {
+	if _, ok := m.guarded(nil, r); !ok || in.Token == "" || len(in.Token) > 500 || r.Protection.Kind == none && in.Program {
 		return gate.Verdict{}, nil
 	}
 	now, d := m.now(), digest(in.Token)
@@ -632,11 +649,11 @@ func (m *Module) tellGate() {
 // announce tells the gate of addresses that will be protected in a moment,
 // so that it knows them when the web server asks for the first time.
 func (m *Module) announce(d *draft) {
-	soon := map[string]*record{}
+	soon := map[string]gate.Site{}
 	if d != nil {
 		for id := range d.changed {
-			if r := d.all[id]; r != nil && r.State != off && r.Protection.Kind != none {
-				soon[id] = r
+			if s, ok := m.guarded(d, d.all[id]); ok {
+				soon[id] = s
 			}
 		}
 	}
@@ -656,22 +673,17 @@ func (m *Module) siteList(ctx context.Context) gate.Sites {
 	m.gmu.Lock()
 	soon := m.soon
 	m.gmu.Unlock()
-	for _, r := range soon {
-		if !slices.ContainsFunc(l, func(o *record) bool { return o.ID == r.ID }) {
-			l = append(l, r)
-		}
-	}
 	for _, r := range l {
-		if x := soon[r.ID]; x != nil {
-			r = x
-		}
-		if r.State == off {
+		reports = reports || r.Record && r.State != off
+		if _, new := soon[r.ID]; new {
 			continue
 		}
-		reports = reports || r.Record
-		if r.Protection.Kind != none {
-			out.Sites = append(out.Sites, gate.Site{ID: r.ID, Names: r.Names, Kind: r.Protection.Kind, Home: r.Protection.Home})
+		if s, ok := m.guarded(nil, r); ok {
+			out.Sites = append(out.Sites, s)
 		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(soon)) {
+		out.Sites = append(out.Sites, soon[id])
 	}
 	if reports {
 		m.mu.RLock()

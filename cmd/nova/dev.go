@@ -46,7 +46,7 @@ func runDev(ctx context.Context, args []string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var wg sync.WaitGroup
-	for _, role := range []string{"helper", "broker", "worker", "core", "web", "preview", "sender", "data", "names"} {
+	for _, role := range []string{"helper", "broker", "worker", "core", "web", "preview", "sender", "data", "names", "builder"} {
 		wg.Go(func() {
 			for ctx.Err() == nil {
 				c := exec.CommandContext(ctx, exe, role)

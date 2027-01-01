@@ -1,11 +1,11 @@
-import { Cable, Rocket, Stethoscope } from 'lucide-react';
+import { Cable, Sprout, Stethoscope } from 'lucide-react';
 import { defineApp, lazy } from '@/sdk';
 
 export default defineApp({
   id: 'welcome',
   module: 'INS',
   title: 'app.title',
-  icon: Rocket,
+  icon: Sprout,
   group: 'manage',
   phone: 'full',
   width: 760,

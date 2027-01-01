@@ -19,6 +19,7 @@ const (
 	OpTake    = "entrance.take"    // TakeIn -> Stored: the certificate of a found site
 	OpForget  = "entrance.forget"  // {id} -> {}
 	OpProbe   = "entrance.folder"  // FolderIn -> FolderOut: may the web server read it?
+	OpShow    = "entrance.show"    // FolderIn -> FolderOut: makes the copy of a static release that is shown
 )
 
 // Roles of NOVA beside a web server (DOM-10).

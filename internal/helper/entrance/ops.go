@@ -5,7 +5,8 @@
 // To read it in one go: ops.go (what is asked, the note, the lock), servers.go
 // (the table of web servers, what is found), apply.go (the exchange and its way
 // back), install.go and join.go (how NOVA gets in and out), keys.go
-// (certificates), folder.go (what sites may show), leave.go (when NOVA is
+// (certificates), folder.go (what sites may show),
+// publish.go (copies of static releases), leave.go (when NOVA is
 // removed). What a state may contain and how it is written down for a web
 // server is in internal/entrance.
 //
@@ -17,6 +18,8 @@
 //	certificates-<x>/<id>/ request/, one folder for each certificate, current
 //	parked/                files of the web server that were taken over
 //	global/                for a Caddy that NOVA installed: where it keeps its own keys
+//
+// Only the copies of static releases are elsewhere, in /var/lib/nova-sites.
 //
 // Caddy reads keys and shows files with the same account, and it follows links
 // in the folders of sites. So whoever may write there can have it serve its
@@ -64,10 +67,12 @@ type helper struct {
 	sys      system
 	lang     language
 	roots    func() []string // folders below which sites may lie
+	shows    string          // folder of the copies of static releases
 	sealed   func(string) (where, why string, err error)
 	patience time.Duration
 
 	mu      sync.Mutex
+	showing sync.Mutex // the folder shows
 	tests   map[string]tested
 	builds  map[string]build
 	exposed exposed
@@ -84,7 +89,7 @@ type language struct {
 var spoken = language{entrance.Check, entrance.Render, entrance.Include, entrance.Read}
 
 func here() *helper {
-	return &helper{layout: entrance.System(""), table: table(), sys: linux{}, lang: spoken, roots: roots, sealed: sealed, patience: api.Patience}
+	return &helper{layout: entrance.System(""), table: table(), sys: linux{}, lang: spoken, roots: roots, shows: showFolder, sealed: sealed, patience: api.Patience}
 }
 
 // Register adds the operations, after an exchange that was cut off has been
@@ -110,6 +115,7 @@ func (h *helper) register(r *ops.Registry) {
 	ops.Handle(r, api.OpTake, h.take)
 	ops.Handle(r, api.OpForget, h.forget)
 	ops.Handle(r, api.OpProbe, h.probe)
+	ops.Handle(r, api.OpShow, h.show)
 }
 
 // note is what NOVA did to the web server and has to undo.

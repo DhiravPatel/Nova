@@ -93,6 +93,23 @@ func register(k *core.Kernel) (*Module, error) {
 	if err != nil {
 		return nil, err
 	}
+	k.Locate("secret", func(ctx context.Context, _ *core.Person, o core.Object) ([]core.Object, bool) {
+		l, err := m.query(ctx, `WHERE s.id=?`, o.ID)
+		if err != nil || len(l) != 1 {
+			return nil, false
+		}
+		return []core.Object{l[0].object()}, true
+	})
+	k.Lists("secret", func(ctx context.Context) (out []core.Object) {
+		l, err := m.query(ctx, ``)
+		if err != nil {
+			return nil
+		}
+		for _, x := range l {
+			out = append(out, x.object())
+		}
+		return out
+	})
 	k.Provide("scr", m)
 	k.On("project.deleted", func(ctx context.Context, e core.Event) {
 		if err := m.forget(ctx, e.Object.ID); err != nil {
@@ -138,7 +155,7 @@ func (m *Module) projects() (Projects, error) {
 // server for "". An unknown project and a hidden one give the same answer.
 func (m *Module) reach(c *core.Ctx, project string) (Place, error) {
 	if project == "" {
-		if !c.Can(whole) {
+		if !c.MayAll(whole) || !c.MayAll("secrets.read") {
 			return Place{}, fault.NotFound()
 		}
 		return Place{}, nil
@@ -146,6 +163,9 @@ func (m *Module) reach(c *core.Ctx, project string) (Place, error) {
 	p, err := m.projects()
 	if err != nil {
 		return Place{}, err
+	}
+	if !c.MayIn("secrets.read", project) {
+		return Place{}, fault.NotFound()
 	}
 	return p.Place(c, project)
 }
@@ -429,7 +449,7 @@ func (m *Module) actions() {
 }
 
 func (m *Module) list(c *core.Ctx, in ListIn) (ListOut, error) {
-	out := ListOut{Secrets: []*Secret{}, Projects: []Scope{}, Server: c.Can(whole)}
+	out := ListOut{Secrets: []*Secret{}, Projects: []Scope{}, Server: c.MayAll(whole) && c.MayAll("secrets.read")}
 	p, err := m.projects()
 	if err != nil {
 		return out, err
@@ -439,7 +459,7 @@ func (m *Module) list(c *core.Ctx, in ListIn) (ListOut, error) {
 		names[""] = ""
 	}
 	for _, x := range p.Places(c) {
-		if in.Project != "" && x.ID != in.Project {
+		if in.Project != "" && x.ID != in.Project || !c.MayIn("secrets.read", x.ID) {
 			continue
 		}
 		names[x.ID] = x.Name

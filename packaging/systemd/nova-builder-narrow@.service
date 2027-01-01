@@ -1,0 +1,94 @@
+[Unit]
+Description=NOVA Builder: one build in a throwaway sandbox that reaches only sources of packages
+CollectMode=inactive-or-failed
+# Closes the addresses of this server and finds its name servers, each time
+# anew. Without it nothing is built.
+Requires=nova-builder-border.service
+After=nova-builder-border.service
+
+[Service]
+Type=exec
+# A fresh account for each connection. It vanishes with the build. The name is
+# needed: without it systemd takes the same account for all connections.
+DynamicUser=yes
+User=novabldn-%i
+ExecStart=/usr/bin/nova builder narrow
+EnvironmentFile=-/etc/nova/environment
+Environment=GOMEMLIMIT=200MiB
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
+TimeoutStopSec=10
+RuntimeMaxSec=3h
+KillMode=control-group
+
+# Fixed ceilings. The limits of the single build lie below them, in control
+# groups that the Builder makes (Delegate). Applications win: a build gets
+# little of a busy processor and disk, and is the first to go without memory.
+Slice=novabuild.slice
+Delegate=memory pids
+OOMPolicy=continue
+OOMScoreAdjust=900
+MemoryMax=75%
+TasksMax=4096
+CPUWeight=20
+IOWeight=20
+Nice=10
+LimitNOFILE=65536
+# With 0 a program of the system that collects crashes would still be called
+# and keep a copy; 1 is the kernel's sign for not doing that.
+LimitCORE=1
+
+# The network: the internet without this server and without private networks.
+# The kernel refuses it for every process of the unit. Exceptions for name
+# servers and the public addresses of this server come from the slice, see
+# nova-builder-border.service. internal/builder/border.go has the same list.
+IPAddressDeny=localhost link-local multicast
+IPAddressDeny=0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 172.16.0.0/12 192.0.0.0/24 192.168.0.0/16 198.18.0.0/15 240.0.0.0/4 168.63.129.16/32
+IPAddressDeny=::/96 64:ff9b:1::/48 2001::/32 2002::/16 fc00::/7 fe80::/10 fec0::/10
+# The steps of this kind reach one port on this address and nothing else: the
+# proxy of the Builder, which leads only to sources of packages. Landlock and a
+# filter for system calls hold them there; the Builder proves it first.
+IPAddressAllow=127.0.0.1
+# Go and Node ask for the addresses of this machine by netlink.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+# The files: programs of the system can be read, nothing else is there. Only
+# /tmp and /var/tmp can be written, and systemd removes both afterwards.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+TemporaryFileSystem=/etc:ro /var:ro /run:ro /srv:ro /opt:ro /mnt:ro /media:ro /dev/shm:mode=1777,size=512M
+BindReadOnlyPaths=/run/nova-builder/resolv.conf:/etc/resolv.conf
+BindReadOnlyPaths=-/etc/passwd -/etc/group -/etc/nsswitch.conf -/etc/hosts -/etc/host.conf -/etc/gai.conf -/etc/services -/etc/protocols -/etc/mime.types
+BindReadOnlyPaths=-/etc/ssl/certs -/etc/ssl/cert.pem -/etc/ssl/openssl.cnf -/etc/pki/tls/certs -/etc/pki/tls/cert.pem -/etc/pki/tls/openssl.cnf -/etc/pki/ca-trust -/etc/crypto-policies -/etc/ca-certificates
+BindReadOnlyPaths=-/etc/alternatives -/etc/ld.so.cache -/etc/ld.so.conf -/etc/ld.so.conf.d -/etc/localtime -/etc/os-release -/etc/debian_version -/etc/redhat-release -/etc/python3
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+# The Builder makes groups below its own one. Steps cannot write there.
+ProtectControlGroups=no
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+
+NoNewPrivileges=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+# Node makes machine code while it runs.
+MemoryDenyWriteExecute=no
+KeyringMode=private
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service @sandbox
+SystemCallFilter=~@privileged
+# Programs that unpack or install set the owner that a file has already.
+SystemCallFilter=@chown
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0022

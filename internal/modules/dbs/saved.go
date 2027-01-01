@@ -88,9 +88,10 @@ type Saved struct {
 	ChangedAt string `json:"changedAt"`
 
 	person string
+	home   string // the project of its connection
 }
 
-const savedColumns = `id, connection, project, visible, person, version, detail, broken, at`
+const savedColumns = `id, connection, project, visible, person, version, detail, broken, at, COALESCE((SELECT c.project FROM dbs_connections c WHERE c.id=dbs_saved.connection), '')`
 
 func (m *Module) savedQuery(ctx context.Context, where string, args ...any) ([]*Saved, error) {
 	rows, err := m.k.DB().QueryContext(ctx, `SELECT `+savedColumns+` FROM dbs_saved `+where, args...)
@@ -101,7 +102,7 @@ func (m *Module) savedQuery(ctx context.Context, where string, args ...any) ([]*
 	out := []*Saved{}
 	for rows.Next() {
 		s, detail := &Saved{}, ""
-		if err := rows.Scan(&s.ID, &s.Connection, &s.Project, &s.Visible, &s.person, &s.Version, &detail, &s.Broken, &s.ChangedAt); err != nil {
+		if err := rows.Scan(&s.ID, &s.Connection, &s.Project, &s.Visible, &s.person, &s.Version, &detail, &s.Broken, &s.ChangedAt, &s.home); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(detail), &s.savedDetail); err != nil {
@@ -134,6 +135,9 @@ func (m *Module) savedSeen(c *core.Ctx, where string, args ...any) ([]*Saved, er
 		s.Mine = s.person == c.Person.ID
 		if p, err := m.k.IDs.Person(c, s.person); err == nil {
 			s.By = p.Name
+		}
+		if !c.MayAt("databases.read", s.place()) {
+			return true
 		}
 		if s.Mine {
 			return false
@@ -173,6 +177,15 @@ func (m *Module) heir(c *core.Ctx, s *Saved) bool {
 	return err == nil
 }
 
+// place is where the rights on a query are decided: its project, or else the
+// connection on which it runs.
+func (s *Saved) place() core.Object {
+	if s.Project != "" {
+		return core.Object{Kind: "query", ID: s.ID, Name: s.Name, Project: s.Project}
+	}
+	return core.Object{Kind: core.ScopeDatabase, ID: s.Connection, Name: s.Name, Project: s.home}
+}
+
 func (s *Saved) object() core.Object {
 	return core.Object{Kind: "query", ID: s.ID, Name: s.Name, Project: s.Project}
 }
@@ -191,7 +204,7 @@ func (m *Module) savedList(c *core.Ctx, in SavedIn) (SavedOut, error) {
 		return SavedOut{Queries: []*Saved{}}, err
 	}
 	for _, s := range l {
-		if !s.Mine && !c.Can("databases.query") {
+		if !s.Mine && !c.MayAt("databases.query", s.place()) {
 			s.Text = ""
 		}
 	}
@@ -491,7 +504,9 @@ func (m *Module) savedRun(c *core.Ctx, in SavedRunIn, s *rpc.Stream) error {
 		if i < 0 {
 			return fault.NotFound()
 		}
-		x, who = l[i], q.person
+		if x, who = l[i], q.person; !m.k.MayAt(p, "databases.query", x.object()) {
+			return fault.New(403, "DBS-AUTHOR", "The author of this query has no access any more.", "Somebody from the project can take it over by saving it anew.")
+		}
 	} else if x, err = m.find(c, q.Connection); err != nil {
 		return err
 	}
@@ -516,7 +531,7 @@ func (m *Module) savedRun(c *core.Ctx, in SavedRunIn, s *rpc.Stream) error {
 	}
 	var msgs []QueryMsg
 	size, whole := 0, false
-	r := &run{m: m, c: c, x: x, readOnly: q.RunsAs == "author" || !c.Can("databases.query"), in: QueryIn{Connection: x.ID, Window: in.Window, Text: q.Text, Values: in.Values}, send: func(x QueryMsg) error {
+	r := &run{m: m, c: c, x: x, readOnly: q.RunsAs == "author" || !c.MayAt("databases.query", x.place()), in: QueryIn{Connection: x.ID, Window: in.Window, Text: q.Text, Values: in.Values}, send: func(x QueryMsg) error {
 		if q.KeepMin > 0 {
 			for _, row := range x.Rows {
 				for _, v := range row {

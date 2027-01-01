@@ -497,6 +497,37 @@ func TestCTR04_T06_TheSecondClickJoins(t *testing.T) {
 	}
 }
 
+type names struct{}
+
+func (names) AppName(app string) string {
+	return map[string]string{"shopshopshop": "Web shop"}[app]
+}
+
+func TestCTR04_ReleasesBelongToTheDeploymentCenter(t *testing.T) {
+	k, _, s := setup(t)
+	k.Provide("dep", names{})
+	s.add("a", "nova-shopshopshop-production-r1r1r1r1", "", "").Release = &api.Release{App: "shopshopshop", Env: "production", Release: "r1r1r1r1"}
+	s.add("b", "web", "", "")
+	connect(k, "full")
+	r := ref("a", "nova-shopshopshop-production-r1r1r1r1")
+	for _, verb := range []string{"start", "stop", "restart", "pause", "unpause"} {
+		f := k.As("Owner").Refused("containers."+verb, ActIn{Targets: []api.Ref{r}, Reason: "because I want it"}, r.Name, "CTR-RELEASE")
+		if f.Data["app"] != "shopshopshop" || f.Data["env"] != "production" || f.Data["application"] != "Web shop" {
+			t.Error(f.Data)
+		}
+	}
+	if len(s.done()) != 0 {
+		t.Error(s.done())
+	}
+	var l struct{ Rows []Row }
+	k.As("Developer").Do("containers.list", struct{}{}, "", &l)
+	for _, x := range l.Rows {
+		if want := map[string]string{id("a"): "Web shop"}[x.ID]; x.Application != want {
+			t.Errorf("%s: %q", x.Name, x.Application)
+		}
+	}
+}
+
 func TestCTR01_T03_ViewOnlyAndForeignTools(t *testing.T) {
 	k, _, s := setup(t)
 	s.add("a", "web", "", "").Tool = "Coolify"

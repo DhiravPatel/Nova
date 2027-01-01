@@ -128,7 +128,7 @@ func (js *Jobs) Start(c *Ctx, spec JobSpec, fn func(*Job) (any, error)) (JobInfo
 func (js *Jobs) launch(c *Ctx, j *Job, spec JobSpec, fn func(*Job) (any, error), fresh bool) error {
 	ctx, cancel := context.WithCancel(js.k.ctx)
 	j.cancel = cancel
-	j.Ctx = &Ctx{Context: ctx, K: js.k, Person: c.Person, Meta: c.Meta, Action: c.Action, Target: spec.Object, auditID: c.auditID}
+	j.Ctx = &Ctx{Context: ctx, K: js.k, Person: c.Person.begun(time.Now()), Meta: c.Meta, Action: c.Action, Target: spec.Object, auditID: c.auditID, begun: time.Now()}
 
 	js.mu.Lock()
 	for _, l := range spec.Locks {
@@ -280,7 +280,7 @@ func (js *Jobs) tell(i JobInfo) {
 }
 
 func (js *Jobs) visible(c *Ctx, i JobInfo) bool {
-	return c.Person != nil && (i.Person == c.Person.ID || c.Can("audit.read"))
+	return c.Person != nil && (i.Person == c.Person.ID || c.MayAll("audit.read"))
 }
 
 func (js *Jobs) List(ctx context.Context, tail string, args ...any) ([]JobInfo, error) {
@@ -406,7 +406,7 @@ type JobDetail struct {
 func (js *Jobs) register(k *Kernel) {
 	Handle(k, Action{Name: "jobs.list", Feature: "DSK-08", Permission: SignedIn, Risk: View}, func(c *Ctx, _ struct{}) ([]JobInfo, error) {
 		tail, args := `WHERE person=? ORDER BY started_at DESC LIMIT 200`, []any{c.Person.ID}
-		if c.Can("audit.read") {
+		if c.MayAll("audit.read") {
 			tail, args = `ORDER BY started_at DESC LIMIT 200`, nil
 		}
 		return js.List(c, tail, args...)

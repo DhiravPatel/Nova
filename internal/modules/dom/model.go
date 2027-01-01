@@ -15,6 +15,10 @@ const (
 	port      = "port"
 	folder    = "folder"
 	redirect  = "redirect"
+	release   = "release" // an environment of an application (DEP)
+	// The last word of a deleted application (Farewell). Nobody chooses these.
+	closed = "closed" // 410
+	last   = "last"   // a notice
 )
 
 // States of an address.
@@ -50,6 +54,10 @@ type Target struct {
 	Whole     bool   `json:"whole,omitempty"`
 	To        string `json:"to,omitempty"`
 	Permanent bool   `json:"permanent,omitempty"`
+	App       string `json:"app,omitempty"` // kind release, with Env
+	Env       string `json:"env,omitempty"`
+	Title     string `json:"title,omitempty"` // kind last
+	Text      string `json:"text,omitempty"`
 }
 
 type SideDoor struct {
@@ -81,6 +89,10 @@ type Seen struct {
 	ProjectName string    `json:"projectName,omitempty"`
 	SideDoor    *SideDoor `json:"sideDoor,omitempty"`
 	Shut        *Shut     `json:"shut,omitempty"`
+	// Notice: visitors get an answer of NOVA itself, and why (see release.go).
+	// Pass: people who are signed in to NOVA see the application meanwhile.
+	Notice string `json:"notice,omitempty"`
+	Pass   bool   `json:"pass,omitempty"`
 }
 
 type Route struct {
@@ -158,6 +170,8 @@ type record struct {
 	Version int64  `json:"version"`
 	// Told: the person was reminded that the record is still missing.
 	Told bool `json:"told,omitempty"`
+	// Home is where people sign in to NOVA, for notices that let them through.
+	Home string `json:"home,omitempty"`
 }
 
 func (r *record) name() string { return r.Names[0] }

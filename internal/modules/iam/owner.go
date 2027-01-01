@@ -26,6 +26,9 @@ type NewOwner struct {
 	Secret []byte // of the authenticator app
 	Step   int64  // code that was used to prove it
 	Codes  *Codes
+
+	// Grants of somebody who was invited. nil: the role Owner.
+	Grants []Right
 }
 
 // TidyLogin checks a user name.
@@ -74,8 +77,13 @@ func (m *Module) storeOwner(tx *sql.Tx, o NewOwner) (id string, err error) {
 			id, o.Login, o.Name, o.Account, string(full), o.Handle, now); err != nil {
 			return "", err
 		}
-		if _, err := tx.Exec(`INSERT INTO iam_grant VALUES (?,'Owner',?,'claim')`, id, now); err != nil {
-			return "", err
+		if o.Grants == nil {
+			o.Grants = []Right{{Grant: core.Grant{Role: "Owner", Scope: core.Scope{Kind: core.ScopeEverything}, By: "claim"}}}
+		}
+		for _, g := range o.Grants {
+			if _, err := m.Give(tx, id, g); err != nil {
+				return "", err
+			}
 		}
 	} else if _, err := tx.Exec(`UPDATE iam_identity SET login = ?, name = ?, account = ?, full_control = ? WHERE id = ?`, o.Login, o.Name, o.Account, string(full), id); err != nil {
 		return "", err

@@ -24,11 +24,11 @@ export function Overview({ state, label }: { state: ViewState<Picture>; label: s
   const { groups, hidden, shown } = useMemo(() => {
     const all = state.data?.rows ?? [];
     const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-    const fits = all.filter((r) => words.every((w) => `${r.name} ${r.image} ${r.project ?? ''} ${portsOf(r)}`.toLowerCase().includes(w)));
+    const fits = all.filter((r) => words.every((w) => `${r.name} ${r.image} ${r.project ?? ''} ${r.application ?? ''} ${portsOf(r)}`.toLowerCase().includes(w)));
     const visible = fits.filter((r) => stopped || running(r) || r.state === 'paused' || bad(r));
     const map = new Map<string, Row[]>();
     for (const r of visible) {
-      const k = by === 'nothing' ? '' : by === 'state' ? r.state : `${engines.length > 1 ? `${r.engine}/` : ''}${r.project ?? ''}`;
+      const k = by === 'nothing' ? '' : by === 'state' ? r.state : `${engines.length > 1 ? `${r.engine}/` : ''}${r.project ?? r.application ?? ''}`;
       map.set(k, [...(map.get(k) ?? []), r]);
     }
     return { groups: [...map].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b))), hidden: fits.length - visible.length, shown: visible.length };
@@ -36,7 +36,7 @@ export function Overview({ state, label }: { state: ViewState<Picture>; label: s
 
   const use = state.data?.use ?? {};
   const columns: Column<Row>[] = [
-    { id: 'name', header: t('col.name'), value: (r) => r.name, sortable: true, cell: (r) => <span className="flex min-w-0 items-center gap-2"><span className="truncate font-semibold">{r.name}</span>{r.tool && <Badge>{r.tool}</Badge>}{r.findings.some((f) => f.critical) && <Badge tone="warning">{t('rights.full')}</Badge>}</span> },
+    { id: 'name', header: t('col.name'), value: (r) => r.name, sortable: true, cell: (r) => <span className="flex min-w-0 items-center gap-2"><span className="truncate font-semibold">{r.name}</span>{r.tool && <Badge>{r.tool}</Badge>}{r.release && <Badge>{t('release.badge')}</Badge>}{r.findings.some((f) => f.critical) && <Badge tone="warning">{t('rights.full')}</Badge>}</span> },
     { id: 'state', header: t('col.state'), value: (r) => t(`state.${r.state}`), sortable: true, width: 270, cell: (r) => <StateOf state={r.state} reason={r.reason} code={r.exitCode} crashes={r.crashes} /> },
     { id: 'cpu', header: t('col.cpu'), value: (r) => use[r.id]?.cpu, align: 'end', sortable: true, width: 90, hideBelow: 700, cell: (r) => (use[r.id] ? format.percent(use[r.id]!.cpu / 100, 1) : '–') },
     { id: 'memory', header: t('col.memory'), value: (r) => use[r.id]?.memory, align: 'end', sortable: true, width: 140, hideBelow: 760, cell: (r) => memory(r, use[r.id]?.memory) || '–' },

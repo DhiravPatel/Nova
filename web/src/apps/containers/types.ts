@@ -10,6 +10,8 @@ export interface Row extends Ref {
   status: string; health?: string; exitCode: number; error?: string; restarts: number; restart?: string; createdAt: string; startedAt?: string; finishedAt?: string;
   ports: Port[]; logDriver: string; logLimited: boolean; memoryLimit?: number; stopTimeoutSec: number; findings: Finding[]; mark: string;
   state: State; reason?: string; crashes?: number; allowed?: boolean;
+  /** It belongs to a release. application is its name, if the person may see it. */
+  application?: string; release?: { app: string; env: string; release: string };
 }
 export interface Need { cpu: number; memory: number }
 export interface EngineState { kind: string; name: string; use: string; loaded: boolean; fault?: Fault; answeredAt?: string }

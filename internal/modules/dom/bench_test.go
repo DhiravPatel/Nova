@@ -68,6 +68,7 @@ type world struct {
 	// What goes wrong.
 	open    map[string]string // folder -> why a present Caddy cannot show it
 	refuse  error             // the helper refuses the exchange
+	during  func()            // called once in the middle of an exchange, with mu
 	die     string            // "before" or "after" the yes the helper goes away
 	breaks  map[int]bool      // ports that answer 502 through the web server only
 	blind   bool              // the part for names does not probe
@@ -100,6 +101,10 @@ type world struct {
 	doors    []ctr.Door
 	labels   map[string]map[string]string
 	inner    map[string]string
+
+	// DEP: nil if this server has none.
+	envs map[string][]Environment // by project
+	live map[envKey]Served
 
 	dead    map[string]bool // sessions
 	guesses int
@@ -222,6 +227,9 @@ func (w *world) helper(r *ops.Registry) {
 		defer w.mu.Unlock()
 		return entry.FolderOut{Open: w.open[in.Folder], OpenAt: in.Folder, Readable: in.Folder != "/srv/closed", Blocked: map[bool]string{true: "/srv/closed"}[in.Folder == "/srv/closed"]}, nil
 	})
+	ops.Handle(r, entry.OpShow, func(*ops.Call, entry.FolderIn) (entry.FolderOut, error) {
+		return entry.FolderOut{Readable: true, Index: true}, nil
+	})
 	ops.Stream(r, entry.OpApply, w.apply)
 }
 
@@ -237,6 +245,10 @@ func pemOf(der []byte) string {
 func (w *world) apply(_ *ops.Call, in entry.ApplyIn, s *rpc.Stream) error {
 	w.mu.Lock()
 	w.tried++
+	if w.during != nil {
+		w.during()
+		w.during = nil
+	}
 	have := map[string]bool{}
 	for id := range w.stored {
 		have[id] = true
@@ -446,6 +458,10 @@ func (w *world) see(p names.Probe) names.Probed {
 			}
 			r.Names = c.DNSNames
 		}
+		if p.Path == "" { // only greeted
+			r.Status = 0
+			return r
+		}
 		scheme := map[bool]string{true: "https://", false: "http://"}[p.TLS]
 		a, err := entrance.Match(x, scheme+p.Name+p.Path)
 		if err != nil {
@@ -458,7 +474,7 @@ func (w *world) see(p names.Probe) names.Probed {
 		if r.Status = 200; a.Status != 0 {
 			r.Status = a.Status
 		}
-		if a.Target != nil && a.Target.Kind == entrance.Ports {
+		if a.Target != nil && a.Target.Kind == entrance.Ports && a.Status == 0 {
 			// The web server goes on to the next one if a program is silent.
 			r.Status = 502
 			for _, b := range a.Target.Ports {
@@ -491,10 +507,21 @@ func (w *world) PortOf(n int) (string, string, bool) {
 	}
 	return "", "", false
 }
-func (w *world) MaySee(person, project string) bool {
+func (w *world) ServedBy(app, env string) (Served, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return !w.hidden[person+"/"+project]
+	s, ok := w.live[envKey{app, env}]
+	return s, ok
+}
+func (w *world) Environments(project string) []Environment {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return slices.Clone(w.envs[project])
+}
+func (w *world) MaySee(person *core.Person, project string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return !w.hidden[person.ID+"/"+project]
 }
 func (w *world) All() []dbs.Project {
 	w.mu.Lock()
@@ -502,7 +529,7 @@ func (w *world) All() []dbs.Project {
 	return slices.Clone(w.projects)
 }
 func (w *world) Seen(p *core.Person) []dbs.Project {
-	return slices.DeleteFunc(w.All(), func(x dbs.Project) bool { return !w.MaySee(p.ID, x.ID) })
+	return slices.DeleteFunc(w.All(), func(x dbs.Project) bool { return !w.MaySee(p, x.ID) })
 }
 func (w *world) Doors() ([]ctr.Door, bool) {
 	w.mu.Lock()
@@ -587,6 +614,9 @@ func startIn(t testing.TB, dir string, w *world) *bed {
 		k.Provide("dbs.projects", w)
 		k.Provide("ctr", w)
 		k.Provide("iam", w)
+		if w.envs != nil {
+			k.Provide("dep", w)
+		}
 		if b.m, err = New(k, rpc.Unix(p)); err != nil {
 			return err
 		}

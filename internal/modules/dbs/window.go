@@ -239,7 +239,7 @@ func (m *Module) decide(c *core.Ctx, in StepIn) (StepOut, error) {
 		return StepOut{}, nil
 	}
 	for _, p := range o.needs {
-		if !c.Can(p) {
+		if !c.MayAt(p, x.place()) {
 			return StepOut{}, fault.Forbidden(p)
 		}
 	}

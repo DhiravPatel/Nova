@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -333,6 +334,18 @@ func TestBKP08_T01_LostRows(t *testing.T) {
 	})
 }
 
+// pauses stands for the Deployment Center (BKP-08-T04, T12).
+type pauses struct {
+	on, off atomic.Int32
+	values  string
+}
+
+func (p *pauses) Pause(_ *core.Ctx, _, values string) func() {
+	p.on.Add(1)
+	p.values = values
+	return func() { p.off.Add(1) }
+}
+
 func TestBKP08_T09_ExchangeAndBack(t *testing.T) {
 	t.Parallel()
 	each(t, func(t *testing.T, a db.Address) {
@@ -348,6 +361,8 @@ func TestBKP08_T09_ExchangeAndBack(t *testing.T) {
 		}
 		k.save(b, "c1")
 		k.run("DELETE FROM customers WHERE id>10")
+		notice := &pauses{}
+		k.m.k.Provide("dep", notice)
 		in := RestoreIn{RestoreOf: RestoreOf{Connection: k.id}, Name: "Shop production", Copy: "c1", How: "exchange"}
 		stay, halt := context.WithCancel(t.Context())
 		// A program that uses the database all the time and connects again.
@@ -406,6 +421,9 @@ func TestBKP08_T09_ExchangeAndBack(t *testing.T) {
 		k.own.Confirmed().Do("backups.database.exchange", ExchangeIn{RestoredIn{one, in.Name}, "restored"}, in.Name, &r)
 		if count() != "50" {
 			t.Fatal("not exchanged again")
+		}
+		if notice.on.Load() != 3 || notice.off.Load() != 3 || notice.values != Production {
+			t.Errorf("the notice for visitors: %d on, %d off, for %q", notice.on.Load(), notice.off.Load(), notice.values)
 		}
 		// After a week the replaced one goes, and not a day before.
 		k.m.now = func() time.Time { return time.Now().Add(6 * 24 * time.Hour) }

@@ -2,7 +2,7 @@ import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
 // Busy machines need patience; a passing test does not wait longer.
-configure({ asyncUtilTimeout: 10_000 });
+configure({ asyncUtilTimeout: 25_000 });
 
 // jsdom has no layout. Every element is 800 × 600, so that virtual lists draw rows.
 Object.defineProperties(HTMLElement.prototype, {

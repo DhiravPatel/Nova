@@ -98,6 +98,23 @@
   },
   "commandClaim": "Command for a new code",
   "commandRecover": "Command for the recovery",
+  "invite": {
+    "title": "You are invited to {server}",
+    "opening": "Reading the invitation",
+    "by": "{by} invites you, {name}, to work on the server {server}.",
+    "role": "Your role", "scope": "Covers", "until": "Your access ends", "account": "Linux account", "valid": "Invitation valid until",
+    "accounts": { "new": "A new one is created for you", "existing": "You work under the account {name}", "none": "None: files and terminals are not available" },
+    "may": "What you will be able to do", "more": "{count, plural, one {Show # more right} other {Show all # rights}}",
+    "accept": "Accept invitation", "notMe": "This is not for me",
+    "about": "About you",
+    "decline": "Decline the invitation?", "declineBody": "The link stops working and {by} is told. {by} can invite you again.", "declineDo": "Decline invitation", "declineKeep": "Go back",
+    "declined": "The invitation is declined", "declinedBody": "Nothing was created on the server. You can close this page.",
+    "other": "You are signed in as {name}",
+    "otherBody": "This invitation creates a new person. Sign {name} out in this browser first, or open the link in another browser.",
+    "signOut": "Sign out and continue", "stay": "Stay signed in",
+    "void": "This invitation can no longer be used", "voidBody": "An invitation works once and only for a limited time. Ask the person who invited you for a new one.",
+    "broken": "The invitation could not be read", "again": "Try again", "toNova": "Go to NOVA"
+  },
   "pass": {
     "title": "Back to the application",
     "going": "You are signed in. Taking you back.",

@@ -111,6 +111,13 @@ func nginxShared(p *page, s *State, l Layout, sites []*site, steps int) {
 	p.put(`"~%s" "";`, GateCookie)
 	p.put(`default $nova_cookie_1;`)
 	p.put(`}`)
+	if slices.ContainsFunc(sites, func(x *site) bool { return len(x.noticed()) > 0 }) {
+		p.put(`map $http_accept $nova_form {`)
+		p.put(`"~*%s" "";`, wantsPage)
+		p.put(`"~*%s" .json;`, wantsData)
+		p.put(`default "";`)
+		p.put(`}`)
+	}
 	for _, f := range answerFields(HeadersStrict) {
 		p.put(`map $upstream_http_%s $nova_h_%s {`, variable(f[0]), variable(f[0]))
 		p.put(`"" %s;`, p.q(f[1]))
@@ -174,7 +181,7 @@ func nginxFile(p *page, from, name string) {
 func variable(field string) string { return strings.ToLower(strings.ReplaceAll(field, "-", "_")) }
 
 // nginxFormat is read by ParseReport.
-const nginxFormat = `'{"k":%s,"s":"$nova_site","t":$msec,"m":"$request_method","p":"$nova_path","c":$status,"b":$body_bytes_sent,"d":$request_time,"v":"$nova_visitor","o":"$nova_origin","a":"$nova_agent"}'`
+const nginxFormat = `'{"k":%s,"s":"$nova_site","t":$msec,"m":"$request_method","p":"$nova_path","c":$status,"b":$body_bytes_sent,"d":$request_time,"v":"$nova_visitor","o":"$nova_origin","a":"$nova_agent","u":"$upstream_addr"}'`
 
 func nginxTraffic(p *page, t *Traffic) {
 	p.put(`map $request_uri $nova_path {`)
@@ -309,12 +316,10 @@ func nginxSite(p *page, s *State, l Layout, x *site) {
 			nginxFile(p, "$"+name+"_f", name)
 		}
 		if r.route.Target.Kind == Ports {
-			p.put(`upstream nova_s%d_r%d {`, x.n, i)
-			for _, b := range r.route.Target.Ports {
-				p.put(`server %s weight=%d fail_timeout=5s;`, b.at(), b.Weight)
-			}
-			p.put(`keepalive 8;`)
-			p.put(`}`)
+			nginxUpstreams(p, x, i, r.route.Target)
+		}
+		if r.route.Target.Release {
+			nginxKeep(p, x, i, r)
 		}
 		if r.route.Strip && r.path != "/" && r.route.Target.Kind == Ports || r.route.Target.Kind == Leads && r.to.rest {
 			p.put(`map $request_uri $nova_s%d_r%d_rest {`, x.n, i)
@@ -348,9 +353,19 @@ func nginxSite(p *page, s *State, l Layout, x *site) {
 	p.put(`if ($nova_bad) {`)
 	p.put(`return 400;`)
 	p.put(`}`)
+	gate := literal(strings.TrimSuffix(GatePath, "/"))
+	if x.Hooks {
+		p.put(`location ~ "^%s(?:/|$)" {`, literal(strings.TrimSuffix(HookPath, "/")))
+		p.put(`client_max_body_size %d;`, HookMax)
+		p.put(`proxy_pass http://unix:%s;`, l.GateSocket)
+		p.put(`proxy_connect_timeout 2s;`)
+		p.put(`proxy_read_timeout 30s;`)
+		nginxGateFields(p, x)
+		p.put(`}`)
+	}
 	if x.Notice != nil {
 		p.put(`location / {`)
-		nginxPage(p, html(x.Notice.Title, x.Notice.Text), x.Notice.Retry)
+		nginxPage(p, html(x.Notice.Title, x.Notice.Text), x.Notice.again())
 		p.put(`}`)
 		p.put(`}`)
 		return
@@ -358,26 +373,115 @@ func nginxSite(p *page, s *State, l Layout, x *site) {
 	for _, f := range answerFields(x.Headers) {
 		p.put(`add_header %s $nova_h_%s always;`, f[0], variable(f[0]))
 	}
+	// Here and not at the routes: a field there would switch those above off.
+	if slices.ContainsFunc(x.lanes, func(r lane) bool { return r.route.Target.Release }) {
+		p.put(`set $nova_keep "";`)
+		p.put(`add_header Cache-Control $nova_keep;`)
+	}
+	if slices.ContainsFunc(x.lanes, func(r lane) bool { return r.route.Target.sticks() }) {
+		p.put(`set $nova_stay "";`)
+		p.put(`add_header Set-Cookie $nova_stay always;`)
+	}
 	nginxProxy(p, l, x)
-	gate := literal(strings.TrimSuffix(GatePath, "/"))
-	if x.Gate != nil {
+	if x.Gate != nil || x.asks() {
 		nginxGate(p, l, x)
 	} else {
 		p.put(`location ~ "^%s(?:/|$)" {`, gate)
 		p.put(`return 404;`)
 		p.put(`}`)
 	}
+	for _, i := range x.noticed() {
+		n := x.lanes[i].route.Notice
+		p.put(`location = "%s-n%d" {`, GatePath, i)
+		p.put(`internal;`)
+		nginxPage(p, n.page(), n.again())
+		p.put(`}`)
+		p.put(`location = "%s-n%d.json" {`, GatePath, i)
+		p.put(`internal;`)
+		nginxWords(p, "application/json", n.data(), n.again())
+		p.put(`}`)
+	}
 	for i, r := range x.lanes {
-		nginxPlace(p, x, r.expr(), strconv.Itoa(i), func() { nginxRoute(p, l, x, i, r) })
+		nginxPlace(p, l, x, r.expr(), strconv.Itoa(i), r.route.Notice, func() { nginxRoute(p, l, x, i, r) })
 	}
 	if len(x.lanes) == 0 || x.lanes[len(x.lanes)-1].path != "/" {
-		nginxPlace(p, x, "^/", "none", func() { p.put(`return 404;`) })
+		nginxPlace(p, l, x, "^/", "none", nil, func() { p.put(`return 404;`) })
 	}
 	p.put(`}`)
 }
 
+// nginxUpstreams writes where a route leads. If visitors stay on one side of a
+// trial, each side has a group of its own, in which the others only help out.
+// Who comes for the first time is divided by address and browser, so that a
+// program without cookies also stays; from then on the cookie decides. The
+// first target gets all that the others leave: if its share shrinks, nobody goes
+// from the others back to it.
+func nginxUpstreams(p *page, x *site, i int, t Target) {
+	name := fmt.Sprintf("nova_s%d_r%d", x.n, i)
+	if !t.sticks() {
+		p.put(`upstream %s {`, name)
+		for _, b := range t.Ports {
+			p.put(`server %s weight=%d fail_timeout=5s;`, b.at(), b.Weight)
+		}
+		p.put(`keepalive 8;`)
+		p.put(`}`)
+		return
+	}
+	sum := 0
+	for k, b := range t.Ports {
+		sum += b.Weight
+		p.put(`upstream %s_p%d {`, name, k)
+		p.put(`server %s fail_timeout=5s;`, b.at())
+		for j, o := range t.Ports {
+			if j != k {
+				p.put(`server %s weight=%d fail_timeout=5s backup;`, o.at(), o.Weight)
+			}
+		}
+		p.put(`keepalive 8;`)
+		p.put(`}`)
+	}
+	p.put(`split_clients "$remote_addr|$http_user_agent" $%s_new {`, name)
+	for k, b := range t.Ports[1:] {
+		p.put(`%.2f%% %d;`, float64(b.Weight)*100/float64(sum), k+1)
+	}
+	p.put(`* 0;`)
+	p.put(`}`)
+	p.put(`map $cookie_%s $%s_p {`, WayCookie, name)
+	for k, b := range t.Ports {
+		p.put(`%s %d;`, x.mark(b), k)
+	}
+	p.put(`default $%s_new;`, name)
+	p.put(`}`)
+	p.put(`map "$%s_p:$cookie_%s" $%s_stay {`, name, WayCookie, name)
+	for k, b := range t.Ports {
+		p.put(`"%d:%s" "";`, k, x.mark(b))
+		p.put(`"~^%d:" "%s=%s; Path=/; Secure; HttpOnly; SameSite=Lax";`, k, WayCookie, x.mark(b))
+	}
+	p.put(`}`)
+}
+
+// nginxKeep decides how long browsers keep a file of a static release, and
+// what they get for one that is not there.
+func nginxKeep(p *page, x *site, i int, r lane) {
+	name := fmt.Sprintf("nova_s%d_r%d", x.n, i)
+	from := "$uri"
+	if r.route.Strip && r.path != "/" {
+		from = "$" + name + "_f"
+	}
+	p.put(`map %s $%s_keep {`, from, name)
+	p.put(`"~%s" "%s";`, pageExpr, keepNot)
+	p.put(`"~%s" "%s";`, r.route.Target.keepExpr(), keepLong)
+	p.put(`default "%s";`, keepNot)
+	p.put(`}`)
+	p.put(`map $%s_keep $%s_else {`, name, name)
+	p.put(`"%s" /.nova-none;`, keepLong)
+	p.put(`default /index.html;`)
+	p.put(`}`)
+}
+
 // nginxPlace writes one route, with the question to the gate if there is one.
-func nginxPlace(p *page, x *site, expr, name string, work func()) {
+// Whoever a notice lets through is known to the gate, so it is asked once.
+func nginxPlace(p *page, l Layout, x *site, expr, name string, n *Notice, work func()) {
 	body := func() {
 		if len(x.table.all) > 0 {
 			p.put(`if ($nova_s%d_v ~ "^[ab]") {`, x.n)
@@ -391,6 +495,29 @@ func nginxPlace(p *page, x *site, expr, name string, work func()) {
 		p.put(`}`)
 	}
 	p.put(`location ~ "%s" {`, expr)
+	if n != nil {
+		show := func() { p.put(`rewrite ^ "%s-n%s$nova_form" last;`, GatePath, name) }
+		if !n.People {
+			show()
+			p.put(`}`)
+			return
+		}
+		p.put(`satisfy all;`)
+		p.put(`auth_request %s-pass;`, GatePath)
+		if x.Gate != nil && x.Gate.PassName {
+			p.put(`auth_request_set $nova_name $upstream_http_nova_user;`)
+		}
+		p.put(`error_page 401 403 500 502 503 504 = @nova_notice_%s;`, name)
+		p.put(`root /;`)
+		p.put(`try_files /.nova-none @nova_%s;`, name)
+		p.put(`}`)
+		p.put(`location @nova_notice_%s {`, name)
+		show()
+		p.put(`}`)
+		p.put(`location @nova_%s {`, name)
+		body()
+		return
+	}
 	if x.Gate == nil {
 		body()
 		return
@@ -434,9 +561,9 @@ func nginxProxy(p *page, l Layout, x *site) {
 	set := map[string]string{
 		"X-Forwarded-For": "$remote_addr", "X-Forwarded-Host": "$host" + l.port(), "X-Forwarded-Proto": "https", "X-Real-IP": "$remote_addr",
 	}
-	if x.Gate != nil {
+	if x.Gate != nil || x.asks() {
 		p.put(`proxy_set_header Cookie $nova_cookie;`)
-		if x.Gate.PassName {
+		if x.Gate != nil && x.Gate.PassName {
 			p.put(`set $nova_name "";`)
 			set[UserField] = "$nova_name"
 		}
@@ -450,44 +577,60 @@ func nginxProxy(p *page, l Layout, x *site) {
 	}
 }
 
+func nginxGateFields(p *page, x *site) {
+	p.put(`proxy_set_header Host $host;`)
+	p.put(`proxy_set_header Connection "";`)
+	p.put(`proxy_set_header %s %s;`, gateSite, p.q(x.ID))
+	p.put(`proxy_set_header %s $remote_addr;`, gateAddress)
+}
+
 func nginxGate(p *page, l Layout, x *site) {
-	fields := func() {
-		p.put(`proxy_set_header Host $host;`)
-		p.put(`proxy_set_header Connection "";`)
-		p.put(`proxy_set_header %s %s;`, gateSite, p.q(x.ID))
-		p.put(`proxy_set_header %s $remote_addr;`, gateAddress)
+	ask := func() {
+		p.put(`proxy_pass http://unix:%s:%s;`, l.GateSocket, gateCheck)
+		p.put(`proxy_method GET;`)
+		p.put(`proxy_pass_request_body off;`)
+		p.put(`proxy_connect_timeout 2s;`)
+		p.put(`proxy_read_timeout 5s;`)
+		nginxGateFields(p, x)
+		p.put(`proxy_set_header Content-Length "";`)
+		p.put(`proxy_set_header %s $request_method;`, gateMethod)
+		p.put(`proxy_set_header %s $request_uri;`, gateURI)
 	}
-	p.put(`set $nova_gate_to "";`)
-	p.put(`location = "%s-check" {`, GatePath)
-	p.put(`internal;`)
-	if len(x.open) > 0 {
-		p.put(`if ($nova_s%d_open) {`, x.n)
-		p.put(`return 204;`)
+	if x.asks() {
+		// For a notice: open paths and tokens of programs do not count.
+		p.put(`location = "%s-pass" {`, GatePath)
+		p.put(`internal;`)
+		ask()
+		p.put(`proxy_set_header %s "";`, gateToken)
 		p.put(`}`)
 	}
-	p.put(`proxy_pass http://unix:%s:%s;`, l.GateSocket, gateCheck)
-	p.put(`proxy_method GET;`)
-	p.put(`proxy_pass_request_body off;`)
-	p.put(`proxy_connect_timeout 2s;`)
-	p.put(`proxy_read_timeout 5s;`)
-	fields()
-	p.put(`proxy_set_header Content-Length "";`)
-	p.put(`proxy_set_header %s $request_method;`, gateMethod)
-	p.put(`proxy_set_header %s $request_uri;`, gateURI)
-	p.put(`}`)
+	if x.Gate != nil {
+		p.put(`set $nova_gate_to "";`)
+		p.put(`location = "%s-check" {`, GatePath)
+		p.put(`internal;`)
+		if len(x.open) > 0 {
+			p.put(`if ($nova_s%d_open) {`, x.n)
+			p.put(`return 204;`)
+			p.put(`}`)
+		}
+		ask()
+		p.put(`}`)
+	}
 	p.put(`location ~ "^%s(?:/|$)" {`, literal(strings.TrimSuffix(GatePath, "/")))
 	p.put(`proxy_pass http://unix:%s;`, l.GateSocket)
 	p.put(`proxy_connect_timeout 2s;`)
 	p.put(`proxy_read_timeout 30s;`)
-	fields()
+	nginxGateFields(p, x)
 	p.put(`error_page 502 504 = @nova_closed;`)
 	p.put(`}`)
-	p.put(`location @nova_no {`)
-	p.put(`if ($nova_gate_to) {`)
-	p.put(`return 302 $nova_gate_to;`)
-	p.put(`}`)
-	p.put(`return 401;`)
-	p.put(`}`)
+	if x.Gate != nil {
+		p.put(`location @nova_no {`)
+		p.put(`if ($nova_gate_to) {`)
+		p.put(`return 302 $nova_gate_to;`)
+		p.put(`}`)
+		p.put(`return 401;`)
+		p.put(`}`)
+	}
 	p.put(`location @nova_closed {`)
 	text, retry := closed()
 	nginxPage(p, text, retry)
@@ -499,6 +642,8 @@ func nginxRoute(p *page, l Layout, x *site, i int, r lane) {
 	name := fmt.Sprintf("nova_s%d_r%d", x.n, i)
 	strip := r.route.Strip && r.path != "/"
 	switch t.Kind {
+	case Gone:
+		p.put(`return 410;`)
 	case Leads:
 		code, to := status(t.Permanent), p.goal(r.to, "$"+name+"_rest")
 		if r.to.asks() {
@@ -507,10 +652,15 @@ func nginxRoute(p *page, l Layout, x *site, i int, r lane) {
 			p.put(`return %d "%s$is_args$args";`, code, to)
 		}
 	case Ports:
+		group := name
+		if t.sticks() {
+			group += "_p$" + name + "_p"
+			p.put(`set $nova_stay $%s_stay;`, name)
+		}
 		if strip {
-			p.put(`proxy_pass http://%s/$%s_rest$is_args$args;`, name, name)
+			p.put(`proxy_pass http://%s/$%s_rest$is_args$args;`, group, name)
 		} else {
-			p.put(`proxy_pass http://%s;`, name)
+			p.put(`proxy_pass http://%s;`, group)
 		}
 	case Folder:
 		file := "$nova_file"
@@ -518,14 +668,27 @@ func nginxRoute(p *page, l Layout, x *site, i int, r lane) {
 			file = "$" + name
 		}
 		p.put(`root %s;`, p.q(t.Folder))
-		p.put(`disable_symlinks if_not_owner from=%s;`, p.q(t.Folder))
+		if t.Release {
+			// Whoever builds a release could put any link there. from= has to stand
+			// inside of the quotes. The copy of the helper has none and no home.
+			from := t.Folder
+			if home, ok := HomeOfRelease(t.Folder); ok {
+				from = home
+			}
+			p.put(`disable_symlinks on %s;`, p.q("from="+from))
+			p.put(`set $nova_keep $%s_keep;`, name)
+		} else {
+			p.put(`disable_symlinks if_not_owner from=%s;`, p.q(t.Folder))
+		}
 		p.put(`if ($nova_hidden) {`)
 		p.put(`return 404;`)
 		p.put(`}`)
 		p.put(`if (-d "$document_root%s_d") {`, file)
 		p.put(`return 301 "https://$host%s$nova_sent/$is_args$args";`, l.port())
 		p.put(`}`)
-		if t.Whole {
+		if t.Whole && t.Release {
+			p.put(`try_files %s_i $%s_else =404;`, file, name)
+		} else if t.Whole {
 			p.put(`try_files %s_i /index.html =404;`, file)
 		} else {
 			p.put(`try_files %s_i =404;`, file)
@@ -547,18 +710,27 @@ func named(expr string) string { return strings.Replace(expr, "([^?]*)", "(?<nov
 
 // nginxPage answers with a page that stands in the settings, in pieces that are
 // not too long for one word.
-func nginxPage(p *page, text string, retry int) {
+func nginxPage(p *page, text, again string) { nginxWords(p, "text/html", text, again) }
+
+func nginxWords(p *page, kind, text, again string) {
 	all := ""
 	for i := 0; text != ""; i++ {
 		n := min(len(text), 3000)
-		p.put(`set $nova_text_%d %s;`, i, p.q(text[:n]))
+		for n < len(text) && strings.Contains(text[n-5:n], `\`) {
+			n-- // never inside of \uXXXX
+		}
+		if kind == "text/html" {
+			p.put(`set $nova_text_%d %s;`, i, p.q(text[:n]))
+		} else {
+			p.put(`set $nova_text_%d '%s';`, i, p.raw(text[:n]))
+		}
 		all += fmt.Sprintf("$nova_text_%d", i)
 		text = text[n:]
 	}
-	p.put(`default_type text/html;`)
+	p.put(`default_type %s;`, kind)
 	p.put(`add_header Cache-Control no-store always;`)
-	if retry > 0 {
-		p.put(`add_header Retry-After %d always;`, retry)
+	if again != "" {
+		p.put(`add_header Retry-After %s always;`, p.q(again))
 	}
 	p.put(`return 503 "%s";`, all)
 }

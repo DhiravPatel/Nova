@@ -12,11 +12,15 @@ import { useGate } from './texts.ts';
 interface Info { serverName: string; hostKeys: { kind: string; fingerprint: string }[]; codeWaits: boolean }
 interface Account { name: string; fullName: string; fullControl: string[]; usedBy?: string }
 interface Begin { kind: 'claim' | 'reset'; accounts: Account[]; account: string; name: string; login: string; passkeys: boolean; shortest: number; keepsPerson: boolean }
+/** The three steps that need the server. The page behind an invitation uses the same form with other actions. */
+export interface EnrollActions { passkey: string; app: string; finish: string }
 interface App { id: string; secret: string; picture: string[] }
-interface Finish { recoveryCodes: string[]; fullControl: string[]; password: boolean }
+export interface Finish { recoveryCodes: string[]; fullControl: string[]; password: boolean }
 
-const ask = <T,>(action: string, input: unknown = {}) => wish<T>(action, input, { interactive: false });
+export const ask = <T,>(action: string, input: unknown = {}) => wish<T>(action, input, { interactive: false });
 const letters = (s: string) => s.replace(/[^\p{L}\p{N}]/gu, '').length;
+
+const claimActions: EnrollActions = { passkey: 'ins.claim.passkey', app: 'ins.claim.app', finish: 'ins.claim.finish' };
 
 export function Claim({ hello, code: first, reset, onSignedIn, onSignIn }: {
   hello: Hello;
@@ -82,7 +86,7 @@ export function Claim({ hello, code: first, reset, onSignedIn, onSignIn }: {
     );
   }
   if (begun) {
-    return <Person hello={hello} title={reset ? title : t('claim.about')} code={code} begun={begun} busy={busy} fault={fault} run={run}
+    return <Enroll hello={hello} title={reset ? title : t('claim.about')} proof={{ code }} actions={claimActions} begun={begun} busy={busy} fault={fault} run={run}
       onBack={() => { setBegun(undefined); setFault(null); }} onDone={(f, a) => { setAccount(a); setDone(f); }} />;
   }
   const left = Number(fault?.data?.['left'] ?? 0);
@@ -132,32 +136,37 @@ export function Owned({ hello, onSignIn }: { hello: Hello; onSignIn: () => void 
   );
 }
 
-function Person({ hello, title, code, begun: b, busy, fault, run, onBack, onDone }: {
-  hello: Hello; title: string; code: string; begun: Begin; busy: boolean; fault: Fault | null;
+/** Name, account and the way to sign in. Without `accounts` the server has already decided about the account. */
+export function Enroll({ hello, title, proof, actions, begun: b, busy, fault, run, onBack, onDone }: {
+  hello: Hello; title: string;
+  /** The secret that allows it, sent with every step. */
+  proof: Record<string, string>; actions: EnrollActions;
+  begun: Omit<Begin, 'kind' | 'accounts' | 'account'> & Partial<Pick<Begin, 'accounts' | 'account'>>; busy: boolean; fault: Fault | null;
   run: (fn: () => Promise<void>) => Promise<void>; onBack: () => void; onDone: (f: Finish, account: string) => void;
 }) {
   const t = useGate();
   const keys = b.passkeys && passkeysHere();
   const [name, setName] = useState(b.name);
   const [login, setLogin] = useState(b.login);
-  const [account, setAccount] = useState(b.account);
+  const [account, setAccount] = useState(b.account ?? '');
   const [method, setMethod] = useState<'passkey' | 'password'>(keys ? 'passkey' : 'password');
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
   const [app, setApp] = useState<App>();
   const [digits, setDigits] = useState('');
-  const chosen = b.accounts.find((a) => a.name === account);
-  const field = (id: string) => (fault?.data?.['field'] === id ? fault.message : undefined);
+  const chosen = b.accounts?.find((a) => a.name === account);
+  const field = (id: string) => (fault && (fault.data?.['field'] === id || (id === 'login' && fault.code === 'PRM-LOGIN-TAKEN')) ? fault.message : undefined);
   const secret = password.normalize('NFC');
-  const who = { code, name, login };
+  const who = { ...proof, name, login };
+  const last = b.accounts ? { ...who, account } : who;
   const offset = Number(fault?.data?.['clockOffsetSeconds'] ?? 0);
 
   const passkey = () => run(async () => {
-    const o = await ask<{ flow: string; passkey: PublicKeyCredentialCreationOptionsJSON }>('ins.claim.passkey', who);
-    onDone(await ask<Finish>('ins.claim.finish', { ...who, account, flow: o.flow, passkey: await createPasskey(o.passkey), password: secret || undefined }), account);
+    const o = await ask<{ flow: string; passkey: PublicKeyCredentialCreationOptionsJSON }>(actions.passkey, who);
+    onDone(await ask<Finish>(actions.finish, { ...last, flow: o.flow, passkey: await createPasskey(o.passkey), password: secret || undefined }), account);
   });
 
-  if (!b.accounts.length) {
+  if (b.accounts && !b.accounts.length) {
     return <Frame title={title} hello={hello} wide><Notice tone="warning" title={t('claim.noAccount')} action={{ label: t('claim.back'), run: onBack }}>{t('claim.noAccountBody')}</Notice></Frame>;
   }
   if (app) {
@@ -169,7 +178,7 @@ function Person({ hello, title, code, begun: b, busy, fault, run, onBack, onDone
           <div className="min-w-0 flex-1 basis-48"><p className="font-semibold">{t('claim.secret')}</p><CodeBlock label={t('claim.secret')} text={app.secret} wrap /><p className="mt-1 text-small text-soft">{t('claim.secretHint')}</p></div>
         </div>
         <Form submit={t('claim.finish')} busy={busy} onCancel={() => setApp(undefined)} cancel={t('claim.back')}
-          onSubmit={() => run(async () => onDone(await ask<Finish>('ins.claim.finish', { ...who, account, password: secret, app: app.id, appCode: digits }), account))}>
+          onSubmit={() => run(async () => onDone(await ask<Finish>(actions.finish, { ...last, password: secret, app: app.id, appCode: digits }), account))}>
           <Field label={t('claim.appCode')} hint={t('second.appHint')} required><TextInput value={digits} onChange={setDigits} mono inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={10} /></Field>
           <Refusal fault={fault} />
           {offset !== 0 && <Notice tone="warning">{t('claim.clock', { minutes: Math.max(1, Math.round(Math.abs(offset) / 60)), way: offset < 0 ? 'slow' : 'fast' })}</Notice>}
@@ -181,7 +190,7 @@ function Person({ hello, title, code, begun: b, busy, fault, run, onBack, onDone
   return (
     <Frame title={title} hello={hello} wide>
       <Form submit={t(method === 'passkey' ? 'claim.create' : 'claim.toApp')} busy={busy} onCancel={onBack} cancel={t('claim.back')}
-        onSubmit={() => (method === 'passkey' ? passkey() : run(async () => setApp(await ask<App>('ins.claim.app', who))))}>
+        onSubmit={() => (method === 'passkey' ? passkey() : run(async () => setApp(await ask<App>(actions.app, who))))}>
         {!b.keepsPerson && (
           <>
             <Field label={t('claim.name')} hint={t('claim.nameHint')} required error={field('name')} check={() => ([...name.trim()].length > 60 ? t('claim.nameCheck') : null)}>
@@ -190,9 +199,9 @@ function Person({ hello, title, code, begun: b, busy, fault, run, onBack, onDone
             <Field label={t('claim.login')} hint={t('claim.loginHint')} required error={field('login')}><TextInput value={login} onChange={setLogin} mono autoComplete="username" maxLength={64} /></Field>
           </>
         )}
-        <Field label={t('claim.account')} hint={t('claim.accountHint')} required error={field('account')}>
+        {b.accounts && <Field label={t('claim.account')} hint={t('claim.accountHint')} required error={field('account')}>
           <Select value={account} onChange={setAccount} options={b.accounts.map((a) => ({ value: a.name, label: a.name, hint: [a.fullName, a.fullControl.length ? t('claim.fullShort') : ''].filter(Boolean).join(' · ') || undefined }))} />
-        </Field>
+        </Field>}
         {!!chosen?.fullControl.length && <Notice tone="warning" title={t('claim.full', { account })}>{t('claim.fullBody')}</Notice>}
         {keys ? (
           <Field label={t('claim.method')} required>

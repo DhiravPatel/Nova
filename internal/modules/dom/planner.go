@@ -37,6 +37,8 @@ type draft struct {
 	all       map[string]*record
 	certs     map[string]*cert
 	ports     map[string]int
+	served    map[envKey]Served     // what Lead changes
+	asked     map[envKey]Served     // what DEP said about the others
 	redirects map[string][]Redirect // only the changed ones
 	changed   map[string]bool
 	versions  map[string]string // address -> what was changed
@@ -140,6 +142,7 @@ func (d *draft) fork() *draft {
 			x.all[id] = x.all[id].clone()
 		}
 	}
+	x.served = maps.Clone(d.served)
 	x.steps, x.park, x.back, x.keys = slices.Clone(d.steps), slices.Clone(d.park), slices.Clone(d.back), slices.Clone(d.keys)
 	return &x
 }
@@ -202,7 +205,7 @@ const (
 func (m *Module) draft() *draft {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return &draft{m: m, all: maps.Clone(m.all), certs: maps.Clone(m.certs), ports: maps.Clone(m.ports), redirects: map[string][]Redirect{}, changed: map[string]bool{}, versions: map[string]string{}, anyway: map[string]bool{}}
+	return &draft{m: m, all: maps.Clone(m.all), certs: maps.Clone(m.certs), ports: maps.Clone(m.ports), redirects: map[string][]Redirect{}, changed: map[string]bool{}, versions: map[string]string{}, served: map[envKey]Served{}, asked: map[envKey]Served{}, anyway: map[string]bool{}}
 }
 
 func (m *Module) together(c *core.Ctx, l []*wish) error {
@@ -292,6 +295,12 @@ func (m *Module) carryOut(c *core.Ctx, d *draft) error {
 		m.forgetEntrance()
 	} else {
 		m.sawState(version)
+	}
+	if m.overtaken(d) {
+		if err := m.carryOut(c, m.draft()); err != nil {
+			m.k.Log.Warn("a switch during another change is made up for later", "err", err)
+			m.stir()
+		}
 	}
 	return nil
 }
@@ -390,6 +399,8 @@ func (m *Module) commit(c *core.Ctx, d *draft, version int64, content string) er
 	}
 	m.mu.Lock()
 	m.all, m.certs, m.ports = d.all, d.certs, d.ports
+	maps.Copy(m.led, d.served)
+	m.forgets()
 	if version > 0 {
 		m.version, m.content = version, content
 	}
@@ -416,7 +427,8 @@ type place struct {
 	strip   bool
 	targets [waysMax]backend // without those that are gone
 	kind    string
-	covered bool // the gate or a notice answers instead of the target
+	other   string // what it is instead of ports, for releases
+	covered bool   // the gate or a notice answers instead of the target
 	notice  bool
 }
 
@@ -443,6 +455,7 @@ func (m *Module) state(ctx context.Context, d *draft, a *around, e *entry.Server
 		if r.Notice != none {
 			x.Notice = notice(r)
 		}
+		x.Hooks = leadsToRelease(r)
 		for _, q := range r.Routes {
 			o := entrance.Route{ID: q.ID, Path: q.Path, Strip: q.Strip, Target: entrance.Target{Kind: entrance.Ports}}
 			p := place{site: r.ID, name: r.name(), tls: x.Certificate != "", path: q.Path, strip: q.Strip, kind: q.Target.Kind, covered: x.Gate != nil || x.Notice != nil, notice: x.Notice != nil}
@@ -451,6 +464,16 @@ func (m *Module) state(ctx context.Context, d *draft, a *around, e *entry.Server
 				o.Target = entrance.Target{Kind: entrance.Folder, Folder: q.Target.Folder, Whole: q.Target.Whole}
 			case redirect:
 				o.Target = entrance.Target{Kind: entrance.Leads, To: q.Target.To, Permanent: q.Target.Permanent}
+			case release, closed, last:
+				m.lead(a, d, q.Target, &o, slices.Contains(e.Can, "gate") && m.lets(r))
+				p.covered, p.notice = p.covered || o.Notice != nil, p.notice || o.Notice != nil
+				if o.Target.Kind == entrance.Ports {
+					for i, b := range o.Target.Ports {
+						p.targets[i] = backend{b.Address, b.Port}
+					}
+				} else {
+					p.other = o.Target.Folder + o.Target.To + o.Target.Kind
+				}
 			default:
 				o.Target.Ports = m.backends(ctx, a, q, d.ports)
 				for i, b := range o.Target.Ports {

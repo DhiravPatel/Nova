@@ -813,3 +813,34 @@ func installed(t *testing.T, h *helper) bool {
 	}
 	return n.Installed
 }
+
+// Root copies, so a file of somebody else must never get into a copy, however
+// the owner of the home brought it there.
+func TestRealDEP18_ForeignFiles(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Skip("needs root")
+	}
+	dir := t.TempDir()
+	home := dir + "/anna"
+	h := &helper{layout: entrance.Layout{Root: dir + "/etc"}, shows: dir + "/shows", roots: func() []string { return []string{home} }}
+	for name, do := range map[string]func(f string) error{
+		"second1234": func(f string) error { return os.Link(dir+"/secret", f+"/index.html") },
+		"folder1234": func(f string) error { return os.Mkdir(f+"/sub", 0o700) },
+		"whole12345": func(f string) error { return os.Chown(f, 0, 0) },
+		"good123456": func(string) error { return nil },
+	} {
+		if err := os.WriteFile(dir+"/secret", []byte("SECRET"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		f := home + "/.local/share/nova/releases/shop12345678/" + name
+		if err := os.MkdirAll(f, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := errors.Join(os.Chown(home, 4321, 4321), os.Chown(f, 4321, 4321), do(f)); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.publish(t.Context(), f); (err == nil) != (name == "good123456") || exists(h.shown(f)) != (err == nil) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

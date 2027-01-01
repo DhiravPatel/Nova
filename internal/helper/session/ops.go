@@ -51,21 +51,49 @@ func (h helper) startWorker(c *ops.Call, in core.StartWorker) (out started, err 
 	}
 	ctx, cancel := context.WithTimeout(c.Context, 15*time.Second)
 	defer cancel()
-	out.FullControl = append(out.FullControl, h.sys.FullControl(a)...)
-	groups, err := h.sys.Groups(a)
-	if err != nil {
-		return out, err
-	}
 	b, err := h.rules(ctx)
 	if err != nil {
-		// Not knowing is not the same as harmless.
 		c.Log.Warn("the rules for raising rights could not be read", "err", err)
-		out.FullControl = append(out.FullControl, "unknown")
-	} else {
-		out.FullControl = append(out.FullControl, sudoRights(b, a, groups)...)
 	}
+	full, err2 := fullControl(h.sys, a, b, err != nil)
+	if err2 != nil {
+		return out, err2
+	}
+	out.FullControl = append(out.FullControl, full...)
 	if err := h.start(ctx, Unit(a.Name)); err != nil {
 		return out, fault.Unavailable("Your session worker").WithDetail(err.Error())
+	}
+	return out, nil
+}
+
+func fullControl(sys accounts.Reader, a accounts.Account, rules []byte, unknown bool) ([]string, error) {
+	out := append([]string{}, sys.FullControl(a)...)
+	groups, err := sys.Groups(a)
+	if err != nil {
+		return nil, err
+	}
+	if unknown {
+		return append(out, "unknown"), nil // not knowing is not the same as harmless
+	}
+	return append(out, sudoRights(rules, a, groups)...), nil
+}
+
+// FullControl tells for each account of a person why it has every right. It is
+// also for the actions that change accounts.
+func FullControl(ctx context.Context, sys accounts.Reader) (map[string][]string, error) {
+	l, err := sys.People()
+	if err != nil {
+		return nil, err
+	}
+	b, err := sudoRules(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for _, a := range l {
+		if out[a.Name], err = fullControl(sys, a, b, false); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }

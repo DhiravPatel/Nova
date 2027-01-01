@@ -6,6 +6,7 @@ package dbs
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -104,6 +105,18 @@ func New(k *core.Kernel, dial db.Open) (*Module, error) {
 	if err != nil {
 		return nil, err
 	}
+	k.Locate("database", m.locate)
+	k.Lists("database", func(ctx context.Context) (out []core.Object) {
+		l, err := m.query(ctx, `WHERE removed_at=''`)
+		if err != nil {
+			return nil
+		}
+		for _, x := range l {
+			out = append(out, core.Object{Kind: "database", ID: x.ID, Name: x.Name, Project: x.Project})
+		}
+		return out
+	})
+	k.Locate("query", m.locateQuery)
 	k.EventsNeed("DBS", "databases.read")
 	k.Provide("dbs", m)
 	k.Provide("bkp.databases", plans.Databases(forBackups{m}))
@@ -138,7 +151,21 @@ func New(k *core.Kernel, dial db.Open) (*Module, error) {
 	return m, nil
 }
 
-func (m *Module) projects() (Projects, bool) { return core.Use[Projects](m.k, "dbs.projects") }
+func (m *Module) projects() (Projects, bool) {
+	p, ok := core.Use[Projects](m.k, "dbs.projects")
+	return members{p, m.k}, ok
+}
+
+// members narrows the projects that a person sees to those whose databases
+// they may read: the variables of a project name its accounts.
+type members struct {
+	Projects
+	k *core.Kernel
+}
+
+func (s members) Seen(p *core.Person) []Project {
+	return slices.DeleteFunc(s.Projects.Seen(p), func(q Project) bool { return !s.k.MayIn(p, "databases.read", q.ID) })
+}
 
 func (m *Module) secrets() (*scr.Module, error) {
 	s, ok := core.Use[*scr.Module](m.k, "scr")

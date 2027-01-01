@@ -39,3 +39,6 @@ func confine(Sandbox) error { return errors.New("only on Linux") }
 func (u *Units) systemd(Spec, string, string) (string, error) { return "", errors.New("only on Linux") }
 
 func stopUnit(string) error { return nil }
+
+// Used is only known where a unit has a control group.
+func Used(State) int64 { return 0 }

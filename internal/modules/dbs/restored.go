@@ -685,6 +685,18 @@ func (m *Module) swap(c *core.Ctx, s *spot, r *Restored) error {
 			m.drop(x.ID)
 		}
 	}
+	// Visitors would only see errors while the sessions of the program end.
+	if x, ok := core.Use[interface {
+		Pause(c *core.Ctx, project, values string) (end func())
+	}](m.k, "dep"); ok {
+		label := ""
+		if s.x != nil {
+			if label = s.x.Label; label == Own {
+				label = "development" // the word of the environments
+			}
+		}
+		defer x.Pause(c, s.project, label)()
+	}
 	if s.kind == db.Postgres {
 		err = m.swapPostgres(c, s, r.Other, aside)
 	} else {

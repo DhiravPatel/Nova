@@ -18,6 +18,7 @@ import (
 	"github.com/nova-desktop/nova/internal/modules/dbs"
 	"github.com/nova-desktop/nova/internal/modules/dsk"
 	"github.com/nova-desktop/nova/internal/modules/git"
+	logs "github.com/nova-desktop/nova/internal/modules/log"
 	"github.com/nova-desktop/nova/internal/modules/run"
 	"github.com/nova-desktop/nova/internal/modules/scr"
 	"github.com/nova-desktop/nova/internal/rpc"
@@ -105,11 +106,9 @@ func (in TrustIn) Object() core.Object { return ProjectIn{in.Project}.Object() }
 // LogIn follows the output of one part. Its answers have the shape that the
 // log view of the interface knows (logs.Message).
 type LogIn struct {
-	Project string   `json:"project"`
-	Part    string   `json:"part"`
-	Speed   string   `json:"speed,omitempty"` // nothing is left out, so both values do the same
-	Text    string   `json:"text,omitempty"`
-	Levels  []string `json:"levels,omitempty"`
+	Project string `json:"project"`
+	Part    string `json:"part"`
+	logs.UnitAsk
 }
 
 func (in LogIn) Object() core.Object { return ProjectIn{in.Project}.Object() }
@@ -194,7 +193,27 @@ func Register(k *core.Kernel) error {
 	k.Provide("prj.ports", Ports{m})
 	k.Provide("prj.labels", Labels{m})
 	k.Provide("prj.folders", folders{m})
+	k.Provide("prj.where", Where{m})
+	k.Locate("project", func(_ context.Context, _ *core.Person, o core.Object) ([]core.Object, bool) {
+		p := m.get(o.ID)
+		if p == nil {
+			return nil, false
+		}
+		return []core.Object{p.object()}, true
+	})
+	k.Works(core.Work{Kind: "project", Read: m.load,
+		Of: func(_ context.Context, person string) (out []core.Object, _ error) {
+			for _, p := range m.list(func(p *Project) bool { return p.Person == person }) {
+				out = append(out, p.object())
+			}
+			return out, nil
+		},
+		Give: func(tx *sql.Tx, from, to string) error {
+			_, err := tx.Exec(`UPDATE prj_projects SET person = ? WHERE person = ?`, to, from)
+			return err
+		}})
 	k.Provide("prj.shell", Shell{m})
+	k.Provide("prj.releases", ForReleases{m})
 	k.Provide("bkp.projects", plans.Projects(forCopies{m}))
 	k.Provide("scr.projects", scr.Projects(forSecrets{m}))
 	k.Provide("dbs.projects", dbs.Projects(forDatabases{m}))

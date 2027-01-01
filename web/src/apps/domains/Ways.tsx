@@ -20,7 +20,9 @@ export function plainWays(l: { target: Target; weight: number | null }[]) {
 }
 export const weightOk = (w: number | null) => w !== null && Number.isInteger(w) && w >= 1 && w <= 100;
 /** A program of a project that this person may not see comes without its name, and goes back like that. */
-export const hidden = (x: Target) => x.kind === 'app' && !x.project;
+export const hidden = (x: Target) => (x.kind === 'app' && !x.project) || (x.kind === 'release' && !x.app);
+/** Shown as it is, with another one to choose: hidden targets, and what is left of a deleted application. */
+const fixed = (x: Target) => hidden(x) || x.kind === 'closed' || x.kind === 'last';
 
 const same = (a: Target, b: Target) => JSON.stringify(cleanTarget(a)) === JSON.stringify(cleanTarget(b));
 /** Something that is not among the targets yet, from the same project if possible. */
@@ -52,8 +54,8 @@ export function WaysFields({ value: l, onChange }: { value: Draft[]; onChange: (
   const sum = l.reduce((n, w) => n + (weightOk(w.weight) ? w.weight! : 0), 0);
   const put = (key: number, more: Partial<Draft>) => onChange(l.map((w) => (w.key === key ? { ...w, ...more } : w)));
   const add = () => onChange([...l, { key: Math.max(...l.map((w) => w.key)) + 1, target: another(data, l.map((w) => w.target)), weight: 1 }]);
-  const fields = (w: Draft) => (w.was && hidden(w.target)
-    ? <div className="flex flex-wrap items-center gap-2"><span>{targetWords(t, w.target)}</span><Button small onClick={() => put(w.key, { target: another(data, l.map((y) => y.target)) })}>{t('ways.choose')}</Button></div>
+  const fields = (w: Draft) => (w.was && fixed(w.target)
+    ? <div className="flex flex-wrap items-center gap-2"><span>{targetWords(t, w.target, w.was.seen)}</span><Button small onClick={() => put(w.key, { target: another(data, l.map((y) => y.target)) })}>{t('ways.choose')}</Button></div>
     : <TargetFields value={w.target} several={several} onChange={(target) => put(w.key, { target })} />);
   return (
     <div className="flex flex-col gap-4">

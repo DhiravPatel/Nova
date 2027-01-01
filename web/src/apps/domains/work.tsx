@@ -6,7 +6,7 @@ import { display } from '@/shared/names';
 import { Button, FaultNotice, Notice, State, type Act } from '@/ui';
 import type { Address, AddressState, Broken, Certificate, Gate, Overview, Seen, Server, Target } from './types.ts';
 
-export const live = ['domain.*', 'route.*', 'certificate.*', 'address.*', 'proxy.*', 'project.*', 'container.*'];
+export const live = ['domain.*', 'route.*', 'certificate.*', 'address.*', 'proxy.*', 'project.*', 'container.*', 'app.*', 'release.*'];
 export const useOverview = () => useWish<Overview>('domains.overview', {}, { on: live, keep: true });
 /** A web server in a container is only looked at: its settings are not on this server. */
 export const inContainer = (s: Pick<Server, 'config'>) => (s.config.startsWith('container ') ? s.config.slice(10) : '');
@@ -18,13 +18,13 @@ export const parts = ['overview', 'dns', 'routes', 'redirects', 'certificate', '
 export type Part = (typeof parts)[number];
 export interface Params {
   [key: string]: unknown;
-  tab?: string; address?: string; part?: string; search?: string; connect?: boolean; project?: string; service?: string; container?: string; port?: number; from?: string; period?: string;
+  tab?: string; address?: string; part?: string; search?: string; connect?: boolean; project?: string; service?: string; container?: string; port?: number; app?: string; env?: string; from?: string; period?: string;
 }
 export function useParams() {
   const w = useWindow();
   const { setParams } = w;
   /** Goes to another place. Everything that is not named is forgotten. */
-  const go = useCallback((to: Params, o?: { replace?: boolean }) => setParams({ tab: undefined, address: undefined, part: undefined, search: undefined, connect: undefined, project: undefined, service: undefined, container: undefined, port: undefined, from: undefined, period: undefined, ...to }, o), [setParams]);
+  const go = useCallback((to: Params, o?: { replace?: boolean }) => setParams({ tab: undefined, address: undefined, part: undefined, search: undefined, connect: undefined, project: undefined, service: undefined, container: undefined, port: undefined, app: undefined, env: undefined, from: undefined, period: undefined, ...to }, o), [setParams]);
   return { p: w.params as Params, set: setParams as (p: Params, o?: { replace?: boolean }) => void, go };
 }
 
@@ -44,6 +44,7 @@ export function CertificateMark({ c }: { c?: Certificate }) {
 const seenTone = { answers: 'success', silent: 'danger', unknown: 'neutral' } as const satisfies Record<Seen['state'], string>;
 export function SeenMark({ seen }: { seen: Seen }) {
   const t = useT('dom');
+  if (seen.notice) return <State tone={seen.notice === 'missing' ? 'danger' : 'info'}>{t(`seen.notice.${seen.notice}`)}</State>;
   return <State tone={seenTone[seen.state]}>{t(`seen.${seen.state}`)}</State>;
 }
 export const gateName = (t: T, k: Gate) => t(`protection.kind.${k}`);
@@ -53,7 +54,8 @@ export const serverName = (t: T, k: string | undefined) => (k && t.has(`server.$
 export function targetWords(t: T, x: Target, seen?: Seen): string {
   const v = { name: display(x.service || x.container || ''), project: display(seen?.projectName || x.project || ''), port: String(x.port ?? ''), folder: display(x.folder ?? ''), to: display(x.to ?? '') };
   // The server leaves out the names of projects that this person may not see.
-  if (x.kind === 'app' && !x.project) return t('target.words.hidden');
+  if (x.kind === 'app' && !x.project || x.kind === 'release' && !x.app && !seen?.notice) return t('target.words.hidden');
+  if (x.kind === 'release') return seen?.notice === 'missing' ? t('target.words.releaseGone') : t('target.words.release', { name: display(seen?.label || x.app || '') });
   return t(`target.words.${x.kind}`, v);
 }
 

@@ -164,6 +164,15 @@ type secret struct {
 	TunnelKey      string `json:"tunnelKey,omitempty"`
 }
 
+// place is the connection as rights know it. A file that a person has opened
+// is its own; whether it may be opened was decided by its path.
+func (x *Connection) place() core.Object {
+	if x.owner != "" {
+		return core.Object{Kind: core.OwnThing, ID: x.ID}
+	}
+	return x.object()
+}
+
 func (x *Connection) object() core.Object {
 	return core.Object{Kind: "database", ID: x.ID, Name: x.Name, Project: x.Project}
 }
@@ -223,7 +232,8 @@ func (m *Module) seen(ctx context.Context, p *core.Person) ([]*Connection, error
 	l = slices.DeleteFunc(l, func(x *Connection) bool {
 		n, ok := names[x.Project]
 		x.ProjectName = n
-		return x.Project != "" && !ok
+		// A right on this one database is enough without its project.
+		return x.Project != "" && !ok && !m.k.MayAt(p, "databases.read", core.Object{Kind: core.ScopeDatabase, ID: x.ID}) || !m.k.MayAt(p, "databases.read", x.object())
 	})
 	for _, x := range l {
 		m.dress(x)

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
@@ -104,9 +105,15 @@ func (m *module) trash() {
 		if err != nil {
 			return nil, err
 		}
+		if !c.MayAll("files.read") {
+			out.Entries = slices.DeleteFunc(out.Entries, func(e filapi.TrashEntry) bool { return !m.may(c, "files.read", e.Path) })
+		}
 		return &trashList{out, k.Settings.Int("fil.trash-keeping-time"), k.Settings.Int("fil.trash-size")}, nil
 	})
 	core.Handle(k, core.Action{Name: "files.trash.restore", Feature: "FIL-08", Timeout: long}, func(c *core.Ctx, in filapi.RestoreIn) (*restored, error) {
+		if err := m.mayEntries(c, "files.write", in.Entries); err != nil {
+			return nil, err
+		}
 		out, err := core.Call[filapi.Restored](c, c.Worker(), "fil.restore", in)
 		if err != nil {
 			return nil, err
@@ -149,11 +156,17 @@ func (m *module) trash() {
 				return core.JobInfo{}, err
 			}
 			for _, e := range l.Entries {
+				if !m.may(c, "files.delete", e.Path) {
+					continue
+				}
 				in.Entries = append(in.Entries, filapi.TrashRef{ID: e.ID, Root: e.Root})
 			}
 			if len(in.Entries) == 0 {
 				return core.JobInfo{}, fault.New(409, "FIL-TRASH-EMPTY", "The trash is already empty.", "Nothing has to be done.")
 			}
+		}
+		if err := m.mayEntries(c, "files.delete", in.Entries); err != nil {
+			return core.JobInfo{}, err
 		}
 		c.Note("count", len(in.Entries))
 		return m.erase(c, title, filapi.DeleteIn{Trash: in.Entries})

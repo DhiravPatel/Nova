@@ -117,11 +117,8 @@ func checkSite(s *Site, r Rules, names map[string]string) error {
 		return wrong("headers", "Protection fields are off, basic or strict.")
 	}
 	if n := s.Notice; n != nil {
-		if !printable(n.Title, maxTitle) || !printable(n.Text, maxText) || strings.TrimSpace(n.Title) == "" {
-			return wrong("notice", "The notice needs a title of at most "+strconv.Itoa(maxTitle)+" and a text of at most "+strconv.Itoa(maxText)+" letters.")
-		}
-		if n.Retry < 0 || n.Retry > maxRetry {
-			return wrong("notice.retry", "The time for the next try is at most one week.")
+		if err := checkNotice(n, false); err != nil {
+			return err
 		}
 	}
 	if err := checkRoutes(s.Routes, r); err != nil {
@@ -173,7 +170,7 @@ func checkRoutes(rs []Route, r Rules) error {
 
 // reserved are paths that never reach an application, or that belong to the authority.
 func reserved(p string) bool {
-	for _, own := range []string{GatePath, ProofPath} {
+	for _, own := range []string{GatePath, ProofPath, HookPath} {
 		if p == strings.TrimSuffix(own, "/") || strings.HasPrefix(p, own) {
 			return true
 		}
@@ -188,8 +185,13 @@ func checkLane(l lane, r Rules) error {
 	if l.route.Strip && l.pattern {
 		return wrong("strip", "Only a beginning can be left out, not a pattern with *.")
 	}
+	if n := l.route.Notice; n != nil {
+		if err := checkNotice(n, true); err != nil {
+			return err
+		}
+	}
 	t := l.route.Target
-	if t.Kind != Ports && len(t.Ports) > 0 || t.Kind != Folder && (t.Folder != "" || t.Whole) || t.Kind != Leads && (t.To != "" || t.Permanent) {
+	if t.Kind != Ports && (len(t.Ports) > 0 || t.Sticky) || t.Kind != Folder && (t.Folder != "" || t.Whole || t.Release) || !t.Release && len(t.Assets) > 0 || t.Kind != Leads && (t.To != "" || t.Permanent) {
 		return wrong("target", "This target has values that belong to another kind.")
 	}
 	switch t.Kind {
@@ -209,8 +211,12 @@ func checkLane(l lane, r Rules) error {
 			seen[b] = true
 		}
 	case Folder:
+		if t.Release {
+			return checkRelease(t, r)
+		}
 		return checkFolder(t.Folder, r)
 	case Leads: // was read by lanes
+	case Gone:
 	default:
 		return wrong("target", "A route leads to ports, a folder or another address.")
 	}
@@ -262,6 +268,20 @@ var closedFolders = []string{"/etc", "/root", "/proc", "/sys", "/dev", "/run", "
 	"/var/lib/nova-entrance", "/var/lib/nova-gate", "/var/lib/docker", "/var/lib/containerd", "/var/lib/containers", "/var/log", "/var/spool", "/var/backups", "/var/cache"}
 
 func checkFolder(f string, r Rules) error {
+	if err := plainFolder(f); err != nil {
+		return err
+	}
+	for _, own := range r.Folders {
+		own = path.Clean(own)
+		if own != "/" && f != own && below(f, own) {
+			return nil
+		}
+	}
+	return wrong("folder", "Folders can be shown only below: "+strings.Join(r.Folders, ", ")+".").With("folder", clip(f, 300))
+}
+
+// plainFolder refuses paths that no rule permits.
+func plainFolder(f string) error {
 	bad := func(m string) *fault.Fault { return wrong("folder", m).With("folder", clip(f, 300)) }
 	if !strings.HasPrefix(f, "/") || path.Clean(f) != f || f == "/" || len(f) > 1000 || !utf8.ValidString(f) {
 		return bad("Enter the full path of a folder, without “..”.")
@@ -284,13 +304,7 @@ func checkFolder(f string, r Rules) error {
 			return bad("This folder belongs to the system and is never shown.")
 		}
 	}
-	for _, own := range r.Folders {
-		own = path.Clean(own)
-		if own != "/" && f != own && below(f, own) {
-			return nil
-		}
-	}
-	return bad("Folders can be shown only below: " + strings.Join(r.Folders, ", ") + ".")
+	return nil
 }
 
 func below(f, folder string) bool { return f == folder || strings.HasPrefix(f, folder+"/") }

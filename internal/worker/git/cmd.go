@@ -64,6 +64,7 @@ type call struct {
 	own   bool          // NOVA gives the access data, so no other helper takes part
 	line  func(string)  // each line of the messages, for progress
 	max   int
+	to    io.Writer // takes the output instead of answer.out
 }
 
 type answer struct {
@@ -158,6 +159,9 @@ func (m *Module) run(ctx context.Context, c call) (answer, error) {
 	}
 	out, msg := &capped{max: limit}, &lines{fn: c.line}
 	x.Stdout, x.Stderr = out, msg
+	if c.to != nil {
+		x.Stdout = c.to
+	}
 	err := x.Run()
 	if x.Process != nil && ctx.Err() != nil {
 		_ = syscall.Kill(-x.Process.Pid, syscall.SIGKILL)

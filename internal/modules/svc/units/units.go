@@ -135,7 +135,7 @@ var known = []knownT{
 
 // novaParts are the units of the package, without .service. Other names that
 // begin with "nova-" belong to somebody else.
-var novaParts = []string{"nova-core", "nova-web", "nova-preview", "nova-helper", "nova-broker", "nova-sender", "nova-data", "nova-names", "nova-setup", "nova-worker@", "nova-updater", "nova-updater-resume",
+var novaParts = []string{"nova-core", "nova-web", "nova-preview", "nova-helper", "nova-broker", "nova-sender", "nova-data", "nova-names", "nova-builder", "nova-builder@", "nova-builder-narrow", "nova-builder-narrow@", "nova-builder-border", "nova-setup", "nova-worker@", "nova-updater", "nova-updater-resume",
 	"nova-updater-watch", "nova-updater-check@", "nova-safety", "nova-safety-boot"}
 
 // TellsItself says that another part of NOVA reports the failure of this unit:

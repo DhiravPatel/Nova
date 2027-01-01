@@ -20,6 +20,7 @@ One binary, `nova <role>`. Unix sockets only, except the Front Door and the Prev
 | `sender` | nova-sender, on demand | `sender.sock` (peer: nova-core) | `internal/modules/alr/sender`, `internal/carry` |
 | `data` | nova-data, on demand | `data.sock` (peer: nova-core) | `internal/db`, `internal/db/wire` |
 | `names` | nova-names, on demand | `names.sock` (peer: nova-core) | `internal/names`, `internal/names/wire` |
+| `builder` | a new account for each build | `builder.sock`, `builder-narrow.sock` (peer: nova-core) | `internal/builder` |
 | `preview` | nova-web | TCP 127.0.0.1:8444 | `internal/preview` |
 | `updater` | root, on demand | none | `internal/updater` |
 | `ctl` | whoever calls it | talks to core.sock as root | `internal/ctl` |

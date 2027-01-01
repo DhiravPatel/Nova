@@ -50,7 +50,15 @@ var news = map[string]func(e core.Event) Note{
 		return Note{Severity: Warning, Title: "The access of " + e.Object.Name + " was set anew on the console of the server."}
 	},
 	"person.role-changed": func(e core.Event) Note {
-		return Note{Severity: Info, Title: "The role of " + e.Object.Name + " was changed."}
+		by, _ := e.Data["by"].(string)
+		if by == "" {
+			by = "NOVA"
+		}
+		// The person reads who did it (PRM-R6).
+		if e.Person != "" {
+			return Note{Severity: Info, Title: by + " changed your access.", Body: "People shows what you may do now."}
+		}
+		return Note{Severity: Info, Title: by + " changed the access of " + e.Object.Name + "."}
 	},
 	"update.nova-available": func(e core.Event) Note {
 		v, _ := e.Data["version"].(string)
