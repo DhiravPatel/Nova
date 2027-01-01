@@ -53,6 +53,7 @@ type Server struct {
 func (s *Server) Handler() http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /api/v1/hello", s.hello)
+	m.HandleFunc("GET /api/v1/description", s.description)
 	m.HandleFunc("POST /api/v1/wish/{action}", s.wish)
 	m.HandleFunc("POST /api/v1/up/{action}", s.up)
 	m.HandleFunc("GET /api/v1/down/{action}", s.down)
@@ -74,18 +75,27 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Cross-Origin-Resource-Policy", "same-origin")
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), publickey-credentials-get=(self), publickey-credentials-create=(self)")
-		if s.TLS {
+		if s.tls(r) {
 			h.Set("Strict-Transport-Security", "max-age=31536000")
 		}
 		// An unknown name means that a foreign page has pointed its own name
 		// at this address (DNS rebinding).
-		if !s.knownHost(r.Host) {
+		if throughOf(r) == nil && !s.knownHost(r.Host) {
 			writeFault(w, fault.New(421, "HOST", "NOVA is not reached under this address.", "Open the address that was shown after the installation."))
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			h.Set("Cache-Control", "no-store")
-			if !s.sameOrigin(r) {
+			if h := r.Header.Get("Authorization"); h != "" {
+				// A program. A foreign page cannot send this head, because no
+				// answer of NOVA allows it to, so the origin says nothing here.
+				// Cookies of the same request are not looked at.
+				if bearer(r) == "" {
+					w.Header().Set("WWW-Authenticate", "Bearer")
+					writeFault(w, fault.New(401, "TOKEN", "This access token does not work.", "Send it as “Authorization: Bearer” and the token."))
+					return
+				}
+			} else if !s.sameOrigin(r) {
 				writeFault(w, fault.New(403, "ORIGIN", "This request came from a different page.", "Open NOVA directly."))
 				return
 			}
@@ -108,7 +118,7 @@ func (s *Server) policy(r *http.Request) string {
 	if err != nil {
 		host = r.Host
 	}
-	if s.PreviewPort == 0 || !s.knownHost(r.Host) {
+	if s.PreviewPort == 0 || throughOf(r) != nil || !s.knownHost(r.Host) { // previews need the tunnel
 		return csp
 	}
 	scheme := "http"
@@ -160,13 +170,16 @@ func (s *Server) sameOrigin(r *http.Request) bool {
 		return r.Method == http.MethodGet && !ws
 	}
 	u, err := url.Parse(o)
-	if err != nil || u.Host != r.Host || (u.Scheme != "http" && u.Scheme != "https") || (s.TLS && u.Scheme != "https") {
+	if err != nil || u.Host != r.Host || (u.Scheme != "http" && u.Scheme != "https") || (s.tls(r) && u.Scheme != "https") {
 		return false
 	}
 	return r.Method != http.MethodPost || r.Header.Get("X-Nova") == "1"
 }
 
 func clientIP(r *http.Request) netip.Addr {
+	if t := throughOf(r); t != nil {
+		return t.ip
+	}
 	a, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
 		return netip.Addr{}
@@ -176,17 +189,43 @@ func clientIP(r *http.Request) netip.Addr {
 
 func (s *Server) meta(r *http.Request) core.Meta {
 	scheme := "http"
-	if s.TLS {
+	if s.tls(r) {
 		scheme = "https"
 	}
 	agent := r.UserAgent()
 	if len(agent) > 300 {
 		agent = agent[:300]
 	}
-	return core.Meta{IP: clientIP(r), Agent: agent, Origin: scheme + "://" + r.Host, Host: r.Host, TLS: s.TLS, Device: cookieOf(r, DeviceCookie)}
+	m := core.Meta{IP: clientIP(r), Agent: agent, Origin: scheme + "://" + r.Host, Host: r.Host, TLS: s.tls(r), Public: throughOf(r) != nil}
+	if m.Program = isProgram(r); !m.Program {
+		m.Device = cookieOf(r, DeviceCookie)
+		m.Idle = r.Header.Get("X-Nova-Idle") == "1"
+	}
+	return m
 }
 
-func token(r *http.Request) string { return cookieOf(r, Cookie) }
+// token is what proves who asks: the access token of a program, or the cookie
+// of a browser, never one in place of the other.
+func token(r *http.Request) string {
+	if isProgram(r) {
+		return bearer(r)
+	}
+	return cookieOf(r, Cookie)
+}
+
+func isProgram(r *http.Request) bool { return r.Header.Get("Authorization") != "" }
+
+func bearer(r *http.Request) string {
+	l := r.Header.Values("Authorization")
+	if len(l) != 1 {
+		return ""
+	}
+	kind, t, _ := strings.Cut(l[0], " ")
+	if t = strings.TrimSpace(t); !strings.EqualFold(kind, "Bearer") || len(t) > 200 {
+		return ""
+	}
+	return t
+}
 
 func cookieOf(r *http.Request, name string) string {
 	c, err := r.Cookie(name)
@@ -201,6 +240,32 @@ type reply struct {
 	Session *core.NewSession `json:"session"`
 	Clear   bool             `json:"clear"`
 	Device  string           `json:"device"`
+
+	Allowance *core.Allowance `json:"allowance"`
+	Ends      *core.Ending    `json:"ends"`
+}
+
+// heads tells a program what is left of its requests and whether the function
+// ends one day (API-05, API-07).
+func (out reply) heads(h http.Header) {
+	allowanceHeads(h, out.Allowance)
+	if e := out.Ends; e != nil {
+		h.Set("Nova-Ends", "version "+e.Version)
+		if t, err := time.Parse(time.DateOnly, e.After); err == nil {
+			h.Set("Sunset", t.Format(http.TimeFormat))
+		}
+		if e.Use != "" {
+			h.Set("Nova-Use", e.Use)
+		}
+	}
+}
+
+func allowanceHeads(h http.Header, a *core.Allowance) {
+	if a != nil {
+		h.Set("RateLimit-Limit", strconv.Itoa(a.Limit))
+		h.Set("RateLimit-Remaining", strconv.Itoa(a.Left))
+		h.Set("RateLimit-Reset", strconv.Itoa(a.Reset))
+	}
 }
 
 func (s *Server) ask(ctx context.Context, w core.Wish) (reply, error) {
@@ -238,6 +303,18 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 	writeRaw(w, 200, out.Data)
 }
 
+// description is the interface in the form that other tools read (API-01). The
+// server makes it itself, so it needs no connection to the outside.
+func (s *Server) description(w http.ResponseWriter, r *http.Request) {
+	out, err := s.ask(r.Context(), core.Wish{Token: token(r), Action: "api.describe", Meta: s.meta(r)})
+	if err != nil {
+		writeFault(w, err)
+		return
+	}
+	out.heads(w.Header())
+	writeRaw(w, 200, out.Data)
+}
+
 type wishBody struct {
 	Input   json.RawMessage `json:"input"`
 	Confirm core.Confirm    `json:"confirm"`
@@ -252,19 +329,26 @@ func (s *Server) wish(w http.ResponseWriter, r *http.Request) {
 		writeFault(w, fault.New(422, "INVALID", "The request could not be read.", "Reload the page and try again."))
 		return
 	}
+	if h := r.Header.Get("Idempotency-Key"); h != "" && b.Idem == "" {
+		b.Idem = h
+	}
 	out, err := s.ask(r.Context(), core.Wish{Token: token(r), Action: r.PathValue("action"), Input: b.Input, Confirm: b.Confirm, Idem: b.Idem, Meta: s.meta(r)})
 	if err != nil {
 		writeFault(w, err)
 		return
 	}
+	out.heads(w.Header())
+	if isProgram(r) {
+		out.Session, out.Clear, out.Device = nil, false, "" // a program has no cookies
+	}
 	switch {
 	case out.Session != nil:
-		s.setCookie(w, Cookie, out.Session.Token, int(out.Session.MaxAge/time.Second))
+		s.setCookie(w, r, Cookie, out.Session.Token, int(out.Session.MaxAge/time.Second))
 	case out.Clear:
-		s.setCookie(w, Cookie, "", -1)
+		s.setCookie(w, r, Cookie, "", -1)
 	}
 	if out.Device != "" {
-		s.setCookie(w, DeviceCookie, out.Device, 400*24*3600)
+		s.setCookie(w, r, DeviceCookie, out.Device, 400*24*3600)
 	}
 	if out.Data == nil {
 		out.Data = json.RawMessage("null")
@@ -272,8 +356,8 @@ func (s *Server) wish(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]json.RawMessage{"data": out.Data})
 }
 
-func (s *Server) setCookie(w http.ResponseWriter, name, v string, age int) {
-	http.SetCookie(w, &http.Cookie{Name: name, Value: v, Path: "/", MaxAge: age, HttpOnly: true, Secure: s.TLS, SameSite: http.SameSiteStrictMode}) //nolint:gosec // every flag is set; Secure follows the connection
+func (s *Server) setCookie(w http.ResponseWriter, r *http.Request, name, v string, age int) {
+	http.SetCookie(w, &http.Cookie{Name: name, Value: v, Path: "/", MaxAge: age, HttpOnly: true, Secure: s.tls(r), SameSite: http.SameSiteStrictMode}) //nolint:gosec // every flag is set; Secure follows the connection
 }
 
 func (s *Server) openStream(ctx context.Context, w core.Wish) (*rpc.Call, error) {
@@ -550,6 +634,9 @@ func writeRaw(w http.ResponseWriter, status int, b []byte) {
 
 func writeFault(w http.ResponseWriter, err error) {
 	f := fault.From(err)
+	if n, ok := f.Data["wait"].(float64); ok && n > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(int(n)))
+	}
 	st := f.Status
 	if st < 400 || st > 599 {
 		st = 500
@@ -559,7 +646,11 @@ func writeFault(w http.ResponseWriter, err error) {
 
 // Serve listens until ctx ends.
 func (s *Server) Serve(ctx context.Context, ls ...net.Listener) error {
-	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10,
+	return s.serve(ctx, s.Handler(), ls...)
+}
+
+func (s *Server) serve(ctx context.Context, h http.Handler, ls ...net.Listener) error {
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10,
 		ErrorLog: slog.NewLogLogger(s.Log.Handler(), slog.LevelDebug), BaseContext: func(net.Listener) context.Context { return ctx }}
 	errc := make(chan error, len(ls))
 	for _, l := range ls {

@@ -1,6 +1,9 @@
 // Package svc holds the actions on services of the closed list of the
 // Privileged Helper (chapter 3.5 of the specification): start, stop, restart
-// or reload a service that exists, vital ones only with the safety timer.
+// or reload a service that exists, vital ones only with the safety timer;
+// switch its start on or off; write an addition beside its definition; create
+// and remove services with NOVA's mark; load changed definitions; restart the
+// machine or switch it off.
 //
 // Every request is examined here again, whatever Core has said: the name must
 // belong to an existing unit, aliases are resolved, and everything that stops
@@ -32,17 +35,32 @@ type actor struct {
 	self  string // NOVA's own program
 	mu    sync.Mutex
 	after time.Duration // how long a restarted vital service is looked at
+	watch time.Duration // how long a service is watched after a change of its settings
+
+	writing sync.Mutex // one change of definitions at a time
+	locks   []string   // of the package manager
+	last    func(ctx context.Context, action string) error
 }
 
 // Register adds the operations.
 func Register(r *ops.Registry) {
-	RegisterFor(r, safety.Here(), filepath.Join(paths.FromEnv().State, "helper", "protected.json"))
+	register(r, safety.Here(), filepath.Join(paths.FromEnv().State, "helper", "protected.json"), last)
 }
 
 // RegisterFor does the same with another keeper and another list, for tests.
-func RegisterFor(r *ops.Registry, k *safety.Keeper, list string) {
+// The machine is never restarted by it: power is told instead.
+func RegisterFor(r *ops.Registry, k *safety.Keeper, list string, power ...func(action string)) {
+	register(r, k, list, func(_ context.Context, action string) error {
+		for _, f := range power {
+			f(action)
+		}
+		return nil
+	})
+}
+
+func register(r *ops.Registry, k *safety.Keeper, list string, last func(context.Context, string) error) {
 	self, _ := os.Executable()
-	(&actor{keep: k, list: list, self: self, after: time.Second}).register(r)
+	(&actor{keep: k, list: list, self: self, after: time.Second, watch: 30 * time.Second, locks: packageLocks, last: last}).register(r)
 }
 
 func (a *actor) register(r *ops.Registry) {
@@ -60,6 +78,14 @@ func (a *actor) register(r *ops.Registry) {
 		}
 		return l, err
 	})
+	ops.Handle(r, "svc.enable", func(c *ops.Call, in Enable) (Enabled, error) { return a.enable(c, in) })
+	ops.Handle(r, "svc.load", func(c *ops.Call, _ struct{}) (struct{}, error) { return struct{}{}, reload(c) })
+	ops.Handle(r, "svc.addition", func(c *ops.Call, in Named) (Addition, error) { return a.addition(c, in.Unit) })
+	ops.Handle(r, "svc.write", func(c *ops.Call, in Write) (Written, error) { return a.change(c, c.Claims.Person, in) })
+	ops.Handle(r, "svc.clock", func(c *ops.Call, in Clock) (Written, error) { return a.clock(c, c.Claims.Person, in) })
+	ops.Handle(r, "svc.create", func(c *ops.Call, in Create) (Created, error) { return a.create(c, in) })
+	ops.Handle(r, "svc.remove", func(c *ops.Call, in Named) (struct{}, error) { return struct{}{}, a.remove(c, in.Unit) })
+	ops.Handle(r, "svc.power", func(c *ops.Call, in Power) (Powered, error) { return a.power(c, in) })
 	type which struct {
 		ID string `json:"id"`
 	}
@@ -285,6 +311,11 @@ func text(l ...error) string {
 		return err.Error()
 	}
 	return ""
+}
+
+// Named is a request about one unit.
+type Named struct {
+	Unit string `json:"unit"`
 }
 
 func (a *actor) chosen() ([]string, error) {

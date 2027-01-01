@@ -1,5 +1,7 @@
 // Package edt holds the operations of the Session Worker for the editor. It
-// only reads and writes files; nothing of a project is ever run here.
+// reads and writes files; nothing of a project is ever run here. What runs
+// programs of a project lies in the folders below: guest, helpers, tools and
+// tasks.
 package edt
 
 import (
@@ -115,6 +117,17 @@ func Register(r *ops.Registry) {
 	ops.Handle(r, "edit.files", func(c *ops.Call, in FilesIn) (FilesOut, error) { return files(c, in) })
 	ops.Handle(r, "edit.slice", func(_ *ops.Call, in SliceIn) (SliceOut, error) { return slice(in) })
 	ops.Handle(r, "edit.find", func(c *ops.Call, in FindIn) (FindOut, error) { return find(c, in) })
+	ops.Stream(r, "edit.search", search)
+	ops.Handle(r, "edit.health", func(c *ops.Call, in HealthIn) (Health, error) { return health(c, in) })
+	ops.Handle(r, "edit.picture", func(c *ops.Call, in PictureIn) (PictureOut, error) { return picture(c, in) })
+	ops.Handle(r, "edit.folder", func(_ *ops.Call, in TreeIn) (struct{}, error) { return struct{}{}, folderThere(in.Path) })
+	ops.Handle(r, "edit.symbols", func(c *ops.Call, in SymbolsIn) (SymbolsOut, error) { return symbols(c, in) })
+	ops.Handle(r, "edit.outline", func(_ *ops.Call, in OutlineIn) (SymbolsOut, error) { return outline(in) })
+	ops.Handle(r, "edit.define", func(c *ops.Call, in DefineIn) (DefineOut, error) { return define(c, in) })
+	ops.Handle(r, "edit.replace", func(c *ops.Call, in ReplaceIn) (Replaced, error) { return replace(c, in) })
+	ops.Handle(r, "edit.apply", func(c *ops.Call, in ApplyIn) (Replaced, error) { return apply(c, in) })
+	ops.Handle(r, "edit.points", func(_ *ops.Call, in PointsIn) (PointsOut, error) { return points(in) })
+	ops.Handle(r, "edit.point-back", func(c *ops.Call, in PointIn) (Replaced, error) { return back(c, in) })
 	ops.Stream(r, "edit.splice", func(_ *ops.Call, in SpliceIn, s *rpc.Stream) error {
 		b, err := body(s, in.Size, 4<<20)
 		if err != nil {
@@ -147,6 +160,9 @@ func version(b []byte) string {
 	h := sha256.Sum256(b)
 	return hex.EncodeToString(h[:16])
 }
+
+// Version is the fingerprint of a content, as the editor knows it.
+func Version(b []byte) string { return version(b) }
 
 func ownerName(uid uint32) string {
 	if u, err := user.LookupId(strconv.FormatUint(uint64(uid), 10)); err == nil {

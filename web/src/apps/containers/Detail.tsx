@@ -4,6 +4,10 @@ import { useT } from '@/i18n';
 import { format, openObject, canOpenObject, useAction, useCan, useWindow, useWish } from '@/sdk';
 import { Badge, Button, Code, CodeBlock, Dialog, Disclosure, Empty, Form, IconButton, KeyValue, List, LogView, Menu, Notice, Page, Section, Segmented, Select, Table, Tabs, Time, Toolbar, View, type ViewState } from '@/ui';
 import { Reason } from './Act.tsx';
+import { WayBack } from './Change.tsx';
+import { Health } from './Health.tsx';
+import { Limits } from './Limits.tsx';
+import { Shell } from './Shell.tsx';
 import type { Picture } from './App.tsx';
 import { Findings, memory, portText, running, StateOf, useMenu } from './parts.tsx';
 import { ref, type Changes, type Details, type Moment, type Ref, type Row } from './types.ts';
@@ -19,6 +23,9 @@ export function Detail({ id, state, back }: { id: string; state: ViewState<Pictu
   const row = live ?? last;
   const engine = state.data?.engines.find((e) => e.kind === (row?.engine ?? ''));
   const logs = useCan('containers.logs');
+  const exec = useCan('containers.exec');
+  const update = useCan('containers.update');
+  const create = useCan('containers.create');
   const name = row?.name ?? '';
   useEffect(() => {
     setTitle(name);
@@ -35,10 +42,11 @@ export function Detail({ id, state, back }: { id: string; state: ViewState<Pictu
     retry();
   }, [mark, seen, retry]);
   const menu = useMenu((r, tab) => setParams({ container: r.id, tab }), () => engine?.use === 'view');
-  const tabs = [{ id: 'overview', label: t('tab.overview') }, ...(logs ? [{ id: 'logs', label: t('tab.logs') }] : []), { id: 'settings', label: t('tab.settings') }, { id: 'rights', label: t('tab.rights') }, { id: 'history', label: t('tab.history') }];
+  const tabs = [{ id: 'overview', label: t('tab.overview') }, ...(logs ? [{ id: 'logs', label: t('tab.logs') }] : []), ...(exec && !row?.kept ? [{ id: 'shell', label: t('tab.shell') }] : []), ...(live && !live.kept ? [{ id: 'limits', label: t('tab.limits') }, { id: 'health', label: t('tab.health') }] : []), { id: 'settings', label: t('tab.settings') }, { id: 'rights', label: t('tab.rights') }, { id: 'history', label: t('tab.history') }];
   const tab = tabs.some((x) => x.id === params.tab) ? String(params.tab) : 'overview';
   const successor = details.fault?.data?.['successor'] as Ref | undefined;
-  const acts = row && live ? menu.verbs([row]) : [];
+  const acts = row && live ? [...menu.verbs([row]), ...menu.more(row)] : [];
+  const locked = live ? menu.locked([live]) : undefined;
   return (
     <Page toolbar={(
       <Toolbar label={t('bar')}>
@@ -50,7 +58,11 @@ export function Detail({ id, state, back }: { id: string; state: ViewState<Pictu
       </Toolbar>
     )}>
       <Tabs label={name || t('app.title')} tabs={tabs} value={tab} onChange={(v) => setParams({ tab: v, from: undefined })}>
-        {tab === 'logs' && row ? <Logs row={row} live={!!live} /> : tab === 'history' ? <History which={which} /> : (
+        {tab === 'logs' && row ? <Logs row={row} live={!!live} /> : tab === 'history' ? <History which={which} /> : tab === 'shell' && row ? <Shell key={row.id} row={row} live={!!live} />
+          : tab === 'limits' && live ? <Limits row={live} may={update ? locked : t('no.right')} /> : tab === 'health' && live ? <Health row={live} may={update ? locked : t('no.right')} /> : (
+          <>
+          {/* Outside of the view: the container can go before the job has told who took its place. */}
+          {tab === 'overview' && row && <WayBack which={which} may={create && !locked} />}
           <View state={successor ? { data: undefined, fault: null, loading: false } : details} skeleton="text">
             {(d) => (
               <div className="p-(--pad)">
@@ -60,6 +72,7 @@ export function Detail({ id, state, back }: { id: string; state: ViewState<Pictu
               </div>
             )}
           </View>
+          </>
         )}
         {successor && tab !== 'logs' && tab !== 'history' && <Empty title={details.fault!.message} body={details.fault!.next} action={{ label: t('successor', { name: successor.name }), run: () => setParams({ container: successor.id }) }} />}
       </Tabs>
@@ -69,13 +82,14 @@ export function Detail({ id, state, back }: { id: string; state: ViewState<Pictu
 
 function Facts({ d, live, use }: { d: Details; live?: Row; use?: number }) {
   const t = useT('ctr');
+  const { setParams } = useWindow();
   const r = live ?? d;
   const project = { kind: 'project', id: d.project ?? '', name: d.project ?? '' };
   const app = d.release && { kind: 'app', id: d.release.app, name: d.application ?? '' };
   return (
     <>
       {app && <div className="mb-4"><Notice title={d.application ? t('release.title', { app: d.application }) : t('release.other')} action={d.application && canOpenObject(app) ? { label: t('release.open'), run: () => openObject(app) } : undefined}>{t('release.body')}</Notice></div>}
-      {r.state === 'running' && !d.release && <div className="mb-4"><Notice title={t('noCheck')}>{t('noCheckBody')}</Notice></div>}
+      {r.state === 'running' && !d.release && <div className="mb-4"><Notice title={t('noCheck')} action={{ label: t('noCheckDo'), run: () => setParams({ tab: 'health' }) }}>{t('noCheckBody')}</Notice></div>}
       {r.reason === 'forced' && <div className="mb-4"><Notice tone="warning" title={t('forced', { seconds: d.stopTimeoutSec })}>{t('forcedBody')}</Notice></div>}
       {r.error && <div className="mb-4"><Notice tone="danger" title={t('engineSays')}>{r.error}</Notice></div>}
       <Section title={t('q.what')}>

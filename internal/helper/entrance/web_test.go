@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
@@ -1131,5 +1132,46 @@ func TestDEP18_CopyOfARelease(t *testing.T) {
 	stop()
 	if err := h.publish(c, other); !errors.Is(err, context.Canceled) || exists(h.shown(other)) {
 		t.Fatal(err)
+	}
+}
+
+// Bare addresses come into the request as numbers, and only public ones in
+// their one form (INS-09).
+func TestINS09_KeyForAnAddress(t *testing.T) {
+	_, _, c := joined(t)
+	k, err := do[api.KeyOut](c, api.OpKey, api.KeyIn{ID: "0190a7c0-0000-7000-8000-000000000001", Names: []string{"93.184.216.34", "2606:2800:220:1::1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := x509.ParseCertificateRequest(k.Request)
+	if err != nil || len(r.IPAddresses) != 2 || len(r.DNSNames) != 0 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	for _, n := range []string{"127.0.0.1", "10.0.0.1", "169.254.169.254", "0.0.0.0", "093.184.216.34", "0x7f.1", "1.2.3.4.5", "::ffff:93.184.216.34", "2606:2800:220:1:0:0:0:1", "fe80::1%eth0", "93.184.216.34:443", "93.184.216.34\nx", "224.0.0.1", "::1"} {
+		if _, err := do[api.KeyOut](c, api.OpKey, api.KeyIn{ID: "0190a7c0-0000-7000-8000-000000000001", Names: []string{n}}); code(err) != "INVALID" {
+			t.Errorf("%q: %v", n, err)
+		}
+	}
+}
+
+// Removing NOVA takes its own address out of the web server; websites stay.
+func TestINS08_RemovalDropsTheDoor(t *testing.T) {
+	h, _, c := joined(t)
+	s := state(1)
+	s.State.Sites = append(s.State.Sites, entrance.Site{ID: "novaitself", Names: []string{"nova.example.com"}, Routes: []entrance.Route{{ID: "door", Path: "/", Target: entrance.Target{Kind: entrance.Door}}}})
+	if _, _, err := c.exchangeWith(s, yes); err != nil {
+		t.Fatal(err)
+	}
+	var said bytes.Buffer
+	if err := h.farewell(t.Context(), false, &said); err != nil {
+		t.Fatal(err, said.String())
+	}
+	left, err := h.state()
+	if err != nil || len(left.Sites) != len(s.State.Sites)-1 || slices.ContainsFunc(left.Sites, entrance.IsDoor) {
+		t.Fatalf("%+v %v\n%s", left.Sites, err, said.String())
+	}
+	b, _ := os.ReadFile(h.at("current", "nova.conf"))
+	if strings.Contains(string(b), "nova-door") {
+		t.Error("the web server still leads to NOVA")
 	}
 }

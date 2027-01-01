@@ -6,11 +6,15 @@ import (
 	"github.com/nova-desktop/nova/internal/carry"
 	"github.com/nova-desktop/nova/internal/helper/dbs"
 	web "github.com/nova-desktop/nova/internal/helper/entrance"
+	files "github.com/nova-desktop/nova/internal/helper/fil"
 	"github.com/nova-desktop/nova/internal/helper/ins"
 	logs "github.com/nova-desktop/nova/internal/helper/log"
 	"github.com/nova-desktop/nova/internal/helper/mon"
+	nets "github.com/nova-desktop/nova/internal/helper/net"
+	"github.com/nova-desktop/nova/internal/helper/pkg"
 	"github.com/nova-desktop/nova/internal/helper/prm"
 	"github.com/nova-desktop/nova/internal/helper/prv"
+	"github.com/nova-desktop/nova/internal/helper/sec"
 	"github.com/nova-desktop/nova/internal/helper/session"
 	"github.com/nova-desktop/nova/internal/helper/sto"
 	"github.com/nova-desktop/nova/internal/helper/svc"
@@ -24,6 +28,7 @@ func Registry() *ops.Registry {
 	session.Register(r)
 	svc.Register(r)
 	sto.Register(r)
+	files.Register(r)
 	logs.Register(r)
 	prm.Register(r)
 	prv.Register(r)
@@ -31,6 +36,9 @@ func Registry() *ops.Registry {
 	upd.Register(r)
 	ins.Register(r)
 	dbs.Register(r)
+	sec.Register(r)
+	pkg.Register(r)
+	nets.Register(r)
 	web.Register(r)
 	carry.Register(r)
 	return r

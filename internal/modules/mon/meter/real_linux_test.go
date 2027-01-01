@@ -98,3 +98,35 @@ func TestMON_R1_Price(t *testing.T) {
 	t.Logf("one look %v, all groups %v, file systems %v; every 5 s, 30 s and 60 s that is %.4f percent of a core", one, groups, fs,
 		100*(one.Seconds()/5+groups.Seconds()/30+fs.Seconds()/60))
 }
+
+func TestMON07_ContainerOnTheNetworkOfTheServer(t *testing.T) {
+	m := func(in uint64) map[string]Card {
+		return map[string]Card{"lo": {Name: "lo"}, "eth0": {Name: "eth0", In: in, Out: in}}
+	}
+	if _, _, ok := ownCards([]Card{{Name: "lo"}, {Name: "eth0", In: 105, Out: 105}}, m(100), m(110)); ok {
+		t.Fatal("the cards of the server were taken for those of a container")
+	}
+	if in, out, ok := ownCards([]Card{{Name: "lo", In: 7}, {Name: "eth0", In: 5, Out: 6}}, m(100), m(110)); !ok || in != 5 || out != 6 {
+		t.Fatal(in, out, ok)
+	}
+}
+
+func TestMON05_MemoryAddsUp(t *testing.T) {
+	s, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	m, err := s.Memory()
+	if err != nil || m.Used+m.Cache+m.Free != m.Total || m.Kernel == 0 || m.Kernel > m.Used {
+		t.Fatalf("%+v %v", m, err)
+	}
+	c, err := s.Cards()
+	if err != nil || len(c) < 2 {
+		t.Fatalf("%+v %v", c, err)
+	}
+	t.Logf("%+v %+v %+v", m, c, s.Hardware())
+	if s.Killed() {
+		t.Log("a program was stopped just now")
+	}
+}

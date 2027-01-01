@@ -6,7 +6,7 @@ import type { Compare, Engine } from './engine.ts';
 import { baseName } from './types.ts';
 
 /** Both versions side by side. The own one can be changed, so taking over single places is merging. */
-export function CompareView({ engine, doc, canWrite, onDecide, onSaveAs }: { engine: Engine; doc: Doc; canWrite: boolean; onDecide: (how: 'mine' | 'theirs' | 'later', text: string) => void; onSaveAs: (text: string) => void }) {
+export function CompareView({ engine, doc, canWrite, onDecide, onSaveAs }: { engine: Engine; doc: Doc; canWrite: boolean; onDecide: (how: 'mine' | 'theirs' | 'later', text: string) => void; onSaveAs?: (text: string) => void }) {
   const t = useT('edt');
   const c = doc.conflict!;
   const box = useRef<HTMLDivElement>(null);
@@ -31,7 +31,7 @@ export function CompareView({ engine, doc, canWrite, onDecide, onSaveAs }: { eng
       <div className="flex flex-wrap justify-end gap-2 border-t border-line p-2">
         <Button variant="quiet" onClick={() => onDecide('later', mine())}>{t('conflict.later')}</Button>
         <Button onClick={() => onDecide('theirs', mine())}>{t('conflict.takeTheirs')}</Button>
-        {canWrite && <Button onClick={() => onSaveAs(mine())}>{t('conflict.saveAs')}</Button>}
+        {canWrite && onSaveAs && <Button onClick={() => onSaveAs(mine())}>{t('conflict.saveAs')}</Button>}
         {canWrite && c.file.writable && <Button variant="primary" busy={doc.saving} onClick={() => onDecide('mine', mine())}>{t('conflict.saveMine')}</Button>}
       </div>
     </section>

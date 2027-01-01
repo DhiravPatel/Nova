@@ -459,7 +459,7 @@ func TestALR05_TakePostponeClose(t *testing.T) {
 	b.run(2 * time.Minute)
 	id := b.overview().Open[0].ID
 	b.As("Viewer").Refused("alerts.take", alertRef{id}, "", "NO-PERMISSION")
-	b.As("Developer").Refused("alerts.close", map[string]string{"id": id}, "", "ALR-STATE")
+	b.As("Developer").Refused("alerts.close", map[string]string{"id": id}, "", "ALR-REASON")
 	b.As("Developer").Do("alerts.postpone", map[string]any{"id": id, "minutes": 30}, "", nil)
 	b.run(29 * time.Minute)
 	if a := b.overview().Open[0]; a.State != Postponed {
@@ -499,8 +499,9 @@ func TestALR05_CriticalAlertIsRepeated(t *testing.T) {
 	}
 	b.As("Owner").Do("alerts.take", alertRef{b.overview().Open[0].ID}, "", nil)
 	b.run(5 * time.Hour)
-	if len(b.sent()) != 2 {
-		t.Fatal("repeated although somebody takes care")
+	// Everybody hears once who takes care.
+	if s := b.sent(); len(s) != 3 || !strings.Contains(string(s[2].Body), "takes care") {
+		t.Fatalf("%d messages", len(s))
 	}
 }
 

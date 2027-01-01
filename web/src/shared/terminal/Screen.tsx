@@ -4,7 +4,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import { useEffect, useImperativeHandle, useRef, useState, type ClipboardEvent, type ReactNode, type Ref } from 'react';
 import { useT } from '@/i18n';
-import { ask as question, copyText, notify, notifyFault, toFault, upload, useLook, type Fault } from '@/sdk';
+import { ask as question, copyText, notify, notifyFault, shellQuote, toFault, upload, useFileDrop, useLook, type Fault } from '@/sdk';
 import { Button, Code, ContextMenu, type MenuItem } from '@/ui';
 import { KeyBar, type Held } from './KeyBar.tsx';
 import { ShellLink, type ShellInfo } from './link.ts';
@@ -21,6 +21,8 @@ export interface ScreenHandle {
 }
 export interface ScreenProps {
   id: string;
+  /** Another stream with the same messages, for shells that the terminal does not keep (CTR-08). */
+  stream?: string;
   /** Name for screen readers. */
   label: string;
   /** This part has the keyboard. */
@@ -87,6 +89,11 @@ export default function Screen(p: ScreenProps) {
     else put(toInput(text, safe) + (o.enter ? '\r' : ''));
   };
   const focus = () => term.current?.focus();
+  // FIL-23: the paths are inserted as words that cannot become commands. Nothing runs.
+  const drop = useFileDrop({
+    app: 'terminal', enabled: !p.stream && !gone && info?.state !== 'ended', label: (f) => t('drop.path', { count: f?.length ?? 1 }),
+    onFiles: (f) => { paste.current(`${f.map((x) => shellQuote(x.path)).join(' ')} `); focus(); },
+  });
   useImperativeHandle(p.ref, () => ({ focus, paste: (x, o) => paste.current(x, o) }), []);
 
   const copy = async () => {
@@ -209,7 +216,7 @@ export default function Screen(p: ScreenProps) {
           setGone(fault ?? toFault(null));
           latest.current.onGone?.();
         },
-      });
+      }, latest.current.stream);
       if (latest.current.active) x.focus();
     };
     let wasOld = false;
@@ -267,7 +274,7 @@ export default function Screen(p: ScreenProps) {
     e.stopPropagation();
     const text = e.clipboardData.getData('text/plain');
     const picture = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'));
-    if (text || !picture) return paste.current(text);
+    if (text || !picture || p.stream) return paste.current(text);
     void upload<{ path: string; insert: string }>('terminal.picture', { id, type: picture.type }, picture).then(
       (o) => {
         put(toInput(o.insert, term.current?.modes.bracketedPasteMode ?? false));
@@ -285,11 +292,12 @@ export default function Screen(p: ScreenProps) {
         { label: t('menu.selectAll'), run: () => term.current?.selectAll() },
         ...(p.menu ? ['divider' as const, ...p.menu()] : []),
       ]}>
-        <div className="relative min-h-0 flex-1 overflow-hidden" data-keys="all" role="group" aria-label={label} onPasteCapture={onPaste} onFocusCapture={() => p.onFocus?.()}
+        <div className="relative min-h-0 flex-1 overflow-hidden" data-keys="all" role="group" aria-label={label} {...drop.props} onPasteCapture={onPaste} onFocusCapture={() => p.onFocus?.()}
           onPointerUp={() => prefs.copyOnSelect && term.current?.hasSelection() && void copy()}
           onKeyDown={(e) => ended && e.key === 'Enter' && e.target === term.current?.textarea && next()}>
           <div ref={box} className="nova-terminal absolute inset-1" />
           <div className="absolute inset-x-2 bottom-2 z-10 flex flex-col gap-2 empty:hidden">
+            {drop.over && <Bar text={drop.over} />}
             {gone && <Bar text={gone.code === 'NOT-FOUND' ? t('end.gone') : gone.message}><Button small variant="primary" onClick={() => p.onNew({})}>{t('end.new')}</Button><Button small onClick={p.onClose}>{t('end.close')}</Button></Bar>}
             {!gone && !ok && <Late><Bar text={t('link.lost')} /></Late>}
             {ended && (
@@ -353,7 +361,7 @@ function Late({ children }: { children: ReactNode }) {
 
 export function endText(t: ReturnType<typeof useT>, i: ShellInfo): string {
   const at = i.endedAt ? new Date(i.endedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-  const known = ['person', 'closed', 'idle', 'memory', 'start', 'stopped', 'restart', 'vanished'];
+  const known = ['person', 'closed', 'idle', 'memory', 'start', 'stopped', 'restart', 'vanished', 'container'];
   if (i.reason && known.includes(i.reason)) return t(`end.${i.reason}`, { time: at });
   if (i.signal) return t('end.signal', { signal: i.signal });
   return i.exitCode ? t('end.code', { code: i.exitCode }) : t('end.exit');

@@ -94,6 +94,31 @@ export default defineMock(({ handle, stream, emit }) => {
     watching.add(w);
     return () => watching.delete(w);
   });
+  // ---- FIL-13 ----
+  const kept = new Map<string, { id: string; at: string; by: string; reason: string; size: number; version: string; text: string }[]>();
+  const b64 = (t: string) => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
+  const known = (p: string) => (p.startsWith('/etc/nginx/') ? { checker: 'nginx', service: 'nginx.service', ...(p.endsWith('/nginx.conf') ? { package: 'nginx-common', beside: '/etc/nginx/conf.d/local.conf' } : {}) } : {});
+  const write = (path: string, text: string, old: F | undefined, reason = '') => {
+    if (old) kept.set(path, [{ id: `k${(kept.get(path)?.length ?? 0) + 1}`, at: at(), by: 'Robin', reason, size: old.text.length, version: version(old), text: old.text }, ...(kept.get(path) ?? [])]);
+    const n: F = { text, at: at(), owner: 'root', readOnly: true };
+    files.set(path, n);
+    return { path, version: version(n), size: text.length, kept: '', ...known(path) };
+  };
+  handle('files.elevated.read', ({ path }) => {
+    const f = files.get(path);
+    if (!f) throw fault('FIL-GONE', 'This file was moved or deleted.', { status: 404 });
+    return { path, content: b64(f.text), version: version(f), size: f.text.length, modifiedAt: f.at, mode: '0644', owner: f.owner ?? 'root', group: 'root', reasonNeeded: false, ...known(path) };
+  });
+  handle('files.elevated.save', ({ path, version: base, content, unchecked, reason }) => {
+    const f = files.get(path);
+    if (f && version(f) !== base) throw fault('FIL-13-E2', 'Somebody else changed this file a moment ago.', { status: 409, data: { version: version(f) } });
+    const text = new TextDecoder().decode(Uint8Array.from(atob(content), (c) => c.charCodeAt(0)));
+    const line = text.split('\n').findIndex((l) => l.includes('broken')) + 1;
+    if (line && !unchecked) throw fault('FIL-13-E1', `The web server would not start with this file. Line ${line} is not closed.`, { status: 422, data: { line } });
+    return { ...write(path, text, f, reason), checked: unchecked ? '' : 'nginx' };
+  });
+  handle('files.elevated.versions', ({ path }) => (kept.get(path) ?? []).map(({ text: _, ...v }) => v));
+  handle('files.elevated.restore', ({ path, id, reason }) => write(path, kept.get(path)!.find((v) => v.id === id)!.text, files.get(path), reason));
   /** Somebody else changes or deletes a file; for tests and for trying it out. */
   const outside = (path: string, text: string | null) => {
     if (text === null) files.delete(path);

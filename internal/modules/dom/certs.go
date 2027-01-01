@@ -143,6 +143,9 @@ func (m *Module) certificateView(r *record) *Certificate {
 // the end (DOM-R2). The pauses between them are 1, 2 and 4 hours.
 func latest(start, end time.Time) time.Time {
 	life := end.Sub(start)
+	if life <= briefLife {
+		return start.Add(life * 2 / 5) // after two to three days of six (INS-09)
+	}
 	room := max(life/3, min(24*time.Hour, life/2))
 	return end.Add(-room)
 }

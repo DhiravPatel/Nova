@@ -449,13 +449,28 @@ func (k *Keeper) Settle(ctx context.Context, early bool) error {
 	return errors.Join(listErr, k.M.Disarm(ctx))
 }
 
+// loader is a Machine that can have systemd read its definitions again, which
+// it does not do by itself after a file was put back.
+type loader interface {
+	Load(ctx context.Context) error
+}
+
 // back carries out the steps. One that fails does not stop the others.
 func (k *Keeper) back(ctx context.Context, c *Change, by, reason string) error {
 	var failed error
+	stale := false // files of systemd were put back and not read yet
 	for _, s := range c.Steps {
 		var err error
+		if l, ok := k.M.(loader); ok && stale && s.Kind == "unit" {
+			stale = false
+			if err := l.Load(ctx); err != nil {
+				failed = errors.Join(failed, fmt.Errorf("reading the definitions: %w", err))
+				c.Outcome = append(c.Outcome, "reading the definitions: "+err.Error())
+			}
+		}
 		switch s.Kind {
 		case "file":
+			stale = stale || strings.HasPrefix(s.Name, "/etc/systemd/")
 			if s.Exists {
 				err = Place(s.Name, s.Content, s.Mode, s.UID, s.GID)
 			} else if err = os.Remove(s.Name); errors.Is(err, fs.ErrNotExist) {

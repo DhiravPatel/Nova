@@ -16,6 +16,7 @@ import (
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/helper/log/logapi"
 	"github.com/nova-desktop/nova/internal/logline"
+	"github.com/nova-desktop/nova/internal/logline/fields"
 	"github.com/nova-desktop/nova/internal/redact"
 	"github.com/nova-desktop/nova/internal/rpc"
 )
@@ -44,6 +45,13 @@ type Source struct {
 	Head func(json.RawMessage) (*redact.Prints, error)
 	// Bytes: positions are bytes in a file and not times.
 	Bytes bool
+	// Key and Columns are set by the view of all logs: entries say where they
+	// come from, and one source that cannot be read does not end the others.
+	Key string
+	// File: the positions are bytes, but the place is asked as a time.
+	File    bool
+	Read    fields.Reader
+	Columns []string
 	// Begin replaces the place of a first look, for example the last start.
 	Begin func(logapi.Place) logapi.Place
 }
@@ -63,9 +71,14 @@ type Entry struct {
 	// Skipped is the exact number of lines that were left out here. Such an
 	// entry has no text.
 	Skipped int `json:"skipped,omitempty"`
+	// Pos is the place of the entry for logs.entry, in the view of all logs.
+	Pos string `json:"pos,omitempty"`
+	// Fields are those that were asked for as columns (LOG-04).
+	Fields map[string]string `json:"fields,omitempty"`
 
-	at  int64
-	pos int64
+	sort int64 // the time, without jumps of clocks
+	at   int64
+	pos  int64
 }
 
 // Message is what the browser receives. Seq is a time in microseconds or a
@@ -78,6 +91,10 @@ type Message struct {
 	Resumed bool     `json:"resumed,omitempty"` // the gap was filled
 	Looked  int      `json:"looked,omitempty"`  // lines that a filter has read
 	Rate    int      `json:"rate,omitempty"`    // lines in the last second, above the limit
+	// Keys, Unread and Local belong to the view of all logs (LOG-01).
+	Keys   []string `json:"keys,omitempty"`
+	Unread []Unread `json:"unread,omitempty"`
+	Local  []int    `json:"local,omitempty"` // sources whose times name no zone
 }
 
 const (
@@ -137,7 +154,11 @@ type refiner struct {
 	line  map[bool]*redact.Stream // each output has its own flow of lines
 	last  int64
 	same  map[uint64]int // equal lines at the same moment
+	clock int64          // the latest time so far
+	local bool
 }
+
+func (r *refiner) reset() { r.line = map[bool]*redact.Stream{} }
 
 func (r *refiner) refine(l logline.Raw) Entry {
 	if h := r.m.hide.Load(); h != r.hide {
@@ -179,10 +200,28 @@ func (r *refiner) refine(l logline.Raw) Entry {
 		}
 	}
 	e.ID = strconv.FormatUint(h.Sum64(), 36)
+	e.sort = r.steady(l.At)
+	r.local = r.local || l.Local
+	if r.src.Key != "" {
+		if e.Pos = l.Pos; e.Pos == "" && l.At > 0 {
+			e.Pos = strconv.FormatInt(l.At, 10) + ".0"
+		}
+		e.Level, e.Fields = columns(&r.src.Read, &e, r.src.Columns)
+	}
 	if l.At > 0 {
 		e.At = time.Unix(0, l.At).UTC().Format("2006-01-02T15:04:05.000000Z")
 	}
 	return e
+}
+
+// steady keeps the order of a source: programs with several threads mix their
+// times a little, and a clock can jump. Only real steps back are followed.
+func (r *refiner) steady(at int64) int64 {
+	if at == 0 || at > time.Now().Add(5*time.Minute).UnixNano() || at < r.clock && r.clock-at <= int64(5*time.Second) {
+		return r.clock
+	}
+	r.clock = at
+	return at
 }
 
 func (e *Entry) seq(bytes bool) int64 {
@@ -239,19 +278,28 @@ func (m *Module) run(c *core.Ctx, s *rpc.Stream, ask Ask, src []Source, place lo
 	defer cancel()
 	in := make(chan arrived) // without a store: a slow browser slows the source
 	refiners := make([]*refiner, len(src))
+	waiting, open, looked := len(src), len(src), 0
+	done := make([]bool, len(src))
+	var unread []Unread
 	for i := range src {
 		p := place
 		if src[i].Begin != nil && !resumed {
 			p = src[i].Begin(p)
 		}
-		call, err := src[i].Open(p)
-		if err != nil {
-			return err
-		}
-		defer call.Close()
 		refiners[i] = &refiner{m: m, src: &src[i], n: i, line: map[bool]*redact.Stream{}}
-		if err := refiners[i].head(call); err != nil {
-			return err
+		call, err := src[i].Open(p)
+		if err == nil {
+			defer call.Close()
+			err = refiners[i].head(call)
+		}
+		if err != nil {
+			if src[i].Key == "" || ctx.Err() != nil {
+				return err
+			}
+			unread = append(unread, Unread{Source: i, Key: src[i].Key, Fault: fault.From(err)})
+			done[i] = true
+			waiting, open = waiting-1, open-1
+			continue
 		}
 		go func() {
 			for {
@@ -276,8 +324,6 @@ func (m *Module) run(c *core.Ctx, s *rpc.Stream, ask Ask, src []Source, place lo
 	// The past of all sources is collected and put in order.
 	begin := time.Now().UnixNano()
 	var past []Entry
-	waiting, open, looked := len(src), len(src), 0
-	done := make([]bool, len(src))
 	seen := make([]int, len(src))
 	for waiting > 0 {
 		var a arrived
@@ -288,7 +334,11 @@ func (m *Module) run(c *core.Ctx, s *rpc.Stream, ask Ask, src []Source, place lo
 		}
 		if a.over || a.err != nil {
 			if !errors.Is(a.err, io.EOF) {
-				return a.err
+				if src[a.n].Key == "" {
+					return a.err
+				}
+				unread = append(unread, Unread{Source: a.n, Key: src[a.n].Key, Fault: fault.From(a.err)})
+				a.over = true
 			}
 			open--
 		}
@@ -321,12 +371,12 @@ func (m *Module) run(c *core.Ctx, s *rpc.Stream, ask Ask, src []Source, place lo
 	if len(src) > 1 {
 		slices.SortStableFunc(past, func(a, b Entry) int {
 			switch {
-			case a.at < b.at:
+			case a.sort < b.sort:
 				return -1
-			case a.at > b.at:
+			case a.sort > b.sort:
 				return 1
 			}
-			return 0
+			return a.Source - b.Source // each source keeps its own order
 		})
 	}
 	if !resumed && len(past) > ask.Lines && place.Since == 0 && src[0].Begin == nil {
@@ -336,6 +386,15 @@ func (m *Module) run(c *core.Ctx, s *rpc.Stream, ask Ask, src []Source, place lo
 		out.first.Looked = looked
 	}
 	out.first.Live = true
+	if src[0].Key != "" {
+		out.first.Unread = unread
+		for i := range src {
+			out.first.Keys = append(out.first.Keys, src[i].Key)
+			if refiners[i].local {
+				out.first.Local = append(out.first.Local, i)
+			}
+		}
+	}
 	if err := out.past(past); err != nil {
 		return err
 	}
@@ -352,11 +411,15 @@ func (m *Module) run(c *core.Ctx, s *rpc.Stream, ask Ask, src []Source, place lo
 		case a = <-in:
 		}
 		if a.over || a.err != nil {
-			if !errors.Is(a.err, io.EOF) {
-				_ = out.flush()
-				return a.err
-			}
 			open--
+			if !errors.Is(a.err, io.EOF) {
+				if err := out.flush(); src[a.n].Key == "" || err != nil {
+					return a.err
+				}
+				if err := out.send(nil, Message{Unread: []Unread{{Source: a.n, Key: src[a.n].Key, Fault: fault.From(a.err)}}}); err != nil {
+					return err
+				}
+			}
 			continue
 		}
 		for _, l := range a.b.Lines {
@@ -413,11 +476,11 @@ func (o *sender) send(l []Entry, base Message) error {
 func (o *sender) past(l []Entry) error {
 	for len(l) > perMessage {
 		m := o.first
-		m.Live, m.Looked = false, 0
+		m.Live, m.Looked, m.Unread, m.Local = false, 0, nil, nil
 		if err := o.send(l[:perMessage], m); err != nil {
 			return err
 		}
-		o.first.Sources, o.first.Resumed = nil, false
+		o.first.Sources, o.first.Resumed, o.first.Keys = nil, false, nil
 		l = l[perMessage:]
 	}
 	return o.send(l, o.first)

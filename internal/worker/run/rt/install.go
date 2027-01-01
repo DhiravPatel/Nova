@@ -508,6 +508,12 @@ func unprotect(dir string) {
 	})
 }
 
+// Delete removes a folder that is protected against writing.
+func Delete(dir string) error {
+	unprotect(dir)
+	return os.RemoveAll(dir)
+}
+
 func (s *Store) find(lang, version string) (Installed, bool) {
 	if _, err := ParseVersion(version); err != nil || simple[lang] == nil {
 		return Installed{}, false

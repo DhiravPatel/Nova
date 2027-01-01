@@ -3,15 +3,19 @@ import { useStream, wish, type Fault } from '@/sdk';
 import { behind, compareEntries } from './names.ts';
 import type { Entry, FolderMessage, PageOf, Sorting } from './types.ts';
 
-export interface Look extends Sorting { path: string; hidden: boolean; filter: string }
+export interface Look extends Sorting { path: string; hidden: boolean; filter: string; deep?: boolean }
 export interface Folder {
   page: PageOf | undefined;
   entries: Entry[];
   fault: Fault | null;
   /** The first page has not come yet. */
   loading: boolean;
-  /** Changes arrive with a delay. */
-  polling: 'limit' | 'system' | null;
+  /** Changes arrive with a delay, and why. */
+  polling: { why: 'limit' | 'network'; setting?: string; value?: number } | null;
+  /** How much below is followed as well. */
+  deep: { folders: number; partial?: boolean } | null;
+  /** Entries that have just come or changed, for a moment. */
+  fresh: ReadonlySet<string>;
   more: () => void;
   retry: () => void;
 }
@@ -20,8 +24,10 @@ export interface Folder {
 export function useFolder(look: Look, enabled = true): Folder {
   const [page, setPage] = useState<PageOf>();
   const [polling, setPolling] = useState<Folder['polling']>(null);
-  const { path, sort, descending, mixed, hidden, filter } = look;
-  const input = useMemo(() => ({ path, sort, descending, mixed, hidden, filter, limit: 1000 }), [path, sort, descending, mixed, hidden, filter]);
+  const [deep, setDeep] = useState<Folder['deep']>(null);
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(nobody);
+  const { path, sort, descending, mixed, hidden, filter, deep: below } = look;
+  const input = useMemo(() => ({ path, sort, descending, mixed, hidden, filter, limit: 1000, ...(below ? { deep: true } : {}) }), [path, sort, descending, mixed, hidden, filter, below]);
   const key = JSON.stringify(input);
   const latest = useRef({ key, input });
   latest.current = { key, input };
@@ -31,22 +37,32 @@ export function useFolder(look: Look, enabled = true): Folder {
 
   useEffect(() => {
     setPolling(null);
+    setDeep(null);
+    setFresh(nobody);
     return () => setPage(undefined);
   }, [key]);
+  useEffect(() => {
+    if (!fresh.size) return;
+    const x = setTimeout(() => setFresh(nobody), 2500);
+    return () => clearTimeout(x);
+  }, [fresh]);
 
   const reload = useCallback(async () => {
     const at = latest.current;
     const n = Math.min(5000, Math.max(1000, present.current?.entries.length ?? 0));
-    const p = await wish<PageOf>('files.list', { ...at.input, limit: n }).catch(() => null);
+    const p = await wish<PageOf>('files.list', { ...at.input, deep: undefined, limit: n }).catch(() => null);
     if (p && latest.current.key === at.key) setPage(p);
   }, []);
 
   const s = useStream<FolderMessage>('files.folder', input, (m) => {
     if (m.page) setPage(m.page);
-    else if (m.polling) setPolling(m.polling);
+    else if (m.polling) setPolling({ why: m.polling, setting: m.setting, value: m.value });
+    else if (m.deep) setDeep(m.deep);
     else if (m.reload) void reload();
     else if (m.changes) {
-      const { put, gone } = m.changes;
+      const { put, gone, inside } = m.changes;
+      const now = [...put.map((e) => e.name), ...(inside ?? [])];
+      if (now.length) setFresh((f) => new Set([...f, ...now]));
       setPage((old) => {
         if (!old) return old;
         const by = compareEntries({ sort, descending, mixed });
@@ -67,7 +83,7 @@ export function useFolder(look: Look, enabled = true): Folder {
     if (!next || busy.current) return;
     busy.current = true;
     const at = latest.current;
-    wish<PageOf>('files.list', { ...at.input, after: next })
+    wish<PageOf>('files.list', { ...at.input, deep: undefined, after: next })
       .then((p) => latest.current.key === at.key && setPage((old) => {
         if (!old) return old;
         const have = new Set(old.entries.map((e) => e.name));
@@ -81,8 +97,9 @@ export function useFolder(look: Look, enabled = true): Folder {
 
   const retry = s.retry;
   return {
-    page, entries: page?.entries ?? none, fault: s.fault, loading: !page && !s.fault, polling, more,
+    page, entries: page?.entries ?? none, fault: s.fault, loading: !page && !s.fault, polling, deep, fresh, more,
     retry,
   };
 }
 const none: Entry[] = [];
+const nobody: ReadonlySet<string> = new Set();

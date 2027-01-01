@@ -169,7 +169,7 @@ func (m *Module) left(ctx context.Context, r *record, who authority) (id, chain 
 	if err != nil || !latest(leaf.NotBefore, leaf.NotAfter).After(m.now()) {
 		return "", "", false
 	}
-	l := &cert{Names: leaf.DNSNames}
+	l := &cert{Names: certified(leaf)}
 	return id, chain, l.fits(r.Names)
 }
 
@@ -324,6 +324,9 @@ func (m *Module) missed(c *core.Ctx, r *record, cause error) error {
 			x.become(failing, f)
 		}
 		news = y.Told != f.Code && (!y.issued() || y.used(now) >= 100.0*2/3)
+		if y.issued() && y.brief() {
+			news = y.Told != f.Code && y.Attempts >= 2 // INS-09-E2
+		}
 		if news {
 			y.Told = f.Code
 		}
@@ -347,7 +350,11 @@ func (m *Module) missed(c *core.Ctx, r *record, cause error) error {
 		if q.issued() {
 			person = "" // by now everybody who can help should know
 		}
-		m.tell(c, person, dsk.Note{Cause: "dom-certificate:" + r.ID, Severity: "warning", Title: "The certificate of " + shown(r.name()) + " could not be obtained", Body: f.Message + " " + f.Next, Object: r.object()})
+		note := dsk.Note{Cause: "dom-certificate:" + r.ID, Severity: "warning", Title: "The certificate of " + shown(r.name()) + " could not be obtained", Body: f.Message + " " + f.Next, Object: r.object()}
+		if r.Own && q.issued() {
+			note.Title, note.Body = "NOVA's own certificate could not be renewed", lastDays(core.ParseTime(q.End).Sub(m.now()))+" "+f.Message+" The SSH tunnel keeps working."
+		}
+		m.tell(c, person, note)
 	}
 	return f
 }

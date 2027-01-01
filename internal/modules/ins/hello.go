@@ -22,6 +22,7 @@ type Hello struct {
 	Safe       bool   `json:"safe"`               // secrets may be typed here
 	Passkeys   bool   `json:"passkeys"`           // the address can have passkeys
 	DiskFull   bool   `json:"diskFull,omitempty"` // STO-04 begins on the page of the sign-in
+	SafeMode   bool   `json:"safeMode,omitempty"` // UPD-06: only the most important parts run
 	Dev        bool   `json:"dev,omitempty"`
 }
 
@@ -36,8 +37,15 @@ func (m *Module) registerHello() {
 			Claimed: cl.State == "claimed" || cl.State == "reset-requested", Reset: cl.State == "reset-requested" && cl.Code != nil}
 		_, _, err = m.k.IDs.Authenticate(c, c.Token(), c.Meta)
 		h.SignedIn = err == nil
+		m.roads.saw(c.Meta)
+		if iam.Public(c.Meta) && !h.SignedIn {
+			h.Version = "" // strangers learn nothing about it (INS-08)
+		}
 		if full, ok := core.Use[func() bool](m.k, "sto.full"); ok {
 			h.DiskFull = full()
+		}
+		if safe, ok := core.Use[func() bool](m.k, "upd.safe-mode"); ok {
+			h.SafeMode = safe()
 		}
 		return h, nil
 	})

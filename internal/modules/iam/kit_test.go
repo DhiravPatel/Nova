@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -12,6 +14,7 @@ import (
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/core/coretest"
 	"github.com/nova-desktop/nova/internal/modules/iam/iamtest"
+	"github.com/nova-desktop/nova/internal/rpc"
 )
 
 const (
@@ -30,7 +33,9 @@ func (o objectIn) Object() core.Object { return core.Object{Kind: "thing", ID: o
 // itself is checked.
 var realPassword, realRecovery = passwordParams, recoveryParams
 
-func init() { passwordParams, recoveryParams = params{1 << 10, 1, 1}, params{1 << 10, 1, 1} }
+func init() {
+	passwordParams, recoveryParams, tokenParams = params{1 << 10, 1, 1}, params{1 << 10, 1, 1}, params{1 << 10, 1, 1}
+}
 
 func realHashes(t testing.TB) {
 	small := passwordParams
@@ -49,7 +54,9 @@ type kit struct {
 
 func newKit(t testing.TB) *kit { return newKitIn(t, t.TempDir()) }
 
-func newKitIn(t testing.TB, dir string) *kit {
+func newKitIn(t testing.TB, dir string) *kit { return newKitWith(t, dir, nil) }
+
+func newKitWith(t testing.TB, dir string, more func(*core.Kernel)) *kit {
 	t.Helper()
 	x := &kit{t: t}
 	x.Kit = coretest.NewIn(t, dir, func(k *core.Kernel) (err error) {
@@ -63,9 +70,36 @@ func newKitIn(t testing.TB, dir string) *kit {
 		for name, risk := range map[string]core.Risk{"tst.change": core.Change, "tst.destroy": core.Destroy, "tst.other": core.Destroy, "tst.critical": core.Critical, "tst.critical2": core.Critical} {
 			core.Handle(k, core.Action{Name: name, Feature: "IAM-05", Permission: core.SignedIn, Risk: risk, Fresh: core.Yes}, run)
 		}
+		if more != nil {
+			more(k)
+		}
 		return nil
 	})
 	return x
+}
+
+// stream opens a stream as the Front Door does.
+func (x *kit) stream(w core.Wish) *rpc.Call {
+	x.t.Helper()
+	dir, err := os.MkdirTemp("/tmp", "nc")
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	l, err := rpc.Listen(filepath.Join(dir, "s"), 0o600)
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	me := uint32(os.Getuid())
+	srv, done := &rpc.Server{Allow: rpc.AllowUIDs(me), Handler: x.Handler(me)}, make(chan struct{})
+	go func() { defer close(done); _ = srv.Serve(ctx, l) }()
+	b, _ := json.Marshal(w)
+	call, err := rpc.Open(ctx, rpc.Unix(filepath.Join(dir, "s")), rpc.Request{Op: core.OpStream, Params: b})
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	x.t.Cleanup(func() { call.Close(); cancel(); <-done; os.RemoveAll(dir) })
+	return call
 }
 
 // pass lets time go by on both clocks.
@@ -92,6 +126,10 @@ func (x *kit) person(login, role string) string {
 		return err
 	})
 	if err != nil {
+		x.t.Fatal(err)
+	}
+	// Only the tests of the lock screen want it.
+	if _, err := x.m.k.Settings.Set(context.Background(), id, id, lockAfter, 0); err != nil {
 		x.t.Fatal(err)
 	}
 	return id

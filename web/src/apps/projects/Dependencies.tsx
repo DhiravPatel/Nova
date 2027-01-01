@@ -3,7 +3,10 @@ import { useT } from '@/i18n';
 import { can, format, useAction, useRun, useWish } from '@/sdk';
 import { display } from '@/shared/names';
 import { Badge, Button, Checkbox, Code, Dialog, Disclosure, Notice, Page, Section, Select, State as Mark, Table, View } from '@/ui';
+import { PythonEnvironment } from './PythonEnvironment.tsx';
+import { ProjectSupport } from './Support.tsx';
 import type { DepSet, DepsOut, Need, Needs, Project, Runtimes } from './types.ts';
+import { Weaknesses } from './Weaknesses.tsx';
 
 /** The versions of the languages and the packages of a project. */
 export function Dependencies({ p }: { p: Project }) {
@@ -14,8 +17,10 @@ export function Dependencies({ p }: { p: Project }) {
       <View state={state} isEmpty={(n) => !n.needs.length && !n.sets.length} empty={{ title: t('deps.none'), body: t('deps.noneBody') }}>
         {(n) => (
           <>
-            {n.needs.length > 0 && <Section title={t('deps.languages')} description={t('deps.languagesBody')}><div className="flex flex-col gap-3">{n.needs.map((x) => <Language key={x.lang} p={p} need={x} />)}</div></Section>}
+            {n.needs.length > 0 && <Section title={t('deps.languages')} description={t('deps.languagesBody')}><div className="flex flex-col gap-3">{n.needs.map((x) => <Language key={x.lang} p={p} need={x} />)}</div><ProjectSupport project={p.id} /></Section>}
+            {n.env && <PythonEnvironment key={`${n.env.place} ${n.env.state}`} p={p} env={n.env} retry={state.retry} />}
             {n.sets.map((x) => <Packages key={x.manager} p={p} set={x} last={n.last[x.manager]} confined={n.confined} retry={state.retry} />)}
+            {n.sets.length > 0 && <Weaknesses p={p} />}
           </>
         )}
       </View>

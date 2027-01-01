@@ -237,6 +237,7 @@ func (m *Module) leave(ctx context.Context, person, state string, step func(*sql
 		return 0, err
 	}
 	p, _ := m.Person(ctx, person)
+	m.tokensGone(ctx, p, person, state)
 	for _, id := range open {
 		m.k.EndSession(id)
 		m.tell(p, "session.ended", core.Object{Kind: "session", ID: id}, core.Data{"person": person, "reason": state})
@@ -260,7 +261,7 @@ func (m *Module) Reactivate(ctx context.Context, person string) error {
 // Strong tells whether a person has a passkey, or an app with a password.
 func (m *Module) Strong(ctx context.Context, q query, person string) (ok bool, err error) {
 	err = q.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM iam_passkey WHERE person = ?1 AND blocked = 0) OR
-	  EXISTS(SELECT 1 FROM iam_totp WHERE person = ?1 AND active = 1) AND EXISTS(SELECT 1 FROM iam_password WHERE person = ?1)`, person).Scan(&ok)
+	  EXISTS(SELECT 1 FROM iam_totp WHERE person = ?1 AND active = 1) AND EXISTS(SELECT 1 FROM iam_password WHERE person = ?1 AND blocked = 0)`, person).Scan(&ok)
 	return ok, err
 }
 

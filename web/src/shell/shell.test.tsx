@@ -8,6 +8,7 @@ import texts from '@/mock/apps/demo/en.json';
 import demoMock from '@/mock/apps/demo/mock.ts';
 import { defineApp, lazy } from '@/sdk';
 import { clearCache } from '@/sdk/cache.ts';
+import { NovaFault } from '@/sdk/fault.ts';
 import { live } from '@/sdk/live.ts';
 import { defaultLook, look } from '@/sdk/look.ts';
 import { me } from '@/sdk/me.ts';
@@ -261,5 +262,69 @@ describe('desktop', () => {
     await act(completeSignIn);
     expect(screen.queryByText('Your session has ended')).toBeNull();
     expect(screen.getByLabelText<HTMLInputElement>('Name of the project').value).toBe('my-shop');
+  });
+});
+
+describe('IAM-07: the lock screen', () => {
+  const lock = async () => {
+    await start();
+    act(() => void openWindow('demo', { path: '/srv/very-secret-name' }));
+    await screen.findAllByText(/Services/);
+    await user.keyboard('{Control>}{Shift>}{l}{/Shift}{/Control}');
+    await screen.findByText('The screen is locked');
+  };
+  it('T01: takes everything out of the page and brings it back', async () => {
+    await lock();
+    expect(document.body.innerHTML).not.toMatch(/Secret|very-secret|Services/);
+    expect(screen.queryByRole('button', { name: 'All applications' })).toBeNull();
+    expect([me.get(), desk.get().windows.length, notices.get().length, location.hash]).toEqual([null, 0, 0, '']);
+    expect(live.state.get().phase).toBe('idle');
+    expect(document.title).toBe('Locked');
+    expect(await problems()).toEqual([]);
+    await user.type(await screen.findByLabelText('Code from your authenticator app'), '123 456');
+    await user.click(screen.getByRole('button', { name: 'Unlock' }));
+    await screen.findByRole('button', { name: 'All applications' });
+    await waitFor(() => expect(desk.get().windows[0]?.params).toMatchObject({ path: '/srv/very-secret-name' }));
+  });
+  it('E2: three failures lead to the sign-in page', async () => {
+    await lock();
+    for (let i = 2; i >= 0; i--) {
+      await user.type(await screen.findByLabelText('Code from your authenticator app'), '000000');
+      await user.click(screen.getByRole('button', { name: 'Unlock' }));
+      if (i) await screen.findByText(i === 1 ? 'One attempt is left.' : `${i} attempts are left.`);
+    }
+    expect(await screen.findByText('Too many attempts. Please sign in again.')).toBeTruthy();
+  });
+  it('E1: says that the session has ended meanwhile', async () => {
+    await lock();
+    server.handle('iam.unlock', () => { server.hello = { ...server.hello, signedIn: false }; throw new NovaFault({ code: 'SIGNED-OUT', message: 'You are signed out.', status: 401 }); });
+    await user.type(await screen.findByLabelText('Code from your authenticator app'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Unlock' }));
+    expect(await screen.findByText('Your session has ended. Sign in to get your windows back.')).toBeTruthy();
+  });
+  it('T02: follows the server and the time without activity', async () => {
+    await start();
+    act(() => server.lock('idle'));
+    await screen.findByText('The screen is locked');
+    await user.type(await screen.findByLabelText('Code from your authenticator app'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Unlock' }));
+    await screen.findByRole('button', { name: 'All applications' });
+    const later = Date.now() + 61_000;
+    act(() => me.set((m) => m && { ...m, session: { ...m.session, lock: 60 } }));
+    vi.spyOn(Date, 'now').mockImplementation(() => later);
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await screen.findByText('The screen is locked');
+    vi.restoreAllMocks();
+    await user.type(await screen.findByLabelText('Code from your authenticator app'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Unlock' }));
+    await screen.findByRole('button', { name: 'All applications' });
+  });
+  it('IAM-08: warns two minutes before the end, and one click stays', async () => {
+    await start();
+    act(() => me.set((m) => m && { ...m, session: { ...m.session, idle: 100 } }));
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(await screen.findByText('You will be signed out in 2 minutes.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Stay signed in' }));
+    await waitFor(() => expect(server.log.some((l) => l.action === 'iam.active')).toBe(true));
   });
 });

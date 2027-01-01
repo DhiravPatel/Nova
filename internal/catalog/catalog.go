@@ -20,6 +20,9 @@ type Feature struct {
 	Permissions []string `json:"permissions"`
 	Risk        string   `json:"risk"`
 	Fresh       bool     `json:"fresh"`
+	// API is the line "Through the interface for programs": "Yes", "No" or
+	// "No, on purpose".
+	API string `json:"api"`
 }
 
 type Permission struct {

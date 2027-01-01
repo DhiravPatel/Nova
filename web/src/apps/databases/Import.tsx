@@ -1,7 +1,7 @@
 import { FileDown, Undo2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
-import { download, format, invalidate, isCancelled, notify, toFault, upload, useAction, useRun, useWish, wish, type Fault } from '@/sdk';
+import { download, format, holdsFiles, invalidate, isCancelled, notify, toFault, upload, useAction, useFileDrop, useRun, useWish, wish, type Fault } from '@/sdk';
 import { display } from '@/shared/names';
 import { Button, Checkbox, Choice, Combobox, Dialog, Disclosure, Empty, FaultNotice, Field, FileButton, Form, JobProgress, Notice, Progress, Section, Segmented, Select, TextInput } from '@/ui';
 import { charsets, separators } from './Export.tsx';
@@ -11,7 +11,7 @@ import { full } from './work.tsx';
 
 type Source = { file: string } | { path: string };
 /** Brings a file into a table: choose, look at it, assign the columns, and only then write. */
-export function ImportDialog({ c, table, onClose }: { c: Connection; table?: { schema: string; name: string }; onClose: () => void }) {
+export function ImportDialog({ c, table, path: given, onClose }: { c: Connection; table?: { schema: string; name: string }; path?: string; onClose: () => void }) {
   const t = useT('dbs');
   const [source, setSource] = useState<Source>();
   const [name, setName] = useState('');
@@ -19,7 +19,7 @@ export function ImportDialog({ c, table, onClose }: { c: Connection; table?: { s
   const [fault, setFault] = useState<Fault>();
   const [sent, setSent] = useState<{ done: number; total: number }>();
   const [stop] = useState(() => new AbortController());
-  const [path, setPath] = useState('');
+  const [path, setPath] = useState(given ?? '');
   const [busy, setBusy] = useState(false);
   useEffect(() => () => stop.abort(), [stop]);
   const see = async (from: Source, as?: Format) => {
@@ -32,6 +32,12 @@ export function ImportDialog({ c, table, onClose }: { c: Connection; table?: { s
       setFault(toFault(e));
     } finally { setBusy(false); }
   };
+  const fromServer = (file: string) => { setPath(file); setName(file.split('/').at(-1) ?? ''); void see({ path: file }); };
+  const begun = useRef(false);
+  useEffect(() => {
+    if (given && !begun.current) { begun.current = true; fromServer(given); }
+  }); // once, for a file that was sent from Files
+  const drop = useFileDrop({ app: 'databases', label: () => t('import.dropServer'), fits: (f) => f.length === 1 && !f[0]!.folder, onFiles: (f) => fromServer(f[0]!.path) });
   const take = async (f: File | undefined) => {
     if (!f) return;
     setFault(undefined);
@@ -51,10 +57,11 @@ export function ImportDialog({ c, table, onClose }: { c: Connection; table?: { s
       {look && source ? <Assign c={c} table={table} source={source} look={look} fileName={name} busy={busy} lookFault={fault} onFormat={(f) => see(source, f)} onClose={onClose} />
         : sent ? <Progress label={t('import.sending', { name: display(name) })} done={sent.done} total={sent.total} step={t('import.sent', { done: format.bytes(sent.done), total: format.bytes(sent.total) })} />
           : busy ? <Progress label={t('import.looking')} /> : (
-            <div className="flex flex-col gap-5" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void take(e.dataTransfer.files[0]); }}>
+            <div className="flex flex-col gap-5" onDragLeave={drop.props.onDragLeave} onDragOver={(e) => { e.preventDefault(); drop.props.onDragOver(e); }} onDrop={(e) => { e.preventDefault(); if (holdsFiles(e.dataTransfer)) drop.props.onDrop(e); else void take(e.dataTransfer.files[0]); }}>
+              {drop.over && <p role="status" className="bg-tint px-3 py-1">{drop.over}</p>}
               {fault && <FaultNotice fault={fault} />}
               <div className="flex flex-col items-start gap-2 rounded-md border border-dashed border-edge p-4"><FileButton variant="primary" accept=".csv,.tsv,.txt,.xlsx,.json,.jsonl,.sql,.dump,.gz" onFiles={(f) => void take(f[0])}>{t('import.choose')}</FileButton><p className="text-soft">{t('import.drop')}</p></div>
-              <Form submit={t('import.look')} onSubmit={() => { setName(path.split('/').at(-1) ?? ''); void see({ path: path.trim() }); }}>
+              <Form submit={t('import.look')} onSubmit={() => fromServer(path.trim())}>
                 <Field label={t('import.path')} hint={t('import.pathHint')} required check={() => (!path.trim() || path.trim().startsWith('/') ? null : t('export.folderWrong'))}><TextInput mono value={path} onChange={setPath} /></Field>
               </Form>
             </div>

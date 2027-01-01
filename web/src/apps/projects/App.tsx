@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FolderInput, FolderKanban, Package, Play, Plus, SquareStop } from 'lucide-react';
+import { FolderInput, FolderKanban, Package, ScanSearch, Play, Plus, SquareStop } from 'lucide-react';
 import { useT } from '@/i18n';
 import { can, openApp, openObject, useAction, useWindow } from '@/sdk';
 import { display } from '@/shared/names';
@@ -63,6 +63,7 @@ function ProjectList({ state, open }: { state: ReturnType<typeof useProjects>; o
         <SearchInput label={t('list.search')} value={search} onChange={(v) => setParams({ search: v }, { replace: true })} />
         <Toolbar.Space />
         {can('runtimes.read') && <Button icon={Package} onClick={() => setParams({ runtimes: true })}>{t('runtimes.title')}</Button>}
+        {make && can('server.adopt') && <Button icon={ScanSearch} onClick={() => openApp('welcome', { tab: 'found' })}>{t('adopt')}</Button>}
         {make && <Button icon={FolderInput} onClick={() => setParams({ import: true })}>{t('import.go')}</Button>}
         {make && <Button variant="primary" icon={Plus} onClick={() => setParams({ create: true })}>{t('create.go')}</Button>}
       </Toolbar>}>

@@ -12,6 +12,7 @@ import (
 
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
+	helper "github.com/nova-desktop/nova/internal/helper/svc"
 	"github.com/nova-desktop/nova/internal/modules/prv/ports"
 	"github.com/nova-desktop/nova/internal/modules/svc/units"
 	"github.com/nova-desktop/nova/internal/rpc"
@@ -54,6 +55,13 @@ type Service struct {
 	Restarts uint32    `json:"restarts"`
 	Exit     *Exit     `json:"exit,omitempty"`
 	AtStart  string    `json:"atStart,omitempty"` // enabled, disabled, static, ...
+	// Mode is how it begins: server, needed or never. Missing: it runs, and
+	// would not be there after a restart of the server.
+	Mode    string `json:"mode"`
+	Missing bool   `json:"missing,omitempty"`
+	// Own: NOVA has created it. Seen: its failure is known and does not matter.
+	Own  bool `json:"own,omitempty"`
+	Seen bool `json:"seen,omitempty"`
 }
 
 type listIn struct {
@@ -88,9 +96,24 @@ type listOut struct {
 	Personal *fault.Fault `json:"personal,omitempty"`
 }
 
+// placed marks a service that was adopted together with a project (INS-13).
+// The mark is only shown; rights follow m.object.
+func (m *Module) placed(c *core.Ctx, s *Service) {
+	f, ok := core.Use[interface {
+		Placed(kind, location string) (core.Object, bool)
+	}](m.k, "ins.found")
+	if !ok || s.Project != nil {
+		return
+	}
+	if o, ok := f.Placed("services", s.Unit); ok && o.ID != "" && c.Sees(o) {
+		s.Project = &Project{o.ID, o.Name}
+	}
+}
+
 func (m *Module) view(l *look, u *units.Unit) Service {
 	s := Service{Unit: u.Name, Name: short(u.Name), Title: u.Description, Known: u.Known(), Group: u.GroupOf(), State: l.state(u), Can: []string{}, Triggers: []Trigger{},
-		Restarts: u.Restarts, AtStart: u.FileState, Vital: m.vital(u)}
+		Restarts: u.Restarts, AtStart: u.FileState, Vital: m.vital(u), Mode: helper.ModeOf(u), Own: m.own(u.Name), Seen: m.marked(u)}
+	s.Missing = missing(u, func(n string) bool { return l.armed[n] })
 	if s.Title == u.Name {
 		s.Title = ""
 	}
@@ -140,7 +163,7 @@ func (m *Module) build(c *core.Ctx, l *look, own []*units.Unit, in listIn) listO
 	out := listOut{Services: []Service{}, Counts: map[string]int{units.Mine: 0, units.Applications: 0, units.System: 0, units.Failed: 0, units.Personal: 0}, Changes: []Waiting{}, Now: core.Now(), Minutes: m.k.Settings.Int(setMinutes)}
 	add := func(s Service) {
 		out.Counts[s.Group]++
-		if s.State == units.Failed {
+		if s.State == units.Failed && !s.Seen {
 			out.Counts[units.Failed]++
 		}
 		fits := in.Group == "all" || in.Group == s.Group || (in.Group == "" || in.Group == units.Failed) && s.State == units.Failed || in.Group == "" && s.Group == units.Mine
@@ -151,7 +174,9 @@ func (m *Module) build(c *core.Ctx, l *look, own []*units.Unit, in listIn) listO
 	all := c.MayAll("services.read")
 	for _, u := range l.units {
 		if all || c.MayAt("services.read", m.object(u)) {
-			add(m.view(l, u))
+			s := m.view(l, u)
+			m.placed(c, &s)
+			add(s)
 		}
 	}
 	none := &look{}
@@ -159,7 +184,7 @@ func (m *Module) build(c *core.Ctx, l *look, own []*units.Unit, in listIn) listO
 		s := m.view(none, u)
 		// The own area has other names and no protection. Its services are
 		// shown, not controlled.
-		s.Group, s.Can, s.Vital, s.Project = units.Personal, []string{}, "", nil
+		s.Group, s.Can, s.Vital, s.Project, s.Missing = units.Personal, []string{}, "", nil, false
 		if u.GroupOf() != units.Mine && s.State != units.Running && s.State != units.Failed && u.FileState != "enabled" {
 			continue // parts of the system that every account has and nobody uses
 		}
@@ -293,6 +318,7 @@ func (m *Module) details(c *core.Ctx, in unitIn) (out details, err error) {
 	service := func(n string) bool {
 		return n != u.Name && l.units[n] != nil && c.MayAt("services.read", m.object(l.units[n]))
 	}
+	m.placed(c, &out.Service)
 	out.Aliases = only(u.Names, func(n string) bool { return n != u.Name })
 	out.Needs = only(slices.Concat(u.Requires, u.Wants, u.BindsTo), service)
 	out.NeededBy = only(slices.Concat(u.RequiredBy, u.BoundBy, u.ConsistsOf), service)

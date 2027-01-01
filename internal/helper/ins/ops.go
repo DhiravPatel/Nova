@@ -5,4 +5,7 @@ package ins
 import "github.com/nova-desktop/nova/internal/ops"
 
 // Register adds the operations.
-func Register(r *ops.Registry) {}
+func Register(r *ops.Registry) {
+	repairOps(r)
+	privateOps(r)
+}

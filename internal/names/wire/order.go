@@ -25,6 +25,8 @@ const (
 	aheadTime = 12 * time.Second // for looking whether the names lead here
 	aheadMost = 8                // names at the same time
 	chainMost = 10
+	// shortLived is the name that the public authority gives to certificates of six days.
+	shortLived = "shortlived"
 )
 
 type wanted struct {
@@ -41,6 +43,9 @@ func readOrder(in names.OrderIn) (o wanted, err error) {
 	}
 	for _, n := range in.Names {
 		s, ok := hostname(n)
+		if a, err := netip.ParseAddr(n); err == nil && (public(a) || a.IsLoopback()) && a.String() == n {
+			s, ok = n, true // the bare address of NOVA (INS-09); see order for loopback
+		}
 		if !ok {
 			return o, invalid("names", "One of the names is not a full name.")
 		}
@@ -54,6 +59,11 @@ func readOrder(in names.OrderIn) (o wanted, err error) {
 	var asked []string
 	for _, n := range o.request.DNSNames {
 		asked = append(asked, strings.ToLower(n))
+	}
+	for _, n := range o.request.IPAddresses {
+		if a, ok := netip.AddrFromSlice(n); ok {
+			asked = append(asked, a.Unmap().String())
+		}
 	}
 	slices.Sort(asked)
 	if !slices.Equal(slices.Compact(asked), slices.Sorted(slices.Values(o.names))) {
@@ -87,6 +97,9 @@ func (p *Part) order(ctx context.Context, in names.OrderIn, step func(names.Orde
 	if err != nil {
 		return err
 	}
+	if !p.dev && slices.ContainsFunc(o.names, func(n string) bool { a, err := netip.ParseAddr(n); return err == nil && !public(a) }) {
+		return invalid("names", "A certificate needs a public address.")
+	}
 	ctx, cancel := context.WithTimeout(ctx, orderTime)
 	defer cancel()
 	t, err := p.authority(in.Authority)
@@ -113,7 +126,15 @@ func (p *Part) order(ctx context.Context, in names.OrderIn, step func(names.Orde
 	me.PrivateKey = o.key
 	want := acme.Order{}
 	for _, n := range o.names {
-		want.Identifiers = append(want.Identifiers, acme.Identifier{Type: "dns", Value: n})
+		kind := "dns"
+		if _, err := netip.ParseAddr(n); err == nil {
+			kind = "ip" // RFC 8738
+			// Authorities give these only for a few days, and only if that is asked for.
+			if dir.Meta != nil && dir.Meta.Profiles[shortLived] != "" {
+				want.Profile = shortLived
+			}
+		}
+		want.Identifiers = append(want.Identifiers, acme.Identifier{Type: kind, Value: n})
 	}
 	if dir.RenewalInfo != "" {
 		want.Replaces = o.follows
@@ -308,7 +329,9 @@ func (p *Part) ahead(ctx context.Context, o wanted, may []string, ownAuthority b
 
 func (p *Part) leadsHere(ctx context.Context, name string, o wanted, may []string, ownAuthority bool, path, text string) error {
 	var f found
-	if !ownAuthority {
+	if a, err := netip.ParseAddr(name); err == nil {
+		f.take([]record{{addr: a}}) // nothing to look up
+	} else if !ownAuthority {
 		w := p.dns.walk()
 		z := w.zones(ctx, 0)
 		f = w.find(ctx, name, z)
@@ -323,7 +346,7 @@ func (p *Part) leadsHere(ctx context.Context, name string, o wanted, may []strin
 	}
 	// An authority of one's own sees the names of the own network, and in some
 	// networks only the system's name server may be asked.
-	if ownAuthority || f.err != nil && len(f.v4)+len(f.v6) == 0 && reason(f.err) == names.FailedSilent {
+	if _, err := netip.ParseAddr(name); err != nil && (ownAuthority || f.err != nil && len(f.v4)+len(f.v6) == 0 && reason(f.err) == names.FailedSilent) {
 		l, err := p.system(ctx, name)
 		if err != nil && f.err != nil {
 			err = f.err

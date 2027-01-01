@@ -106,6 +106,9 @@ func (m *module) daily(ctx context.Context) {
 		if err := m.remove(ctx); err != nil && ctx.Err() == nil {
 			m.k.Log.Error("old audit entries could not be removed", "err", err)
 		}
+		if err := m.shorten(ctx); err != nil && ctx.Err() == nil {
+			m.k.Log.Error("network addresses in old audit entries could not be shortened", "err", err)
+		}
 	}
 }
 

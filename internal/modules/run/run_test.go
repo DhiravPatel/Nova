@@ -33,21 +33,27 @@ func project(t *testing.T, trusted bool) (*Bed, string) {
 func TestRUN01_T_UsedVersionStays(t *testing.T) {
 	b, id := project(t, true)
 	ops.Handle(b.Worker, "run.overview", func(*ops.Call, struct{}) (wrun.Overview, error) {
-		return wrun.Overview{Installed: []wrun.Version{{Installed: rt.Installed{Lang: "node", Version: "24.1.0"}, End: "2020-01-01"}, {Installed: rt.Installed{Lang: "node", Version: "22.1.0"}, End: "2099-01-01"}}, Languages: []wrun.Language{}}, nil
+		return wrun.Overview{Installed: []wrun.Version{{Installed: rt.Installed{Lang: "node", Version: "24.1.0"}, End: "2099-01-01"}, {Installed: rt.Installed{Lang: "node", Version: "99.1.0"}, End: "2099-01-01"}, {Installed: rt.Installed{Lang: "node", Version: "20.1.0"}, End: "2099-01-01"}}, Languages: []wrun.Language{}}, nil
 	})
-	ops.Handle(b.Worker, "run.remove", func(_ *ops.Call, in wrun.VersionIn) (wrun.RemoveOut, error) { return wrun.RemoveOut{Freed: 5}, nil })
+	ops.Handle(b.Worker, "run.discard", func(_ *ops.Call, in wrun.DiscardIn) (wrun.Trashed, error) {
+		if in.ID == "node 24.1.0" && len(in.Projects) == 1 && in.Projects[0].Use["node"] == "24.1.0" {
+			return wrun.Trashed{}, wrun.InUse("Node.js 24.1.0", wrun.Use{Kind: "project", ID: in.Projects[0].ID, Name: in.Projects[0].Name})
+		}
+		return wrun.Trashed{Kind: in.Kind, Lang: "node", Version: "20.1.0", Size: 5, Until: "2099-01-01T00:00:00Z"}, nil
+	})
 	b.Dev.Do("projects.runtimes", M{"project": id}, "", nil)
 	var l run.ListOut
 	b.Dev.Do("runtimes.list", M{}, "", &l)
-	if len(l.Installed) != 2 || len(l.Installed[0].Users) != 1 || l.Installed[0].Users[0].Name != "web" || !l.Installed[0].EndsSoon || l.Installed[1].EndsSoon || len(l.Installed[1].Users) != 0 {
+	// The end of 20 comes from the calendar, not from the list of downloads.
+	if len(l.Installed) != 3 || len(l.Installed[0].Users) != 1 || l.Installed[0].Users[0].Name != "web" || l.Installed[1].EndsSoon || !l.Installed[2].EndsSoon || len(l.Installed[1].Users) != 0 {
 		t.Fatalf("%+v", l.Installed)
 	}
-	f := b.Dev.Refused("runtimes.remove", M{"lang": "node", "version": "24.1.0"}, "", "RUN-IN-USE")
+	f := b.Dev.Refused("runtimes.remove", M{"lang": "node", "version": "24.1.0"}, "", "RUN-06-E1")
 	if !strings.Contains(f.Message, "web") {
 		t.Error(f.Message)
 	}
-	b.Dev.Do("runtimes.remove", M{"lang": "node", "version": "22.1.0"}, "", nil)
-	b.As("Viewer").Refused("runtimes.remove", M{"lang": "node", "version": "22.1.0"}, "", "NO-PERMISSION")
+	b.Dev.Do("runtimes.remove", M{"lang": "node", "version": "20.1.0"}, "", nil)
+	b.As("Viewer").Refused("runtimes.remove", M{"lang": "node", "version": "20.1.0"}, "", "NO-PERMISSION")
 	b.As("Operator").Refused("runtimes.install", M{"lang": "node", "version": "22.1.0"}, "", "NO-PERMISSION")
 	b.Dev.Refused("runtimes.install", M{"lang": "node", "version": ""}, "", "INVALID")
 }

@@ -34,6 +34,19 @@ type As struct {
 	// Like is a service whose environment the program gets, so that a web
 	// server tests its settings with the values that it runs with.
 	Like string
+	// Over shows a file in the place of another one, only to this program, so
+	// that new settings can be tested at their own place before they are saved.
+	// The key is the place, the value the new file.
+	Over map[string]string
+	// In is what the program reads from its input.
+	In string
+}
+
+// bound is a place of systemd's setting BindReadOnlyPaths.
+type bound struct {
+	From, To string
+	Maybe    bool
+	Flags    uint64
 }
 
 // Run calls a program with fixed words as a short service of systemd. The helper has no network and few rights over the
@@ -76,6 +89,17 @@ func Run(ctx context.Context, limit time.Duration, as As, argv ...string) (said 
 		env = append([]string{"HOME=/root"}, fixed...)
 	} else { // systemd sets HOME
 		props = append(props, property{"User", v(as.Account)}, property{"NoNewPrivileges", v(true)})
+	}
+	if as.In != "" {
+		props[slices.IndexFunc(props, func(p property) bool { return p.Name == "StandardInput" })].Value = v("data")
+		props = append(props, property{"StandardInputData", v([]byte(as.In))})
+	}
+	if len(as.Over) > 0 {
+		l := []bound{}
+		for to, from := range as.Over {
+			l = append(l, bound{From: from, To: to})
+		}
+		props = append(props, property{"BindReadOnlyPaths", v(l)})
 	}
 	if as.Like != "" {
 		more, files := surroundings(ctx, b, as.Like)

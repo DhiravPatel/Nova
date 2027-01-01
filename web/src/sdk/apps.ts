@@ -29,6 +29,19 @@ export interface LazyComponent {
 export const lazy = (load: () => Promise<Module>): LazyComponent => ({ load });
 export { reactLazy };
 
+/** One thing that an application does with files of the server, for "Send to" and for dropping (FIL-23). */
+export interface FileUse {
+  id: string;
+  /** Key in the "app" part of en.json, said from the view of the files: "Insert the path". */
+  label: string;
+  permission?: string;
+  /** Left out: any files. */
+  fits?(files: { path: string; folder?: boolean }[]): boolean;
+  /** The parameters with which the application opens. It asks its own questions. */
+  open(files: { path: string; folder?: boolean }[]): Params;
+  newWindow?: boolean;
+}
+
 export interface AppDef {
   /** Name of the folder in src/apps. Part of addresses, so it never changes. */
   id: string;
@@ -54,6 +67,8 @@ export interface AppDef {
   group: 'work' | 'run' | 'watch' | 'manage';
   /** Kinds of objects that this application shows, and how to open them from messages, jobs and search. */
   opens?: Record<string, (o: ObjectRef) => Params>;
+  /** What it does with files that are sent to it. */
+  accepts?: FileUse[];
 }
 
 /** Describes an application. The default export of src/apps/<id>/index.ts. */

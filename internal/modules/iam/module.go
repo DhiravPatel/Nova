@@ -14,6 +14,8 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nova-desktop/nova/internal/catalog"
@@ -30,17 +32,36 @@ type Module struct {
 	guard *guard
 	keys  *challenges
 	start time.Time
+	base  int64 // of the steady clock, see clock.go
 
 	// Clocks, replaced in tests. now can jump, tick only moves forward.
 	now  func() time.Time
 	tick func() time.Duration
 
 	adding pendingKeys
+
+	together sync.Mutex  // one change of the limits at a time
+	batch    atomic.Bool // several settings change as one
+
+	parts []pausable // what stops in an emergency, see emergency.go
+
+	// Access tokens, see tokens.go.
+	slow    *hasher
+	tries   tries
+	tmu     sync.Mutex
+	proving map[string]chan struct{}
+	proven  map[string][]byte        // fast fingerprints of secrets that were right
+	stray   map[string]time.Duration // right secrets from wrong networks
+
+	// Companions that wait for a person, see companion.go.
+	pmu   sync.Mutex
+	pairs []*pair
 }
 
 const (
-	manage = "people.manage"
-	policy = "access.policy"
+	manage    = "people.manage"
+	emergency = "access.emergency"
+	policy    = "access.policy"
 )
 
 // Register adds the module to Core.
@@ -57,11 +78,11 @@ func register(k *core.Kernel) (*Module, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Module{k: k, box: box, hash: newHasher(), start: time.Now(), now: time.Now}
+	m := &Module{k: k, box: box, hash: newHasher(), slow: newHasher(), start: time.Now(), now: time.Now, proven: map[string][]byte{}, proving: map[string]chan struct{}{}, stray: map[string]time.Duration{}}
 	m.tick = func() time.Duration { return time.Since(m.start) }
 	m.guard = newGuard(func() time.Duration { return m.tick() }, func() pace { return paces[k.Settings.String("iam.sign-in-delay")] })
 	m.keys = newChallenges(func() time.Duration { return m.tick() })
-	if err := defineSettings(k); err != nil {
+	if err := m.defineSettings(k); err != nil {
 		return nil, err
 	}
 	k.IDs = m
@@ -72,11 +93,21 @@ func register(k *core.Kernel) (*Module, error) {
 	m.registerConfirm()
 	m.registerMethods()
 	m.registerSessions()
+	m.registerLock()
+	m.registerLimits()
 	m.registerBlocks()
+	m.registerTokens()
+	m.registerCompanion()
+	m.registerEmergency()
+	m.registerNews()
+	m.registerMove()
 	m.registerRecover()
 	registerDev(m)
 
 	k.OnStart(func(ctx context.Context) error {
+		if err := m.startClock(ctx); err != nil {
+			return err
+		}
 		m.sweep(ctx)
 		k.Every(30*time.Second, m.sweep)
 		return nil
@@ -93,18 +124,33 @@ func loadBox(k *core.Kernel) (*seal.Box, error) {
 	return box, err
 }
 
-func defineSettings(k *core.Kernel) error {
+func (m *Module) defineSettings(k *core.Kernel) error {
+	limits := m.limitsChanged
 	day := 24 * 60
 	return errors.Join(
 		k.Setting(core.SettingDef{Key: "iam.second-factor", Kind: core.Choice, Default: "public", Options: []string{"public", "everywhere"}}),
-		k.Setting(core.SettingDef{Key: "iam.idle-limit-in-a-tunnel", Kind: core.Int, Default: 12 * 60, Min: 5, Max: 30 * day, Unit: "min"}),
-		k.Setting(core.SettingDef{Key: "iam.idle-limit-on-a-public-address", Kind: core.Int, Default: 2 * 60, Min: 5, Max: 7 * day, Unit: "min"}),
-		k.Setting(core.SettingDef{Key: "iam.absolute-limit-in-a-tunnel", Kind: core.Int, Default: 30 * 24, Min: 1, Max: 90 * 24, Unit: "h"}),
-		k.Setting(core.SettingDef{Key: "iam.absolute-limit-on-a-public-address", Kind: core.Int, Default: 7 * 24, Min: 1, Max: 30 * 24, Unit: "h"}),
+		k.Setting(core.SettingDef{Key: "iam.idle-limit-in-a-tunnel", Kind: core.Int, Default: 12 * 60, Min: 5, Max: 30 * day, Unit: "min", Permission: policy, Changed: limits}),
+		k.Setting(core.SettingDef{Key: "iam.idle-limit-on-a-public-address", Kind: core.Int, Default: 2 * 60, Min: 5, Max: 7 * day, Unit: "min", Permission: policy, Changed: limits}),
+		k.Setting(core.SettingDef{Key: "iam.absolute-limit-in-a-tunnel", Kind: core.Int, Default: 30 * 24, Min: 1, Max: 90 * 24, Unit: "h", Permission: policy, Changed: limits}),
+		k.Setting(core.SettingDef{Key: "iam.absolute-limit-on-a-public-address", Kind: core.Int, Default: 7 * 24, Min: 1, Max: 30 * 24, Unit: "h", Permission: policy, Changed: limits}),
+		k.Setting(core.SettingDef{Key: limitsByRole, Kind: core.Text, Default: "", Max: 500, Module: "IAM", Permission: policy, Changed: limits,
+			Name: "Session limits by role", Meaning: "Exceptions for roles, each with the time without activity and the latest end, for example “Viewer 7d 90d; Administrator 30min 12h”.",
+			Check: func(v any) error { _, err := parseRoleLimits(v.(string)); return err }}),
+		k.Setting(core.SettingDef{Key: displayDays, Kind: core.Int, Default: 90, Min: 1, Max: 90, Unit: "d", Module: "IAM", Permission: policy, Changed: limits,
+			Name: "Life of a display", Meaning: "A browser that only shows things, for example on a wall, is signed out after this time. It is never locked and never idle."}),
+		k.Setting(core.SettingDef{Key: lockAfter, Kind: core.Int, Default: 15, Min: 0, Max: 480, Unit: "min", Personal: true}),
+		k.Setting(core.SettingDef{Key: lockShows, Kind: core.Choice, Default: "clock", Options: []string{"nothing", "clock", "alerts"}, Personal: true, Module: "IAM",
+			Name: "On the lock screen", Meaning: "What can be seen while the screen is locked. Names of projects are never shown."}),
+		k.Setting(core.SettingDef{Key: newsWhen, Kind: core.Choice, Default: "device", Options: []string{"device", "device-and-place"}, Personal: true, Module: "IAM",
+			Name: "Tell me about", Meaning: "When you get a notice about a sign-in to your account: at every new device, or only at a new device in a network where you have not been before."}),
+		k.Setting(core.SettingDef{Key: lockMost, Kind: core.Int, Default: 0, Min: 0, Max: 480, Unit: "min", Module: "IAM", Permission: policy,
+			Name: "Lock the screen at the latest after", Meaning: "Nobody can choose a longer time without activity than this. 0 leaves it to each person."}),
 		k.Setting(core.SettingDef{Key: "iam.validity-of-an-identity-check", Kind: core.Int, Default: 5, Min: 0, Max: 15, Unit: "min"}),
 		k.Setting(core.SettingDef{Key: "iam.shortest-password", Kind: core.Int, Default: 12, Min: 8, Max: 64}),
 		k.Setting(core.SettingDef{Key: "iam.leaked-passwords", Kind: core.Bool, Default: true}),
 		k.Setting(core.SettingDef{Key: "iam.sign-in-delay", Kind: core.Choice, Default: "normal", Options: []string{"gentle", "normal", "strict"}}),
+		k.Setting(core.SettingDef{Key: "iam.longest-token-life", Kind: core.Int, Default: 365, Min: 1, Max: 365, Unit: "d"}),
+		k.Setting(core.SettingDef{Key: "iam.unused-tokens", Kind: core.Int, Default: 60, Min: 7, Max: 365, Unit: "d"}),
 		k.Setting(core.SettingDef{Key: "iam.block-time", Kind: core.Int, Default: 60, Min: 10, Max: day, Unit: "min", Module: "IAM",
 			Name: "Block time", Meaning: "How long a network that keeps guessing is refused. Known browsers and the tunnel are never refused."}),
 		k.Setting(core.SettingDef{Key: "iam.never-block", Kind: core.Text, Default: "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, fc00::/7", Max: 2000, Module: "IAM",
@@ -234,6 +280,16 @@ func (m *Module) person(ctx context.Context, q query, where string, arg any) (*p
 
 // PersonIn is Person with the raised rights of one session.
 func (m *Module) PersonIn(ctx context.Context, id, session string) (*core.Person, error) {
+	if len(session) == tokenID {
+		var ok bool
+		err := m.k.DB().QueryRowContext(ctx, `SELECT state = 'active' AND until > ? FROM iam_token WHERE id = ?`, core.FormatTime(m.now()), session).Scan(&ok)
+		if err != nil && !errNoRows(err) {
+			return nil, err
+		}
+		if err == nil && !ok {
+			return nil, fault.NotFound()
+		}
+	}
 	p, err := scanPersonIn(m.k.DB().QueryRowContext(ctx, `SELECT `+personColumns+` FROM iam_identity i WHERE i.id = ?`, id), &session)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fault.NotFound()

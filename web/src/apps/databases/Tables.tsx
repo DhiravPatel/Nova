@@ -18,16 +18,21 @@ type Order = 'name' | 'size' | 'changed';
 
 export function Tables({ c, o, phone, onPlace }: { c: Connection; o: Overview; phone: boolean; onPlace: (p: Params, o?: { replace?: boolean }) => void }) {
   const t = useT('dbs');
-  const { p } = useParams();
+  const { p, set } = useParams();
+  const mayImport = can('databases.write') && !c.stage && c.level !== 'read';
+  const sent = typeof p.bring === 'string' ? p.bring : undefined;
+  const noMore = () => set({ bring: undefined }, { replace: true });
   const [bring, setBring] = useState<{ schema: string; name: string } | true>();
   const [make, setMake] = useState(false);
   const name = p.table;
   return (
     <>
+      {sent && !mayImport && <div className="px-(--pad) pb-2"><Notice tone="warning" title={t('import.notHere')} onClose={noMore}>{t('import.notHereBody')}</Notice></div>}
       <Split label={t('tree.split')} size={270} detail={!!name} narrowBelow={phone ? 100_000 : 640}
-        start={<ObjectList c={c} at={name ? { schema: p.schema ?? '', name } : undefined} onOpen={(x) => onPlace({ schema: x.schema || undefined, table: x.name })} onMake={can('databases.structure') && !c.stage && c.level !== 'read' ? () => setMake(true) : undefined} onImport={can('databases.write') && !c.stage && c.level !== 'read' ? () => setBring(true) : undefined} />}
+        start={<ObjectList c={c} at={name ? { schema: p.schema ?? '', name } : undefined} onOpen={(x) => onPlace({ schema: x.schema || undefined, table: x.name })} onMake={can('databases.structure') && !c.stage && c.level !== 'read' ? () => setMake(true) : undefined} onImport={mayImport ? () => setBring(true) : undefined} />}
         end={name ? <OneTable key={`${p.schema} ${name}`} c={c} o={o} schema={p.schema ?? ''} name={name} phone={phone} onPlace={onPlace} onImport={() => setBring({ schema: p.schema ?? '', name })} /> : <Empty icon={Table2} title={t('tree.choose')} body={t('tree.chooseBody')} />} />
       {bring && <ImportDialog c={c} table={bring === true ? undefined : bring} onClose={() => setBring(undefined)} />}
+      {sent && mayImport && !bring && <ImportDialog key={sent} c={c} table={name ? { schema: p.schema ?? '', name } : undefined} path={sent} onClose={noMore} />}
       {make && <EditStructure c={c} schema={p.schema ?? (c.kind === 'postgresql' ? 'public' : c.kind === 'sqlite' ? '' : c.database)} first="create-table" onClose={() => setMake(false)} />}
     </>
   );

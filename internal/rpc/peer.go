@@ -11,6 +11,9 @@ type Peer struct {
 	PID int32
 }
 
+// PeerOf tells who is at the other end of a unix socket.
+func PeerOf(c net.Conn) (Peer, error) { return peerOf(c) }
+
 func peerOf(c net.Conn) (Peer, error) {
 	u, ok := c.(*net.UnixConn)
 	if !ok {

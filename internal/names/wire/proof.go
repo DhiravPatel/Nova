@@ -145,7 +145,11 @@ func (p *Part) fetchProof(ctx context.Context, at netip.Addr, name, path, want s
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // see above; the text of the proof is compared
 		},
 	}
-	u := &url.URL{Scheme: "http", Host: name, Path: path}
+	host := name
+	if x, err := netip.ParseAddr(name); err == nil && x.Is6() {
+		host = "[" + name + "]"
+	}
+	u := &url.URL{Scheme: "http", Host: host, Path: path}
 	for range hopsMax {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 		if err != nil {

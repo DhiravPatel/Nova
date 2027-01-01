@@ -1,8 +1,11 @@
-import { CircleArrowUp, RefreshCw, Undo2 } from 'lucide-react';
+import { CircleArrowUp, HeartPulse, RefreshCw } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useT } from '@/i18n';
-import { format, useAction, useJobs, useWindow, useWish, type Job } from '@/sdk';
-import { Badge, Button, FileButton, JobProgress, KeyValue, Notice, Page, Section, State, Time, Toolbar, View, type Tone } from '@/ui';
+import { can, format, useAction, useJobs, useWindow, useWish, type Job } from '@/sdk';
+import { Badge, Button, FileButton, JobProgress, KeyValue, Notice, Page, Section, State, Tabs, Time, Toolbar, View, type Tone } from '@/ui';
+import { Earlier } from './Earlier.tsx';
+import { Channels } from './Channels.tsx';
+import { Health } from './Health.tsx';
 import type { Exchange, Note, SecurityNotice, Status, Version } from './types.ts';
 
 const over = (u?: Exchange) => !u || ['kept', 'returned', 'failed'].includes(u.phase);
@@ -11,6 +14,21 @@ const urgency: Record<SecurityNotice['urgency'], Tone> = { critical: 'danger', h
 const order: Note['kind'][] = ['changed', 'security', 'fixed', 'new'];
 
 export default function App() {
+  const t = useT('updates');
+  const { params, setParams } = useWindow();
+  if (!can('server.settings')) return <Versions />;
+  const tab = params.tab === 'health' ? 'health' : 'versions';
+  return (
+    <Tabs label={t('app.title')} value={tab} onChange={(v) => setParams({ tab: v })} tabs={[
+      { id: 'versions', label: t('tab.versions'), icon: CircleArrowUp },
+      { id: 'health', label: t('tab.health'), icon: HeartPulse },
+    ]}>
+      {tab === 'health' ? <Health /> : <Versions />}
+    </Tabs>
+  );
+}
+
+function Versions() {
   const t = useT('updates');
   const win = useWindow();
   const status = useWish<Status>('upd.status', {}, { on: ['update.*', 'nova.*', 'job.*'] });
@@ -42,6 +60,8 @@ function About({ s, job, asked, notice }: { s: Status; job?: Job; asked: boolean
     <>
       <div className="mb-6 flex flex-col gap-3 empty:hidden">
         {s.unsupported && <Notice tone="danger" title={t('unsupported', { version: s.version })}>{t('unsupportedBody', { date: format.date(s.supportedUntil ?? '') })}</Notice>}
+        {s.supportEnds && <Notice tone="warning" title={t('endsSoon', { version: s.version, date: format.date(s.supportedUntil ?? '') })}>{t('endsSoonBody')}</Notice>}
+        {s.paused && !busy && <Paused />}
         {(s.problem || asked) && <Unreachable s={s} />}
         {!s.updates && <Notice tone="warning" title={t('noKey')}>{t('noKeyBody')}</Notice>}
         {job && <JobProgress job={job} />}
@@ -58,14 +78,21 @@ function About({ s, job, asked, notice }: { s: Status; job?: Job; asked: boolean
       <Section title={t('about')}>
         <KeyValue items={[
           { label: t('version'), value: s.version, copy: s.version },
-          { label: t('channel'), value: t(`channels.${s.channel}`) },
           { label: t('checked'), value: s.checkedAt ? <Time at={s.checkedAt} /> : t('never') },
           ...(s.supportedUntil ? [{ label: t('supported'), value: format.date(s.supportedUntil) }] : []),
         ]} />
       </Section>
-      {s.previous && <Back p={s.previous} busy={busy} />}
+      <Channels />
+      {s.earlier.length > 0 && <Earlier list={s.earlier} busy={busy} />}
     </>
   );
+}
+
+/** After going back, a person decides when NOVA may update itself again (UPD-07). */
+function Paused() {
+  const t = useT('updates');
+  const on = useAction<Record<string, never>>('upd.go-on', { done: () => t('paused.done'), invalidate: 'upd.status' });
+  return <Notice tone="info" title={t('paused.title')} action={{ label: t('paused.go'), run: () => on.run({}) }}>{t('paused.body')}</Notice>;
 }
 
 /** UPD-01-E1: the list cannot be fetched; a file is offered instead. */
@@ -148,17 +175,5 @@ function Result({ u }: { u: Exchange }) {
       {u.reason && <p>{u.reason}</p>}
       <p>{t('result.at', { time: format.dateTime(u.changed) })}</p>
     </Notice>
-  );
-}
-
-function Back({ p, busy }: { p: { version: string; until: string }; busy: boolean }) {
-  const t = useT('updates');
-  const back = useAction<{ version: string }>('upd.back', {
-    ask: (i) => ({ title: t('back.ask', { version: i.version }), body: t('back.loss'), verb: t('back.verb', { version: i.version }), keep: t('back.keep'), danger: true }),
-  });
-  return (
-    <Section title={t('back.title')} description={t('back.body', { version: p.version, date: format.date(p.until) })}>
-      <Button icon={Undo2} busy={back.busy} disabledReason={busy ? t('busy') : undefined} onClick={() => void back.run({ version: p.version })}>{t('back.verb', { version: p.version })}</Button>
-    </Section>
   );
 }

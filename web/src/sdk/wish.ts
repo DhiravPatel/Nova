@@ -29,6 +29,7 @@ export async function wish<Out = unknown>(action: string, input: unknown = {}, o
     } catch (e) {
       const f = toFault(e);
       if (f.code === 'SIGNED-OUT' && period === live.period) live.onSignedOut();
+      if (f.code === 'LOCKED' && period === live.period) live.onLocked();
       if (!interactive || (f.code !== 'CONFIRM' && f.code !== 'IDENTITY')) throw f;
       if (f.code === 'CONFIRM') {
         const object = String(f.data?.['object'] ?? '');

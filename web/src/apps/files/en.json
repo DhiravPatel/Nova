@@ -4,6 +4,7 @@
     "command": {
       "new": "Create file or folder", "newWords": "new, make, directory, readme, template",
       "trash": "Open the trash", "trashWords": "deleted, restore, bin, undelete, recover",
+      "search": "Search for files", "searchWords": "find, grep, content, name, locate",
       "transfers": "Show transfers", "transfersWords": "upload, copy, move, progress, undo"
     }
   },
@@ -36,13 +37,13 @@
   "locked": { "facts": "It belongs to {owner}, group {group}, with the mode {mode}.", "up": "Go up one folder", "terminal": "Open terminal beside it" },
   "drop": "Drop here to put it into {folder}.",
   "disk": { "free": "{free} of {total} free", "nearlyFull": "Only {free} of {total} free", "readOnly": "This disk can only be read.", "look": "Show what takes the space" },
-  "do": {
+  "do": { "openTab": "Open in a new tab", "extract": "Extract …", "compress": "Compress …", "sendTo": "Send to", "label": "Label", "favour": "Add to favourites", "rights": "Permissions …", "raised": "Open with raised rights", "facts": "Properties",
     "open": "Open", "openNew": "Open in new window", "database": "Open as database", "versions": "Versions in backups", "edit": "Edit", "terminal": "Open terminal here", "download": "Download", "trash": "Move to trash", "send": "Copy or move to …",
     "rename": "Rename", "copy": "Copy", "cut": "Cut", "paste": "{count, plural, one {Paste # item} other {Paste # items}}", "pasteInto": "Paste into this folder", "delete": "Delete permanently",
     "copyPath": "{count, plural, one {Copy path} other {Copy paths}}", "pathCopied": "{count, plural, one {The path was copied.} other {# paths were copied.}}", "pathNotCopied": "The browser did not allow copying.",
     "protected": "Linux or NOVA needs this.", "menu": "Actions"
   },
-  "key": { "up": "Go up one folder", "rename": "Rename the chosen items", "trash": "Move the chosen items to the trash", "delete": "Delete the chosen items permanently", "new": "Create file or folder" },
+  "key": { "facts": "Show properties", "search": "Search in subfolders", "copyOver": "Copy the chosen items to the other side", "moveOver": "Move the chosen items to the other side", "up": "Go up one folder", "rename": "Rename the chosen items", "trash": "Move the chosen items to the trash", "delete": "Delete the chosen items permanently", "new": "Create file or folder" },
   "clipboard": { "copied": "{count, plural, one {# item is ready to be pasted as a copy.} other {# items are ready to be pasted as copies.}}", "cut": "{count, plural, one {# item will move when you paste it.} other {# items will move when you paste them.}}" },
   "new": {
     "title": "Create file or folder", "short": "Create", "where": "In {folder}", "kind": "What to create", "folder": "Folder", "file": "Empty file", "template": "Template",
@@ -116,7 +117,7 @@
   },
   "transfers": { "filter": "Filter transfers", "clear": "Clear finished uploads", "empty": "No transfers yet.", "emptyBody": "Uploads, copies and deletions appear here with their progress.", "nothing": "No transfer matches this filter.", "all": "Show all transfers", "uploads": "Uploads from this browser", "jobs": "Copies, uploads and deletions" },
   "unfinished": { "title": "Unfinished copies", "body": "Finished items are in the target. The rest can be continued for 24 hours.", "copy": "Copy {names} to {to}", "move": "Move {names} to {to}", "continue": "Continue", "remove": "Remove the rest", "removed": "The unfinished part was removed." },
-  "undo": {
+  "undo": { "extract": "Extracted {name}", "compress": "Compressed into {name}",
     "title": "Can be undone", "body": "Your changes of the last 30 days.", "do": "Undo",
     "create": "Created {name}",
     "rename": "Renamed {name}",
@@ -134,5 +135,100 @@
     "broken": "This image could not be shown. The file may be damaged.", "brokenNote": "{size}, {type}",
     "archive": "{type} archive with {count, plural, one {# entry} other {# entries}}", "archiveMore": "{type} archive, the first {count} entries", "archiveList": "Content of the archive", "unsafe": "Leads out of the folder",
     "empty": "This file is empty.", "binary": "There is no preview for this kind of file.", "folder": "This is a folder.", "special": "This is not a normal file, so it has no content to show."
+  },
+  "follow": {
+    "network": "This is a network disk. Changes made elsewhere appear after a few seconds.", "limit": "Live updates are off for this folder, because the system limit is reached.",
+    "setting": "The view refreshes every ten seconds. The system setting {setting} decides about this; it is {value, number} now. An administrator can raise it.", "deep": "Follow changes in all subfolders",
+    "on": "{count, plural, one {Following # folder.} other {Following # folders.}}", "part": "Following the first {count, plural, one {# folder} other {# folders}}. The rest would use too much of the system's limit."
+  },
+  "tabs": {
+    "label": "Open folders", "new": "Open this folder in a second tab", "reopen": "Reopen the closed tab", "full": "There are already 20 tabs in this window. Close one first."
+  },
+  "two": {
+    "show": "Two folders side by side", "size": "Border between the two folders", "named": "{label}, {side}", "left": "Left side", "right": "Right side", "leftOf": "Left side: {folder}", "rightOf": "Right side: {folder}", "other": "Other side: {folder}",
+    "same": "Both sides show the same folder.", "sameNote": "Moving is switched off. Copying makes a second version beside the first.", "actions": "To the other side", "choose": "Choose at least one item first.",
+    "copy": "Copy to: {side}", "move": "Move to: {side}", "compare": "Compare", "compareTitle": "Compare both folders", "compareNote": "Left: {left}. Right: {right}. Size and date are compared, not the contents.",
+    "equal": "Both folders hold the same items.", "cut": "Only the first {count, number} items of each folder are compared.", "differences": "{count, plural, one {# difference} other {# differences}}",
+    "notThere": "It does not exist on the other side.", "is": { "left": "Only on the left", "right": "Only on the right", "differs": "Differs" }
+  },
+  "side": {
+    "label": "Places", "favourites": "Favourites", "projects": "Projects", "labels": "Labels", "recent": "Recent", "noFavourites": "Drag folders here to keep them close.", "noRecent": "Nothing was opened yet.",
+    "drop": "Drop here to add it to your favourites.", "gone": "This folder is gone.", "goneFile": "This item is gone.", "menu": "Actions for {name}", "pin": "Pin to the dock", "rename": "Change the name here",
+    "renameNote": "Only the name in this list changes, not the folder.", "repoint": "Point to another place", "was": "It pointed to {path}.", "use": "Use {name}", "up": "Move up", "down": "Move down", "first": "It is already the first.",
+    "last": "It is already the last.", "remove": "Remove from favourites", "added": "{count, plural, one {{name} is in your favourites.} other {# items are in your favourites.}}", "removed": "{name} is no longer a favourite.",
+    "paused": "Nothing is being recorded.", "pause": "Stop recording", "resume": "Record again", "clear": "Clear the list", "ofProject": "Shared in the project {name}"
+  },
+  "label": {
+    "new": "New label", "change": "Change label", "remove": "Remove label", "removed": "The label {name} was removed. The files stay as they are.", "note": "Labels are kept in NOVA. Nothing in the files changes.", "save": "Save label",
+    "make": "Create label", "colour": "Colour", "for": "Who sees it", "mine": "Only you", "project": "Everybody in the project {name}", "named": "{name} ({project})", "has": "Label {name}", "only": "Only items with the label {name}",
+    "all": "Show everything", "filter": "Only with a label", "items": "Items with the label {name}", "empty": "Nothing has this label yet.", "emptyBody": "Choose items in a folder and use Label in their menu.",
+    "colours": { "graphite": "Graphite", "blue": "Blue", "teal": "Teal", "green": "Green", "amber": "Amber", "orange": "Orange", "red": "Red", "magenta": "Magenta" }
+  },
+  "search": {
+    "title": "Search in subfolders", "words": "Name to search for", "wordsInside": "Words in names and contents", "go": "Search", "close": "Close the search", "inside": "Also in the contents", "pattern": "Use a pattern",
+    "matchCase": "Match upper and lower case", "filters": "Filters", "filtersOn": "{count, plural, one {# filter} other {# filters}}",
+    "kinds": { "folder": "Folders", "picture": "Pictures", "document": "Documents", "code": "Code", "archive": "Archives", "media": "Sound and video", "log": "Logs" }, "larger": "At least", "smaller": "At most", "since": "Changed from",
+    "until": "Changed until", "useOwner": "Use this owner", "sameOwner": "This owner is already used.", "also": "Search there as well",
+    "extra": { "dependencies": "Dependency folders", "builds": "Build results", "versions": "Version data" }, "start": "What are you looking for?", "startBody": "The search looks in {folder} and everything below it.",
+    "running": "Still searching. {count, plural, one {# file checked.} other {# files checked.}}", "soFar": "{count, number} found so far.",
+    "done": "{found, number} found. {count, plural, one {# file checked.} other {# files checked.}}", "stopped": "Stopped. {found, number} found. {count, plural, one {# file checked.} other {# files checked.}}", "stop": "Stop",
+    "denied": "{count, plural, one {# folder was skipped because you may not read it.} other {# folders were skipped because you may not read them.}}",
+    "system": "{count, plural, one {# system folder or network disk was left out.} other {# system folders and network disks were left out.}}", "left": "Left out: {names}.", "lookThere": "Search there as well", "which": "Show them",
+    "places": "Where the search did not look", "firstPlaces": "These are the first 200 places.", "more": "There are more results than can be shown. Add a word or a filter.",
+    "why": { "access": "You may not read it.", "system": "Belongs to the system.", "network": "A network disk.", "disk": "Another disk, or a place that was already searched." }, "nothing": "Nothing matches.",
+    "nothingBody": "{count, plural, one {# file was checked.} other {# files were checked.}}", "alsoInside": "Search in the contents as well", "results": "Results", "next": "{count, plural, one {Show # more} other {Show # more}}",
+    "binary": "Found in a file that is not text.", "secret": "Keys and passwords in here were not searched", "openLine": "Open {name} at line {line}",
+    "moreLines": "{count, plural, one {# more line matches.} other {# more lines match.}}", "notHere": "Nothing here matches “{text}”. Search in all subfolders instead?", "below": "Search in all subfolders", "clear": "Clear the filter"
+  },
+  "rights": {
+    "title": "Permissions of {name}", "titleMany": "Permissions of {count} items", "askTitle": "Change the permissions of {name}?", "askTitleMany": "Change the permissions of {count} items?",
+    "askBody": "{count, plural, one {# item changes.} other {# items change.}} This is done with raised rights. The earlier values are kept for 30 days.", "keep": "Leave them as they are", "submit": "Change permissions",
+    "submitRaised": "Change with raised rights", "nothing": "Nothing is chosen yet.", "confirmFirst": "Confirm first that every account may change this.",
+    "notRaised": "This needs raised rights, which you do not have. Ask an administrator.", "back": "Back to the chosen items", "several": "The items may have different permissions. Only what you choose here changes.",
+    "say": { "owner": "{owner} may {what}.", "ownerNone": "{owner} has no access.", "group": "Members of {group} may {what}.", "groupNone": "Members of {group} have no access.", "others": "Every other account may {what}.", "othersNone": "Nobody else has access." },
+    "verb": { "file": { "read": "read", "change": "change", "run": "run" }, "folder": { "read": "list the content", "change": "add and remove items", "run": "go through" } }, "lists": "Additional access lists. They stay as they are.",
+    "purpose": "Who needs access?", "webServer": "The web server ({account})", "may": "may {what}.", "mayNothing": "has no access.", "blocked": "cannot get here, because {folder} is closed to it.", "openAbove": "Look at {folder}",
+    "another": "Ask about another account", "anotherHint": "For example the account under which your program runs.", "make": { "read": "Let {account} read this", "write": "Let {account} read and change this" },
+    "instead": "{group} loses its access by this.", "reach": "What to change", "this": "Only this", "all": "Everything inside too", "single": "Set single permissions", "ownerHint": "Changing the owner needs raised rights.",
+    "group": "Group", "yourGroup": "You are a member.", "files": "Files", "folders": "Folders", "account": "For whom", "number": "Number", "different": "Different values. They stay unless you choose something.",
+    "who": { "owner": "Owner", "group": "Group", "others": "Everybody else" }, "head": { "file": { "read": "Read", "change": "Change", "run": "Run" }, "folder": { "read": "List", "change": "Add and remove", "run": "Go through" } },
+    "everybody": "Every account on this server could change these files.", "narrower": "Let only the group change them", "everybodyYes": "Yes, every account may change them",
+    "keys": "{count, plural, one {# key file stays as it is, because it would become unusable.} other {# key files stay as they are, because they would become unusable.}}",
+    "count": "{files, plural, one {# file} other {# files}} and {folders, plural, one {# folder} other {# folders}} are included.",
+    "atLeast": "At least {files, plural, one {# file} other {# files}} and {folders, plural, one {# folder} other {# folders}} are included.",
+    "raised": "{count, plural, =0 {This needs raised rights.} one {# item belongs to another account.} other {# items belong to other accounts.}}", "raisedNote": "You confirm your identity. The change is recorded with your name.",
+    "done": "{count, plural, =0 {Everything already had these permissions.} one {The permissions of # item were changed.} other {The permissions of # items were changed.}}",
+    "stopped": "{count, plural, one {Stopped after # item.} other {Stopped after # items.}} You can restore them under Transfers.", "history": "Earlier permissions", "historyNote": "Kept for 30 days.",
+    "historyItem": "{count, plural, one {{name}} other {{name}, # items}}", "restore": "Restore permissions"
+  },
+  "facts": {
+    "title": "Properties of {name}", "titleMany": "Properties of {count} items", "content": "Content", "holds": "{files, plural, one {# file} other {# files}} in {folders, plural, one {# folder} other {# folders}}",
+    "atLeast": "At least {files, plural, one {# file} other {# files}} in {folders, plural, one {# folder} other {# folders}}", "used": "Used on the disk", "thin": "Only {used}. The file is stored without its empty parts.",
+    "real": "Really lies in", "links": "Names", "linksNote": "{count, plural, one {# place shares} other {# places share}} this content. Changing one changes all.", "disk": "Disk", "openBy": "Programs that have it open",
+    "notOpen": "No program that you may see has it open.", "number": "Number {pid}", "program": "Show the program", "counting": "Counting", "counted": "Counted", "again": "Count again",
+    "unread": "{count, plural, one {# folder could not be read.} other {# folders could not be read.}}", "mounts": "{count, plural, one {# other disk is not included.} other {# other disks are not included.}}"
+  },
+  "sum": {
+    "title": "Checksum", "note": "Shows whether this is exactly the file that it should be.", "kind": "Kind", "weak": "Only to compare with older lists", "compute": "Compute", "computing": "Reading the file", "stop": "Stop",
+    "copy": "Copy the checksum", "expected": "Expected value", "expectedHint": "Paste it from the page of the download.", "same": "They match. This is exactly the expected file.",
+    "differs": "These do not match. The file is different or damaged.", "differsNote": "Download it again, and compare once more before you use it.",
+    "length": "The expected value does not have the length of {kind}. Choose another kind."
+  },
+  "pack": {
+    "title": "Compress {name}", "titleMany": "Compress {count} items", "usual": "archive", "submit": "Compress", "becomes": "Becomes {name} in {folder}", "formats": { "zip": "Zip", "tar-gz": "Tar with gzip", "tar-zst": "Tar with zstd" },
+    "hints": { "zip": "Opens everywhere.", "tar-gz": "Usual on Linux. Keeps permissions and links.", "tar-zst": "Fastest and smallest for large folders. Older programs may not open it." },
+    "done": "{count, plural, one {{name} holds # file, {size}.} other {{name} holds # files, {size}.}}", "stopped": "Stopped. {name} was not completed.",
+    "changed": "{count, plural, one {# file changed while it was read.} other {# files changed while they were read.}}"
+  },
+  "unpack": {
+    "title": "Extract {name}", "submit": "Extract", "submitSome": "{count, plural, one {Extract # entry} other {Extract # entries}}",
+    "facts": "{files, plural, one {# file} other {# files}} in {folders, plural, one {# folder} other {# folders}}, {size} unpacked. {free} is free.",
+    "atLeast": "At least {files, plural, one {# file} other {# files}}, {size} unpacked. {free} is free.", "tooSmall": "Unpacked this needs {need}, and only {free} is free.",
+    "suspicious": "This archive would unpack to {size}. It may be made to fill disks.", "sure": "I know this archive", "limit": "Stop at", "confirmFirst": "Confirm first that you know this archive.",
+    "outside": "This archive tries to write outside its folder. Those entries are skipped.", "damaged": "The archive is damaged. What can be read is extracted.", "limited": "It stopped at {size}, the chosen limit.",
+    "password": "This archive needs a password.", "passwordHint": "It is used once and not stored.", "where": "Where to put it", "new": "New folder {name}", "newHint": "Keeps everything together.", "here": "Directly into {folder}",
+    "hereHint": "Names that are in use get a number.", "encoding": "Encoding of the names", "encodingHint": "Choose another one if the names below look damaged.", "only": "Choose single entries",
+    "more": "These are the first {count, number} entries. Extract everything to get the rest.", "this": "Extract {name}", "done": "{count, plural, one {# file was extracted to {folder}.} other {# files were extracted to {folder}.}}",
+    "stopped": "{count, plural, one {Stopped after # file in {folder}.} other {Stopped after # files in {folder}.}}", "open": "Open folder"
   }
 }

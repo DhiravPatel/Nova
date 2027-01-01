@@ -57,12 +57,14 @@ Open the app: `openApp('projects', {project, tab?: 'log'|'dependencies'|'setting
 |---|---|---|
 | `runtimes.list`, `.refresh` | `runtimes.read`, `.install` | → `{installed[], languages[{id, name, source, offers[]}], checked, free, storeSize}` |
 | `runtimes.install` | `runtimes.install` | `{lang, version}` → job |
-| `runtimes.remove`, `runtimes.store.clear` | `runtimes.install` | → `{freed}`; `RUN-IN-USE` while a project needs it |
+| `runtimes.remove`, `runtimes.store.clear` | `runtimes.install` | → `{freed}`; a version goes to the trash for a week; `RUN-06-E1` while somebody needs it |
 | `projects.runtimes` | `projects.read` | `{project}` → `{needs[], sets[], last}` |
 | `projects.runtimes.set`, `.newer` | `projects.edit` | `{project, lang, version}` → `{before[]}`, input `undo` of the way back |
 | `projects.dependencies.plan` | `projects.run` | `{project, manager, mode: update}` → `{plan, changes[{name, from?, to?}]}` |
 | `projects.dependencies.install` | `projects.run` | `{project, manager, mode?, plan?, scripts?, allow?, gentle?, build?}` → job → `{changed, total, ms, ran[], asks[], weaknesses[], checked, loose, undo}` |
 | `projects.dependencies.restore` | `projects.run` | the lock file from before |
+
+Environments, end of support, unused versions and weaknesses: `docs/v1/run.md`.
 
 Works for npm and pip. Other managers are recognised and named. Installing needs trust and runs in a sandbox without the rest of the home folder.
 

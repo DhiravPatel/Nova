@@ -101,6 +101,20 @@ func (h *helper) farewell(ctx context.Context, deep bool, out io.Writer) error {
 	if err := clearProofs(h.layout.Proof); err != nil {
 		return err
 	}
+	// NOVA's own address leads nowhere any more (INS-08).
+	if slices.ContainsFunc(s.Sites, entrance.IsDoor) {
+		if gone, err := h.vanished(ctx, n); err != nil {
+			return err
+		} else if !gone {
+			if _, err := h.release(ctx, srv, n, s, false); err != nil {
+				fmt.Fprintf(out, "The address of NOVA itself stays in the settings of %s and shows an error: %v\n", srv.unit, err)
+			} else if n, srv, err = h.ready(); err != nil {
+				return err
+			} else if s, err = h.state(); err != nil {
+				return err
+			}
+		}
+	}
 	if len(s.Sites) == 0 {
 		// Nothing there needs NOVA's settings, so a web server that was here
 		// before is as it was. One that NOVA installed goes on, empty.
@@ -132,7 +146,7 @@ func (h *helper) farewell(ctx context.Context, deep bool, out io.Writer) error {
 		err := h.lend(ctx, srv, n, s)
 		var closed []api.Closed
 		if err == nil {
-			closed, err = h.release(ctx, srv, n, s)
+			closed, err = h.release(ctx, srv, n, s, true)
 		}
 		if err != nil {
 			fmt.Fprintf(out, "Caddy could not take over the certificates: %v\n", err)
@@ -148,7 +162,7 @@ func (h *helper) farewell(ctx context.Context, deep bool, out io.Writer) error {
 		// Otherwise nginx would write a line into its log for each request that
 		// it cannot report any more, some with the query.
 		if s.Traffic != nil && srv.kind != entrance.Caddy {
-			if _, err := h.release(ctx, srv, n, s); err != nil {
+			if _, err := h.release(ctx, srv, n, s, false); err != nil {
 				fmt.Fprintf(out, "%s still tries to report requests to NOVA, which fills its log: %v\n", srv.unit, err)
 			}
 		}
@@ -168,15 +182,16 @@ func (h *helper) farewell(ctx context.Context, deep bool, out io.Writer) error {
 	return err
 }
 
-// release writes the state once more, without the reports for NOVA and, for
-// Caddy, without NOVA's certificates, and exchanges it like every other one. There is no
+// release writes the state once more, without the reports for NOVA, without
+// the address of NOVA itself and, if automatic, without NOVA's certificates, and exchanges it like every other one. There is no
 // Core that could confirm it, so the test and the running service decide.
-func (h *helper) release(ctx context.Context, srv server, n note, s entrance.State) ([]api.Closed, error) {
+func (h *helper) release(ctx context.Context, srv server, n note, s entrance.State, automatic bool) ([]api.Closed, error) {
 	l, err := h.layoutOf(ctx, srv, n)
 	if err != nil {
 		return nil, err
 	}
-	l.Automatic = srv.kind == entrance.Caddy
+	l.Automatic = automatic
+	s.Sites = slices.DeleteFunc(slices.Clone(s.Sites), entrance.IsDoor)
 	x := exchange{From: h.current(), To: h.current() + 1, Before: n}
 	s.Version, s.Traffic = x.To, nil
 	for i := range s.Sites {

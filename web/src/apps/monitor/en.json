@@ -1,9 +1,13 @@
 {
   "app": {
     "title": "System Monitor",
-    "command": { "history": "Show the history of the server", "historyWords": "curves, graph, load, metrics, memory, processor", "programs": "Show running programs", "programsWords": "process, task manager, kill, end, top, ps" }
+    "command": { "history": "Show the history of the server", "historyWords": "curves, graph, load, metrics, memory, processor", "programs": "Show running programs", "programsWords": "process, task manager, kill, end, top, ps",
+      "memory": "Explain the memory", "memoryWords": "ram, swap, oom, cache, out of memory", "use": "Show the use of each project", "useWords": "cost, invoice, share, customer, export",
+      "changes": "Show what changed", "changesWords": "timeline, events, before, history, cause", "checks": "Check addresses regularly", "checksWords": "uptime, ping, availability, down, monitor, certificate"
+    }
   },
-  "tab": { "overview": "Overview", "history": "History", "programs": "Programs" },
+  "tab": { "overview": "Overview", "history": "History", "programs": "Programs", "changes": "What changed", "memory": "Memory", "disk": "Disk speed", "network": "Network", "use": "By project", "checks": "Address checks", "cloud": "Provider limits" },
+  "since": "Since {time}.",
   "simulated": { "title": "These values are invented.", "body": "NOVA runs in development mode on a computer whose values it cannot measure." },
   "health": {
     "label": "State of the server",
@@ -62,7 +66,7 @@
     "disk_cleaned": "The disk was cleaned", "service_state-changed": "{object}: {detail}", "service_failed": "{object} has failed", "service_settings-changed": "Settings of {object} were changed",
     "container_state-changed": "{object}: {detail}", "container_created": "The container {object} was created", "container_removed": "The container {object} was removed", "container_updated": "The container {object} was updated",
     "project_started": "{object} was started", "project_stopped": "{object} was stopped", "project_runtime-changed": "The runtime of {object} was changed", "project_dependencies-installed": "The packages of {object} were installed",
-    "setting_changed": "The setting {object} was changed", "process_ended": "The program {object} was ended",
+    "alert_opened": "Alert: {object}", "backup_finished": "The backup {object} has finished", "setting_changed": "The setting {object} was changed", "process_ended": "The program {object} was ended",
     "by": "{text}, by {name}"
   },
   "programs": {
@@ -75,13 +79,102 @@
     "unknown": "not visible",
     "menu": { "details": "Show details", "end": "End program", "endAll": "End with its children", "force": "End at once", "pause": "Pause", "continue": "Continue", "lower": "Lower priority", "normal": "Normal priority", "vital": "The server needs this program." }
   },
+  "share": {
+    "nothing": "Nothing worth showing at the moment.", "in": "{name} in {unit}", "open": "Open {name}", "parts": "{count, plural, one {# part} other {# parts}}", "none": "Without a project", "rest": "All others", "other": "Other",
+    "service": "Services", "personal": "Personal services", "container": "Containers", "session": "Sessions", "system": "Core of the system", "nova": "NOVA", "project": "Project", "program": "Program"
+  },
+  "work": { "now": "Running at the moment: {list}.", "backup": "a backup", "release": "a release", "other": "other work of NOVA" },
+  "memory": {
+    "tight": "Memory is short.", "fine": "There is enough memory: {free} can be used at once.",
+    "waits": "In the last moments, programs had to wait for memory {value} of the time.", "noPressure": "This system does not record how long programs wait for memory.",
+    "tightHint": "This waiting is what makes a server slow, not how full the memory is.",
+    "parts": "Where {total} go", "part": { "programs": "Programs", "system": "Core of the system", "cache": "File store", "free": "Empty" },
+    "partHint": { "programs": "Only ending or limiting programs frees this.", "system": "Lists and buffers that Linux needs itself.", "cache": "Files kept at hand to save reading. Linux gives most of it back at once, so it counts as available.", "free": "Not used for anything. A healthy server has little of it." },
+    "swap": {
+      "none": "There is no swap. When memory runs out, the system has to end a program at once.", "unused": "Swap of {total} is ready and not used.",
+      "harmless": "{used} lie in swap although memory is free. That is harmless: Linux moved away what nobody has used for long.", "busy": "{used} lie in swap and memory is short. Programs wait while their memory comes back from the disk."
+    },
+    "who": "Who uses it", "fair": "Memory that several programs share is divided among them.", "view": "View", "by": { "project": "By project", "kind": "By kind", "program": "By program" },
+    "growth": "What grows day by day", "grows": "{name} grows by {perDay} a day. If that goes on, memory is used up around {day}, in {days, plural, one {# day} other {# days}}.",
+    "advice": "What would help", "advise": { "limit": "Give {name} a limit. It uses the most, {value}, and with a limit only it has to make room.", "swap": "Add about {value} of swap. It gives the system time instead of ending a program at once.", "larger": "Choose a machine with {value} of memory. Most of the present memory is really needed." },
+    "stops": "Programs that the system stopped", "noStops": "None in the last 30 days.", "ownLimit": "Only its own limit was reached. The rest of the server had memory left.", "culprit": "It was the victim, not the cause: {name} used the most memory.", "selfLargest": "It also used the most memory.", "before": "See what changed before"
+  },
+  "disk": {
+    "fine": "Disks are fast enough.", "slow": "The disk is slow at the moment.", "braked": "The provider slows down {name} at {at}.", "maybeBraked": "{name} stays at exactly {at} although work is waiting. The provider probably slows it down.",
+    "waits": "In the last minute, programs waited for a disk {value} of the time.", "causes": "Most of it comes from {list}.",
+    "for": "Show", "by": { "disk": "Disks", "project": "By project", "program": "By program" }, "most": "Who reads and writes the most",
+    "kind": { "ssd": "SSD", "nvme": "NVMe SSD", "hdd": "Hard disk", "virtual": "Virtual disk", "network": "Network disk" },
+    "ops": "Operations", "perSecond": "{value} a second", "wait": "Waiting time of one operation", "queue": "Waiting operations", "busy": "Busy", "limit": "Limit of the provider",
+    "noLimit": "Not known", "limitOps": "{value} operations a second", "limitBytes": "{value}", "left": "{value} of the allowance left"
+  },
+  "net": {
+    "period": { "live": "Now", "day": "24 hours", "week": "7 days", "month": "This month" }, "ways": "Traffic by way", "way": "Way", "before": "The same time before", "both": "{in} in, {out} out",
+    "kind": { "internet": "Internet", "private": "Private network", "inside": "Inside the server" },
+    "bill": "Usually only traffic to the internet costs money. What a second card for a private network carries is counted separately.",
+    "estimate": "By the end of the month about {value} will have been sent to the internet.", "cost": "That costs about {value}.", "noCost": "The price is not known without a link to the provider.",
+    "who": "Who causes it", "backups": "Backups in this time", "backupsHint": "A copy to another place causes a peak.",
+    "unusual": "The server sent {sent} in the last day, usually it is {usual}.", "unusualHint": "Either something has become popular, or a program sends what it should not. Look at who causes it."
+  },
+  "use": {
+    "period": { "day": "24 hours", "week": "7 days", "month": "This month", "year": "12 months" }, "shared": "Shared parts", "separate": "Show shared parts separately", "divide": "Divide shared parts", "divideHint": "By the processor time of the projects that use them",
+    "empty": "Nothing was measured yet.", "emptyBody": "The first values appear after a few minutes.",
+    "kind": { "project": "Former project", "shared": "Shared", "others": "Other projects", "none": "Without a project", "system": "Core of the system and NOVA" }, "sharedBy": "{name}, shared by {list}",
+    "cpu": "Processor time", "cpuShare": "Share of it", "memory": "Memory, average", "trend": "Against the time before", "same": "about the same", "more": "{value} more", "less": "{value} less", "trendCpu": "processor {value}", "trendMemory": "memory {value}", "peak": "Highest memory",
+    "span": "{from} to {until}", "saved": "The table can be saved for an invoice, with the menu above it. Values are collected every few minutes. The space of folders is shown in Disks.",
+    "byHand": "You can assign the parts below by hand.", "loose": "Without a project", "looseCount": "{count, plural, one {# part} other {# parts}}", "looseText": "{cpu} of processor time, {memory}",
+    "assign": "Assign {name}", "assignTitle": "Who uses {name}?", "assignHint": "Choose one project, or several for a shared part. It counts from now on and for the time that is still recorded.", "assignSave": "Assign projects", "projects": "Projects", "assigned": "{name} was assigned.", "unassigned": "{name} belongs to no project.", "noProjects": "There are no projects yet."
+  },
+  "cloud": {
+    "none": "The provider does not slow down this server.", "noneBody": "This machine has no allowance that could run out, and no brake can be seen.",
+    "free": "Nothing is slowed down at the moment.",
+    "brake": { "processor": "The provider slows the processor down to {value}.", "stolen": "Other machines take {value} of the computing time.", "disk": "The provider slows down a disk.", "network": "Sending stays at exactly {value}. The provider may slow it down." },
+    "until": "It probably ends around {time}.", "unsure": "This is concluded from the measured values.",
+    "allowance": "Allowance for the processor", "allowanceHint": "{base} of the processor are always there. Everything above uses up an allowance, which grows again in quiet times.", "left": "Used of the allowance",
+    "brakeAt": "With the present use it lasts for {left}, until {time}.", "enough": "With the present use it does not run out.", "unlimited": "The unlimited mode is on: nothing is slowed down, but use above the allowance costs extra.", "maybeUnlimited": "This kind of machine often runs in an unlimited mode. Then nothing is slowed down, but extra costs are possible. Look at the page of your provider.",
+    "estimated": "NOVA estimates it from the measured use.", "help": "What would help", "quiet": "Move heavy jobs to the time around {from}. The server has the least to do then.", "fitting": "If this happens often, a machine without an allowance fits better.",
+    "provider": "Provider", "machine": "Kind of machine", "unknown": "Not known", "stolen": "Time taken by other machines",
+    "warn": "When to warn", "warnUnit": "Measured in", "warnValue": "Warn below", "minutes": "Remaining minutes", "percent": "Remaining percent", "unit": { "minutes": "minutes", "percent": "percent" }, "warnSave": "Save warning", "warnSaved": "The warning was changed."
+  },
+  "check": {
+    "add": "Add check", "addNamed": "Check {name}", "edit": "Change check", "editTitle": "Change {name}", "run": "Ask now", "pause": "Pause check", "continue": "Continue check", "remove": "Remove check", "save": "Save check",
+    "empty": "No address is checked yet.", "emptyBody": "NOVA asks an address regularly, and tells you when it does not answer.", "count": "{count, plural, one {# check} other {# checks}}", "full": "There are already {most} checks.",
+    "suggest": "{count, plural, one {One address of your projects is not checked.} other {# addresses of your projects are not checked.}}",
+    "network": "No address outside answers.", "networkHint": "The connection of this server is the more likely cause, not the addresses.",
+    "fromHere": "These questions come from this server. If the server itself is down, only a service outside can notice it.", "life": "Set up a watch from outside",
+    "state": { "new": "Not asked yet", "up": "Answers", "down": "Does not answer", "unknown": "Not known", "paused": "Paused" }, "why": "Reason", "time": "Answer in", "recent": "Lately", "every": "Every",
+    "kind": { "web": "Web address", "port": "Port", "name": "Name", "certificate": "Certificate" }, "kindHint": { "web": "Does the page answer, with the right content?", "port": "Does a program accept connections?", "name": "Does the name lead to the right address?", "certificate": "Is it valid, and for how long?" },
+    "question": "Question", "address": "Address", "addressHint": "Complete, such as https://shop.example.org/health.", "host": "Name or number", "hostHint": "Such as shop.example.org.", "port": "Port",
+    "expect": { "web": "Text that the page must contain", "name": "Address that it must lead to" }, "expectHint": { "web": "Optional. An error page can also answer, so a word of the real page is a better proof.", "name": "Optional, such as 203.0.113.5." },
+    "nameLabel": "Name of the check", "nameHint": "Optional. Without it, the address is the name.", "projectHint": "People of this project see the check and its alerts.", "noProject": "None, for the whole server",
+    "inner": "The address is inside", "innerHint": "Permits this server and private networks. Without this, NOVA asks only addresses on the internet and the web pages of this server.",
+    "try": "Try it", "tryGood": "It answered in {time}.", "saved": "{name} is checked from now on.", "removed": "{name} is not checked any more.", "pausedNow": "{name} is paused.", "goesOn": "{name} is checked again.", "answered": "{name} answered in {time}.", "notAnswered": "{name}: {reason}",
+    "signIn": "This address wants a sign-in.", "signInHint": "Use a separate address that only says whether the application works, without a sign-in.", "robotsHint": "The page answers people but refuses this check. The usual cause is a protection against robots.",
+    "part": { "name": "Looking up the name", "connect": "Connecting", "encrypt": "Encryption", "wait": "Waiting for the answer", "read": "Reading", "total": "Together" }, "status": "Status", "ends": "Certificate valid until",
+    "days": "{count, plural, one {Last day} other {Last # days}}", "available": "Available: {value}", "noAnswerYet": "not known yet", "graph": "Time until the answer", "average": "Average of an hour", "last": "Last answer, {time}",
+    "months": "Availability by month", "month": "Month", "availability": "Available", "down": "Did not answer", "gap": "Not measured", "gapHint": "Times in which the server or NOVA was off are not counted as good or bad.",
+    "failures": "Failures", "noFailures": "None recorded.", "began": "Began", "lasted": "Lasted", "still": "Still going on",
+    "reason": {
+      "name": "The name does not exist.", "resolver": "The name could not be looked up.", "refused": "Nobody listens there.", "timeout": "There was no answer in time.", "unreachable": "There is no way to it.", "certificate": "The certificate is not valid.", "status": "The answer is an error.", "statusCode": "The answer is the error {status}.",
+      "robots": "The page refuses this check, probably as a protection against robots.", "sign-in": "A sign-in is needed.", "content": "The expected content is missing.", "inside": "It leads to a place that this check may not ask.", "loop": "It passes on in a circle.", "broken": "The answer was not complete.", "ends": "The certificate ends within 14 days."
+    }
+  },
+  "changes": {
+    "around": "Moment", "now": "Show now", "isNow": "This is the present.", "span": "How far back", "hours": "{count, plural, =1 {1 hour before} =24 {1 day before} =168 {7 days before} other {# hours before}}", "show": "Kinds", "small": "Small ones too",
+    "aroundText": "Since {from}, up to shortly after {time}.", "nowText": "Since {from}.", "graph": "Processor and memory with the changes", "list": "Changes, the newest first",
+    "near": "{count, plural, one {One change happened shortly before.} other {# changes happened shortly before.}}", "nearHint": "That does not prove that they were the cause, but they are a good place to begin.", "nearMark": "Shortly before",
+    "outside": "Then the cause may lie outside: more visitors, the provider, or a certificate that has ended.", "trace": "Made outside of NOVA. Only its trace is known.", "audit": "Show in the audit log", "failed": "failed",
+    "more": "{text} and {count, plural, =2 {one more} other {others, # together}}: {list}", "times": "{text}, {count} times",
+    "hiddenSmall": "{count, plural, one {One small change is not shown.} other {# small changes are not shown.}}", "hidden": "There may be more that your role does not show.",
+    "kind": { "all": "All kinds", "release": "Release", "package": "Package", "setting": "Setting", "run": "Start or stop", "access": "Access", "network": "Network", "data": "Data", "alert": "Alert", "file": "File", "other": "Other" }
+  },
+  "again": { "stop": "Stop {name}", "disk": "Look at the disk", "nova": "Show the health of NOVA", "stopped": "{name} was stopped." },
   "ended": "This program has just ended. These are its last values.",
   "end": {
     "title": "End {name}?", "body": "The program is asked to save and to stop. If it does not react within ten seconds, it is still running afterwards.", "verb": "End {name}", "keep": "Let it run",
     "allBody": "The program and everything it started are asked to save and to stop.",
     "forceTitle": "End {name} at once?", "forceBody": "The program cannot save anything. Work that it has not written yet is lost.", "forceVerb": "End {name} at once",
     "pauseTitle": "Pause {name}?", "pauseBody": "The program stands still and answers nobody until it is continued.", "pauseVerb": "Pause {name}",
-    "belongs": "It belongs to {unit}.",
+    "belongs": "It belongs to {unit}.", "project": "Its project is {name}.", "age": "It has run for {age} as {account}.", "again": "What it belongs to may start it again.",
     "done": { "ended": "{name} has ended.", "asked": "{name} was asked to end, but still runs.", "waiting-for-disk": "{name} waits for a disk and ends afterwards.", "paused": "{name} is paused.", "running": "{name} runs again.", "lowered": "{name} now has a lower priority.", "normal": "{name} has its normal priority again.", "gone": "{name} had already ended." }
   },
   "details": {

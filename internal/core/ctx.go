@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -34,6 +35,8 @@ type Ctx struct {
 	recorded   bool      // the intention is in the audit log, so the result follows
 	begun      time.Time // of a wish; zero in a stream
 	stream     *openStream
+	done       func() // of a program, see Kernel.Programs
+	allowance  *Allowance
 
 	mu   sync.Mutex
 	note Data
@@ -53,6 +56,26 @@ func (c *Ctx) ClearSession() { c.newSession, c.clear = nil, true }
 // SetDevice marks the browser as known, so that guessing by others does not
 // slow it down. The mark gives no rights. Only IAM uses it.
 func (c *Ctx) SetDevice(token string) { c.device = token }
+
+// over gives back what Kernel.Programs counted, once.
+func (c *Ctx) over() {
+	if fn := c.done; fn != nil {
+		c.done = nil
+		fn()
+	}
+}
+
+// Companion is the beginning of the name that the command-line companion gives
+// itself. It is only noted and decides nothing.
+const Companion = "nova-companion/"
+
+// Way says how a program came, if it is known.
+func (m Meta) Way() string {
+	if strings.HasPrefix(m.Agent, Companion) {
+		return "companion"
+	}
+	return ""
+}
 
 // Record writes an audit entry by itself, for actions that the kernel does not
 // record because strangers could fill the log with them. phase is "intent",

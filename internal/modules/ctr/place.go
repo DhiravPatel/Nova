@@ -8,11 +8,14 @@ import (
 )
 
 // Who may see and use a container is decided by its place (PRM-05): the
-// project whose release it runs, or whose folder has its Compose file. The
+// project whose release it runs, for which it was made, or whose folder has
+// its Compose file. The
 // name that Compose uses for a project is only a label.
 
 type where interface {
 	Of(path string) (core.Object, bool)
+	Folder(project string) string
+	All() []core.Object
 }
 
 type releases interface {
@@ -27,6 +30,10 @@ func (m *Module) place(r *Row) core.Object {
 		if d, ok := core.Use[releases](m.k, "dep"); ok {
 			o.Project = d.ProjectOf(r.Release.App)
 		}
+		return o
+	}
+	if r.own != "" { // made through NOVA for this project
+		o.Project = r.own
 		return o
 	}
 	if w, ok := core.Use[where](m.k, "prj.where"); ok && r.Folder != "" {
@@ -60,6 +67,9 @@ func (m *Module) may(c *core.Ctx, permission string, r *Row) bool {
 
 // only leaves out of a message what the person may not see.
 func (m *Module) only(c *core.Ctx, l Live, shown map[string]bool) Live {
+	if c.Person != nil {
+		m.adopted(c, l.Rows)
+	}
 	if c.Person == nil || c.MayAll("containers.read") {
 		return l
 	}

@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/nova-desktop/nova/internal/catalog"
 	"github.com/nova-desktop/nova/internal/core"
@@ -43,6 +42,9 @@ type ruleOut struct {
 	Learning  bool    `json:"learning"` // waits for a week of experience
 	LastAt    string  `json:"lastAt,omitempty"`
 	Open      int     `json:"open"`
+	// Own is the whole rule if a person wrote it.
+	Own    *Own `json:"own,omitempty"`
+	Change bool `json:"change"`
 }
 
 type rulesOut struct {
@@ -51,7 +53,8 @@ type rulesOut struct {
 	Rules     []ruleOut `json:"rules"`
 	// Missing counts rules of the standard set that need modules which are
 	// not part of this version.
-	Missing int `json:"missing"`
+	Missing int      `json:"missing"`
+	Floods  floodsIn `json:"floods"`
 }
 
 type alertRef struct {
@@ -62,7 +65,7 @@ func (m *Module) actions() {
 	k := m.k
 	k.Locate("alert", m.locate)
 	core.Handle(k, core.Action{Name: "alerts.overview", Feature: "ALR-01", Permission: "alerts.read", Risk: core.View}, m.overview)
-	core.Handle(k, core.Action{Name: "alerts.get", Feature: "ALR-01", Permission: "alerts.read", Risk: core.View}, m.get)
+	core.Handle(k, core.Action{Name: "alerts.get", Feature: "ALR-04", Permission: "alerts.read", Risk: core.View}, m.get)
 	core.Stream(k, core.Action{Name: "alerts", Feature: "ALR-01", Permission: "alerts.read", Risk: core.View}, func(c *core.Ctx, _ struct{}, s *rpc.Stream) error {
 		ch := make(chan struct{}, 1)
 		m.wmu.Lock()
@@ -85,52 +88,15 @@ func (m *Module) actions() {
 			}
 		}
 	})
-	respond := func(name string) core.Action {
-		return core.Action{Name: name, Feature: "ALR-05", Permission: "alerts.respond", Risk: core.Change}
-	}
-	core.Handle(k, respond("alerts.take"), func(c *core.Ctx, in alertRef) (*Alert, error) {
-		return m.respond(c, in.ID, func(a *Alert) error {
-			if a.State == Taken {
-				h := fault.Spec("ALR-05-E1").WithStatus(409).With("by", a.By)
-				h.Message = a.By + " has already taken this."
-				return h
-			}
-			a.By = c.Person.Name
-			return m.change(c, a, Taken, c.Person.Name, "")
-		})
-	})
-	core.Handle(k, respond("alerts.postpone"), func(c *core.Ctx, in struct {
-		ID      string `json:"id"`
-		Minutes int    `json:"minutes"`
-	}) (*Alert, error) {
-		if in.Minutes < 15 || in.Minutes > 7*24*60 {
-			return nil, fault.Invalid("minutes", "Choose a time between 15 minutes and 7 days.")
-		}
-		return m.respond(c, in.ID, func(a *Alert) error {
-			a.Until, a.postponedA = core.FormatTime(m.now().Add(time.Duration(in.Minutes)*time.Minute)), a.Value
-			c.Note("minutes", in.Minutes)
-			return m.change(c, a, Postponed, c.Person.Name, "")
-		})
-	})
-	core.Handle(k, respond("alerts.close"), func(c *core.Ctx, in struct {
-		ID   string `json:"id"`
-		Note string `json:"note"`
-	}) (*Alert, error) {
-		in.Note = strings.TrimSpace(in.Note)
-		if utf8.RuneCountInString(in.Note) > 2000 {
-			return nil, fault.Invalid("note", "Write at most 2,000 characters.")
-		}
-		return m.respond(c, in.ID, func(a *Alert) error {
-			if a.active() {
-				return fault.New(409, "ALR-STATE", "The cause of this alert is still there, so it cannot be closed.", "Take it or postpone it. It ends by itself when the cause is gone.")
-			}
-			a.Note, a.Closed = in.Note, core.FormatTime(m.now())
-			return m.change(c, a, Closed, c.Person.Name, in.Note)
-		})
-	})
+	m.respondActions()
+	m.ownActions()
+	m.windowActions()
+	m.lifeActions()
 	core.Handle(k, core.Action{Name: "alerts.rules", Feature: "ALR-01", Permission: "alerts.read", Risk: core.View}, m.rules)
 	core.Handle(k, core.Action{Name: "alerts.rule.set", Feature: "ALR-01"}, m.setRule)
 	core.Handle(k, core.Action{Name: "alerts.set.choose", Feature: "ALR-01"}, m.choose)
+	core.Handle(k, core.Action{Name: "alerts.floods.set", Feature: "ALR-08", Permission: "alerts.manage", Risk: core.Change}, m.setFloods)
+	core.Handle(k, core.Action{Name: "alerts.report", Feature: "ALR-08", Permission: "alerts.manage", Risk: core.View}, func(c *core.Ctx, _ struct{}) (report, error) { return m.report(c) })
 
 	// The specification asks for a fresh proof of identity here, although the
 	// class is only Change: a channel is a way for data to leave the server.
@@ -158,7 +124,9 @@ func (m *Module) actions() {
 }
 
 // seen tells whether an alert is about something that the person may know of.
-func seen(c *core.Ctx, a *Alert) bool { return c.MayAt("alerts.read", a.Object) }
+func seen(c *core.Ctx, a *Alert) bool {
+	return c.MayAt("alerts.read", a.Object) && (a.Need == "" || c.MayAt(a.Need, a.Object))
+}
 
 // locate gives an alert the place of what it is about.
 func (m *Module) locate(ctx context.Context, _ *core.Person, o core.Object) ([]core.Object, bool) {
@@ -227,74 +195,10 @@ func (m *Module) overview(c *core.Ctx, _ struct{}) (overview, error) {
 	return o, nil
 }
 
-type step struct {
-	At     string `json:"at"`
-	Before string `json:"before"`
-	After  string `json:"after"`
-	Person string `json:"person,omitempty"`
-	Note   string `json:"note,omitempty"`
-}
-
-type detail struct {
-	*Alert
-	History []step   `json:"history"`
-	Earlier []*Alert `json:"earlier"` // of the same rule and object, with their notes
-}
-
-func (m *Module) get(c *core.Ctx, in alertRef) (detail, error) {
-	d := detail{History: []step{}}
-	m.mu.Lock()
-	for _, a := range m.live {
-		if a.ID == in.ID {
-			x := *a
-			d.Alert = &x
-		}
-	}
-	m.mu.Unlock()
-	if d.Alert == nil {
-		l, err := m.alerts(c, `WHERE id=?`, in.ID)
-		if err != nil {
-			return d, err
-		}
-		if len(l) == 0 {
-			return d, fault.NotFound()
-		}
-		d.Alert = l[0]
-	}
-	rows, err := m.k.DB().QueryContext(c, `SELECT at,before,after,person,note FROM alr_history WHERE alert=? ORDER BY id`, in.ID)
-	if err != nil {
-		return d, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var s step
-		if err := rows.Scan(&s.At, &s.Before, &s.After, &s.Person, &s.Note); err != nil {
-			return d, err
-		}
-		d.History = append(d.History, s)
-	}
-	if err := rows.Err(); err != nil {
-		return d, err
-	}
-	l, err := m.alerts(c, `WHERE rule=? AND id<>? ORDER BY opened_at DESC LIMIT 200`, d.Rule, in.ID)
-	d.Earlier = []*Alert{}
-	for _, a := range l {
-		if a.Object.ID == d.Object.ID && seen(c, a) && len(d.Earlier) < 10 {
-			d.Earlier = append(d.Earlier, a)
-		}
-	}
-	return d, err
-}
-
 func (m *Module) respond(c *core.Ctx, id string, fn func(*Alert) error) (*Alert, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var a *Alert
-	for _, x := range m.live {
-		if x.ID == id {
-			a = x
-		}
-	}
+	a := m.find(id)
 	if a == nil {
 		l, err := m.alerts(c, `WHERE id=?`, id)
 		if err != nil {
@@ -305,21 +209,21 @@ func (m *Module) respond(c *core.Ctx, id string, fn func(*Alert) error) (*Alert,
 		}
 		a = l[0]
 	}
-	c.Target = core.Object{Kind: "alert", ID: a.ID, Name: a.Title}
+	if !seen(c, a) {
+		return nil, fault.NotFound()
+	}
+	c.Target = core.Object{Kind: "alert", ID: a.ID, Name: a.Title, Project: a.Object.Project}
 	before := *a
 	if err := fn(a); err != nil {
 		*a = before
 		return nil, err
 	}
 	c.Note("state", a.State)
-	if a.State == Taken || a.State == Postponed {
-		if a.State == Taken {
-			c.Emit("alert.acknowledged", core.Data{"note": a.Note})
-		}
-		if d, ok := deskOf(m.k); ok {
-			_ = d.Settle(c, "alert:"+a.ID, c.Person.Name)
-		}
+	if d, ok := deskOf(m.k); ok && (a.State == Taken || a.State == Postponed || a.State == Closed) {
+		_ = d.Settle(c, "alert:"+a.ID, c.Person.Name)
+		_ = d.Settle(c, "alr.idle:"+a.ID, c.Person.Name)
 	}
+	m.poke()
 	x := *a
 	return &x, nil
 }
@@ -341,7 +245,25 @@ func (m *Module) rules(c *core.Ctx, _ struct{}) (rulesOut, error) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out.Effective = m.set()
+	out.Effective, out.Floods = m.set(), m.floodsNow()
+	whole := c.MayAll("alerts.manage")
+	own := []*Rule{}
+	for _, r := range m.own {
+		if r.Own.Object.Project == "" && c.MayAll("alerts.read") || r.Own.Object.Project != "" && c.MayIn("alerts.read", r.Own.Object.Project) {
+			own = append(own, r)
+		}
+	}
+	slices.SortFunc(own, func(a, b *Rule) int { return strings.Compare(a.Name, b.Name) })
+	for _, r := range own {
+		o := *r.Own
+		x := ruleOut{ID: r.ID, Name: r.Name, Module: r.Module, Severity: r.Severity, First: r.First, On: o.On, Threshold: o.Threshold, Standard: o.Threshold, Unit: o.Unit, AfterMs: int64(o.ForSeconds) * 1000, LastAt: last[r.ID], Own: &o, Change: m.mayOwn(c, &o)}
+		for _, a := range m.live {
+			if a.Rule == r.ID && a.active() && seen(c, a) {
+				x.Open++
+			}
+		}
+		out.Rules = append(out.Rules, x)
+	}
 	for _, r := range rules {
 		if !m.possible(r) {
 			continue
@@ -349,7 +271,7 @@ func (m *Module) rules(c *core.Ctx, _ struct{}) (rulesOut, error) {
 		o := m.over[r.ID]
 		l, std := r.limits(out.Effective, o), r.limits(out.Effective, override{})
 		x := ruleOut{ID: r.ID, Name: r.Name, Module: r.Module, Severity: r.Severity, First: r.First, On: l.on, Threshold: l.threshold, Standard: std.threshold, Changed: o != override{},
-			Unit: r.Unit, Min: r.Min, Max: r.Max, AfterMs: l.after.Milliseconds(), LastAt: last[r.ID], Learning: r.ID == cpuBusy && !m.learned()}
+			Unit: r.Unit, Min: r.Min, Max: r.Max, AfterMs: l.after.Milliseconds(), LastAt: last[r.ID], Learning: r.ID == cpuBusy && !m.learned(), Change: whole}
 		for _, a := range m.live {
 			if a.Rule == r.ID && a.active() && seen(c, a) {
 				x.Open++

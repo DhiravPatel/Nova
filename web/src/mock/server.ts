@@ -98,6 +98,20 @@ export class MockServer implements MockApi {
       this.confirmed = Date.now() + 300_000;
       return { confirmedUntil: new Date(this.confirmed).toISOString() };
     });
+    this.handle('iam.active', () => ({ idle: 43_200, limit: 2_592_000, lock: this.me.session.lock ?? 0 }));
+    this.handle('iam.lock', () => void this.lock());
+    this.handle('iam.lock.get', () => ({ locked: this.locked, why: this.lockWhy, shows: 'clock', name: this.me.person.name, methods: ['code'], left: 3 - this.wrong }));
+    this.handle('iam.unlock', ({ code }) => {
+      if (code === '123456') {
+        this.locked = false;
+        this.wrong = 0;
+        return {};
+      }
+      if (++this.wrong < 3) throw fault('IAM-05-E1', 'That did not work, so nothing was changed.', { status: 403, data: { left: 3 - this.wrong } });
+      this.locked = false;
+      this.hello = { ...this.hello, signedIn: false };
+      throw fault('IAM-07-E2', 'Too many attempts. Please sign in again.', { status: 401 });
+    });
     this.handle('iam.signOut', () => {
       this.hello = { ...this.hello, signedIn: false };
     });
@@ -142,6 +156,7 @@ export class MockServer implements MockApi {
     const run = async () => {
       await wait(this.delayMs);
       if (!this.hello.signedIn && !/^(iam\.|prm\.invite\.(open|passkey|app|accept|decline)$)/.test(action)) throw fault('SIGNED-OUT', 'You are signed out.', { status: 401 });
+      if (this.locked && !['iam.lock', 'iam.lock.get', 'iam.unlock', 'iam.signOut'].includes(action)) throw fault('LOCKED', 'The screen is locked.', { status: 423 });
       const fn = this.handlers.get(action);
       if (!fn) throw fault('NOT-FOUND', `The mock does not know ${action}.`, { status: 404 });
       return fn(structuredClone(input ?? {}), {
@@ -176,6 +191,16 @@ export class MockServer implements MockApi {
   endSession() {
     this.hello = { ...this.hello, signedIn: false };
     for (const s of [...this.open]) s.toBrowser({ t: 'signedOut' });
+  }
+  locked = false;
+  private wrong = 0;
+  private lockWhy = 'person';
+  /** Locks the browser like the server does after a while, or after wrong answers. */
+  lock(why = 'person') {
+    if (this.locked) return;
+    this.locked = true;
+    this.lockWhy = why;
+    for (const s of [...this.open]) s.toBrowser({ t: 'locked' });
   }
   streamFor = (name: string) => this.streams.get(name);
   sockets_ = this.open;

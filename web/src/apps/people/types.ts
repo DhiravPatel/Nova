@@ -37,7 +37,7 @@ export interface Wanted {
 export interface Requests { requests: Wanted[]; approvers: number }
 export interface Named { id: string; name: string }
 export interface Leaving {
-  sessions: number; access: number; projects: (Named & { account: string })[]; apps: Named[]; plans: Named[]; secrets: (Named & { project: string })[];
+  sessions: number; access: number; projects: (Named & { account: string })[]; apps: Named[]; plans: Named[]; schedules: Named[]; secrets: (Named & { project: string })[];
   programs: { id: string; start: string; name: string; project?: string }[]; account: string; fullControl: string[]; others: Named[];
 }
 export interface Suspended { ended: number; locked: boolean; stopped: number; left: { name: string }[] }

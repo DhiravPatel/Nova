@@ -99,7 +99,7 @@ func must[Out any](c *client, op string, in any) Out {
 	out, err := do[Out](c, op, in)
 	if err != nil {
 		f := fault.From(err)
-		c.t.Fatalf("%s: %v (%s)", op, err, f.Detail)
+		c.t.Fatalf("%s: %v (%s) %v", op, err, f.Detail, f.Data)
 	}
 	return out
 }
@@ -250,7 +250,7 @@ func ref(c, name string) api.Ref { return api.Ref{Engine: api.Docker, ID: id(c),
 
 func TestCTR01_T01_ClosedList(t *testing.T) {
 	c := serve(t, newFake(t).b)
-	want := []string{"containers.act", "containers.changes", "containers.inspect", "containers.list", "containers.logs", "containers.reveal", "databases.dump", "databases.install", "databases.load", "databases.look", "databases.offer", "databases.remove", "engine.events", "engine.look", "release.build", "release.fetch", "release.kept", "release.once", "release.remove", "release.start", "release.states", "release.stop", "release.usage"}
+	want := []string{"clean.look", "clean.run", "containers.act", "containers.changes", "containers.describe", "containers.fetch", "containers.holds", "containers.inspect", "containers.limits", "containers.list", "containers.log-around", "containers.log-search", "containers.logs", "containers.make", "containers.plan", "containers.remove", "containers.replace", "containers.reveal", "containers.save", "containers.shell", "containers.swap", "containers.try", "databases.dump", "databases.install", "databases.load", "databases.look", "databases.offer", "databases.remove", "engine.events", "engine.look", "images.build", "images.layers", "images.list", "images.look", "images.name", "images.pull", "images.push", "images.remove", "networks.connect", "networks.create", "networks.list", "networks.remove", "networks.test", "registries.try", "release.build", "release.fetch", "release.kept", "release.once", "release.remove", "release.start", "release.states", "release.stop", "release.usage", "stacks.apply", "stacks.list", "stacks.plan", "stacks.remove", "volumes.close", "volumes.copy", "volumes.create", "volumes.files", "volumes.list", "volumes.read", "volumes.remove", "volumes.see", "volumes.write"}
 	if got := c.reg.Names(); !slices.Equal(got, want) {
 		t.Errorf("%v", got)
 	}

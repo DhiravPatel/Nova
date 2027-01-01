@@ -181,10 +181,11 @@ func setup(t *testing.T) (*coretest.Kit, *Module, *sim) {
 	stayAlive, healthTime, askEvery = 60*time.Millisecond, 200*time.Millisecond, 20*time.Millisecond
 	var m *Module
 	k := coretest.New(t, logs.Register, func(k *core.Kernel) error {
-		m = &Module{k: k, cloud: func() bool { return false }, engines: map[string]*engine{}, subs: map[chan struct{}]struct{}{}, acts: map[string]string{}, plans: map[string]plan{},
-			readers: accounts.Reader{FS: fstest.MapFS{
-				"etc/passwd": {Data: []byte("root:x:0:0::/root:/bin/sh\nbob:x:1000:1000::/home/bob:/bin/sh\nnova-engine:x:990:990::/:/bin/false\n")},
-				"etc/group":  {Data: []byte("docker:x:111:bob,nova-engine\nbob:x:1000:\n")}}}}
+		m = fresh(k)
+		m.cloud = func() bool { return false }
+		m.readers = accounts.Reader{FS: fstest.MapFS{
+			"etc/passwd": {Data: []byte("root:x:0:0::/root:/bin/sh\nbob:x:1000:1000::/home/bob:/bin/sh\nnova-engine:x:990:990::/:/bin/false\n")},
+			"etc/group":  {Data: []byte("docker:x:111:bob,nova-engine\nbob:x:1000:\n")}}}
 		return m.register()
 	})
 	t.Cleanup(func() { stayAlive, healthTime, askEvery = oldS, oldH, oldE })

@@ -28,7 +28,28 @@ const (
 	OpOrder   = "names.order"   // stream: OrderIn -> OrderStep…
 	OpAdvice  = "names.advice"  // AdviceIn -> Advice
 	OpProbe   = "names.probe"   // ProbeIn -> ProbeOut
+	OpCards   = "names.cards"   // {} -> Cards
 )
+
+// Cards are the network cards of this server. Core cannot see them itself,
+// because it has no contact with the network.
+type Cards struct {
+	Cards []Card `json:"cards"`
+}
+
+type Card struct {
+	Name string `json:"name"`
+	Up   bool   `json:"up"`
+	// Addresses without those that only count on the cable (fe80::).
+	Addresses []string `json:"addresses"`
+	// Kind: tailscale, wireguard, tunnel, containers or network.
+	Kind string `json:"kind"`
+	// Internet: the way of this server to the internet leads through it.
+	Internet bool `json:"internet"`
+	// Devices are neighbours that the server has seen there lately. Meshes and
+	// tunnels name none.
+	Devices []string `json:"devices"`
+}
 
 // Self are the public addresses of this server, as others see them.
 type Self struct {

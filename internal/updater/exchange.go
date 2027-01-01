@@ -31,6 +31,7 @@ type machine interface {
 	Healthy(ctx context.Context, version string, d time.Duration) error // waits up to d
 	Answers(ctx context.Context) bool                                   // the interface answers at all
 	Crashes(ctx context.Context) (int, error)                           // how often systemd had to start a part again
+	Count(ctx context.Context, records string) (Counts, error)          // what a folder with records holds
 }
 
 const (
@@ -86,7 +87,7 @@ func (x *exchange) run(ctx context.Context, t Task) error {
 	if t.WatchMin < 2 || t.WatchMin > 60 {
 		return fault.Invalid("watchMinutes", "Enter 2 to 60 minutes.")
 	}
-	x.st = State{ID: time.Now().UTC().Format("20060102T150405.000"), From: x.own, To: t.Version, Back: t.Do == "back", Started: time.Now().UTC(), WatchMin: t.WatchMin}
+	x.st = State{ID: time.Now().UTC().Format("20060102T150405.000"), From: x.own, To: t.Version, Back: t.Do == "back", Started: time.Now().UTC(), WatchMin: t.WatchMin, Why: t.Why}
 	if err := x.phase(Available); err != nil {
 		return err
 	}
@@ -97,15 +98,27 @@ func (x *exchange) run(ctx context.Context, t Task) error {
 	if err := x.phase(Trial); err != nil {
 		return err
 	}
-	if err := x.m.Trial(ctx, file(x.d, "next/nova"), file(x.d, "trial")); err != nil {
+	if x.st.Back && t.Records == OfThen {
+		x.log.Info("the records of that time were chosen")
+	} else if err := x.m.Trial(ctx, file(x.d, "next/nova"), file(x.d, "trial")); err != nil {
 		if records == "" {
 			return x.stop("UPD-02-E1", err.Error())
+		}
+		if t.Records == Translated {
+			return x.stop("UPD-07-E1", err.Error())
 		}
 		// Going back: the old version cannot read the present records, so it
 		// gets those from before the update.
 		x.log.Warn("the version before needs its own records", "err", err)
 	} else {
 		records = ""
+	}
+	if records != "" {
+		if l, err := x.compare(ctx, records); err == nil {
+			x.st.Lost = l
+		} else {
+			x.log.Warn("what gets lost could not be counted", "err", err)
+		}
 	}
 	if ctx.Err() != nil {
 		return x.stop("", "The update was stopped before anything was changed.")
@@ -153,11 +166,14 @@ func (x *exchange) prepare(ctx context.Context) (records string, err error) {
 	}
 	x.st.NewFile, x.st.OldFile = x.packageFile(x.st.To), x.packageFile(x.st.From)
 	if x.st.Back {
-		p := st.Previous
-		if p == nil || p.Version != x.st.To || !time.Now().Before(p.Until) {
+		p := st.Stored(time.Now(), x.st.To)
+		if p == nil {
 			return "", errors.New("the version before is not stored any more, so there is no way back to it")
 		}
 		x.st.NewFile, records = p.File, p.Records
+		if _, err := os.Stat(x.st.OldFile); err != nil {
+			return "", fmt.Errorf("the present version %s is not stored, so a failure could not be taken back: %w", x.own, err)
+		}
 	} else {
 		l, err := trusted(x.d, rel, st)
 		if err != nil {
@@ -296,7 +312,7 @@ func (x *exchange) keep() error {
 	if err != nil {
 		return err
 	}
-	st.Previous = &Previous{Version: x.st.From, File: x.st.OldFile, Records: x.st.Records, Until: time.Now().UTC().Add(goBackFor)}
+	st.remember(Previous{Version: x.st.From, File: x.st.OldFile, Records: x.st.Records, At: x.st.Started, Until: time.Now().UTC().Add(goBackFor)}, x.st.To, time.Now())
 	if err := st.save(x.d); err != nil {
 		return err
 	}
@@ -312,8 +328,8 @@ func (x *exchange) over() {
 	x.tidy()
 	st, _ := LoadStatus(x.d)
 	need := []string{x.packageFile(x.st.From), x.packageFile(x.st.To)}
-	if st.Previous != nil {
-		need = append(need, st.Previous.File, st.Previous.Records)
+	for _, p := range st.All() {
+		need = append(need, p.File, p.Records)
 	}
 	if x.st.Phase == Returned {
 		need = append(need, x.st.OldFile)

@@ -307,6 +307,9 @@ func (m *Module) prepare(j *core.Job, id string) (asks int, err error) {
 	if n, err = r.Needs(j.Ctx, p.short()); err != nil {
 		return 0, err
 	}
+	if err := r.Environment(j, p.short(), n); err != nil {
+		return 0, err
+	}
 	for _, s := range n.Sets {
 		if s.State != "missing" {
 			continue

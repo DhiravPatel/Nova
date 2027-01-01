@@ -4,23 +4,30 @@ import (
 	"context"
 	"net/netip"
 
-	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
 )
 
 // For the gate in front of addresses (DOM-08), whose visitors have no session
 // of NOVA in their browser at that address.
 
-// Live tells whether a session still exists and has not passed its limits.
+// Live tells whether a session still exists and has not passed its limits. A
+// locked screen does not close the other pages of the person.
 func (m *Module) Live(ctx context.Context, session string) bool {
 	var r row
 	var created, seen string
-	err := m.k.DB().QueryRowContext(ctx, `SELECT mode, stay, created_at, seen_at FROM iam_session WHERE id = ? AND state = 'active'`, session).Scan(&r.mode, &r.stay, &created, &seen)
+	var born, active int64
+	err := m.k.DB().QueryRowContext(ctx, `SELECT person, mode, stay, created_at, seen_at, born, active, display FROM iam_session WHERE id = ? AND (state = 'active' OR state = 'locked' AND locked_why <> 'checks')`, session).
+		Scan(&r.person, &r.mode, &r.stay, &created, &seen, &born, &active, &r.display)
 	if err != nil {
 		return false
 	}
-	r.created, r.seen = core.ParseTime(created), core.ParseTime(seen)
-	return m.over(&r, m.now()) == ""
+	r.times(born, active, created, seen)
+	p, err := m.Person(ctx, r.person)
+	if err != nil {
+		return false
+	}
+	r.roles = p.Roles
+	return m.over(&r, m.steady()) == ""
 }
 
 // Digest makes the slow digest of a password that other people will type.

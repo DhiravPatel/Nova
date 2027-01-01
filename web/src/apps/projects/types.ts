@@ -41,7 +41,7 @@ export interface DepsOut {
   manager: string; changed: number; total: number; ms: number; ran: string[]; asks: { package: string; commands: string[]; known: boolean; tools?: boolean }[];
   weaknesses: { package: string; severity: string; fix: boolean }[]; checked: boolean; loose: boolean; undo: boolean;
 }
-export interface Needs { needs: Need[]; sets: DepSet[]; confined: boolean; last: Record<string, DepsOut> }
+export interface Needs { needs: Need[]; sets: DepSet[]; confined: boolean; last: Record<string, DepsOut>; env?: PythonEnv }
 export interface Offer { lang: string; version: string; name?: string; lts: boolean; recommended: boolean; supported: boolean; end: string; size: number; installed: boolean; noBuild: boolean; missing?: string }
 export interface Installed { lang: string; version: string; path: string; system?: boolean; size?: number; end?: string; supported: boolean; endsSoon: boolean; users: { id: string; name: string; lang: string; version: string }[] }
 export interface Runtimes { installed: Installed[]; languages: { id: string; name: string; source: string; offers: Offer[] }[]; checked: string; free: number; storeSize: number }
@@ -50,3 +50,32 @@ export type Env = 'development' | 'test' | 'production';
 export interface Row { name: string; from?: 'nova' | 'secret' | 'file'; value?: string; secret?: string; off?: boolean; needed: boolean; asked: boolean; file?: string; line?: number; hint?: 'address'; private?: boolean }
 export interface Environment { env: Env; rows: Row[]; stale: string[]; counts: Partial<Record<Env, number>> }
 export interface VariableSet { before?: Partial<Record<Env, string | null>>; stored?: { id: string; env: Env; version: number; new: boolean }[]; hint?: 'address' }
+
+/** The folder with the packages of a Python project. */
+export interface PythonEnv { state: 'none' | 'ok' | 'broken' | 'foreign' | 'other'; place: 'inside' | 'central'; path: string; name: string; yours: boolean; version?: string }
+
+export type Stage = 'fine' | 'unknown' | 'soon' | 'month' | 'over';
+export interface Affected { id: string; name: string; version: string; days: number; ownDays: boolean; stage: Stage; later?: { until: string; reason: string; by: string }; mine: boolean }
+export interface Use { kind: 'project' | 'service' | 'schedule' | 'process' | 'file'; id?: string; name: string }
+export interface UsedLine {
+  lang: string; language: string; line: string; name?: string; end: string; official: string; changed?: { day: string; reason: string; by: string; at: string }; left: number; stage: Stage;
+  versions: string[]; projects: Affected[]; services: Use[]; next?: { line: string; name?: string; version?: string; end: string; changes: { line: string; changes: string[]; link?: string }[] };
+}
+export interface Support { checked: string; origin: 'nova' | 'official' | 'file' | 'signed'; days: number; warning?: Fault; lines: UsedLine[] }
+export interface Check { command: string; none: boolean; ok: boolean; output: string; ms: number }
+export interface Trial { version: string; stage: 'install' | 'check'; detail?: string; check: Check; before?: Check }
+
+export interface Spare { kind: 'version' | 'store' | 'environment'; id: string; lang?: string; version?: string; name: string; path: string; size: number; lastUse?: string; users: Use[]; state: 'used' | 'unused' | 'perhaps'; why?: string }
+export interface Trashed { id: string; kind: Spare['kind']; name: string; size: number; at: string; until: string; from: string }
+export interface Usage { items: Spare[]; trash: Trashed[]; free: number }
+
+export type Severity = 'unknown' | 'low' | 'moderate' | 'high' | 'critical';
+export interface Kept { weakness: string; package: string; kind: 'aside' | 'watch'; reason: string; until?: string; by: string; at: string; title?: string }
+export interface Weakness {
+  id: string; names: string[] | null; title: string; severity: Severity; link: string; attacked?: string; malicious?: boolean; name: string; version: string; file: string; manager: string; dev: boolean; direct: boolean; through?: string[];
+  fixed?: string; to?: string; urgency: 'now' | 'soon' | 'later'; branch: boolean; watched?: Kept;
+}
+export interface Report {
+  project: string; checked: boolean; at?: string; tried?: string; warning?: Fault; problem?: string; reachable: string[]; level: Severity; dev: 'apart' | 'yes' | 'no'; own: boolean;
+  locks: { file: string; manager: string; problem?: string; loose?: number }[]; total: number; private: number; unknown: number; attacks?: string; list: Weakness[]; devList: Weakness[]; below: number; aside: Kept[];
+}

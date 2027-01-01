@@ -46,6 +46,13 @@ type Spec struct {
 	Sandbox *Sandbox `json:"sandbox,omitempty"`
 	// Limit ends the program after a time, also when nobody watches it any more.
 	Limit time.Duration `json:"limit,omitempty"`
+	// Weight is the share of processor and disk compared with others (100 is
+	// usual), Nice the politeness from 0 to 19. Both only with systemd.
+	Weight int `json:"weight,omitempty"`
+	Nice   int `json:"nice,omitempty"`
+	// Watch are words whose appearance in the output is noted in State.Seen,
+	// also if the lines themselves are no longer kept.
+	Watch []string `json:"watch,omitempty"`
 	// Handed: the program receives values that are not in this file.
 	Handed bool `json:"handed,omitempty"`
 	// Memory folder for files of a hand, chosen by Start.
@@ -100,6 +107,14 @@ type State struct {
 	Keeper    int        `json:"keeper"`
 	Pid       int        `json:"pid,omitempty"`
 	Unit      string     `json:"unit,omitempty"` // of systemd
+	// Of a task (Spec.Once) that is over: processor time and the largest
+	// program of it in memory.
+	CPU  time.Duration `json:"cpu,omitempty"`
+	Peak int64         `json:"peak,omitempty"`
+	// Left counts the programs that were still there when the first one had
+	// ended by itself: it has put itself into the background.
+	Left int      `json:"left,omitempty"`
+	Seen []string `json:"seen,omitempty"` // of Spec.Watch
 }
 
 func (s State) Running() bool { return s.Phase != "" && s.Phase != Ended }

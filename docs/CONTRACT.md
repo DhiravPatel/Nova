@@ -1,10 +1,11 @@
 # Engineering contract
 
 Binding for everyone who writes code here. The product specification decides *what*; this file decides *how the pieces fit*.
-Read your module with `python3 tools/specgen.py slice FIL` (Alpha features, settings, events, life cycles, checks).
+Read your module with `python3 tools/specgen.py slice 1.0 FIL` or single features with `slice 1.0 CTR-05 CTR-08` (features, settings, events,
+life cycles, checks; without a stage it prints the Alpha excerpt).
 
-Stage Alpha (89 features) is built. The scope is now **Stage Beta** (chapter 10.4), in this order: secrets (SCR, PRJ-06), backups (BKP),
-databases (DBS), domains (DOM), releases (DEP); people and roles (PRM) alongside. Features of later stages are not built. Do not leave stubs or "coming soon" in the interface: a choice that does nothing must not be visible.
+Stages Alpha and Beta are built. The scope is now **Stage 1.0** (chapter 10.4). Features of later stages are not built. Do not leave stubs or
+"coming soon" in the interface: a choice that does nothing must not be visible. Much of a 1.0 feature may exist already: compare the code first.
 
 ## 1. Parts and processes
 
@@ -12,7 +13,8 @@ One binary, `nova <role>`. Unix sockets only, except the Front Door and the Prev
 
 | Role | Account | Socket | Package |
 |---|---|---|---|
-| `web` Front Door | nova-web | TCP 127.0.0.1:8443 | `internal/web` |
+| `web` Front Door | nova-web | TCP 127.0.0.1:8443; `/run/nova-door/door.sock` (peers: accounts of web servers) | `internal/web` |
+| `private` | nova-web | TCP with TLS on one private network card, only while that way is chosen (INS-10) | `internal/web/private.go` |
 | `core` | nova-core | `core.sock` (peers: nova-web; uid 0 for `admin.*`) | `internal/core`, `internal/modules/*` |
 | `worker` | the person's account | `worker-<account>.sock` (peer: nova-core) | `internal/worker/*` |
 | `helper` | root, on demand | `helper.sock` (peer: nova-core) | `internal/helper` |
@@ -129,9 +131,20 @@ All of Part 4 of the specification applies: nine states, focus order, 320 px, co
 The computer is shared with other heavy projects and is short of memory. Do not touch their processes.
 
 - Prefix every compile, test, type check, lint and browser run with `tools/slot` (two run at the same time, others wait). Use `-timeout 60s` for `go test`. Test only your packages.
-- `tools/vm` reaches a disposable Ubuntu 24.04 (arm64) machine: `tools/vm sh '…'`, `tools/vm test ./internal/worker/fil/`, `tools/vm testroot …`. It is shared: use names with your module code, clean up what you start, never reboot it or change its network, SSH or firewall without restoring it.
+- `tools/vm` reaches a disposable Ubuntu 24.04 (arm64) machine: `tools/vm sh '…'`, `tools/vm test ./internal/worker/fil/`, `tools/vm testroot …`. It is shared: use names with your module code, clean up what you start, never reboot it or change its network, SSH or firewall without restoring it. A root test never writes the machine's real files in `/etc` (sudoers, sshd_config, fstab, firewall, apt sources), even if the code under test is supposed to refuse: take the root folder as a parameter and use a copy, or run in a private mount namespace. One wrong check has already cost everybody the root access.
 - `tools/slot go run ./cmd/nova dev /tmp/nv-<code>` starts all parts on macOS (`NOVA_PORT`, `NOVA_PREVIEW_PORT` choose ports; pick your own and stop it afterwards).
 - No git commands that change something, no commits.
+
+### Shared lists
+Several people write at the same time. Change these files only with small exact replacements of your own lines, never by writing the whole file again:
+`web/src/apps/audit/{actions.ts,en.json}` (a sentence for every recorded action), `web/src/apps/settings/en.json` (texts of settings), `docs/INTEGRATION.md`.
+How far an action reaches (PRM-05) goes in a file of your module: `internal/modules/prm/reach_<code>.go` with `func init() { also(map[string]core.Reach{...}) }`.
+The interfaces of stage 1.0 are described in `docs/v1/<code>.md`; decisions in `docs/decisions/`.
+
+### What only shows on an installed server
+Core has **no network** there and no right to read foreign files: sockets, ports and addresses belong to the worker, helper, broker, sender, data or names role.
+In `nova dev` and in tests this stays hidden. Say in your report which parts need a trial on the installed package, and write that trial in `web/e2e-real/<code>.spec.ts`.
+Never ask a real outside service in a test.
 
 ## 7. Folders that already exist for each module
 

@@ -33,6 +33,7 @@ type keeper struct {
 	spec Spec
 	log  *logger
 	hand Hand
+	left int
 
 	mu    sync.Mutex
 	state State
@@ -78,6 +79,7 @@ func Run(ctx context.Context, dir string) error {
 	if k.log, err = openLog(dir, redact.New(nil, *prints)); err != nil {
 		return err
 	}
+	k.log.watch = k.spec.Watch
 	k.state = State{ID: k.spec.ID, Phase: Starting, StartedAt: time.Now().UTC(), Keeper: os.Getpid(), Unit: os.Getenv("NOVA_UNIT")}
 	k.set(func(*State) {})
 	if lost != nil {
@@ -124,10 +126,28 @@ func Run(ctx context.Context, dir string) error {
 	}
 }
 
+// used is what the ended programs of this keeper have needed.
+func used() (cpu time.Duration, peak int64) {
+	var r syscall.Rusage
+	if syscall.Getrusage(syscall.RUSAGE_CHILDREN, &r) != nil {
+		return 0, 0
+	}
+	peak = int64(r.Maxrss)
+	if runtime.GOOS == "linux" {
+		peak <<= 10 // in kilobytes there
+	}
+	return time.Duration(r.Utime.Nano() + r.Stime.Nano()), peak
+}
+
 func (k *keeper) over(reason string, code int, detail string) {
 	k.log.add("n", "ended "+reason+" "+strconv.Itoa(code))
 	now := time.Now().UTC()
+	cpu, peak := used()
 	k.set(func(s *State) {
+		if k.spec.Once {
+			s.CPU, s.Peak = cpu, peak
+		}
+		s.Left, s.Seen = k.left, k.log.found()
 		s.Phase, s.Reason, s.Code, s.EndedAt, s.Pid, s.Listen, s.Detail = Ended, reason, code, &now, 0, nil, detail
 	})
 }
@@ -229,6 +249,10 @@ func (k *keeper) once(ctx context.Context, file, laid map[string]string) (reason
 	patience := polite
 	if ctx.Err() != nil {
 		patience = asked(k.dir)
+	}
+	if !stopped {
+		reap(pid)
+		k.left = len(descendants())
 	}
 	end(pid, waited, stopped, patience)
 	// What a descendant still writes is over now.

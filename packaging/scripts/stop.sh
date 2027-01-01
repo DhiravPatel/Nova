@@ -2,7 +2,7 @@
 stop_nova() {
   [ -d /run/systemd/system ] || return 0
   systemctl stop nova-updater.service nova-updater-watch.service nova-helper.socket nova-helper.service \
-    nova-core.socket nova-core.service nova-web.service nova-preview.service nova-broker.socket nova-broker.service \
+    nova-core.socket nova-core.service nova-web.service nova-private.service nova-preview.service nova-broker.socket nova-broker.service \
     nova-sender.socket nova-sender.service nova-data.socket nova-data.service nova-names.socket nova-names.service \
     nova-builder.socket nova-builder-narrow.socket 'nova-builder@*.service' 'nova-builder-narrow@*.service' nova-builder-border.service novabuild.slice 'nova-worker@*.socket' 'nova-worker@*.service' 2>/dev/null || true
   for g in /sys/fs/cgroup/system.slice/*/nova-worker@*.service/cgroup.kill; do
@@ -10,8 +10,8 @@ stop_nova() {
   done
 }
 disable_nova() {
-  systemctl disable nova-core.socket nova-core.service nova-web.service nova-preview.service nova-helper.socket \
-    nova-broker.socket nova-sender.socket nova-data.socket nova-names.socket nova-builder.socket nova-builder-narrow.socket nova-setup.service nova-updater-resume.service nova-updater-watch.service nova-entrance-return.service 2>/dev/null || true
+  systemctl disable nova-core.socket nova-core.service nova-web.service nova-private.service nova-preview.service nova-helper.socket \
+    nova-broker.socket nova-sender.socket nova-data.socket nova-names.socket nova-builder.socket nova-builder-narrow.socket nova-setup.service nova-updater-resume.service nova-updater-watch.service nova-entrance-return.service nova-firewall.service 2>/dev/null || true
 }
 # Deletes data and accounts, but only accounts that the install record names.
 delete_nova() {

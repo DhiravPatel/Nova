@@ -50,6 +50,9 @@ type DepsIn struct {
 	Memory  int64    `json:"memory"`
 	Level   string   `json:"level"`   // weaknesses from this severity on
 	StoreMB int64    `json:"storeMb"` // largest size of the shared store
+	// Place of the environment for Python, and whether it is made anew.
+	Place string `json:"place,omitempty"`
+	Fresh bool   `json:"fresh,omitempty"`
 }
 
 // Script is a package that wants to run something while it is installed.
@@ -195,6 +198,8 @@ type task struct {
 	name string
 	bin  string // folder of the runtime
 	home string
+	// limit ends the program after a time.
+	limit time.Duration
 }
 
 func (m *Module) begin(in DepsIn, lang string) (*task, error) {
@@ -234,6 +239,7 @@ type result struct {
 	state unit.State
 	out   string // what the program wrote to its output
 	bad   string
+	all   string // both, in the order of time
 }
 
 func (t *task) run(ctx context.Context, dir string, env map[string]string, read, write []string, args ...string) (result, error) {
@@ -247,7 +253,7 @@ func (t *task) run(ctx context.Context, dir string, env map[string]string, read,
 	for k, v := range env {
 		e[k] = v
 	}
-	spec := unit.Spec{ID: t.name, Title: "dependencies", Dir: dir, Command: args, Env: e, Once: true, Memory: t.in.Memory, Tasks: 512, Low: true,
+	spec := unit.Spec{ID: t.name, Title: "dependencies", Dir: dir, Command: args, Env: e, Once: true, Memory: t.in.Memory, Tasks: 512, Low: true, Limit: t.limit,
 		Sandbox: &unit.Sandbox{Must: unit.CanConfine(), Read: append(slices.Concat(system, read), filepath.Dir(t.bin)), Write: append([]string{t.home, "/dev"}, write...)}}
 	if _, err := t.m.Units.Start(ctx, spec); err != nil {
 		if errors.Is(err, unit.ErrRunning) {
@@ -273,8 +279,11 @@ func (t *task) run(ctx context.Context, dir string, env map[string]string, read,
 			from = i
 		}
 	}
-	var o, b strings.Builder
+	var o, b, all strings.Builder
 	for _, l := range lines[from:] {
+		if l.S == "o" || l.S == "e" {
+			all.WriteString(l.T + "\n")
+		}
 		switch l.S {
 		case "o":
 			o.WriteString(l.T + "\n")
@@ -288,7 +297,7 @@ func (t *task) run(ctx context.Context, dir string, env map[string]string, read,
 	if st.Reason == unit.ByStart {
 		return result{}, fmt.Errorf("start: %s", st.Detail)
 	}
-	return result{st, o.String(), b.String()}, nil
+	return result{st, o.String(), b.String(), all.String()}, nil
 }
 
 func last(s string, n int) string {
@@ -458,7 +467,7 @@ func (m *Module) installNPM(ctx context.Context, in DepsIn, step func(Step)) (ou
 	}
 	defer d.Close()
 	if in.Plan != "" {
-		if err := m.usePlan(in, d); err != nil {
+		if err := m.usePlan(in, d, true); err != nil {
 			return out, err
 		}
 		out.Undo = true
@@ -597,7 +606,15 @@ func (m *Module) trim(limitMB int64) {
 func (m *Module) planDir(project string) string { return filepath.Join(m.State, "plans", project) }
 
 // Plan works out in a copy what an update would change.
-func (m *Module) Plan(ctx context.Context, in DepsIn) (out PlanOut, err error) {
+func (m *Module) Plan(ctx context.Context, in DepsIn) (PlanOut, error) {
+	return m.plan(ctx, in, "update", nil)
+}
+
+// plan runs npm in a copy of package.json and the lock file. With install the
+// lock file is only aligned with package.json; packages limits an update or
+// names what is installed. npm itself solves the marks of a conflict in a lock
+// file, so for install a file that cannot be read is handed over as it is.
+func (m *Module) plan(ctx context.Context, in DepsIn, what string, packages []string) (out PlanOut, err error) {
 	if in.Manager != "npm" {
 		return out, fault.New(409, "RUN-NO-UPDATE", "The versions of this project are written by hand.", "Change them in requirements.txt and install again.")
 	}
@@ -612,7 +629,8 @@ func (m *Module) Plan(ctx context.Context, in DepsIn) (out PlanOut, err error) {
 	}
 	defer d.Close()
 	was, lock, err := readLock(d)
-	if err != nil {
+	broken := err != nil && what == "install" && lock != ""
+	if err != nil && !broken {
 		return out, err
 	}
 	pj, err := rt.ReadFile(d, "package.json", 4<<20)
@@ -646,11 +664,14 @@ func (m *Module) Plan(ctx context.Context, in DepsIn) (out PlanOut, err error) {
 	if err != nil {
 		return out, err
 	}
-	what := "update"
 	if lock == "" {
 		what, lock = "install", "package-lock.json"
 	}
-	r, err := t.npm(ctx, dir, nil, []string{dir, cache}, what, "--package-lock-only", "--ignore-scripts", "--json", "--no-audit", "--no-fund", "--cache", cache, "--git", "/usr/bin/git")
+	args := []string{what, "--package-lock-only", "--ignore-scripts", "--json", "--no-audit", "--no-fund", "--cache", cache, "--git", "/usr/bin/git"}
+	if len(packages) > 0 {
+		args = append(append(args, "--"), packages...)
+	}
+	r, err := t.npm(ctx, dir, nil, []string{dir, cache}, args...)
 	if err != nil {
 		return out, err
 	}
@@ -682,9 +703,9 @@ func (m *Module) Plan(ctx context.Context, in DepsIn) (out PlanOut, err error) {
 	return out, nil
 }
 
-// usePlan puts the lock file that was shown into the project and keeps the
-// earlier one.
-func (m *Module) usePlan(in DepsIn, d *safefs.Dir) error {
+// usePlan puts the lock file that was shown into the project. With keep the
+// earlier one can be brought back.
+func (m *Module) usePlan(in DepsIn, d *safefs.Dir, kept bool) error {
 	gone := fault.New(409, "RUN-PLAN-OLD", "The preview of this update is out of date.", "Look at the changes again.")
 	p, err := safefs.Open(safefs.Name(m.planDir(in.Project)))
 	if err != nil {
@@ -702,18 +723,20 @@ func (m *Module) usePlan(in DepsIn, d *safefs.Dir) error {
 	if err != nil {
 		return gone
 	}
-	keep := filepath.Join(m.State, "locks", in.Project)
-	if err := os.MkdirAll(keep, 0o700); err != nil {
-		return err
-	}
-	old, err := rt.ReadFile(d, safefs.Name(name), listMax)
-	if err == nil {
-		err = os.WriteFile(filepath.Join(keep, name), old, 0o600)
-	} else if errors.Is(err, fs.ErrNotExist) {
-		err = os.WriteFile(filepath.Join(keep, name), nil, 0o600)
-	}
-	if err != nil {
-		return err
+	if kept {
+		keep := filepath.Join(m.State, "locks", in.Project)
+		if err := os.MkdirAll(keep, 0o700); err != nil {
+			return err
+		}
+		old, err := rt.ReadFile(d, safefs.Name(name), listMax)
+		if err == nil {
+			err = os.WriteFile(filepath.Join(keep, name), old, 0o600)
+		} else if errors.Is(err, fs.ErrNotExist) {
+			err = os.WriteFile(filepath.Join(keep, name), nil, 0o600)
+		}
+		if err != nil {
+			return err
+		}
 	}
 	_, err = d.WriteFile(safefs.Name(name), strings.NewReader(string(next)), safefs.WriteOptions{})
 	return err
@@ -771,17 +794,14 @@ func (m *Module) installPip(ctx context.Context, in DepsIn, step func(Step)) (ou
 	if err != nil {
 		return out, err
 	}
-	py := filepath.Join(dir, ".venv", "bin", "python")
-	cfg, _ := os.ReadFile(filepath.Join(dir, ".venv", "pyvenv.cfg"))
-	if !strings.Contains(string(cfg), "home = "+t.bin+"\n") {
-		step(Step{Step: "environment"})
-		r, err := t.run(ctx, dir, nil, nil, []string{dir}, filepath.Join(t.bin, "python3"), "-I", "-m", "venv", "--clear", filepath.Join(dir, ".venv"))
-		if err != nil {
-			return out, err
-		}
-		if r.state.Reason != unit.ByExit {
-			return out, fault.New(409, "RUN-FAILED", "The environment for Python could not be made.", "Open the details; the last lines name the reason.").WithDetail(last(r.out+r.bad, 20))
-		}
+	env, err := t.environment(ctx, d, step)
+	if err != nil {
+		return out, err
+	}
+	py := filepath.Join(env.Path, "bin", "python")
+	write := []string{dir, cache}
+	if real, err := filepath.EvalSymlinks(env.Path); err == nil {
+		write = append(write, real)
 	}
 	step(Step{Step: "installing"})
 	report := filepath.Join(t.home, "report.json")
@@ -791,7 +811,7 @@ func (m *Module) installPip(ctx context.Context, in DepsIn, step func(Step)) (ou
 		args = append(args, "--only-binary", ":all:")
 	}
 	args = append(args, "-r", "requirements.txt")
-	r, err := t.run(ctx, dir, nil, nil, []string{dir, cache}, args...)
+	r, err := t.run(ctx, dir, nil, nil, write, args...)
 	if err != nil {
 		return out, err
 	}
@@ -805,7 +825,7 @@ func (m *Module) installPip(ctx context.Context, in DepsIn, step func(Step)) (ou
 		_ = json.Unmarshal(b, &rep)
 	}
 	out = DepsOut{Manager: "pip", Changed: len(rep.Install), Ran: []string{}, Asks: []Script{}, Weaknesses: []Weakness{}, Loose: loose(string(list))}
-	if r, err = t.run(ctx, dir, nil, []string{dir}, nil, py, "-I", "-m", "pip", "list", "--format", "json", "--disable-pip-version-check"); err == nil {
+	if r, err = t.run(ctx, dir, nil, write, nil, py, "-I", "-m", "pip", "list", "--format", "json", "--disable-pip-version-check"); err == nil {
 		var l []json.RawMessage
 		if json.Unmarshal([]byte(r.out), &l) == nil {
 			out.Total = len(l)

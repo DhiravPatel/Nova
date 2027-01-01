@@ -285,7 +285,8 @@ func (s *story) words(text string) {
 // BuildKit fetches images only if the caller keeps a line open on which it
 // could ask for access data, files and secrets. NOVA's line answers that it is
 // alive and offers nothing: images are fetched without signing in, and no
-// build can reach anything through it.
+// build can reach anything through it. Only a build for people has more to
+// offer: the secrets and the access that were chosen for it (registries.go).
 func (e *engine) session(ctx context.Context) (id string, end func(), err error) {
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "unix", e.socket)
@@ -293,8 +294,12 @@ func (e *engine) session(ctx context.Context) (id string, end func(), err error)
 		return "", nil, err
 	}
 	id = strings.ToLower(rand.Text())
+	more, offers := moreOf(ctx), ""
+	for _, m := range more.offers() {
+		offers += "X-Docker-Expose-Session-Grpc-Method: " + m + "\r\n"
+	}
 	_ = conn.SetDeadline(time.Now().Add(patience))
-	_, err = fmt.Fprintf(conn, "POST /v1.%d/session HTTP/1.1\r\nHost: engine\r\nConnection: Upgrade\r\nUpgrade: h2c\r\nX-Docker-Expose-Session-Uuid: %s\r\nX-Docker-Expose-Session-Name: nova\r\nX-Docker-Expose-Session-Grpc-Method: /grpc.health.v1.Health/Check\r\nContent-Length: 0\r\n\r\n", e.minor, id)
+	_, err = fmt.Fprintf(conn, "POST /v1.%d/session HTTP/1.1\r\nHost: engine\r\nConnection: Upgrade\r\nUpgrade: h2c\r\nX-Docker-Expose-Session-Uuid: %s\r\nX-Docker-Expose-Session-Name: nova\r\nX-Docker-Expose-Session-Grpc-Method: /grpc.health.v1.Health/Check\r\n%sContent-Length: 0\r\n\r\n", e.minor, id, offers)
 	r := bufio.NewReader(conn)
 	var res *http.Response
 	if err == nil {
@@ -311,7 +316,11 @@ func (e *engine) session(ctx context.Context) (id string, end func(), err error)
 	l := &single{conn: &buffered{conn, r}, over: make(chan struct{})}
 	p := new(http.Protocols)
 	p.SetUnencryptedHTTP2(true)
-	srv := &http.Server{Protocols: p, Handler: http.HandlerFunc(alive), ReadHeaderTimeout: patience}
+	srv := &http.Server{Protocols: p, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !more.answer(w, r) {
+			alive(w, r)
+		}
+	}), ReadHeaderTimeout: patience}
 	go func() { _ = srv.Serve(l) }()
 	return id, func() { srv.Close(); conn.Close() }, nil
 }

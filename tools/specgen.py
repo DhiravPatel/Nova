@@ -4,6 +4,8 @@
   specgen.py                 write internal/catalog/data/*.json
   specgen.py slice FIL TRM   print the Alpha excerpt for modules (features,
                              connections, settings, events, life cycles, checks)
+  specgen.py slice 1.0 CTR-05 CTR-08   the same for another stage, whole
+                             modules or single features
 """
 import json, pathlib, re, sys
 
@@ -121,8 +123,11 @@ def generate():
     # Fails loudly if the parse no longer matches what the document promises.
     assert len(f) == 487 and len(data["permissions"]) == 161 and len(data["events"]) == 281, "counts differ from the specification"
 
-def slice_(codes):
-    alpha = {x["id"] for x in features()[0] if x["release"] == "Alpha"}
+def slice_(codes, stage="Alpha"):
+    # A code may also be a single feature: "slice 1.0 CTR-05 CTR-08".
+    only = {c for c in codes if "-" in c}
+    codes = list(dict.fromkeys(c[:3] for c in codes))
+    alpha = {x["id"] for x in features()[0] if x["release"] == stage and (not any(o[:3] == x["module"] for o in only) or x["id"] in only)}
     p6, p8 = find("# Part 6"), find("# Part 8")
     for c in codes:
         i = next(n for n in range(P5, p6) if re.match(rf"^## 5\.\d+ .*\({c}\)", L[n]))
@@ -149,4 +154,8 @@ def slice_(codes):
             if m and m[1] in alpha and m[1][:3] == c: print("\n".join(block(L[n], ("# ", "## ", "### ", "#### "), n)))
 
 if __name__ == "__main__":
-    slice_(sys.argv[2:]) if sys.argv[1:2] == ["slice"] else generate()
+    if sys.argv[1:2] == ["slice"]:
+        a = sys.argv[2:]
+        slice_(a[1:], a[0]) if a[0][0].isdigit() else slice_(a)
+    else:
+        generate()

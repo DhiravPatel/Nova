@@ -18,6 +18,9 @@ import (
 const (
 	KindVersions = "nova-versions-v1"
 	KindNotices  = "nova-notices-v1"
+	// KindCalendar is the calendar of the languages (RUN-05). It is signed with
+	// the key of the notices, and people bring it in from a file.
+	KindCalendar = "nova-calendar-v1"
 )
 
 // Envelope carries a list exactly as it was signed. The kind is part of the
@@ -41,6 +44,8 @@ type Head struct {
 type List struct {
 	Head
 	Versions []Version `json:"versions"`
+	// Ends names channels that will end, and when (UPD-03).
+	Ends map[string]time.Time `json:"ends,omitempty"`
 }
 
 type Version struct {
@@ -122,6 +127,11 @@ func ParseKey(s string) (ed25519.PublicKey, error) {
 		return nil, errors.New("this build has no key for checking updates")
 	}
 	return b, nil
+}
+
+// OpenCalendar reads a signed calendar of the languages.
+func OpenCalendar(raw []byte, key ed25519.PublicKey, into any) error {
+	return open(KindCalendar, raw, []ed25519.PublicKey{key}, into)
 }
 
 // open checks the signature before anything inside is looked at.

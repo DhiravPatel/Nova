@@ -37,4 +37,4 @@ CREATE TABLE ins_welcome (
 CREATE TABLE ins_connection (
   id INTEGER PRIMARY KEY CHECK (id = 1), address TEXT NOT NULL, ssh_port INTEGER NOT NULL CHECK (ssh_port BETWEEN 1 AND 65535)
 ) STRICT;
-`}
+`, foundStep, profileStep}

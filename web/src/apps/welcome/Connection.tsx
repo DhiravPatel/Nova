@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useT } from '@/i18n';
-import { useMe, useWish } from '@/sdk';
+import { useCan, useMe, useWish } from '@/sdk';
 import { Button, Code, CodeBlock, Disclosure, Field, KeyValue, Notice, NumberInput, Page, Section, Select, TextInput, View } from '@/ui';
+import Reach from './reach/Reach.tsx';
 
 export interface Facts { mode: string; address: string; addresses: string[]; hostName: string; sshPort: number; port: number; previews: number; account: string; hostKeys: { kind: string; fingerprint: string }[] }
 type Computer = 'windows' | 'macos' | 'linux';
@@ -15,7 +16,8 @@ const plain = (s: string) => s.replace(/[^\w.:@%-]/g, '').replace(/^-+/, '');
 
 export default function Connection() {
   const facts = useWish<Facts>('ins.connection.get', {});
-  return <Page padded><View state={facts} skeleton="text">{(f) => <Tunnel f={f} />}</View></Page>;
+  const may = useCan('server.connection');
+  return <Page padded>{may && <div className="mx-auto mb-6 max-w-2xl"><Reach /></div>}<View state={facts} skeleton="text">{(f) => <Tunnel f={f} />}</View></Page>;
 }
 
 function Tunnel({ f }: { f: Facts }) {

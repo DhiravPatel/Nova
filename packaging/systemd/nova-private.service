@@ -1,0 +1,58 @@
+[Unit]
+Description=NOVA private door: serves the desktop inside a private network
+ConditionPathExists=/var/lib/nova/keys/ticket.key
+Wants=nova-core.service
+After=network.target nova-core.socket nova-setup.service nova-updater-resume.service
+# It is switched on only while NOVA is reached through a private network.
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=nova-web
+Group=nova-web
+ExecStart=/usr/bin/nova private
+Restart=always
+RestartSec=1
+TimeoutStopSec=10
+Slice=nova.slice
+EnvironmentFile=-/etc/nova/environment
+Environment=GOMEMLIMIT=120MiB
+OOMScoreAdjust=-500
+LimitNOFILE=16384
+InaccessiblePaths=/var/lib/nova
+ProcSubset=pid
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+# It looks at the addresses of the network cards (AF_NETLINK) and follows them.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# Only devices of private networks: 100.64.0.0/10 is used by meshes.
+IPAddressDeny=any
+IPAddressAllow=localhost 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 fc00::/7
+
+[Install]
+WantedBy=multi-user.target

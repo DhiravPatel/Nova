@@ -23,3 +23,5 @@ func isKeeper(pid int, id string) bool {
 
 func reserve() {}
 func release() {}
+
+func processes() (map[int][]int, map[int]int64) { return nil, nil }

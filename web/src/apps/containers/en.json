@@ -1,79 +1,126 @@
 {
-  "app": { "title": "Containers", "command": { "engines": "Connect a container engine", "enginesWords": "docker, podman, socket, connect", "guard": "Show the rules for containers", "guardWords": "guard, privileged, security, policy, exceptions" } },
-  "bar": "Choices for this page", "back": "Back to all containers", "open": "Open", "actions": "Actions", "actionsFor": "Actions for {name}", "search": "Search containers",
-  "by": { "label": "Group by", "project": "By project", "stack": "By stack", "state": "By state", "nothing": "Without groups" },
-  "stopped": "Show stopped", "stoppedCount": "{count, plural, one {Show # stopped} other {Show # stopped}}", "alone": "Without a project",
-  "group": "{name} ({count, number})", "groupBad": "{name} ({count, number}, {bad, plural, one {# with a problem} other {# with a problem}})", "count": "{count, plural, one {# container} other {# containers}}",
+  "app": {
+    "title": "Containers",
+    "command": {
+      "engines": "Connect a container engine", "enginesWords": "docker, podman, socket, connect", "guard": "Show the rules for containers", "guardWords": "guard, privileged, security, policy, exceptions",
+      "create": "Create a container", "createWords": "new, run, image, docker run", "install": "Install a container engine", "installWords": "docker, podman, setup, packages", "removed": "Show removed containers",
+      "removedWords": "deleted, settings, again, restore"
+    }
+  },
+  "section": { "label": "Kinds of things", "containers": "Containers", "stacks": "Stacks", "images": "Images", "volumes": "Volumes", "networks": "Networks", "cleanup": "Clean up" }, "bar": "Choices for this page", "back": "Back to all containers", "open": "Open", "actions": "Actions", "actionsFor": "Actions for {name}",
+  "search": "Search containers", "by": { "label": "Group by", "project": "By project", "stack": "By stack", "state": "By state", "nothing": "Without groups" }, "stopped": "Show stopped",
+  "stoppedCount": "{count, plural, one {Show # stopped} other {Show # stopped}}", "alone": "Without a project", "group": "{name} ({count, number})",
+  "groupBad": "{name} ({count, number}, {bad, plural, one {# with a problem} other {# with a problem}})", "count": "{count, plural, one {# container} other {# containers}}",
   "col": { "name": "Name", "state": "State", "cpu": "Processor", "memory": "Memory", "ports": "Ports", "since": "Since", "image": "Image", "at": "When", "by": "By" },
-  "state": { "created": "Never started", "starting": "Starting", "healthy": "Healthy", "running": "Running, health unknown", "unhealthy": "Unhealthy", "paused": "Paused", "stopped": "Stopped", "crashed": "Crashed", "looping": "Restarts again and again", "removed": "Removed" },
+  "state": {
+    "created": "Never started", "starting": "Starting", "healthy": "Healthy", "running": "Running, health unknown", "unhealthy": "Unhealthy", "paused": "Paused", "stopped": "Stopped", "crashed": "Crashed",
+    "looping": "Restarts again and again", "removed": "Removed"
+  },
   "why": {
     "asked": "as asked", "forced": "it did not end in time and was ended by force", "finished": "it finished its work", "error": "it ended with the error code {code}", "memory": "the system ended it because memory ran out",
     "signal": "something ended it from outside", "not-started": "it could not be started", "looping": "{count, plural, one {# crash} other {# crashes}} in ten minutes"
   },
   "none": {
-    "title": "No containers here yet.", "body": "Containers that are started on this server appear here by themselves.", "engine": "No container engine is connected.", "engineBody": "NOVA looks for Docker and Podman and shows what it finds before anything is connected.", "engineAsk": "An Owner or Administrator can connect Docker or Podman.",
-    "running": "Nothing is running.", "runningBody": "{count, plural, one {One container is stopped.} other {# containers are stopped.}}", "show": "Show stopped"
+    "title": "No containers here yet.", "body": "Containers that are started on this server appear here by themselves.", "engine": "No container engine is connected.",
+    "engineBody": "NOVA looks for Docker and Podman and shows what it finds before anything is connected.", "engineAsk": "An Owner or Administrator can connect Docker or Podman.", "running": "Nothing is running.",
+    "runningBody": "{count, plural, one {One container is stopped.} other {# containers are stopped.}}", "show": "Show stopped"
   },
   "old": "This is the last known state, from", "verb": { "start": "Start", "stop": "Stop", "restart": "Restart", "pause": "Pause", "unpause": "Continue" },
-  "no": { "release": "This container belongs to a release. Use Releases for it.", "right": "Your role does not allow this.", "logs": "Your role does not allow reading logs.", "view": "This engine is connected for viewing only.", "tool": "It is managed by {tool}. Change it there." },
+  "no": {
+    "release": "This container belongs to a release. Use Releases for it.", "right": "Your role does not allow this.", "logs": "Your role does not allow reading logs.", "view": "This engine is connected for viewing only.",
+    "tool": "It is managed by {tool}. Change it there."
+  },
   "ask": {
     "stop": { "title": "Stop {name}?", "body": "What it offers is not reachable until it is started again.", "verb": "Stop {name}", "include": "Stop these as well" },
     "restart": { "title": "Restart {name}?", "body": "What it offers is interrupted until it runs again.", "verb": "Restart {name}", "include": "Restart these as well" },
-    "pause": { "title": "Pause {name}?", "body": "It is frozen. Connections wait until it continues.", "verb": "Pause {name}", "include": "Pause these as well" },
-    "keep": "Leave it running", "all": "These containers: {names}.", "ports": "{count, plural, one {Port {ports} stops answering.} other {The ports {ports} stop answering.}}",
-    "dependents": "{count, plural, one {One running container needs it:} other {# running containers need it:}}",
-    "time": "Time to finish", "seconds": "seconds", "timeHint": "Afterwards it is ended by force, which can damage data.", "timeShort": "Last time this was too short, and it was ended by force. Give it more time.", "timeWrong": "Choose 0 to 600 seconds."
+    "pause": { "title": "Pause {name}?", "body": "It is frozen. Connections wait until it continues.", "verb": "Pause {name}", "include": "Pause these as well" }, "keep": "Leave it running", "all": "These containers: {names}.",
+    "ports": "{count, plural, one {Port {ports} stops answering.} other {The ports {ports} stop answering.}}", "dependents": "{count, plural, one {One running container needs it:} other {# running containers need it:}}",
+    "time": "Time to finish", "seconds": "seconds", "timeHint": "Afterwards it is ended by force, which can damage data.", "timeShort": "Last time this was too short, and it was ended by force. Give it more time.",
+    "timeWrong": "Choose 0 to 600 seconds."
   },
-  "job": { "done": "{title}: done after {seconds, plural, one {# second} other {# seconds}}.", "forced": "Ended by force because the time was too short: {names}.", "log": "Open the log from the start", "lines": "Last lines", "words": "The engine's own words" },
-  "cause": { "memory": "Likely cause: it needs more memory than it may use.", "not-executable": "Likely cause: its command is not a program that can be run.", "not-found": "Likely cause: its command does not exist in the image.", "broken-program": "Likely cause: the program itself broke down, or it is made for another processor.", "ended-from-outside": "Likely cause: something else ended it.", "finished": "The program had nothing more to do.", "program-error": "Likely cause: a wrong or missing setting. The last lines usually name it." },
-  "tab": { "overview": "Overview", "logs": "Logs", "settings": "Settings", "rights": "Rights", "history": "History" },
-  "q": { "what": "What runs?", "reach": "How is it reached?", "data": "Where are its data?", "limits": "What may it use?", "health": "Health check" },
-  "successor": "Open {name}", "noCheck": "This container has no health check.", "noCheckBody": "It runs, but nobody knows whether it works. Add a healthcheck to its Compose file or image.",
-  "forced": "It did not end within {seconds, plural, one {# second} other {# seconds}}.", "forcedBody": "It was ended by force. Give it more time to finish, so that no data are damaged.", "engineSays": "The engine could not start it.",
-  "release": { "badge": "Release", "title": "This container is a release of “{app}”.", "other": "This container belongs to a release.", "body": "Start, stop and change it under Releases. Visitors are led over there as well.", "open": "Open the application" },
-  "command": "Command", "project": "Project", "managedBy": "Managed by", "needs": "Needs", "neededBy": "Needed by", "user": "User inside", "rootUser": "root", "restartRule": "After an end", "created": "Created", "started": "Running since", "restarts": "Restarts by the engine",
-  "restart": { "no": "Stays stopped", "always": "Always starts again", "unless-stopped": "Starts again unless it was stopped", "on-failure": "Starts again after an error" },
-  "everywhere": "reachable from everywhere", "insideOnly": "only for other containers", "noPorts": "It offers no ports.", "network": "Network {name}", "readOnly": "Read only", "hostFolder": "Folder of the server", "noData": "It keeps nothing outside itself. Everything it writes is lost when it is removed.",
-  "changed": { "title": "Files that differ from the image", "none": "No file was changed.", "changed": "Changed", "added": "Added", "deleted": "Deleted" },
-  "noLimit": "No limit", "cpus": "{count, plural, one {# processor} other {# processors}}", "checkCommand": "It runs", "probe": { "good": "Passed", "bad": "Failed" },
-  "view": { "label": "View", "explained": "Explained", "raw": "The engine's words" },
-  "variables": "Environment variables", "variablesHidden": "Values that look like secrets are covered. The engine keeps them openly; handing them over as files in memory is safer.", "noVariables": "None are set.", "labels": "Labels", "hidden": "Covered", "reveal": "Show", "revealName": "Show the value of {name}",
-  "history": { "none": "Nothing has been seen yet.", "noneBody": "Changes appear here from now on." },
+  "job": {
+    "done": "{title}: done after {seconds, plural, one {# second} other {# seconds}}.", "forced": "Ended by force because the time was too short: {names}.", "log": "Open the log from the start", "lines": "Last lines",
+    "words": "The engine's own words", "oldLines": "Last lines of the earlier container"
+  },
+  "cause": {
+    "memory": "Likely cause: it needs more memory than it may use.", "not-executable": "Likely cause: its command is not a program that can be run.", "not-found": "Likely cause: its command does not exist in the image.",
+    "broken-program": "Likely cause: the program itself broke down, or it is made for another processor.", "ended-from-outside": "Likely cause: something else ended it.", "finished": "The program had nothing more to do.",
+    "program-error": "Likely cause: a wrong or missing setting. The last lines usually name it."
+  },
+  "tab": { "overview": "Overview", "logs": "Logs", "settings": "Settings", "rights": "Rights", "history": "History", "shell": "Shell", "limits": "Limits", "health": "Health" },
+  "q": { "what": "What runs?", "reach": "How is it reached?", "data": "Where are its data?", "limits": "What may it use?", "health": "Health check" }, "successor": "Open {name}", "noCheck": "This container has no health check.",
+  "noCheckBody": "It runs, but nobody knows whether it works.", "forced": "It did not end within {seconds, plural, one {# second} other {# seconds}}.",
+  "forcedBody": "It was ended by force. Give it more time to finish, so that no data are damaged.", "engineSays": "The engine could not start it.", "adopted": "{project, select, none {Adopted} other {In {project}}}",
+  "release": {
+    "badge": "Release", "title": "This container is a release of “{app}”.", "other": "This container belongs to a release.", "body": "Start, stop and change it under Releases. Visitors are led over there as well.",
+    "open": "Open the application"
+  },
+  "command": "Command", "project": "Project", "managedBy": "Managed by", "needs": "Needs", "neededBy": "Needed by", "user": "User inside", "rootUser": "root", "restartRule": "After an end", "created": "Created",
+  "started": "Running since", "restarts": "Restarts by the engine",
+  "restart": { "no": "Stays stopped", "always": "Always starts again", "unless-stopped": "Starts again unless it was stopped", "on-failure": "Starts again after an error" }, "everywhere": "reachable from everywhere",
+  "insideOnly": "only for other containers", "noPorts": "It offers no ports.", "network": "Network {name}", "readOnly": "Read only", "hostFolder": "Folder of the server",
+  "noData": "It keeps nothing outside itself. Everything it writes is lost when it is removed.",
+  "changed": { "title": "Files that differ from the image", "none": "No file was changed.", "changed": "Changed", "added": "Added", "deleted": "Deleted" }, "noLimit": "No limit",
+  "cpus": "{count, plural, one {# processor} other {# processors}}", "checkCommand": "It runs", "probe": { "good": "Passed", "bad": "Failed" }, "view": { "label": "View", "explained": "Explained", "raw": "The engine's words" },
+  "variables": "Environment variables", "variablesHidden": "Values that look like secrets are covered. The engine keeps them openly; handing them over as files in memory is safer.", "noVariables": "None are set.", "labels": "Labels",
+  "hidden": "Covered", "reveal": "Show", "revealName": "Show the value of {name}", "history": { "none": "Nothing has been seen yet.", "noneBody": "Changes appear here from now on." },
   "logs": {
-    "of": "Log of {name}", "from": "Begin at", "start": "Last start", "lines": "Last lines", "hour": "Last hour", "day": "Last day", "show": "Show", "all": "All output", "output": "Only output", "errors": "Only error output", "stack": "Whole project",
-    "unlimited": "Its log has no size limit", "kind": "Log", "noLimit": "{kind}, without a size limit. Set max-size so that it cannot fill the disk.", "ended": "The container does not run, so nothing new comes.",
-    "none": "This container has not written anything yet.", "noneBody": "Some programs write their log to files inside the container instead.", "gone": "This container was removed.", "goneBody": "Its log was removed together with it."
+    "of": "Log of {name}", "from": "Begin at", "start": "Last start", "lines": "Last lines", "hour": "Last hour", "day": "Last day", "show": "Show", "all": "All output", "output": "Only output", "errors": "Only error output",
+    "stack": "Whole project", "unlimited": "Its log has no size limit", "kind": "Log", "noLimit": "{kind}, without a size limit. Set max-size so that it cannot fill the disk.",
+    "ended": "The container does not run, so nothing new comes.", "none": "This container has not written anything yet.", "noneBody": "Some programs write their log to files inside the container instead.",
+    "gone": "This container was removed.", "goneBody": "Its log was removed together with it."
   },
   "engine": {
-    "title": "Container engines", "connect": "Connect", "connected": "{name} is connected.", "change": "Change use", "disconnect": "Disconnect", "disconnected": "Disconnected. All containers go on running.", "disconnectTitle": "Disconnect {name}?", "disconnectBody": "NOVA no longer shows its containers. They all go on running.",
-    "none": "No container engine is installed on this server.", "noneBody": "Install Docker or Podman to use containers.",
-    "state": { "works": "Works", "old": "Works, but too old", "absent": "Not installed", "stopped": "Not running", "denied": "Not permitted", "silent": "Does not answer", "too-new": "Newer than NOVA knows", "too-old": "Too old for NOVA", "second-name": "The same engine under a second name" },
-    "stopped": "{name} is installed but not running.", "stoppedBody": "Start its service, then connect it.", "lastError": "Its last error: {text}", "service": "Open its service", "old": "This {name} version no longer gets security updates.", "oldBody": "You can look at everything. Upgrade the engine to change containers here.",
-    "denied": "NOVA may not open this engine.", "deniedBody": "NOVA's account nova-engine needs the group that owns the engine's socket. Podman offers its socket only to root.",
-    "version": "Version", "api": "Agreed interface", "mode": "Kind", "root": "With rights of root", "rootless": "Without rights of root, which is safer", "storage": "Storage", "use": "Use", "full": "Full", "fullHint": "See, start and stop containers.", "view": "View only", "viewHint": "For servers whose containers another tool manages.", "unused": "Not connected",
-    "weak": "Weaknesses that were there before NOVA", "missing": "This engine has no {list}.", "askTitle": "Connect {name}?", "askBody": "Whoever controls the engine controls this server. NOVA uses it only through a guard with fixed rules."
+    "title": "Container engines", "connect": "Connect", "connected": "{name} is connected.", "change": "Change use", "disconnect": "Disconnect", "disconnected": "Disconnected. All containers go on running.",
+    "disconnectTitle": "Disconnect {name}?", "disconnectBody": "NOVA no longer shows its containers. They all go on running.", "none": "No container engine is installed on this server.",
+    "noneBody": "Install Docker or Podman to use containers.",
+    "state": {
+      "works": "Works", "old": "Works, but too old", "absent": "Not installed", "stopped": "Not running", "denied": "Not permitted", "silent": "Does not answer", "too-new": "Newer than NOVA knows", "too-old": "Too old for NOVA",
+      "second-name": "The same engine under a second name"
+    },
+    "stopped": "{name} is installed but not running.", "stoppedBody": "Start its service, then connect it.", "lastError": "Its last error: {text}", "service": "Open its service",
+    "old": "This {name} version no longer gets security updates.", "oldBody": "You can look at everything. Upgrade the engine to change containers here.", "denied": "NOVA may not open this engine.",
+    "deniedBody": "NOVA's account nova-engine needs the group that owns the engine's socket. Podman offers its socket only to root.", "version": "Version", "api": "Agreed interface", "mode": "Kind", "root": "With rights of root",
+    "rootless": "Without rights of root, which is safer", "storage": "Storage", "use": "Use", "full": "Full", "fullHint": "See, start and stop containers.", "view": "View only",
+    "viewHint": "For servers whose containers another tool manages.", "unused": "Not connected", "weak": "Weaknesses that were there before NOVA", "missing": "This engine has no {list}.", "askTitle": "Connect {name}?",
+    "askBody": "Whoever controls the engine controls this server. NOVA uses it only through a guard with fixed rules."
   },
   "missing": { "live-restore": "way to restart without stopping its containers" },
   "weak": {
-    "open-network": { "title": "The engine listens on the network.", "better": "Whoever reaches it owns this server. Remove the tcp address from its settings." }, "no-live-restore": { "title": "Containers stop when the engine restarts.", "better": "Turn on live-restore in its settings." },
-    "no-log-limit": { "title": "Container logs have no size limit.", "better": "Set max-size and max-file, so that a log cannot fill the disk." }, "no-filter": { "title": "The filter for system calls is off.", "better": "Turn on the engine's seccomp profile." }, "insecure-registry": { "title": "Images may come from a source without encryption.", "better": "Remove it from insecure-registries." }
+    "open-network": { "title": "The engine listens on the network.", "better": "Whoever reaches it owns this server. Remove the tcp address from its settings." },
+    "no-live-restore": { "title": "Containers stop when the engine restarts.", "better": "Turn on live-restore in its settings." },
+    "no-log-limit": { "title": "Container logs have no size limit.", "better": "Set max-size and max-file, so that a log cannot fill the disk." },
+    "no-filter": { "title": "The filter for system calls is off.", "better": "Turn on the engine's seccomp profile." },
+    "insecure-registry": { "title": "Images may come from a source without encryption.", "better": "Remove it from insecure-registries." }
   },
-  "accounts": { "title": "Accounts with direct access", "body": "They can use the engine in a terminal. NOVA's guard cannot stop them.", "some": "{count, plural, one {One account is a member of the docker group. It has full control of this server.} other {# accounts are members of the docker group. They have full control of this server.}}", "none": "No account is a member of the docker group." },
+  "accounts": {
+    "title": "Accounts with direct access", "body": "They can use the engine in a terminal. NOVA's guard cannot stop them.",
+    "some": "{count, plural, one {One account is a member of the docker group. It has full control of this server.} other {# accounts are members of the docker group. They have full control of this server.}}",
+    "none": "No account is a member of the docker group."
+  },
   "guard": {
-    "title": "Rules and exceptions", "asks": "{name} has rights over the server", "asksBody": "Read what it may do. Your reason is kept in the audit log.", "refused": "The guard does not allow {name} to run", "refusedBody": "An administrator can look at the reasons and allow it.", "criticalBody": "It has full control of this server. It needs an exception that you confirm.",
-    "reason": "Reason", "reasonHint": "Others read it later in the audit log.", "reasonShort": "Write at least five characters.", "go": "{verb} {name}", "look": "Look at its rights", "leave": "Leave it", "close": "Close",
-    "risky": "Containers that would not be allowed today", "riskyBody": "They keep running. The guard asks before they are started again.", "noRisky": "None. Every container stays within its border.", "full": "{count, plural, one {# running container has full control of this server.} other {# running containers have full control of this server.}}", "fullBody": "Look at each one and decide whether it really needs this.",
-    "exceptions": "Exceptions", "exceptionsBody": "Each one belongs to one container with exactly the rights that were looked at.", "noExceptions": "There are none.", "withdraw": "Take back", "withdrawn": "The exception was taken back.",
-    "rules": "Rules", "rulesBody": "They decide who may use which settings.", "table": "All rules", "setting": "Setting", "forOthers": "For people without administrator rights", "forAdmins": "For administrators",
-    "others": { "strict": "Strict", "normal": "Normal", "own": "Own rules" }, "othersHint": { "strict": "No folders of the server, no network of the server, no extra rights, nothing of other projects.", "normal": "Like strict, but ports may be open to everybody.", "own": "Choose what may be relaxed. The border to the server always stays." },
-    "admins": { "ask": "Ask with a reason", "allow": "Allow" }, "adminsHint": { "ask": "Risky settings need a reason. Full control needs an exception.", "allow": "Risky settings are allowed without a question and still recorded." }, "loosen": "Only a hint: {rule}",
-    "registries": "Allowed sources of images", "registriesHint": "One address in each line, such as docker.io. Empty allows all; a list is safer.", "fixed": "Only images with a fixed fingerprint", "fixedHint": "For people without administrator rights on a server labelled Production.",
-    "save": "Save rules", "saved": "The rules are saved.", "reset": "Back to strict", "askTitle": "Change the rules of the guard?", "askBody": "These rules keep containers apart from the server.", "limit": "The guard cannot stop everybody.", "limitBody": "Accounts with direct access to the engine can start anything in a terminal, past these rules."
+    "title": "Rules and exceptions", "asks": "{name} has rights over the server", "asksBody": "Read what it may do. Your reason is kept in the audit log.", "refused": "The guard does not allow {name} to run",
+    "refusedBody": "An administrator can look at the reasons and allow it.", "criticalBody": "It has full control of this server. It needs an exception that you confirm.", "reason": "Reason",
+    "reasonHint": "Others read it later in the audit log.", "reasonShort": "Write at least five characters.", "go": "{verb} {name}", "look": "Look at its rights", "leave": "Leave it", "close": "Close",
+    "risky": "Containers that would not be allowed today", "riskyBody": "They keep running. The guard asks before they are started again.", "noRisky": "None. Every container stays within its border.",
+    "full": "{count, plural, one {# running container has full control of this server.} other {# running containers have full control of this server.}}", "fullBody": "Look at each one and decide whether it really needs this.",
+    "exceptions": "Exceptions", "exceptionsBody": "Each one belongs to one container with exactly the rights that were looked at.", "noExceptions": "There are none.", "withdraw": "Take back",
+    "withdrawn": "The exception was taken back.", "rules": "Rules", "rulesBody": "They decide who may use which settings.", "table": "All rules", "setting": "Setting", "forOthers": "For people without administrator rights",
+    "forAdmins": "For administrators", "others": { "strict": "Strict", "normal": "Normal", "own": "Own rules" },
+    "othersHint": {
+      "strict": "No folders of the server, no network of the server, no extra rights, nothing of other projects.", "normal": "Like strict, but ports may be open to everybody.",
+      "own": "Choose what may be relaxed. The border to the server always stays."
+    },
+    "admins": { "ask": "Ask with a reason", "allow": "Allow" }, "adminsHint": { "ask": "Risky settings need a reason. Full control needs an exception.", "allow": "Risky settings are allowed without a question and still recorded." },
+    "loosen": "Only a hint: {rule}", "registries": "Allowed sources of images", "registriesHint": "One address in each line, such as docker.io. Empty allows all; a list is safer.", "fixed": "Only images with a fixed fingerprint",
+    "fixedHint": "For people without administrator rights on a server labelled Production.", "save": "Save rules", "saved": "The rules are saved.", "reset": "Back to strict", "askTitle": "Change the rules of the guard?",
+    "askBody": "These rules keep containers apart from the server.", "limit": "The guard cannot stop everybody.", "limitBody": "Accounts with direct access to the engine can start anything in a terminal, past these rules."
   },
   "verdict": { "allowed": "Allowed", "hint": "Allowed with a hint", "asks": "Asks for a reason", "refused": "Refused" },
   "rights": {
-    "list": "What it may do", "full": "Full control", "border": "Beyond its border", "hint": "Hint", "good": "It stays within its border.", "fullTitle": "This container has full control of the server.", "moreTitle": "This container has rights beyond its border.", "runs": "It keeps running. The guard asks before it is started again.",
-    "allow": "Allow it", "allowed": "Allowed by {name}", "done": "{name} may run with these rights.", "askTitle": "Allow {name} to run with these rights?", "askBody": "Everybody who may start containers can then start it. With any other setting the exception ends.", "askVerb": "Allow {name}"
+    "list": "What it may do", "full": "Full control", "border": "Beyond its border", "hint": "Hint", "good": "It stays within its border.", "fullTitle": "This container has full control of the server.",
+    "moreTitle": "This container has rights beyond its border.", "runs": "It keeps running. The guard asks before it is started again.", "allow": "Allow it", "allowed": "Allowed by {name}", "done": "{name} may run with these rights.",
+    "askTitle": "Allow {name} to run with these rights?", "askBody": "Everybody who may start containers can then start it. With any other setting the exception ends.", "askVerb": "Allow {name}"
   },
   "rule": {
     "privileged": { "title": "Full rights of the server", "risk": "It can do everything that root can do, also outside of the container.", "better": "Give it only the single right or device that it needs." },
@@ -97,5 +144,251 @@
     "foreign-volume": { "title": "Data of another project", "risk": "It can read or change data that do not belong to its project.", "better": "Give each project its own volume." },
     "cloud-service": { "title": "Service of the cloud provider", "risk": "It can ask for the keys of this machine.", "better": "Block the address 169.254.169.254 for containers." },
     "unknown": { "title": "A setting that NOVA does not know", "risk": "Nobody can say what it does.", "better": "Remove it, or update NOVA." }
+  },
+  "noCheckDo": "Add a check",
+  "create": {
+    "title": "New container", "do": "Create container", "askTitle": "Create {name}?", "askBody": "It starts at once and runs with the settings that you chose.", "askVerb": "Create {name}", "engine": "Engine",
+    "noEngine": "No engine is connected for full use.", "noEngineBody": "Connect Docker or Podman first.", "imageHint": "For example postgres:17 or ghcr.io/example/app:2.4.",
+    "nameHint": "Start it with the name of its project, so that names do not collide.", "projectHint": "Members of the project can then see and use it.", "noProject": "Without a project", "taken": "The name {name} is taken.",
+    "useName": "Use {name}", "small": "This server has little memory, and the container has no limit.", "unlimited": "It may use all memory of the server", "lose": "These data may be lost when the container is removed"
+  },
+  "form": {
+    "storage": "Storage", "storageBody": "Everything outside these places is lost when the container is removed or replaced.", "place": "Place", "addPlace": "Add a place", "drop": "Remove {what} {number}", "kind": "Kind",
+    "mount": { "volume": "Volume", "folder": "Folder of the server", "memory": "Memory only" }, "volume": "Name of the volume", "folder": "Folder of the server", "target": "Folder inside",
+    "pathWrong": "Begin with a slash, such as /data.", "fill": "Copy the files that are there now into volume {number}", "reach": "How is it reached?",
+    "reachBody": "Other containers in the same network reach every port. Choose what leads in from outside. For visitors, create an address in Domains that leads to the port.", "port": "Port", "addPort": "Add a port",
+    "inside": "Port inside", "portWrong": "Choose 1 to 65535.", "from": "Reachable", "reachable": { "none": "Not from outside", "server": "Only from this server", "all": "From everywhere" },
+    "reachAll": "Engines open such ports past the usual firewall.", "outside": "Port of the server", "outsideHint": "Empty: a free one is chosen.", "protocol": "Protocol", "variable": "Variable", "addVariable": "Add a variable",
+    "value": "Value", "fromSecret": "Secret", "noSecrets": "This project has no secrets yet.", "useSecret": "Take it from Secrets", "cover": "Keep the value covered", "keeps": "{name} keeps its covered value.",
+    "replace": "Enter a new value", "experts": "More for experts", "program": "Program", "userHint": "Empty: as the image says.", "workFolder": "Working folder", "linesHint": "One argument in each line. Empty: as the image says.",
+    "entrypoint": "Program before the command", "stopSec": "Time to finish when it is stopped", "processes": "Most processes", "logMB": "Size of its log", "logHint": "The oldest lines go first.", "init": "Small first process",
+    "initHint": "It clears up ended programs, which helps if the main program does not.", "readOnly": "Files of the image cannot be changed", "readOnlyHint": "The program can then only write to the places above.",
+    "networks": "Networks", "names": "Names of networks", "networksHint": "One in each line. Empty: the network of the project or of the engine.", "hostname": "Name inside", "danger": "Rights over the server",
+    "dangerBody": "Almost no program needs these. The guard looks at each one.", "rightsHint": "One in each line, such as NET_ADMIN.", "devicesHint": "One path in each line, such as /dev/dri/card0.",
+    "loose": "The image has no fixed version.", "looseBody": "The same name can bring another program tomorrow. Choose an exact version.", "arch": "The image is made for {image}, but this server is {server}.",
+    "archBody": "It will not run here. Look for a version for this processor.", "absent": "The image is not on this server yet.", "absentBody": "It is fetched first. What it needs is checked again then.",
+    "present": "The image is here already ({size}).", "rootImage": "Its program runs as root inside.", "rootBody": "A break-out would begin with more rights.", "asUser": "Run as {user}", "lost": "Data of this image would be lost.",
+    "lostBody": "The image keeps data in {folders}. Nothing keeps them when the container goes.", "lostVolume": "{count, plural, one {Add a volume} other {Add # volumes}}"
+  },
+  "limit": { "memory": "Memory", "memoryHint": "Empty: no limit.", "memoryWrong": "Choose at least 6 MB.", "cpus": "Processors", "cpusHint": "For example 0.5. Empty: no limit." },
+  "check": {
+    "kind": "How is it checked?", "image": "As the image says", "imageNone": "This image brings no check.", "web": "Ask a web address inside", "port": "Try a port inside", "command": "Run a command inside", "none": "Not at all",
+    "words": "The command that is used now", "path": "Path", "pathHint": "An answer from 200 to 399 is good.", "commandHint": "It is good if it ends with 0.", "every": "Every",
+    "timeWrong": "Choose a time up to 600 seconds, and at least 5 between checks.", "patience": "Wait at most", "failures": "Failures in a row until it counts as unhealthy", "failuresWrong": "Choose 1 to 20.", "grace": "Time to start",
+    "graceHint": "Failures in this time do not count."
+  },
+  "judge": {
+    "refused": "The guard does not allow these settings.", "refusedBody": "Look at the reasons below, and take the better way.", "asks": "The guard asks for a reason.",
+    "asksBody": "These settings reach beyond the border of a container.", "critical": "These settings give full control of the server.", "good": "The guard has no objections.",
+    "all": "{count, plural, one {# remark of the guard} other {# remarks of the guard}}", "compose": "The same as a Compose file"
+  },
+  "field": {
+    "image": "Image", "variable": "Variable", "port": "Port", "mount": "Place", "network": "Network", "memory": "Memory", "cpus": "Processors", "restart": "After an end", "check": "Health check", "user": "User inside",
+    "command": "Command", "entrypoint": "Program before the command", "workFolder": "Working folder", "hostname": "Name inside", "processes": "Most processes", "readOnly": "Files of the image cannot be changed",
+    "init": "Small first process", "stopSec": "Time to finish", "logMB": "Size of its log in MB", "privileged": "Full rights of the server", "hostNetwork": "Network of the server", "gainRights": "May gain more rights",
+    "rights": "Extra right", "devices": "Device"
+  },
+  "change": {
+    "menu": "Change settings", "title": "Change {name}", "back": "Back to the container", "do": "Change container", "how": "A new container takes the place of this one.",
+    "howBody": "It is interrupted for a moment. The old one is kept for {hours, plural, one {# hour} other {# hours}}, so that you can go back.",
+    "howNoKeep": "It is interrupted for a moment. The old one is removed once the new one works.", "diffs": "What is different", "before": "Before", "after": "After", "yes": "Yes", "no": "No", "same": "Nothing is different yet.",
+    "sharing": "These use its network and have to be made anew as well: {names}.", "pending": "The health check that was waiting for a change is filled in.", "ifFails": "If the new one does not work", "putBack": "Put the old one back",
+    "putBackHint": "The old container starts again, and you see both logs.", "leave": "Leave the new one", "leaveHint": "For looking into it. The old one is kept.", "inside": "Some data exist only inside the container.",
+    "keepFiles": "{count, plural, one {Copy them into a volume} other {Copy them into # volumes}}", "lose": "The files inside may be lost", "stack": "It belongs to the stack {name}.",
+    "stackBody": "Change the service {service} in its Compose file. Otherwise the next start of the stack undoes the change.", "openProject": "Open the project", "tool": "It is managed by {tool}.",
+    "toolBody": "Change it there, so that two programs do not work against each other.", "askTitle": "Change {name}?", "askBody": "It stops for a moment while a new container takes its place.", "askVerb": "Change {name}"
+  },
+  "kept": {
+    "badge": "Kept", "title": "{name} changed this container.", "until": "The earlier one is kept until", "do": "Go back", "askTitle": "Put the earlier {name} back?",
+    "askBody": "It is interrupted for a moment. The container that runs now is kept in turn.", "askVerb": "Put {name} back", "leave": "Leave it as it is"
+  },
+  "limits": {
+    "now": "Now", "time": "Over time", "since": "Known since", "noTime": "Nothing has been measured yet. A value is kept every ten minutes.", "none": "no limit", "off": "It does not run.", "limit": "Limit",
+    "kill": "Ended because memory ran out", "kills": "{count, plural, one {The limit for memory ended it once within seven days.} other {The limit for memory ended it # times within seven days.}}",
+    "killsBody": "It needs a higher limit, or it loses memory by mistake.", "killTimes": "When it was ended", "set": "Change limits", "setBody": "They count at once. The container goes on running.", "do": "Set limits",
+    "gone": "A limit cannot be taken away while it runs. Use “Change settings” for that.", "suggest": "{cpus, plural, one {{memory} and # processor would fit.} other {{memory} and # processors would fit.}}",
+    "suggestBody": "The highest use was {memory} and {cpus} processors. A margin is added.", "take": "Use these", "takeSafe": "Use {memory}", "reads": "This program looks at its limits only when it starts.",
+    "readsBody": "Restart it afterwards, so that it uses them well.", "before": "Earlier limits", "beforeIs": "Memory: {memory}. Processors: {cpus}.", "back": "Go back to them", "done": "The new limits count.",
+    "backDone": "The earlier limits count again.", "askTitle": "Change the limits of {name}?", "askBody": "They count at once. If memory is too small, the system ends the program.", "askVerb": "Change limits of {name}"
+  },
+  "health": {
+    "body": "The engine asks again and again whether the program works.", "try": "Try it ten times", "notRunning": "It has to run for a trial.", "when": "When does the new check count?", "next": "With the next change",
+    "nextHint": "Nothing is interrupted now.", "now": "Now", "nowHint": "A new container takes its place, and it is interrupted for a moment.", "bringNow": "Let it count now",
+    "pending": "A check waits for the next change of this container.", "pendingBody": "An engine fixes the check when it creates a container.",
+    "stack": "Write the check into its Compose file. What NOVA does after a failure can be chosen here.", "then": "After it became unhealthy", "thenBody": "This counts at once.",
+    "do": { "tell": "Only tell people", "limited": "Restart it, but not without end", "restart": "Restart it each time" },
+    "hint": { "tell": "It goes on running.", "limited": "If restarts do not help, it is stopped and people are told.", "restart": "The time between restarts grows up to five minutes." }, "times": "Most restarts",
+    "timesWrong": "Choose 1 to 50.", "minutes": "Within", "minutesWrong": "Choose 1 to 1,440 minutes.", "minuteUnit": "minutes", "save": "Save", "saved": "Saved.", "applied": "The new container works with the new check.",
+    "restarted": "{count, plural, one {NOVA restarted it once because its check failed.} other {NOVA restarted it # times because its check failed.}}", "askTitle": "Change the rules for {name}?",
+    "askBody": "NOVA may then restart or stop it after failures, as you chose.", "askVerb": "Change rules of {name}"
+  },
+  "try": {
+    "list": "Runs", "running": "{count, number} of 10 runs are done.", "good": "All {all, number} runs passed.", "some": "{good, number} of {all, number} runs passed.", "bad": "No run passed.", "took": "{ms, number} ms",
+    "why": {
+      "no-shell": "The image has no shell. Use a web address or a port, or a program of the image.", "no-tool": "The image has no program for this kind of check. Use a command that it knows.",
+      "redirect": "It answers with a redirect to {to}. Use that path.", "status": "It answers with the code {status}.", "host": "It refuses requests without its public name. Use a path that always answers.",
+      "refused": "Nothing listens there. Look at the port.", "slow": "It answers too slowly. Give it more time, or use a simpler path."
+    }
+  },
+  "remove": {
+    "do": "Remove", "title": "Remove {name}?", "body": "The container and its log are deleted. Its settings are kept for 30 days.", "verb": "Remove {name}", "keep": "Keep it", "looking": "NOVA still looks at what belongs to it.",
+    "tooMany": "Choose at most {most, number} containers at once.", "confirmStop": "Confirm first that it is stopped.", "confirmLose": "Confirm first that files inside are lost.", "neighbours": "These use its network: {names}.",
+    "neighboursBody": "They would lose their network. Remove them together with it, or first.", "running": "{count, plural, one {{names} is running.} other {These are running: {names}.}}", "stop": "Stop first, then remove",
+    "addresses": "{count, plural, one {This address may lead to nothing afterwards:} other {These addresses may lead to nothing afterwards:}}", "inside": "{size} exist nowhere else.", "save": "Save the files of {name}",
+    "insideBody": "These files were written inside, not to a volume. Save them, or copy them into a volume with “Change settings”.", "lose": "The files inside may be lost", "volumes": "Volumes",
+    "volumesBody": "They are kept. Choose only those that shall be deleted too.", "volume": "Also delete {name}", "volumeNamed": "Volume {name}", "nameless": "without a name", "usedBy": "Kept, because others use it: {names}.",
+    "volumesGone": "{count, plural, one {One volume is deleted for good.} other {# volumes are deleted for good.}}",
+    "noBackup": "NOVA does not know whether a copy exists: its backups do not include volumes of containers by themselves.",
+    "keptToo": "{count, plural, one {One earlier container that is kept for the way back goes as well.} other {# earlier containers that are kept for the way back go as well.}}",
+    "done": "{count, plural, one {{names} was removed.} other {{names} were removed.}}", "where": "Show removed"
+  },
+  "removed": {
+    "title": "Removed containers", "body": "Their settings are kept for 30 days. Covered values are not among them.", "none": "Nothing was removed in the last 30 days.", "noneBody": "Settings of removed containers appear here.",
+    "kept": "Volumes that stay: {names}.", "gone": "Volumes that were deleted: {names}.", "again": "Create again", "againName": "Create {name} again", "over": "These settings are no longer kept.", "overBody": "They stay for 30 days."
+  },
+  "shell": {
+    "lost": "Changes inside are lost when this container is made anew.", "lostBody": "Use its image, its settings or a volume for anything that shall stay.", "own": "The container’s own user",
+    "ownHint": "Has the rights of its program.", "rootHint": "For repairs. It can change everything inside.", "open": "Open shell", "openHelper": "Start helper container", "off": "The container does not run.",
+    "label": "Shell in {name}", "askTitle": "Open a shell in {name}?", "askBody": "You can read and change everything that its program can. Opening it is recorded.", "askVerb": "Open a shell in {name}",
+    "stopped": "The container stopped, so this shell ended.", "none": "This image has no shell.", "helper": "Use a helper container", "helperHint": "It brings its own tools.", "helperTitle": "A helper container starts beside it.",
+    "helperBody": "It sees its programs and its network, but not its files. It goes when the shell ends.", "noShell": "The image has no shell", "inside": "Open it inside instead"
+  },
+  "install": {
+    "title": "Install a container engine", "open": "Install or remove an engine", "back": "Back to the engines", "choose": "Engine", "advised": "fits this server",
+    "hint": { "docker": "The best known. Needs a service that always runs, with about 100 MB of memory.", "podman": "Needs almost no memory while nothing runs. Some Compose files behave differently." },
+    "small": "This server has {memory} of memory. Podman leaves more of it for your containers.",
+    "why": { "system": "The publisher of {name} does not support {system}.", "old": "{system} only offers a version of {name} that is too old for NOVA.", "there": "{name} is installed already." },
+    "nothing": "No engine can be installed on {system}.", "nothingBody": "Either one is there already, or none is offered for this system.", "what": "What happens", "system": "System", "source": "Source of the packages",
+    "ownSource": "The system’s own source", "disk": "Space on the disk", "diskText": "{need} are needed, {free} are free", "range": "Addresses for containers", "short": "There is not enough space on the disk.",
+    "shortBody": "Free some space first.", "collides": "The usual addresses {usual} are in use here.", "collidesBody": "NOVA takes {range} instead, so that {used} stays reachable.", "more": "Keep other addresses free",
+    "avoid": "Address ranges", "avoidHint": "For example of a VPN that is not connected now. One in each line, such as 10.8.0.0/24.", "avoidSame": "Change the ranges first.", "check": "Check addresses",
+    "checkFirst": "Check the addresses first.", "older": "Older packages stand in the way: {names}.", "olderBody": "They are replaced. Images, containers and volumes stay, but every container stops until the new engine runs.",
+    "containers": "Containers that stop", "replace": "Replace the older packages", "confirmOlder": "Confirm first that the older packages are replaced.", "firewall": "The firewall {name} is on. It does not guard published ports.",
+    "ports": "Published ports are open to everybody.", "portsBody": "Engines open them past the usual firewall. NOVA therefore opens ports only for this server, unless you choose otherwise.", "lookAgain": "Look again",
+    "askTitle": "Install {name}?", "askBody": "Whoever controls an engine controls this server. NOVA uses it only through a guard with fixed rules.", "askVerb": "Install {name}", "done": "{name} is installed and connected.",
+    "tested": "A small test container ran.", "untested": "The test image could not be fetched, so nobody has seen a container run yet.", "made": "{name} was installed by NOVA", "half": "The installation did not come to its end.",
+    "halfBody": "Remove it, then install it again.", "removeTitle": "Remove {name}?", "removeBody": "All containers stop, and the packages go. Images, containers and volumes stay on the disk.", "removeVerb": "Remove {name}",
+    "removeKeep": "Keep it", "stops": "{count, plural, one {One container stops:} other {# containers stop:}}", "removed": "{name} was removed.", "left": "These data are still there:"
+  },
+  "stacks": {
+    "new": "New stack", "search": "Search stacks", "back": "Back to all stacks", "count": "{count, plural, one {# stack} other {# stacks}}", "none": "No stacks yet.",
+    "noneBody": "A stack is several containers that belong together, described in one Compose file. Stacks that were started in a terminal appear here by themselves.", "onlySeen": "Started elsewhere", "fromStore": "From the App Store",
+    "owner": "Another part of NOVA looks after this stack. Change it there.", "parts": "Parts", "file": "File", "versions": "Versions", "version": "Version", "versionNo": "Version {version, number}", "at": "Changed",
+    "running": "{running, number} of {all, number} running", "noContainers": "No containers", "noContainer": "No container", "isRunning": "Running", "isStopped": "Not running",
+    "edit": "Change the file", "take": "Look after it with NOVA", "takeName": "Take over {name}", "takeTitle": "NOVA does not read this file by itself.",
+    "takeBody": "Load or paste the file that the stack was started with: {files}. You then see what would change, before anything does.", "takeFirst": "Take it over first.",
+    "seenTitle": "This stack was started outside of NOVA.", "seenBody": "You can look at its containers. To change it here, hand its file to NOVA: {files}.", "noRight": "You see only the names of the parts.", "noRightBody": "Your role does not allow looking into the file of a stack.",
+    "name": "Name of the stack", "nameHint": "For example shop. Its containers, networks and volumes begin with it.", "nameWrong": "Use small letters, digits, dashes and underscores. Names that begin with “nova-” belong to NOVA.", "nameFirst": "Enter a name first.",
+    "projectHint": "The stack gets the variables and secrets of this project. It stays in it.", "env": "Values for", "envHint": "Chooses which variables and secrets of the project are used.", "envs": { "development": "Development", "test": "Test", "production": "Production" },
+    "files": "Files of the stack", "filesHint": "A later file goes before an earlier one.", "fileOf": "Text of {name}", "load": "Load a file", "addFile": "Add a file", "dropFile": "Leave out {name}", "checking": "Checking the file",
+    "readable": "{count, plural, one {The file is readable. It describes # part.} other {The file is readable. It describes # parts.}}", "issues": "What is wrong in the file", "issuesFirst": "{count, plural, one {Correct the mistake in the file first.} other {Correct the # mistakes in the file first.}}",
+    "lineNo": "Line {line, number}", "lineIn": "{file}, line {line, number}", "hint": "Hint:", "useWord": "Use “{word}”", "profiles": "Optional parts",
+    "variables": "Values for the file", "variablesBody": "The file asks for these. Covered values are stored encrypted and never shown again.", "moreVariables": "{count, plural, one {# value is set already} other {# values are set already}}",
+    "valuesFirst": "{count, plural, one {Enter a value for {names} first.} other {Enter values for {names} first.}}", "keptSecret": "A covered value is stored. Leave this empty to keep it.", "keptValue": "Now: {value}. Leave this empty to keep it.",
+    "fromElse": "The file or the project has a value. Leave this empty to use it.", "asSecret": "Keep {name} covered", "invent": "Make one", "inventFor": "Make a strong value for {name}",
+    "plan": "What will happen", "planBody": "Compared with what runs now. Nothing has changed yet.", "same": "Everything already runs as the file says.",
+    "action": { "keep": "Stays as it is", "start": "Will be started", "create": "Will be created", "settings": "New settings", "image": "New image", "again": "Created anew", "remove": "Will be removed", "orphan": "No longer in the file" },
+    "changed": "Changed: {names}", "fetch": "will be downloaded", "foreign": "Started in a terminal, so NOVA cannot compare it. It is created anew.", "noBuild": "Building images together with a stack is not possible yet. Build the image first, and name it in the file.",
+    "keeps": "These volumes stay: {names}", "newNetworks": "{count, plural, one {New network: {names}} other {New networks: {names}}}", "newVolumes": "{count, plural, one {New volume: {names}} other {New volumes: {names}}}",
+    "taken": "Some names are taken.", "takenBody": "These exist already and do not belong to this stack: {names}. Give them other names in the file.", "takenFirst": "Change the names that are taken first.",
+    "adopt": "Another program started this stack.", "adoptBody": "NOVA creates its containers anew from this file. Volumes with the same names stay and are used again.", "adoptYes": "NOVA may take this stack over", "adoptFirst": "Confirm first that NOVA may take the stack over.",
+    "byHand": "Changed by hand", "byHandTitle": "Changed by hand, beside NOVA: {names}", "byHandBody": "The containers differ from the last file. If the change is right, write it into the file.", "byHandYes": "Undo these changes, the file is right", "byHandFirst": "Decide first what happens with the changes made by hand.",
+    "orphans": "Also remove what is no longer in the file: {names}", "orphansHint": "Their volumes stay.", "pull": "Look for newer images", "pullHint": "Downloads images again, even if an image with the same name is here.", "all": "Create every container anew", "allHint": "Also those without a change. Each is interrupted for a moment.",
+    "start": "Start the stack", "startName": "Start {name}", "update": "Carry out the changes", "updateName": "Update {name}", "leave": "Change nothing", "askNew": "Start {name}?", "askNewBody": "Images are downloaded, and the containers, networks and volumes of the file are created.",
+    "askUpdate": "Update {name}?", "askUpdateBody": "Parts that change are created anew and are interrupted for a moment. If a part does not start, its former container works on.", "askRisky": "This stack gets full control over the server.",
+    "unsaved": "the file of {name}", "staleBody": "Below is the difference between the version of now and your text.", "mine": "Use my text on top of it", "noDiff": "The files are the same.", "diffOf": "Changes in {name}", "line": { "gone": "Removed:", "new": "New:" },
+    "result": "What became of each part", "partState": { "healthy": "Healthy", "running": "Running", "finished": "Finished its work", "removed": "Removed", "failed": "Failed", "unhealthy": "Unhealthy", "waiting": "Not started, a part before it failed", "kept": "The former one works on" },
+    "log": "Open its log", "logOf": "Open the log of {name}", "open": "Look at the stack", "look": "Look at the differences", "differs": "What runs differs from the file.", "differsBody": "Containers were stopped, removed or changed outside of NOVA.", "cannotRead": "The file cannot be carried out at the moment.",
+    "lastBy": "Version {version, number}, carried out by {by}", "current": "Now", "compare": "Compare", "compareNo": "Compare version {version, number} with the one of now", "toVersion": "From now to version {version, number}", "goBack": "Go back to version {version, number}",
+    "backData": "Files and images go back. Data in volumes stay as they are now.", "backTitle": "Go back to version {version, number} of {name}?", "backBody": "Parts that differ are created anew with the images of that time. Data in volumes stay as they are.", "backVerb": "Go back to version {version, number}",
+    "newer": "Look for newer images", "newerTitle": "Update the images of {name}?", "newerBody": "Newer images under the same names are downloaded. Parts that get one are created anew and are interrupted for a moment.", "decide": "Decide in the file",
+    "remove": "Remove the stack", "removeTitle": "Remove the stack {name}?", "removeBody": "Its containers and networks are removed, and its stored file and values. Its volumes stay.", "removeVerb": "Remove {name}", "removeKeep": "Keep the stack",
+    "removed": "{name} was removed.", "removedKept": "{count, plural, one {This volume stays: {names}} other {These volumes stay: {names}}}"
+  },
+  "images": {
+    "search": "Search images", "back": "Back to all images", "count": "{count, plural, one {# image} other {# images}}", "sum": "{count, plural, one {# image} other {# images}}, {size} together. The store of the builder takes {store}.",
+    "none": "No images here yet.", "noneBody": "An image is the template from which a container is made. Fetch one from a registry, or build your own from a project.", "use": "Used by", "unused": "Nobody", "release": "Kept for a release",
+    "forRelease": "A release needs it to go back. The Deployment Center removes it.", "usedBy": "{count, plural, one {{names} uses it.} other {{names} use it.}} Remove the containers first.", "size": "Size", "alone": "Of its own", "made": "Made",
+    "more": "{count, plural, one {# more name} other {# more names}}", "nameless": "Without a name", "inside": "Look inside", "insideBody": "The steps from which the image was built, newest first. Each can add to its size.", "fingerprint": "Fingerprint", "allNames": "Names",
+    "processor": "Processor", "steps": "Steps of the image", "run": "Create a container from it", "names": "Names and versions", "namesBody": "One image can have several names. A name is only a pointer and takes no room.", "dropName": "Take the name {name} away?",
+    "dropNameBody": "The image stays. Who uses this name does not find the image under it any more.", "dropNameVerb": "Take the name away", "dropNameOf": "Take the name {name} away", "keepName": "Keep the name", "lastName": "This is the only name. Remove the image instead.",
+    "addName": "Add the name", "newName": "Another name", "newNameHint": "For example shop:2.4 or registry.example.com/shop:2.4", "push": "Send to a registry", "pushTitle": "Send {name}", "pushBody": "Everybody who can read this registry can then fetch the image.",
+    "pushAsk": "What is in the image leaves this server.", "pushDo": "Send the image", "pushKeep": "Keep it here", "to": "Name in the registry", "toHint": "With its address, for example ghcr.io/example/shop:2.4", "pushed": "{name} was sent.",
+    "remove": "Remove the image", "removeTitle": "Remove the image {name}?", "removeBody": "{count, plural, one {It is removed with its name {names}.} other {It is removed with its names {names}.}} It can be fetched or built again.", "removeVerb": "Remove {name}", "keep": "Keep the image", "removed": "{name} was removed. {size} are free again.",
+    "pull": "Fetch an image", "pullBody": "NOVA first asks the registry about the name. Nothing is downloaded before you say so.", "pullDo": "Fetch the image", "name": "Name of the image", "nameHint": "For example postgres:17 or ghcr.io/example/shop:2.4",
+    "projectHint": "Chooses whose access to a private registry is used.", "full": "Full name", "from": "Made by", "official": "An official image of the public registry", "notOfficial": "Somebody whom NOVA does not know", "for": "Made for", "here": "On this server",
+    "same": "This version is here already", "older": "An older version is here", "absent": "Not here yet", "noFit": "This image does not run on {server}.", "noFitBody": "It exists only for: {list}.", "alike": "Do you mean {name}?", "alikeBody": "This name is one letter away from a famous one. Others publish harmful images under such names.",
+    "alikeSure": "I mean exactly {name}", "alikeFirst": "Check the name first.", "wasSame": "This version was here already.", "fetched": "{name} is here. It takes {size}.", "hadBefore": "Containers keep the earlier version until they are updated.",
+    "build": "Build an image", "updates": "Newer images", "registries": "Accesses to registries"
+  },
+  "reg": {
+    "add": "Add an access", "none": "No accesses yet.", "noneBody": "Public images need none. For private ones, and for more downloads in an hour, add an access with a token.", "body": "NOVA tries the access first and stores the token encrypted. It hands it to the engine only for the moment of a transfer.",
+    "do": "Try and store", "address": "Address of the registry", "addressHint": "For example docker.io, ghcr.io or registry.example.com:5000", "user": "Account name", "token": "Token or password", "tokenHint": "A token that may only read is best. It can be withdrawn without changing your password.",
+    "projectHint": "Only this project uses the access then. Without one, the whole server does.", "added": "The access to {name} works and is stored.", "as": "As {user}, since", "renew": "New token", "renewOf": "New token for {name}", "removeTitle": "Remove the access to {name}?",
+    "removeBody": "Private images of this registry cannot be fetched any more. The token stays valid there; withdraw it in the registry too.", "removeVerb": "Remove the access", "keep": "Keep the access", "removed": "The access to {name} was removed."
+  },
+  "updates": {
+    "title": "Images of your containers", "body": "NOVA asks the registries about newer versions. It never changes a container by itself unless you allow that here.", "none": "Nothing was looked at yet.", "noneBody": "NOVA looks once a day. Containers whose image was built here are left out.",
+    "check": "Look now", "early": "The registries were asked a short time ago. The next look is possible at {at}.", "asked": "The registries were asked.", "choose": "Choose containers first.", "do": "{count, plural, =0 {Update} one {Update # container} other {Update # containers}}", "pick": "Choose {name}",
+    "at": "looked at", "newest": "Nothing newer", "sameName": "The same name means a newer image:", "fixes": "Newer with fixes:", "small": "Newer small version:", "large": "New main version, for you to decide:", "skipped": "It did not work and is left out until the next one.",
+    "fault": { "CTR-PULL-DENIED": "The registry asks for a sign-in", "CTR-PULL-ABSENT": "The registry does not have this name any more", "CTR-PULL-UNREACHABLE": "The registry cannot be reached", "CTR-12-E1": "The registry allows no more questions at the moment", "other": "The registry could not be asked" },
+    "stack": "Stack {name}", "auto": "By itself, {from, number}:00 to {to, number}:00", "version": "Another version", "versionOf": "Another version for {name}", "versionBody": "The container is created anew with this image. Its settings and volumes stay. If it does not become healthy, the former one runs again.",
+    "ruleOf": "Updates of {name}", "ruleBody": "What counts as newer, and who decides.", "follow": "What counts as newer", "follows": { "fixes": "Only fixes", "small": "Fixes and small versions", "exact": "Only this exact name" },
+    "followsHint": { "fixes": "From 1.27.4 to 1.27.5", "small": "From 1.27 to 1.28, never to 2.0", "exact": "When the same name means a newer image" }, "how": "When something newer appears", "tell": "Only show it here", "window": "Update by itself, in a time window",
+    "windowHint": "Volumes are copied first. If the new version does not become healthy, the former one comes back.", "windowNoCheck": "This needs a health check. Without one NOVA cannot see whether the new version works.", "windowStack": "Not for parts of a stack. Update the stack instead.",
+    "from": "From hour", "to": "To hour", "hourWrong": "Choose a full hour of the day.", "hourSame": "Choose two different hours.", "saved": "The rule was stored.", "askTitle": "{count, plural, one {Update {names}?} other {Update # containers: {names}?}}",
+    "askBody": "They are created anew one after another, each with a short interruption. One that does not become healthy goes back to its former image.", "askVerb": "{count, plural, one {Update {name}} other {Update # containers}}", "done": "{count, plural, one {{names} was updated.} other {Updated: {names}.}}", "doneBody": "You can go back for 30 days, below.",
+    "notFit": "These cannot be updated here: {names}", "notFitBody": "Parts of a stack are updated with their stack. For the others nothing newer is known.", "largeTitle": "This is a new main version.", "largeBody": "Such versions often change how things work. Read what the makers wrote about it, and have a way back for the data.", "largeYes": "I want the new main version",
+    "past": "What was updated", "pastBody": "The former image and copies of databases are kept for 30 days.", "noPast": "No updates yet.", "result": { "updated": "Updated", "reversed": "Went back by itself", "failed": "Failed" }, "back": "Go back", "backOf": "Put the earlier image of {name} back",
+    "backTitle": "Put the earlier image of {name} back?", "backBody": "The container is created anew with the image that it had before. Data in volumes stay as they are now.", "backData": "The data go back to the moment before the update. Everything that was written since then is lost.", "backDo": "Put it back",
+    "withData": "Also bring back the data of that time: {names}", "withDataHint": "Everything written since then is lost.", "seeCopies": "Show the copies"
+  },
+  "build": {
+    "noProject": "No projects yet.", "noProjectBody": "Images are built from a project, always from a commit. Add a project first.", "openProjects": "Open Projects", "projectHint": "The files of its present commit are used.", "noRepository": "This project has no commits.", "noRepositoryBody": "An image is built from a commit, so that it can be told later what is inside. Make the project a repository first.",
+    "from": "From {branch}, commit {commit}", "unsent": "Some changes are in no commit.", "unsentBody": "They do not get into the image. Commit them first if they belong to it.", "do": "Build the image", "askTitle": "Build {name}?", "name": "Name of the image", "nameHint": "With a version after the colon", "file": "Build file", "other": "Another file",
+    "dir": "Folder", "dirHint": "Inside the project. Empty for the project itself.", "fileName": "Name of the file", "secrets": "Secrets for the build", "secretsHint": "Steps can read them from /run/secrets while they run. They do not get into the image.", "more": "More choices",
+    "target": "Stop after the stage", "targetHint": "For build files with several stages", "memory": "Most memory", "memoryHint": "Empty: half of the server", "memoryWrong": "Choose at least 128 MB.", "minutes": "Most minutes", "minutesHint": "Empty: 30", "minutesWrong": "Choose 1 to 240 minutes.",
+    "fresh": "Do every step again", "freshHint": "Otherwise steps without a change are taken from the last build.", "anyway": "These files may get into the image", "secretsFirst": "Keep these files out first, or confirm that they may get in.", "done": "{name} is built. It takes {size}.", "peak": "The build needed up to {size} of memory.",
+    "log": "What the build said", "cut": "Earlier lines were left out.", "failed": "Failed", "took": "Done after {time}"
+  },
+  "volumes": {
+    "search": "Search volumes", "back": "Back to all volumes", "count": "{count, plural, one {# volume} other {# volumes}}", "counting": "Sizes are being counted.", "none": "No volumes here yet.", "noneBody": "A volume keeps data outside of a container, so that they outlive it.", "holds": "What it holds",
+    "databaseOf": "Database {name}", "notLooked": "Not looked at yet", "empty": "Empty", "files": "{count, plural, one {{more, select, yes {More than # file} other {# file}}} other {{more, select, yes {More than # files} other {# files}}}}",
+    "kinds": { "postgresql": "PostgreSQL", "mysql": "MySQL", "mariadb": "MariaDB", "mongodb": "MongoDB", "redis": "Redis", "valkey": "Valkey", "sqlite": "SQLite" }, "kind": { "local": "Of the engine", "folder": "Shows a folder", "network": "On another server", "other": "Of another kind" },
+    "nameless": "Without a name", "look": "Look inside", "onlyLocal": "NOVA can do this only with volumes that lie on this server.", "label": "Give it a name for people", "labelField": "Name for people", "labelHint": "Only shown in NOVA. The engine keeps its own name.",
+    "new": "New volume", "newBody": "Containers can use it as soon as it exists.", "make": "Create the volume", "made": "The volume {name} was created.", "nameHint": "For example shop_data", "nameWrong": "Use letters, digits, dots, dashes and underscores, at least two.", "where": "Where the data lie",
+    "byEngine": "Let the engine decide", "byEngineHint": "Best for nearly everything", "byFolder": "In a folder of the server", "byFolderHint": "The guard checks the folder", "projectHint": "People of this project can use it.", "askTitle": "Create the volume {name}?", "askBody": "Containers that use it can change the files in this folder.", "askVerb": "Create the volume",
+    "copy": "Copy", "copyOf": "Copy {name}", "copyBody": "A new volume gets all files with their owners and rights.", "to": "Name of the copy", "copyDo": "Copy the volume", "copied": "The copy {name} is ready.", "copyRunning": "Copy anyway. The copy may not fit together.",
+    "remove": "Remove the volume", "removeTitle": "Remove the volume {name}?", "removeBody": "Its data are lost. Nothing brings them back.", "removeVerb": "Remove the volume", "keep": "Keep the volume", "gone": "The volume {name} was removed.", "sizeUnknown": "Not counted yet", "lastChange": "Last change", "some": "For example",
+    "backup": "Backup", "noBackup": "NOVA has none of this volume.", "holdsData": "This volume holds data.", "copyFirst": "Copy it first", "loseYes": "These data may be lost", "confirmFirst": "Confirm first that the data may be lost."
+  },
+  "vfiles": {
+    "title": "Files of {name}", "place": "Place in the volume", "empty": "This folder is empty.", "emptyBody": "Programs that use the volume write their files here.", "count": "{shown, number} of {count, plural, one {# entry} other {# entries}}", "changed": "Changed", "owner": "Owner", "mode": "Rights",
+    "kind": { "file": "File", "folder": "Folder", "link": "Link", "other": "Other" }, "save": "Save to your computer", "onlyFiles": "Only single files can be saved.", "rename": "Rename", "renameOf": "Rename {name}", "remove": "Remove", "removed": "{name} was removed.", "folder": "New folder", "folderDo": "Create the folder",
+    "send": "Send files", "sending": "Sending {name}", "sent": "{name} is in the volume.", "replace": "Replace {name}?", "replaceBody": "A file with this name is here already. It is removed first.", "replaceDo": "Replace it", "replaceKeep": "Keep the one that is here", "nameWrong": "A name has no slash.", "nameTaken": "This name is taken.",
+    "database": "The database {name} works with these files.", "databaseBody": "You can look at them. Changing them would destroy the database."
+  },
+  "nets": {
+    "search": "Search networks", "none": "No networks here yet.", "noneBody": "The engine makes its own networks when it starts.", "body": "Containers in the same box reach each other under their names. Containers that share no box do not.", "members": "Containers in {name}", "nobody": "No container is in it.", "off": "not running",
+    "foundAs": "found as {names}", "ports": "{count, plural, one {port {ports}} other {ports {ports}}}", "common": "Of the engine", "commonBody": "Containers land here when nothing else is chosen. They do not find each other by name here.", "server": "Network of the server", "internal": "Without a way out", "internalHint": "Its containers reach each other, and nothing outside.",
+    "ofServer": "Only administrators choose the network of the server, in the settings of a container.", "ofRelease": "The Deployment Center looks after it.", "ofEngine": "The engine needs it.", "inUse": "{count, plural, one {One container is connected. Take it out first.} other {# containers are connected. Take them out first.}}",
+    "new": "New network", "newBody": "Put containers into it that have to reach each other, and nobody else.", "make": "Create the network", "made": "The network {name} was created.", "nameHint": "For example shop", "range": "Range of addresses", "rangeHint": "Empty: the engine takes a free one. For example 10.77.0.0/24",
+    "remove": "Remove the network", "removeTitle": "Remove the network {name}?", "removeBody": "No container is connected to it.", "removeVerb": "Remove the network", "keep": "Keep the network", "removed": "The network {name} was removed.",
+    "join": "Connect a container", "joinTo": "Connect a container to {name}", "joinBody": "It reaches all others in this network, and they reach it. It is not interrupted.", "joinDo": "Connect it", "joined": "{name} is in {net} now.", "container": "Container", "aliases": "More names for it", "aliasesHint": "Separated by commas. Others find it under these too.",
+    "leaveTitle": "Take {name} out of {net}?", "leaveBody": "Connections between it and the others in this network end at once.", "leaveVerb": "Take it out", "leaveKeep": "Leave it connected", "left": "It is no longer in this network.",
+    "test": "Test a connection", "testTo": "Test a connection to {name}", "testBody": "NOVA tries it from inside of the first container, without changing anything.", "testDo": "Test it", "from": "From", "to": "To", "port": "Port", "portHint": "The one inside of the container", "host": "Under the name", "hostHint": "Empty: the name of the container",
+    "works": "{from} reaches {to}.", "steps": "Steps of the test", "step": { "name": "The name is found", "address": "The address answers", "door": "The port is open", "answer": "The connection holds" },
+    "why": { "not-found": "The name is not found.", "refused": "Nothing listens on this port.", "no-way": "There is no way to this address.", "no-answer": "The address does not answer.", "closed": "The connection is closed at once." },
+    "do": { "not-found": "Check the name, or give the container another name in the network.", "refused": "Check the port, and that the program listens on all addresses and not only on 127.0.0.1.", "no-way": "Connect both to the same network.", "no-answer": "Something blocks the way, or the program is too busy.", "closed": "The program accepts the connection and ends it. Read its log." },
+    "noCommon": "They share no network. Connect both to the same one.", "noNames": "They share only the network of the engine, in which names are not found. Put both into a network of their own."
+  },
+  "clean": {
+    "age": "Unused for at least", "days": "{count, plural, one {# day} other {# days}}", "body": "Nobody uses these. Nothing that runs, belongs to a release or is kept for going back can be chosen. Volumes and stopped containers are never chosen beforehand.", "nothing": "There is nothing to clean up.", "nothingBody": "Everything here is in use, or too young.",
+    "allKept": "What is listed is kept for a reason.", "about": { "containers": "Stopped ones. Their settings are kept for 30 days, files inside them are not.", "images": "They can be fetched or built again.", "volumes": "Their data cannot be brought back. Look at each.", "networks": "Without any container." },
+    "why": { "stopped": "Stopped with code {code}", "nameless": "Without a name", "no-container": "No container uses it", "no-member": "No container is in it", "store": "Of earlier builds" },
+    "keep": { "release": "Kept for a release", "young": "Too young", "replaced": "Kept for going back", "database": "Belongs to a database", "marked": "Marked to stay", "tool": "Managed by another program" }, "holdsData": "holds data", "all": "{count, plural, one {Choose it} other {Choose all #}}", "pick": "Choose {name}", "pin": "Always keep {name}", "unpin": "Do not keep {name} any longer",
+    "store": "Store of the builder", "storeBody": "Steps of earlier builds. Without them the next build takes longer.", "storeDo": "Empty it, up to {size}", "choose": "Choose what is to go.", "dataFirst": "Confirm first that data may be lost.", "loses": "These volumes hold data: {names}", "do": "Clean up", "doSum": "Clean up, {size}",
+    "askTitle": "Clean up {name}?", "askBody": "What you chose is removed. Volumes cannot be brought back.", "leave": "Keep everything", "done": "{count, plural, =0 {Nothing was removed.} one {# thing was removed.} other {# things were removed.}} The disk has {size} more.", "stayed": "These stayed:",
+    "stay": { "used": "used meanwhile, or gone", "renamed": "has another name now", "failed": "the engine refused", "not-supported": "this engine cannot do it", "other": "the engine refused" }
   }
 }

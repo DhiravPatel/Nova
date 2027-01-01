@@ -82,10 +82,10 @@ type Folders interface {
 	Folders(ctx context.Context) map[string]string
 }
 
-// facts are what only Core knows. The broker needs them for its judgement.
 // Facts are the rules of the guard for containers that other modules create.
 func (m *Module) Facts(ctx context.Context) api.Rules { return m.facts(ctx) }
 
+// facts are what only Core knows. The broker needs them for its judgement.
 func (m *Module) facts(ctx context.Context) api.Rules {
 	m.mu.Lock()
 	r := api.Rules{Policy: m.rules.policy, Cloud: m.cloud()}
@@ -93,6 +93,19 @@ func (m *Module) facts(ctx context.Context) api.Rules {
 	r.Production = m.server().Production
 	if p, ok := core.Use[Folders](m.k, "prj.folders"); ok {
 		r.Folders = p.Folders(ctx)
+	}
+	// NOVA marks what it makes with the identity of the project. Both names
+	// lead to the same folder.
+	if w, ok := core.Use[where](m.k, "prj.where"); ok {
+		both := map[string]string{}
+		for name, dir := range r.Folders {
+			if both[name] = dir; dir != "" {
+				if o, ok := w.Of(dir); ok && w.Folder(o.Project) == dir {
+					both[o.Project] = dir
+				}
+			}
+		}
+		r.Folders = both
 	}
 	return r
 }

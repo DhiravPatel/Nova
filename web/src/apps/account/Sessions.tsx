@@ -19,7 +19,7 @@ export default function Sessions() {
     }),
   });
   const columns: Column<SessionRow>[] = [
-    { id: 'device', header: t('sessions.device'), value: (s) => s.device, cell: (s) => <span className="flex min-w-0 items-center gap-2"><span className="truncate">{s.device}</span>{s.current && <Badge tone="info">{t('sessions.current')}</Badge>}</span> },
+    { id: 'device', header: t('sessions.device'), value: (s) => s.device, cell: (s) => <span className="flex min-w-0 items-center gap-2"><span className="truncate">{s.device}</span>{s.current && <Badge tone="info">{t('sessions.current')}</Badge>}{s.display && <Badge>{t('sessions.display')}</Badge>}</span> },
     { id: 'state', header: t('sessions.state'), value: (s) => s.seenAt, width: 170, cell: (s) => (s.locked ? <State tone="blocked">{t('sessions.locked')}</State> : <span className="flex items-center gap-2"><State tone="success">{t('sessions.active')}</State><Time at={s.seenAt} /></span>) },
     { id: 'method', header: t('sessions.method'), value: (s) => (t.has(`sessions.methods.${s.method}`) ? t(`sessions.methods.${s.method}`) : s.method), width: 150, hideBelow: 700 },
     { id: 'ip', header: t('sessions.ip'), value: (s) => (s.mode === 'tunnel' ? t('sessions.tunnel') : s.ip), width: 130 },

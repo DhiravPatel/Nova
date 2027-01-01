@@ -2,6 +2,7 @@ package keep
 
 import (
 	"net"
+	"os"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -27,6 +28,8 @@ func peerUID(c net.Conn) (int, error) {
 	}
 	return uid, err
 }
+
+func loose(f *os.File) *os.File { return f }
 
 func processName(pid int) string {
 	p, err := unix.SysctlKinfoProc("kern.proc.pid", pid)

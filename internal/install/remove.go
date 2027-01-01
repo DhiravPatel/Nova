@@ -74,7 +74,7 @@ func Remove(ctx context.Context, d paths.Dirs, o RemoveOptions, in io.Reader, ou
 			fmt.Fprintf(out, "The first run chose %q for the data; this one chooses %q.\n", rec.Removing, o.Data)
 		}
 	}
-	plan(rec, o, out)
+	plan(rec, o, d.State, out)
 	if !o.Yes {
 		fmt.Fprintf(out, "\nType the name of this server (%s) to remove NOVA: ", host)
 		s, _ := bufio.NewReader(in).ReadString('\n')
@@ -132,7 +132,7 @@ func Remove(ctx context.Context, d paths.Dirs, o RemoveOptions, in io.Reader, ou
 	return nil
 }
 
-func plan(rec *Record, o RemoveOptions, out io.Writer) {
+func plan(rec *Record, o RemoveOptions, state string, out io.Writer) {
 	fmt.Fprintln(out, "This will be removed:")
 	fmt.Fprintf(out, "  - the programs and services of NOVA %s (%d files)\n", rec.Version, len(rec.Left("file")))
 	fmt.Fprintln(out, "  - the accounts "+strings.Join(rec.Left("account"), ", "))
@@ -153,6 +153,10 @@ func plan(rec *Record, o RemoveOptions, out io.Writer) {
 	fmt.Fprintln(out, "  - services, timers and web server files, also those that you created with NOVA")
 	fmt.Fprintln(out, "  - addresses of websites, with their settings and certificates in /etc/nova-entrance and static releases in /var/lib/nova-sites")
 	fmt.Fprintln(out, "  - SSH, the firewall and the accounts of people")
+	if _, err := os.Stat(filepath.Join(state, "helper", "firewall", "rules.nft")); err == nil {
+		fmt.Fprintln(out, "\nDoors that you closed or limited in NOVA stay so only until the next restart of the server. After that, other rules decide alone.")
+		fmt.Fprintln(out, "To keep these rules, copy them before: sudo cp "+filepath.Join(state, "helper", "firewall", "rules.nft")+" /root/")
+	}
 	if l := projectPrograms("/sys/fs/cgroup"); len(l) > 0 {
 		fmt.Fprintf(out, "\nThese accounts run programs of projects now, started in NOVA: %s.\n", strings.Join(l, ", "))
 		fmt.Fprintln(out, "They run on, but nothing starts them again after a restart of the server. Each account can end its own at any time:")
@@ -202,7 +206,7 @@ func (r *remover) gone(kind, name string) error {
 // stop ends first what watches and starts things, then what serves them.
 func (r *remover) stop() error {
 	patterns := []string{"nova-updater-resume.service", "nova-updater.service", "nova-updater-watch.service", "nova-helper.socket", "nova-helper.service",
-		"nova-core.socket", "nova-core.service", "nova-web.service", "nova-preview.service", "nova-broker.socket", "nova-broker.service",
+		"nova-core.socket", "nova-core.service", "nova-web.service", "nova-private.service", "nova-preview.service", "nova-broker.socket", "nova-broker.service",
 		"nova-sender.socket", "nova-sender.service", "nova-data.socket", "nova-data.service", "nova-names.socket", "nova-names.service",
 		"nova-builder.socket", "nova-builder-narrow.socket", "nova-builder@*.service", "nova-builder-narrow@*.service", "nova-builder-border.service", "novabuild.slice", "nova-setup.service"}
 	for _, u := range patterns {

@@ -1,11 +1,26 @@
-import { AlarmClockOff, CircleCheck, Hand, Info, SlidersHorizontal } from 'lucide-react';
-import { useState } from 'react';
+import { AlarmClockOff, CircleCheck, Hand, Info, SlidersHorizontal, Undo2, UserPlus } from 'lucide-react';
 import { useT, type T } from '@/i18n';
-import { canOpenObject, format, openObject, useAction, useCan, useWindow, useWish, type WishState } from '@/sdk';
-import { Badge, Button, Dialog, Empty, Field, Form, List, Menu, Page, Section, State, Table, TextArea, Time, View, type MenuItem } from '@/ui';
-import { tones, type Alert, type AlertDetail, type Overview } from './types.ts';
+import { canOpenObject, format, openObject, useAction, useCan, useMe, useWindow, type WishState } from '@/sdk';
+import { Badge, Button, Disclosure, Empty, FaultNotice, Menu, Notice, Page, Section, State, Table, Time, View, type MenuItem } from '@/ui';
+import { Detail } from './Detail.tsx';
+import { tones, type Alert, type Overview } from './types.ts';
 
 export const stateText = (t: T, a: Alert) => t(`state.${a.state}`, { name: a.by ?? '', time: a.until ? format.dateTime(a.until) : '' });
+
+/** A cause with everything that follows from it, so that one trouble is one entry (ALR-08). */
+export function causes(list: Alert[]): { a: Alert; below: Alert[] }[] {
+  const by = new Map(list.map((a) => [a.id, a]));
+  const root = (a: Alert) => {
+    const seen = new Set<string>();
+    let x = a;
+    while (x.cause && by.has(x.cause) && !seen.has(x.id)) {
+      seen.add(x.id);
+      x = by.get(x.cause)!;
+    }
+    return x;
+  };
+  return list.filter((a) => root(a).id === a.id).map((a) => ({ a, below: list.filter((b) => b.id !== a.id && root(b).id === a.id) }));
+}
 
 export function Alerts({ state }: { state: WishState<Overview> }) {
   const t = useT('alr');
@@ -18,7 +33,11 @@ export function Alerts({ state }: { state: WishState<Overview> }) {
           <>
             {o.open.length === 0
               ? <Empty icon={CircleCheck} title={t('none.title')} body={o.lastTest ? t('none.tested', { time: format.dateTime(o.lastTest) }) : t('none.untested')} />
-              : <Section title={t('open')}><div className="flex flex-col gap-3">{o.open.map((a) => <OpenAlert key={a.id} a={a} onShow={() => show(a)} reload={state.retry} />)}</div></Section>}
+              : <Section title={t('open')}>
+                  <div className="flex flex-col gap-3">
+                    {causes(o.open).map(({ a, below }) => <OpenAlert key={a.id} a={a} below={below} onShow={show} reload={state.retry} />)}
+                  </div>
+                </Section>}
             <Section title={t('recent')}>
               {o.recent.length === 0 ? <p className="text-soft">{t('noRecent')}</p> : (
                 <div style={{ height: `calc(${Math.min(o.recent.length, 12) + 2} * var(--row))` }}>
@@ -39,18 +58,50 @@ export function Alerts({ state }: { state: WishState<Overview> }) {
   );
 }
 
-function useAnswers(reload: () => unknown) {
+const waits = [15, 60, 480, 1440, 10_080];
+
+/** Everything a person can answer to an alert (ALR-05). */
+export function useAnswers(reload: () => unknown) {
   const t = useT('alr');
   const o = { invalidate: ['alerts.get', 'alerts.overview'], onDone: () => void reload() };
-  const take = useAction<{ id: string }>('alerts.take', { ...o, done: () => t('took') });
-  const postpone = useAction<{ id: string; minutes: number }, Alert>('alerts.postpone', { ...o, done: (a) => t('postponed', { time: format.dateTime(a.until ?? NaN) }) });
-  return { take, postpone, later: (a: Alert): MenuItem[] => [60, 480, 1440, 10_080].map((m) => ({ label: t(`for.${m}`), run: () => postpone.run({ id: a.id, minutes: m }) })) };
+  const back = (_: unknown, i: { id: string }) => ({ action: 'alerts.give-back', input: { id: i.id } });
+  const take = useAction<{ id: string }, Alert>('alerts.take', { ...o, faults: 'inline', done: () => t('took'), undo: back });
+  const join = useAction<{ id: string }, Alert>('alerts.join', { ...o, done: () => t('joined') });
+  const give = useAction<{ id: string }, Alert>('alerts.give-back', { ...o, done: () => t('gaveBack') });
+  const postpone = useAction<{ id: string; minutes: number }, Alert>('alerts.postpone', { ...o, done: (a) => t('postponed', { time: format.dateTime(a.until ?? NaN) }), undo: back });
+  return { take, join, give, postpone, later: (a: Alert): MenuItem[] => waits.map((m) => ({ label: t(`for.${m}`), run: () => postpone.run({ id: a.id, minutes: m }) })) };
 }
 
-function OpenAlert({ a, onShow, reload }: { a: Alert; onShow: () => void; reload: () => unknown }) {
+/** Take, join, postpone or give back, whatever fits the present state. */
+export function Answers({ a, act }: { a: Alert; act: ReturnType<typeof useAnswers> }) {
+  const t = useT('alr');
+  const me = useMe().person;
+  const respond = useCan('alerts.respond');
+  if (!respond || a.state === 'resolved' || a.state === 'closed') return null;
+  const mine = a.state === 'taken' && a.byId === me.id;
+  const helps = a.with?.includes(me.name);
+  return (
+    <>
+      {(a.state === 'open' || a.state === 'postponed') && <Button icon={Hand} busy={act.take.busy} onClick={() => act.take.run({ id: a.id })}>{t('take')}</Button>}
+      {a.state === 'taken' && !mine && !helps && <Button icon={UserPlus} busy={act.join.busy} onClick={() => act.join.run({ id: a.id })}>{t('join')}</Button>}
+      {a.state !== 'postponed' && <Menu trigger={<Button icon={AlarmClockOff} busy={act.postpone.busy}>{t('postpone')}</Button>} items={act.later(a)} />}
+      {(mine || a.state === 'postponed') && <Button variant="quiet" icon={Undo2} busy={act.give.busy} onClick={() => act.give.run({ id: a.id })}>{t(mine ? 'giveBack' : 'endPostpone')}</Button>}
+    </>
+  );
+}
+
+/** Somebody was faster: joining is offered instead. */
+export function Faster({ a, act }: { a: Alert; act: ReturnType<typeof useAnswers> }) {
+  const t = useT('alr');
+  const f = act.take.fault;
+  if (!f) return null;
+  if (f.code !== 'ALR-05-E1') return <FaultNotice fault={f} />;
+  return <Notice title={f.message} onClose={act.take.clear} action={{ label: t('join'), run: () => { act.take.clear(); void act.join.run({ id: a.id }); } }}>{f.next}</Notice>;
+}
+
+function OpenAlert({ a, below, onShow, reload }: { a: Alert; below: Alert[]; onShow: (a: Alert) => void; reload: () => unknown }) {
   const t = useT('alr');
   const { setParams } = useWindow();
-  const respond = useCan('alerts.respond');
   const manage = useCan('alerts.manage');
   const act = useAnswers(reload);
   return (
@@ -58,60 +109,31 @@ function OpenAlert({ a, onShow, reload }: { a: Alert; onShow: () => void; reload
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <State tone={tones[a.severity]}>{t(`severity.${a.severity}`)}</State>
         <span className="text-soft">{t('since', { time: format.dateTime(a.began) })}</span>
+        {(a.count ?? 0) > 1 && <Badge>{t('times', { count: a.count! })}</Badge>}
+        {(a.many ?? 0) > 1 && <Badge>{t('many', { count: a.many! })}</Badge>}
         {a.returned > 0 && <Badge>{t('returned', { count: a.returned })}</Badge>}
+        {a.held && <Badge>{t('held')}</Badge>}
         {a.state !== 'open' && <Badge tone="info">{stateText(t, a)}</Badge>}
       </div>
       <h3 className="text-read font-semibold [overflow-wrap:anywhere]">{a.title}</h3>
       {a.detail && <p>{a.detail}</p>}
       <p className="text-soft">{t('first', { step: a.first })}</p>
+      <Faster a={a} act={act} />
       <div className="flex flex-wrap gap-2">
-        {canOpenObject(a.object) && a.object.kind !== 'server' && <Button variant="primary" onClick={() => openObject(a.object)}>{t('show', { name: a.object.name })}</Button>}
-        {respond && a.state === 'open' && <Button icon={Hand} busy={act.take.busy} onClick={() => act.take.run({ id: a.id })}>{t('take')}</Button>}
-        {respond && a.state === 'open' && <Menu trigger={<Button icon={AlarmClockOff} busy={act.postpone.busy}>{t('postpone')}</Button>} items={act.later(a)} />}
-        <Button variant="quiet" icon={Info} onClick={onShow}>{t('details')}</Button>
+        <Button variant="primary" icon={Info} onClick={() => onShow(a)}>{t('solve')}</Button>
+        {canOpenObject(a.object) && a.object.kind !== 'server' && a.object.name && <Button onClick={() => openObject(a.object)}>{t('show', { name: a.object.name })}</Button>}
+        <Answers a={a} act={act} />
         {manage && <Button variant="quiet" icon={SlidersHorizontal} onClick={() => setParams({ tab: 'rules', rule: a.rule })}>{t('rule')}</Button>}
       </div>
+      {below.length > 0 && (
+        <Disclosure title={t('follows', { count: below.length })} open={below.length <= 3}>
+          <ul className="flex flex-col gap-1">
+            {below.map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center gap-x-3"><State tone={tones[b.severity]}>{t(`severity.${b.severity}`)}</State><span className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">{b.title}</span><Button small variant="quiet" onClick={() => onShow(b)}>{t('detailsOf', { name: b.object.name || b.title })}</Button></li>
+            ))}
+          </ul>
+        </Disclosure>
+      )}
     </article>
-  );
-}
-
-function Detail({ id, onClose, reload }: { id: string; onClose: () => void; reload: () => unknown }) {
-  const t = useT('alr');
-  const respond = useCan('alerts.respond');
-  const alert = useWish<AlertDetail>('alerts.get', { id });
-  const [note, setNote] = useState('');
-  const close = useAction<{ id: string; note: string }>('alerts.close', { faults: 'inline', invalidate: ['alerts.get', 'alerts.overview'], done: () => t('closed'), onDone: () => { void reload(); onClose(); } });
-  const a = alert.data;
-  const number = (v: number) => (a?.unit === 'percent' ? format.percent(v / 100) : format.number(v));
-  return (
-    <Dialog open onClose={onClose} title={a?.title ?? t('details')} description={a ? `${t(`severity.${a.severity}`)}. ${stateText(t, a)}. ${t('since', { time: format.dateTime(a.began) })}.` : undefined}
-      footer={a?.state === 'resolved' && respond ? undefined : <Button onClick={onClose}>{t('detail.done')}</Button>}>
-      <View state={alert} skeleton="text">
-        {(d) => (
-          <div className="flex flex-col gap-4">
-            {d.detail && <p>{d.detail}</p>}
-            {d.threshold > 0 && <p>{t('detail.value', { value: number(d.value), worst: number(d.worst), limit: number(d.threshold) })}</p>}
-            <p>{t('first', { step: d.first })}</p>
-            {d.note && <p className="rounded-md bg-sunken p-3 whitespace-pre-wrap">{d.note}</p>}
-            <section>
-              <h3 className="mb-1 font-semibold">{t('detail.history')}</h3>
-              <List label={t('detail.history')} items={d.history} itemKey={(s) => s.at + s.after}
-                render={(s) => <span className="flex flex-wrap justify-between gap-x-4"><span>{s.person ? t('step.by', { text: t(`step.${s.after}`), name: s.person }) : t(`step.${s.after}`)}{s.note && s.after !== 'closed' && <span className="text-soft"> {s.note}</span>}</span><span className="text-soft">{format.dateTime(s.at)}</span></span>} />
-            </section>
-            {d.earlier.length > 0 && (
-              <section>
-                <h3 className="mb-1 font-semibold">{t('detail.earlier')}</h3>
-                <List label={t('detail.earlier')} items={d.earlier} itemKey={(e) => e.id} render={(e) => <><span className="text-soft">{format.dateTime(e.opened)}</span> {e.note || stateText(t, e)}</>} />
-              </section>
-            )}
-            {d.state === 'resolved' && respond && (
-              <Form submit={t('close')} onCancel={onClose} busy={close.busy} fault={close.fault} onSubmit={() => close.run({ id, note })}>
-                <Field label={t('noteLabel')} hint={t('noteHint')}><TextArea value={note} onChange={setNote} /></Field>
-              </Form>
-            )}
-          </div>
-        )}
-      </View>
-    </Dialog>
   );
 }

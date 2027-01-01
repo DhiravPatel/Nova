@@ -44,6 +44,22 @@ CREATE TABLE edt_drafts (
   updated_at TEXT NOT NULL, discarded_at TEXT
 ) STRICT;
 CREATE INDEX edt_drafts_person ON edt_drafts(person, updated_at);
+`, `
+-- Folders outside of projects, and how helpers start in a folder.
+CREATE TABLE edt_places (
+  person TEXT NOT NULL, path TEXT NOT NULL, trusted INTEGER NOT NULL, start TEXT NOT NULL, at TEXT NOT NULL,
+  PRIMARY KEY (person, path)
+) STRICT, WITHOUT ROWID;
+CREATE TABLE edt_tasks (
+  id TEXT PRIMARY KEY, project TEXT NOT NULL, name TEXT NOT NULL, command TEXT NOT NULL, dir TEXT NOT NULL,
+  person TEXT NOT NULL, at TEXT NOT NULL
+) STRICT;
+CREATE INDEX edt_tasks_project ON edt_tasks(project);
+CREATE TABLE edt_style (
+  person TEXT NOT NULL, path TEXT NOT NULL, -- '' for everywhere
+  data TEXT NOT NULL, at TEXT NOT NULL,
+  PRIMARY KEY (person, path)
+) STRICT, WITHOUT ROWID;
 `}
 
 // Draft is unsaved text of a person.

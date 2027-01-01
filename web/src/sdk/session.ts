@@ -8,10 +8,16 @@ import { wish } from './wish.ts';
 
 export { allowed };
 
-/** starting → out (sign-in page) or in (desktop). expired: the desktop stays loaded behind the sign-in page. */
+/** Set by lock.ts: this tab was locked without a connection, and a reload does not open it. */
+let locked = () => false;
+export const setLocked = (fn: () => boolean): void => void (locked = fn);
+
+/** starting → out (sign-in page) or in (desktop). expired: the desktop stays loaded behind the sign-in page. locked: nothing of the desktop is left in the page. */
 export interface Session {
-  state: 'starting' | 'unreachable' | 'out' | 'in' | 'expired';
+  state: 'starting' | 'unreachable' | 'out' | 'in' | 'expired' | 'locked';
   hello: Hello | null;
+  /** Why somebody has to sign in again after the lock screen (IAM-07). */
+  why?: 'ended' | 'failures' | 'emergency';
 }
 export const session = store<Session>({ state: 'starting', hello: null });
 
@@ -29,10 +35,12 @@ export async function startSession(): Promise<void> {
     session.set({ state: 'out', hello });
     return;
   }
+  if (locked()) return session.set({ state: 'locked', hello });
   try {
     await enter();
   } catch (e) {
-    session.set({ hello, state: (e as { code?: string }).code === 'SIGNED-OUT' ? 'out' : 'unreachable' });
+    const code = (e as { code?: string }).code;
+    session.set({ hello, state: code === 'SIGNED-OUT' ? 'out' : code === 'LOCKED' ? 'locked' : 'unreachable' });
   }
 }
 
@@ -46,7 +54,7 @@ async function enter() {
   }
   me.set(now);
   live.start();
-  session.set((s) => ({ ...s, state: 'in' }));
+  session.set((s) => ({ hello: s.hello, state: 'in' }));
   if (before) invalidateAll();
 }
 
@@ -64,7 +72,7 @@ export async function completeSignIn(): Promise<void> {
 /** Called when the server says that the session is over. Typed text stays in the hidden desktop. */
 export function sessionEnded(): void {
   live.stop();
-  session.set((s) => (s.state === 'in' ? { ...s, state: 'expired' } : s.state === 'expired' ? s : { ...s, state: 'out' }));
+  session.set((s) => (s.state === 'in' ? { ...s, state: 'expired' } : s.state === 'expired' || s.state === 'locked' ? s : { ...s, state: 'out' }));
 }
 
 /** Ends the session on purpose. */

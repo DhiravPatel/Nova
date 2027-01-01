@@ -51,6 +51,13 @@ type Rule struct {
 	Grave float64
 	// Needs names the module without which the rule could never fire.
 	Needs string
+	// Both: what events tell counts beside what a source says, because two
+	// modules know about it.
+	Both bool
+	// Sourced rules are only shown when somebody has promised to judge them.
+	Sourced bool
+	// Own is set for the rules that people have written (ALR-02).
+	Own *Own
 
 	Title func(o core.Object, v float64) string
 }
@@ -73,6 +80,16 @@ const (
 	bkpTest    = "restore-test-failed"
 	bkpUnusual = "backup-unusual"
 	certEnds   = "certificate-ends-soon"
+	burst      = "burst-allowance-nearly-used-up"
+	noAnswer   = "address-does-not-answer"
+	release    = "release-failed-or-was-taken-back"
+	oddSignIn  = "unusual-sign-in"
+	openDoor   = "door-open-to-the-internet"
+	fileEdited = "important-file-changed"
+	silent     = "sign-of-life-missing"
+	schedule   = "schedule-failed-or-did-not-run"
+	secretEnds = "secret-or-token-ends-soon"
+	restartDue = "restart-is-overdue"
 )
 
 func same3[T any](v T) [3]T { return [3]T{v, v, v} }
@@ -132,7 +149,7 @@ var rules = func() []*Rule {
 			Title: func(core.Object, float64) string {
 				return "Somebody tries to guess passwords from several networks."
 			}},
-		{ID: urgent, Needs: "UPD",
+		{ID: urgent, Needs: "UPD", Both: true,
 			Title: func(o core.Object, _ float64) string {
 				return fmt.Sprintf("An urgent security update is waiting: %s.", named(o, "NOVA"))
 			}},
@@ -158,6 +175,45 @@ var rules = func() []*Rule {
 					return fmt.Sprintf("The certificate of %s has ended.", named(o, "an address"))
 				}
 				return fmt.Sprintf("The certificate of %s ends soon, and it could not be renewed.", named(o, "an address"))
+			}},
+		{ID: burst, Needs: "MON", Sourced: true,
+			Title: func(o core.Object, _ float64) string {
+				return "The allowance of this machine is nearly used up. Then the provider slows it down."
+			}},
+		{ID: noAnswer, Needs: "MON", Sourced: true,
+			Title: func(o core.Object, _ float64) string {
+				return fmt.Sprintf("The address %s does not answer.", named(o, "of a check"))
+			}},
+		{ID: release, Life: closes, Needs: "DEP",
+			Title: func(o core.Object, _ float64) string {
+				return fmt.Sprintf("The last release of %s did not succeed.", named(o, "an application"))
+			}},
+		{ID: oddSignIn, Life: closes, Needs: "SEC",
+			Title: func(o core.Object, _ float64) string {
+				return fmt.Sprintf("An unusual sign-in: %s.", named(o, "an account"))
+			}},
+		{ID: openDoor, Life: closes, Needs: "SEC", Both: true,
+			Title: func(o core.Object, _ float64) string {
+				return fmt.Sprintf("Everybody on the internet can reach %s.", named(o, "a service that should be closed"))
+			}},
+		{ID: fileEdited, Life: closes, Needs: "SEC",
+			Title: func(o core.Object, _ float64) string {
+				return fmt.Sprintf("The important file %s was changed without a known reason.", named(o, "of the system"))
+			}},
+		{ID: silent, Title: func(core.Object, float64) string {
+			return "The signs of life of this server do not reach the other place."
+		}},
+		{ID: schedule, Needs: "AUT",
+			Title: func(o core.Object, _ float64) string {
+				return fmt.Sprintf("The schedule %s failed or did not run.", named(o, "of this server"))
+			}},
+		{ID: secretEnds, Life: 8 * closes, Needs: "SCR",
+			Title: func(o core.Object, _ float64) string {
+				return fmt.Sprintf("%s ends soon.", named(o, "A secret"))
+			}},
+		{ID: restartDue, Needs: "PKG", Sourced: true,
+			Title: func(core.Object, float64) string {
+				return "This server has needed a restart for more than 14 days."
 			}},
 		{ID: channelBad, Name: "Channel does not work", Module: "ALR", Severity: Critical, First: "Look at the reason and send a test message",
 			Title: func(o core.Object, _ float64) string {
@@ -186,13 +242,23 @@ func (r *Rule) severity(v float64) string {
 	return r.Severity
 }
 
-func ruleByID(id string) *Rule {
+var standard = func() map[string]*Rule {
+	out := make(map[string]*Rule, len(rules))
 	for _, r := range rules {
-		if r.ID == id {
-			return r
-		}
+		out[r.ID] = r
 	}
-	return nil
+	return out
+}()
+
+// ruleByID finds a standard rule.
+func ruleByID(id string) *Rule { return standard[id] }
+
+// rule finds a standard or an own rule. The lock is held.
+func (m *Module) rule(id string) *Rule {
+	if r := standard[id]; r != nil {
+		return r
+	}
+	return m.own[id]
 }
 
 // limits of a rule under a strictness and the wishes of a person.

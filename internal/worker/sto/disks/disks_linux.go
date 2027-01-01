@@ -286,3 +286,25 @@ func Deleted() []OpenDeleted {
 	slices.SortFunc(out, func(a, b OpenDeleted) int { return int(min(1, max(-1, b.Size-a.Size))) })
 	return out
 }
+
+// Mounted is one line of the kernel's table of mounts.
+type Mounted struct {
+	ID, Source, Kind string
+	At               safefs.Name
+}
+
+// Table lists everything that is mounted, for the Privileged Helper.
+func Table() ([]Mounted, error) {
+	raw, err := os.ReadFile("/proc/self/mountinfo")
+	if err != nil {
+		return nil, err
+	}
+	out := []Mounted{}
+	for _, m := range parseMounts(raw) {
+		out = append(out, Mounted{ID: m.id, Source: m.source, Kind: m.kind, At: m.at})
+	}
+	return out, nil
+}
+
+// Hardware tells kind and model of the device that a folder of /sys describes.
+func Hardware(dir string) (kind, model string) { return hardware(dir) }

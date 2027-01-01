@@ -99,10 +99,13 @@ export class ShellLink {
   info: ShellInfo | null = null;
   readonly id: string;
   private readonly h: LinkHandlers;
+  private readonly stream: string;
   private size: { cols: number; rows: number };
   private visible: boolean;
 
-  constructor(id: string, size: { cols: number; rows: number }, visible: boolean, h: LinkHandlers) {
+  /** `stream`: which part of NOVA keeps this shell. */
+  constructor(id: string, size: { cols: number; rows: number }, visible: boolean, h: LinkHandlers, stream = 'terminal.attach') {
+    this.stream = stream;
     this.id = id;
     this.h = h;
     this.size = size;
@@ -119,7 +122,7 @@ export class ShellLink {
       this.attached = false;
       return { id: this.id, client: this.client, ...this.size, visible: this.visible, ...(this.next === null ? {} : { from: this.next }) };
     };
-    this.channel = openChannel('terminal.attach', input, {
+    this.channel = openChannel(this.stream, input, {
       onBytes: (b) => this.take(b),
       onEnd: (f) => this.ended(f),
     });

@@ -1,4 +1,4 @@
-import { FilePlus, FolderOpen, Trash2 } from 'lucide-react';
+import { FilePlus, FolderOpen, Search, Trash2 } from 'lucide-react';
 import { defineApp, lazy } from '@/sdk';
 import { baseOf, parentOf } from './names.ts';
 
@@ -22,6 +22,7 @@ export default defineApp({
   },
   commands: [
     { id: 'new', title: 'app.command.new', keywords: 'app.command.newWords', icon: FilePlus, params: { tab: 'files', dialog: 'new' }, permission: 'files.write' },
+    { id: 'search', title: 'app.command.search', keywords: 'app.command.searchWords', icon: Search, params: { tab: undefined, find: true } },
     { id: 'trash', title: 'app.command.trash', keywords: 'app.command.trashWords', icon: Trash2, params: { tab: 'trash' } },
     { id: 'transfers', title: 'app.command.transfers', keywords: 'app.command.transfersWords', params: { tab: 'transfers' } },
   ],

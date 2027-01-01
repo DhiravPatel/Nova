@@ -30,6 +30,22 @@ type OpenIn struct {
 	Limit   int               `json:"limit"`
 	Lines   int               `json:"lines"`
 	KeepMs  int64             `json:"keepMs"`
+
+	// Start is typed at the first prompt (TRM-13).
+	Start   string `json:"start,omitempty"`
+	Tag     string `json:"tag,omitempty"` // comes back with its result
+	Profile string `json:"profile,omitempty"`
+	// HomeIfGone opens in the home folder if Folder does not exist any more.
+	HomeIfGone bool `json:"homeIfGone,omitempty"`
+	// History is the key for the command history; empty: none is kept (TRM-08).
+	History []byte    `json:"history,omitempty"`
+	Raised  *RaisedIn `json:"raised,omitempty"` // TRM-09
+	Ssh     *SshIn    `json:"ssh,omitempty"`    // TRM-10
+}
+
+type OpenOut struct {
+	keep.Info
+	FolderGone bool `json:"folderGone,omitempty"`
 }
 
 type IDIn struct {
@@ -53,6 +69,9 @@ type AttachIn struct {
 	Cols    int     `json:"cols,omitempty"`
 	Rows    int     `json:"rows,omitempty"`
 	Visible bool    `json:"visible,omitempty"`
+	Take    bool    `json:"take,omitempty"` // instead of the other views
+	Size    string  `json:"size,omitempty"` // mine, keep, or empty for the smallest
+	Record  bool    `json:"record,omitempty"`
 }
 
 type ListOut struct {
@@ -88,9 +107,9 @@ func Register(r *ops.Registry) { register(r, newShells(stateFolder())) }
 
 func register(r *ops.Registry, s *shells) {
 	ops.Handle(r, "term.choices", func(c *ops.Call, in ChoicesIn) (ChoicesOut, error) { return choices(c, in) })
-	ops.Handle(r, "term.open", func(c *ops.Call, in OpenIn) (keep.Info, error) { return s.open(c, c.Claims.Person, in) })
+	ops.Handle(r, "term.open", func(c *ops.Call, in OpenIn) (OpenOut, error) { return s.open(c, c.Claims.Person, in) })
 	ops.Handle(r, "term.list", func(c *ops.Call, _ struct{}) (ListOut, error) {
-		return ListOut{s.list(c, c.Claims.Person)}, nil
+		return ListOut{weigh(s.list(c, c.Claims.Person))}, nil
 	})
 	ops.Handle(r, "term.info", func(c *ops.Call, in IDIn) (keep.Info, error) {
 		return s.ask(c, c.Claims.Person, in.ID, keep.Request{Op: "info"})
@@ -101,18 +120,11 @@ func register(r *ops.Registry, s *shells) {
 	ops.Handle(r, "term.release", func(c *ops.Call, in ReleaseIn) (keep.Info, error) {
 		return s.ask(c, c.Claims.Person, in.ID, keep.Request{Op: "release", AfterMs: in.AfterMs})
 	})
-	ops.Handle(r, "term.end", func(c *ops.Call, in IDIn) (keep.Info, error) {
-		i, err := s.ask(c, c.Claims.Person, in.ID, keep.Request{Op: "end", Reason: keep.ByPerson})
-		// Most programs leave at once; then the answer already says so.
-		for n := 0; err == nil && i.State == keep.Running && n < 20 && c.Err() == nil; n++ {
-			time.Sleep(50 * time.Millisecond)
-			i, err = s.ask(c, c.Claims.Person, in.ID, keep.Request{Op: "info"})
-		}
-		return i, err
-	})
+	ops.Handle(r, "term.end", s.finish)
 	ops.Stream(r, "term.attach", s.attach)
 	ops.Stream(r, "term.watch", s.watch)
 	ops.Stream(r, "term.picture", s.picture)
+	s.more(r)
 }
 
 // attach connects a viewer with its keeper. The bodies of the frames are
@@ -122,8 +134,11 @@ func (s *shells) attach(c *ops.Call, in AttachIn, st *rpc.Stream) error {
 	if err != nil {
 		return err
 	}
+	if in.Size != "" && in.Size != keep.FitMine && in.Size != keep.FitKeep {
+		return fault.Invalid("size", "Choose this window, the smallest, or keep.")
+	}
 	if i.State == keep.Running {
-		conn, err := s.dial(c, dir, i, keep.Request{Op: "attach", Client: in.Client, From: in.From, Cols: in.Cols, Rows: in.Rows, Visible: in.Visible})
+		conn, err := s.dial(c, dir, i, keep.Request{Op: "attach", Client: in.Client, From: in.From, Cols: in.Cols, Rows: in.Rows, Visible: in.Visible, Take: in.Take, Size: in.Size, Record: in.Record})
 		if err == nil {
 			err = s.pass(conn, st)
 			if err != nil {

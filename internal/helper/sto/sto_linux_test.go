@@ -19,7 +19,7 @@ func TestSTO04_T07_Reserve(t *testing.T) {
 		t.Fatalf("%s", out)
 	}
 	defer exec.Command("/usr/bin/umount", "-l", d).Run()
-	h := helper{dir: safefs.Name(d), root: true}
+	h := &helper{dir: safefs.Name(d), root: true}
 	c := &ops.Call{Context: context.Background()}
 	r, err := h.build(c, struct{}{})
 	if err != nil || r.Want > 2_100_000 || r.Want < 2_000_000 || r.Size < r.Want {

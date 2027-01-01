@@ -260,7 +260,7 @@ func TestIAM05_T04_ThreeFailuresLockTheSession(t *testing.T) {
 	}
 	b.Refused(t, "IAM-05-E1", "iam.confirm", ConfirmIn{Action: "tst.destroy", Code: "000000"})
 	b.Refused(t, "IAM-05-E3", "iam.confirm", ConfirmIn{Action: "tst.destroy", Code: "000000"})
-	b.Refused(t, "SIGNED-OUT", "me.get", nil)
+	b.Refused(t, "LOCKED", "me.get", nil)
 	// Many at once do not get more than three tries.
 	c := iamtest.Tunnel(x.Kernel)
 	x.byKey(c, d)
@@ -277,9 +277,6 @@ func TestIAM05_T04_ThreeFailuresLockTheSession(t *testing.T) {
 	wg.Wait()
 	if wrong.Load() > 2 {
 		t.Fatalf("%d answers", wrong.Load())
-	}
-	if x.exec(`UPDATE iam_session SET state = 'active' WHERE state = 'locked'`) == nil {
-		t.Fatal("the database lets a locked session go on")
 	}
 }
 

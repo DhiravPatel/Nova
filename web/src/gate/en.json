@@ -125,5 +125,34 @@
     "again": "Try again",
     "other": "Sign in as somebody else",
     "nova": "Open NOVA"
+  },
+  "outToo": "You were signed out as well. Sign in to continue.",
+  "news": {
+    "title": "Was this you?", "body": "Your account was used on a device that NOVA did not know.", "where": "{place}, {time}",
+    "mine": "This was me", "other": "This was not me", "later": "Later"
+  },
+  "move": {
+    "title": "Welcome to the new address, {name}", "body": "A passkey works only at the address where it was made. Create one for this address now; the old one is not changed.",
+    "address": "New address", "create": "Create passkey", "name": "Name of the passkey", "nameHint": "For example “Work laptop”. Up to 40 characters.",
+    "noBrowser": "This browser does not support passkeys. Open the link in another one.",
+    "number": "This address is a bare number, and passkeys need a name. Here you sign in with your password and a code from an authenticator app.",
+    "passwordHint": "At least {shortest} characters. Several words are easy to remember and hard to guess.",
+    "void": "This link does not work", "voidBody": "Whoever sent it can create another one. You can also sign in at the old address and create one yourself.",
+    "otherBody": "The link may belong to somebody else. Sign out first to use it.",
+    "askTitle": "NOVA is moving to {host}", "ask": "Your passkey does not work there. Register a new one now, while this address still works.",
+    "askNumber": "Passkeys do not work there. Set up an authenticator app now, while this address still works.", "now": "Do it now"
+  },
+  "lock": {
+    "title": "The screen is locked", "tab": "Locked",
+    "person": "{name} is signed in here.",
+    "idle": "Nobody has done anything here for a while.", "checks": "For safety this session has been locked after three wrong answers.",
+    "here": "Everything is where you left it, and your terminals and jobs go on.",
+    "passkey": "Unlock with a passkey", "code": "Code from your authenticator app", "codeHint": "Six digits. Spaces do not matter.", "password": "Your password", "unlock": "Unlock",
+    "failed": "That did not work, so the screen stays locked.", "left": "{left, plural, one {One attempt is left.} other {# attempts are left.}}",
+    "offline": "There is no connection to the server. The screen can be unlocked as soon as it is back.",
+    "alerts": "{count, plural, =0 {No open alert} one {# open alert} other {# open alerts}}",
+    "other": "Sign in as somebody else", "otherAsk": "This ends the session of the person who locked the screen. Text that was not sent stays in this browser.",
+    "none": "This screen cannot be unlocked at this address.", "noneBody": "Sign in again to go on.",
+    "ended": "Your session has ended. Sign in to get your windows back.", "failures": "Too many attempts. Please sign in again."
   }
 }

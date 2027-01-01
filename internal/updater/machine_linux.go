@@ -1,14 +1,16 @@
 package updater
 
 import (
-	"archive/tar"
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -66,9 +68,14 @@ func (s *server) SaveSelf(to string) error {
 
 // asCore runs a program with the rights of Core and without any network.
 func asCore(ctx context.Context, program string, args ...string) error {
+	_, err := answerAsCore(ctx, program, args...)
+	return err
+}
+
+func answerAsCore(ctx context.Context, program string, args ...string) ([]byte, error) {
 	cred, err := install.Credential(setup.CoreAccount)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
@@ -77,15 +84,45 @@ func asCore(ctx context.Context, program string, args ...string) error {
 	c.SysProcAttr = &syscall.SysProcAttr{Credential: cred, Cloneflags: syscall.CLONE_NEWNET, Setpgid: true}
 	c.Cancel = func() error { return syscall.Kill(-c.Process.Pid, syscall.SIGKILL) }
 	c.WaitDelay = 2 * time.Second
-	out, err := c.CombinedOutput()
-	if err != nil {
-		t := strings.TrimSpace(string(out))
+	var out, bad bytes.Buffer
+	c.Stdout, c.Stderr = &out, &bad
+	if err := c.Run(); err != nil {
+		t := strings.TrimSpace(out.String() + "\n" + bad.String())
 		if i := strings.LastIndexByte(t, '\n'); i >= 0 {
 			t = t[i+1:]
 		}
-		return fmt.Errorf("%w: %.500s", err, t)
+		return nil, fmt.Errorf("%w: %.500s", err, t)
 	}
-	return nil
+	return out.Bytes(), nil
+}
+
+// Count copies the records first, because only root reads the stored ones and
+// root itself never opens a database of Core.
+func (s *server) Count(ctx context.Context, records string) (n Counts, err error) {
+	uid, gid, err := setup.UID(setup.CoreAccount)
+	if err != nil {
+		return n, err
+	}
+	tmp, err := os.MkdirTemp(Dir(s.d), "count-")
+	if err != nil {
+		return n, err
+	}
+	defer os.RemoveAll(tmp)
+	l, _ := filepath.Glob(filepath.Join(records, "records.db*"))
+	for _, f := range l {
+		to := filepath.Join(tmp, filepath.Base(f))
+		if err := errors.Join(install.CopyFile(f, to, 0o600), os.Chown(to, uid, gid)); err != nil {
+			return n, err
+		}
+	}
+	if err := os.Chown(tmp, uid, gid); err != nil {
+		return n, err
+	}
+	b, err := answerAsCore(ctx, "/proc/self/exe", "count-records", filepath.Join(tmp, "records.db"))
+	if err != nil {
+		return n, err
+	}
+	return n, json.Unmarshal(b, &n)
 }
 
 func (s *server) CopyLive(ctx context.Context, to string) error {
@@ -121,10 +158,20 @@ func (s *server) Extract(ctx context.Context, pkg, to string) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, f.Close()) }()
+	return openPackage(ctx, s.Format(), pkg, func(r io.Reader) error {
+		if s.manager == "rpm" {
+			return fromCpio(r, install.Program, f)
+		}
+		return fromTar(r, install.Program, f)
+	})
+}
+
+// openPackage has the system's own tool unpack a package and reads its files.
+func openPackage(ctx context.Context, format, pkg string, read func(io.Reader) error) error {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	c := exec.CommandContext(ctx, "/usr/bin/dpkg-deb", "--fsys-tarfile", pkg)
-	if s.manager == "rpm" {
+	if format == "rpm" {
 		c = exec.CommandContext(ctx, "/usr/bin/rpm2cpio", pkg)
 	}
 	c.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
@@ -135,27 +182,39 @@ func (s *server) Extract(ctx context.Context, pkg, to string) (err error) {
 	if err := c.Start(); err != nil {
 		return err
 	}
-	if s.manager == "rpm" {
-		err = fromCpio(r, install.Program, f)
-	} else {
-		err = fromTar(r, install.Program, f)
-	}
+	err = read(r)
 	_, _ = io.Copy(io.Discard, r)
 	return errors.Join(err, c.Wait())
 }
 
-func fromTar(r io.Reader, name string, w io.Writer) error {
-	t := tar.NewReader(r)
-	for {
-		h, err := t.Next()
+// Unpack puts the wanted files of a package into an empty folder, each under
+// a number, and returns where. Files that the package does not have are left
+// out. Nothing in the package decides about a path.
+func Unpack(ctx context.Context, pkg string, want []string, dir string) (map[string]string, error) {
+	out, open := map[string]string{}, []*os.File{}
+	var bad error
+	pick := func(name string) io.Writer {
+		if !slices.Contains(want, name) || out[name] != "" {
+			return nil
+		}
+		f, err := os.OpenFile(filepath.Join(dir, strconv.Itoa(len(open))), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
-			return fmt.Errorf("the program is not in the package: %w", err)
+			bad = errors.Join(bad, err)
+			return nil
 		}
-		if strings.TrimPrefix(h.Name, ".") == name {
-			_, err := io.CopyN(w, t, h.Size)
-			return err
-		}
+		open = append(open, f)
+		out[name] = f.Name()
+		return f
 	}
+	format, each := "deb", eachTar
+	if strings.HasSuffix(pkg, ".rpm") {
+		format, each = "rpm", eachCpio
+	}
+	err := openPackage(ctx, format, pkg, func(r io.Reader) error { return each(r, pick) })
+	for _, f := range open {
+		err = errors.Join(err, f.Close())
+	}
+	return out, errors.Join(err, bad)
 }
 
 // sweep removes half-written files such as "/usr/bin/nova;6b30d5b3" that an

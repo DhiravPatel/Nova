@@ -19,6 +19,7 @@ type Layout struct {
 	Root       string // /etc/nova-entrance
 	Proof      string // ProofRoot
 	GateSocket string
+	DoorSocket string
 	HTTP       int // 80
 	HTTPS      int // 443
 	// Version of the web server ("1.24.0", "2.6.2"), because the language differs.
@@ -58,7 +59,7 @@ type Layout struct {
 
 // System is the real layout. The caller adds what it knows about the server.
 func System(version string) Layout {
-	return Layout{Root: Root, Proof: ProofRoot, GateSocket: GateSocket, HTTP: 80, HTTPS: 443, Version: version}
+	return Layout{Root: Root, Proof: ProofRoot, GateSocket: GateSocket, DoorSocket: DoorSocket, HTTP: 80, HTTPS: 443, Version: version}
 }
 
 // Current is the folder of the state in force.

@@ -29,7 +29,7 @@ func TestMON01_Parsing(t *testing.T) {
 	}
 	out := map[string]diskCount{}
 	parseDisks([]byte(" 259       0 nvme0n1 100 0 2000 30 50 0 4000 60 0 70 90\n 259       1 nvme0n1p1 9 9 9 9 9 9 9 9 9 9 9\n"), map[string]bool{"nvme0n1": true}, out)
-	if len(out) != 1 || out["nvme0n1"] != (diskCount{2000 * 512, 4000 * 512, 70}) {
+	if len(out) != 1 || out["nvme0n1"] != (diskCount{2000 * 512, 4000 * 512, 70, 100, 50, 90, 90}) {
 		t.Fatalf("%+v", out)
 	}
 	in, o := parseNet([]byte("Inter-| Receive | Transmit\n face |bytes packets\n    lo: 9 9 9 9 9 9 9 9 9 9\n  eth0:1000 2 0 0 0 0 0 0 3000 4 0\n"), map[string]bool{"eth0": true})
@@ -72,5 +72,17 @@ func TestSimulatedValuesFollowTheClock(t *testing.T) {
 	}
 	if !NewSim(nil).Machine().Simulated {
 		t.Fatal("simulated values must be marked")
+	}
+}
+
+func TestMON07_CardsAndWays(t *testing.T) {
+	l := parseCards([]byte("Inter-| Receive | Transmit\n face |bytes packets\n    lo: 9 9 9 9 9 9 9 9 9 9\n  eth0:1000 2 0 0 0 0 0 0 3000 4 0\n"))
+	if len(l) != 2 || l[1] != (Card{Name: "eth0", In: 1000, Out: 3000}) {
+		t.Fatalf("%+v", l)
+	}
+	w := parseWays([]byte("Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\neth0\t00000000\t0102A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\neth1\t0000000A\t00000000\t0001\t0\t0\t0\t000000FF\t0\t0\t0\n"),
+		[]byte("00000000000000000000000000000000 00 00000000000000000000000000000000 00 fe80000000000000000000000000fe01 00000400 00000001 00000000 00000003     eth2\n00000000000000000000000000000000 00 00000000000000000000000000000000 00 00000000000000000000000000000000 ffffffff 00000001 00000000 00200200       lo\n"))
+	if len(w) != 2 || !w["eth0"] || !w["eth2"] {
+		t.Fatal(w)
 	}
 }

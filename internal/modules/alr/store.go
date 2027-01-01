@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/nova-desktop/nova/internal/core"
@@ -34,6 +35,14 @@ CREATE TABLE alr_delivery (
 CREATE INDEX alr_delivery_channel ON alr_delivery(channel, at);
 CREATE INDEX alr_delivery_waiting ON alr_delivery(next_at) WHERE state = 'waiting';
 CREATE TABLE alr_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+`, `
+CREATE TABLE alr_own (
+  id TEXT NOT NULL, version INTEGER NOT NULL, info TEXT NOT NULL, at TEXT NOT NULL, by TEXT NOT NULL, removed INTEGER NOT NULL,
+  PRIMARY KEY (id, version)
+) STRICT, WITHOUT ROWID;
+CREATE TABLE alr_window (id TEXT PRIMARY KEY, info TEXT NOT NULL, ends_at TEXT NOT NULL) STRICT;
+CREATE INDEX alr_window_end ON alr_window(ends_at);
+CREATE INDEX alr_alert_rule ON alr_alert(rule, opened_at);
 `}
 
 func (m *Module) save(ctx context.Context, a *Alert) {
@@ -78,20 +87,27 @@ func (m *Module) alerts(ctx context.Context, where string, args ...any) ([]*Aler
 // load continues after a restart: open alerts stay open, and conditions
 // without a measurement are held again.
 func (m *Module) load(ctx context.Context) error {
-	l, err := m.alerts(ctx, `WHERE state IN ('open','taken','postponed') OR state='resolved' AND resolved_at > ? ORDER BY opened_at`, core.FormatTime(m.now().Add(-returns)))
+	l, err := m.alerts(ctx, `WHERE state IN ('open','taken','postponed') OR state='resolved' AND resolved_at > ?1
+		OR state='closed' AND (json_extract(info,'$.causeLeft')=1 OR json_extract(info,'$.closed') > ?1) ORDER BY opened_at`, core.FormatTime(m.now().Add(-returns)))
 	if err != nil {
 		return err
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := errors.Join(m.loadOwn(ctx), m.loadWindows(ctx), m.loadLife(ctx)); err != nil {
+		return err
+	}
+	if s := m.meta(ctx, "floods"); s != "" {
+		_ = json.Unmarshal([]byte(s), &m.floods)
+	}
 	for _, a := range l {
-		r := ruleByID(a.Rule)
+		r := m.rule(a.Rule)
 		if r == nil {
 			continue
 		}
 		m.live[a.key()] = a
-		if a.active() && r.Unit != "percent" {
-			m.held[a.key()] = &held{Condition: Condition{Rule: a.Rule, Object: a.Object, Value: a.Value, Detail: a.Detail}, last: core.ParseTime(a.Told)}
+		if (a.active() || a.CauseLeft) && r.Unit != "percent" && r.ID != noAnswer && r.ID != burst && a.Many == 0 && (r.Own == nil || r.Own.Condition == onEvent) {
+			m.held[a.key()] = &held{Condition: Condition{Rule: a.Rule, Object: a.Object, Value: a.Value, Detail: a.Detail, count: a.Count, need: a.Need}, last: core.ParseTime(a.Told)}
 		}
 	}
 	return m.loadRules(ctx)

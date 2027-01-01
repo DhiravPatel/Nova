@@ -17,6 +17,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -360,6 +361,9 @@ func (m *Module) reach(c *core.Ctx, id string) (*record, error) {
 	r := m.get(id)
 	if r == nil || !m.sees(c.Person, r.Project) {
 		return nil, fault.NotFound()
+	}
+	if r.Own && c.Action.Risk > core.View && !strings.HasPrefix(c.Action.Name, "domains.certificate.") {
+		return nil, ofNova()
 	}
 	if c.Target.ID == id {
 		c.Target = r.object()

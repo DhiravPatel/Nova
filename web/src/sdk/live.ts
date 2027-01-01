@@ -1,3 +1,4 @@
+import { isIdle } from './activity.ts';
 import { localFault, NovaFault, toFault, type Fault } from './fault.ts';
 import { store, uuid } from './store.ts';
 import { transport, type SocketLike } from './transport.ts';
@@ -19,6 +20,8 @@ export interface Hello {
   passkeys?: boolean;
   /** A disk of the server has no room left (STO-04). */
   diskFull?: boolean;
+  /** NOVA runs only with its most important parts (UPD-06). */
+  safeMode?: boolean;
   /** Only in builds for development: signing in without proof. */
   dev?: boolean;
 }
@@ -98,6 +101,8 @@ export class Live {
   /** Set when another version runs on the server than the one this page came from. */
   readonly newVersion = store<string | null>(null);
   onSignedOut: () => void = () => {};
+  /** The screen of this browser is locked (IAM-07). */
+  onLocked: () => void = () => {};
   onRestart: () => void = () => {};
   /** The right for an open stream has ended. */
   onWithdrawn: () => void = () => {};
@@ -126,7 +131,8 @@ export class Live {
     const h = (await r.json()) as Hello;
     const old = this.hello;
     this.hello = h;
-    if (old && old.version !== h.version) this.newVersion.set(h.version);
+    // Before the sign-in a public address does not tell its version (INS-08).
+    if (old?.version && h.version && old.version !== h.version) this.newVersion.set(h.version);
     if (old?.startedAt && h.startedAt && old.startedAt !== h.startedAt) this.onRestart();
     return h;
   }
@@ -321,10 +327,13 @@ export class Live {
         this.subs.delete(sub);
         sub.wanted = sub.sent = false;
         if (m.error?.code === 'SIGNED-OUT') this.onSignedOut();
+        if (m.error?.code === 'LOCKED') this.onLocked();
         if (m.error?.code === 'WITHDRAWN') this.onWithdrawn();
         return sub.h.onEnd?.(m.error ?? null);
       case 'signedOut':
         return this.onSignedOut();
+      case 'locked':
+        return this.onLocked();
       case 'pong': {
         const d = Math.max(0, Date.now() - (m.at ?? Date.now()));
         const old = this.state.get().delayMs;
@@ -351,7 +360,7 @@ export class Live {
           reject(localFault('cancelled'));
         }
       }, { once: true });
-      this.raw({ t: 'wish', id, action, input, confirm: opts.confirm, idem: opts.idem });
+      this.raw({ t: 'wish', id, action, input, confirm: opts.confirm, idem: opts.idem, idle: isIdle() || undefined });
     });
   }
 
@@ -361,7 +370,7 @@ export class Live {
     try {
       r = await transport().fetch(`/api/v1/wish/${encodeURIComponent(action)}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Nova': '1' },
+        headers: { 'Content-Type': 'application/json', 'X-Nova': '1', ...(isIdle() ? { 'X-Nova-Idle': '1' } : {}) },
         body: JSON.stringify({ input, confirm: o.confirm, idem: o.idem }),
         signal: o.signal ? AbortSignal.any([o.signal, limit]) : limit,
       });
@@ -437,7 +446,7 @@ export class Live {
     sub.lastHere = 0;
     this.byId.set(sub.id, sub);
     const input = typeof sub.input === 'function' ? (sub.input as () => unknown)() : sub.input;
-    sub.sent = this.raw({ t: 'sub', id: sub.id, stream: sub.stream, input, after: sub.last ?? undefined });
+    sub.sent = this.raw({ t: 'sub', id: sub.id, stream: sub.stream, input, after: sub.last ?? undefined, idle: isIdle() || undefined });
     const again = sub.opened;
     sub.opened = true;
     sub.h.onOpen?.(again);

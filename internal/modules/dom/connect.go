@@ -237,7 +237,7 @@ func (m *Module) connect(c *core.Ctx, in connectIn) (out addressOut, err error) 
 			if o == nil {
 				continue
 			}
-			if !in.Move || !m.sees(c.Person, o.Project) {
+			if !in.Move || o.Own || !m.sees(c.Person, o.Project) {
 				return usedFault(&Used{By: "address", Target: shown(o.name()), ID: o.ID})
 			}
 			if o, err = d.edit(o.ID); err != nil {

@@ -59,7 +59,32 @@ CREATE TABLE run_findings (
   project TEXT NOT NULL, manager TEXT NOT NULL, at TEXT NOT NULL, result TEXT NOT NULL,
   PRIMARY KEY (project, manager)
 ) STRICT, WITHOUT ROWID;
+`, `
+CREATE TABLE run_projects (project TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;
+CREATE TABLE run_weak (
+  project TEXT NOT NULL PRIMARY KEY, at TEXT NOT NULL, tried TEXT NOT NULL, problem TEXT NOT NULL, result TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+CREATE TABLE run_accepted (
+  project TEXT NOT NULL, weakness TEXT NOT NULL, package TEXT NOT NULL, kind TEXT NOT NULL,
+  reason TEXT NOT NULL, until TEXT NOT NULL, person TEXT NOT NULL, name TEXT NOT NULL, at TEXT NOT NULL,
+  PRIMARY KEY (project, weakness, package)
+) STRICT, WITHOUT ROWID;
+CREATE TABLE run_calendar (id INTEGER NOT NULL PRIMARY KEY CHECK (id=1), value TEXT NOT NULL, person TEXT NOT NULL, at TEXT NOT NULL) STRICT;
+CREATE TABLE run_dates (
+  lang TEXT NOT NULL, line TEXT NOT NULL, day TEXT NOT NULL, reason TEXT NOT NULL, person TEXT NOT NULL, name TEXT NOT NULL, at TEXT NOT NULL,
+  PRIMARY KEY (lang, line)
+) STRICT, WITHOUT ROWID;
+CREATE TABLE run_later (
+  project TEXT NOT NULL, lang TEXT NOT NULL, line TEXT NOT NULL, until TEXT NOT NULL, reason TEXT NOT NULL,
+  person TEXT NOT NULL, name TEXT NOT NULL, at TEXT NOT NULL,
+  PRIMARY KEY (project, lang)
+) STRICT, WITHOUT ROWID;
+CREATE TABLE run_told (project TEXT NOT NULL, what TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (project, what)) STRICT, WITHOUT ROWID;
+CREATE TABLE run_trash (account TEXT NOT NULL PRIMARY KEY, until TEXT NOT NULL) STRICT, WITHOUT ROWID;
 `}
+
+// tables hold something for each project.
+var tables = []string{"run_choices", "run_findings", "run_projects", "run_weak", "run_accepted", "run_later", "run_told"}
 
 // Module is offered as "run".
 type Module struct{ k *core.Kernel }
@@ -137,6 +162,8 @@ type DepsIn struct {
 	Allow   []string `json:"allow,omitempty"`
 	Gentle  bool     `json:"gentle,omitempty"`
 	Build   bool     `json:"build,omitempty"`
+
+	fresh bool // the environment for Python is made anew first
 }
 
 func (in DepsIn) Object() core.Object { return ProjectIn{in.Project}.Object() }
@@ -162,7 +189,21 @@ func Register(k *core.Kernel) error {
 	}
 	m := &Module{k}
 	k.Provide("run", m)
+	k.Provide("run.weaknesses", Weaknesses(offered{m}))
+	k.Provide("run.support", Supports(offered{m}))
 	k.EventsNeed("RUN", "runtimes.read")
+	// What is about a project is only for those who may see it.
+	k.EventsSee("RUN", func(p *core.Person, e core.Event) bool {
+		return e.Object.Project == "" || k.MayIn(p, "projects.read", e.Object.Project)
+	})
+	m.environments(k)
+	m.support(k)
+	m.unused(k)
+	m.weaknesses(k)
+	k.OnStart(func(context.Context) error {
+		k.Every(time.Hour, m.daily)
+		return nil
+	})
 
 	core.Handle(k, core.Action{Name: "runtimes.list", Feature: "RUN-01", Permission: "runtimes.read", Risk: core.View}, func(c *core.Ctx, _ struct{}) (ListOut, error) { return m.list(c) })
 	core.Handle(k, core.Action{Name: "runtimes.refresh", Feature: "RUN-01", Quiet: true, Timeout: long}, func(c *core.Ctx, _ struct{}) (map[string]int, error) {
@@ -182,26 +223,14 @@ func Register(k *core.Kernel) error {
 		})
 	})
 	core.Handle(k, core.Action{Name: "runtimes.remove", Feature: "RUN-01", Timeout: long}, func(c *core.Ctx, in VersionIn) (run.RemoveOut, error) {
-		users, err := m.users(c, c.Person.Account)
-		if err != nil {
-			return run.RemoveOut{}, err
-		}
-		names := []string{}
-		for _, u := range users {
-			if u.Lang == in.Lang && u.Version == in.Version {
-				names = append(names, u.Name)
-			}
-		}
-		if len(names) > 0 {
-			return run.RemoveOut{}, fault.New(409, "RUN-IN-USE", "This version is used by: "+strings.Join(names, ", ")+".", "Give these projects another version first.").With("projects", names)
-		}
-		out, err := core.Call[run.RemoveOut](c, c.Worker(), "run.remove", run.VersionIn(in))
+		// It goes to the trash for a week (RUN-06), unless somebody uses it.
+		t, err := m.discard(c, ItemIn{run.KindVersion, in.Lang + " " + in.Version})
 		if err == nil {
 			c.Note("language", in.Lang)
 			c.Note("version", in.Version)
-			c.Emit("runtime.removed", core.Data{"language": in.Lang, "version": in.Version, "size": out.Freed})
+			c.Note("size", t.Size)
 		}
-		return out, err
+		return run.RemoveOut{Freed: t.Size}, err
 	})
 	core.Handle(k, core.Action{Name: "runtimes.store.clear", Feature: "RUN-03", Permission: "runtimes.install", Timeout: long}, func(c *core.Ctx, _ struct{}) (run.RemoveOut, error) {
 		return core.Call[run.RemoveOut](c, c.Worker(), "run.store-clear", struct{}{})
@@ -293,7 +322,7 @@ func Register(k *core.Kernel) error {
 		return core.Call[struct{}](c, c.Worker(), "run.deps-restore", run.DepsIn{Project: p.ID, Dir: p.Dir, Manager: "npm"})
 	})
 	k.On("project.deleted", func(ctx context.Context, e core.Event) {
-		for _, t := range []string{"run_choices", "run_findings"} {
+		for _, t := range tables {
 			_, _ = k.Records.Exec(ctx, "DELETE FROM "+t+" WHERE project=?", e.Object.ID)
 		}
 	})
@@ -326,9 +355,18 @@ func (m *Module) list(c *core.Ctx) (ListOut, error) {
 		return ListOut{}, err
 	}
 	out := ListOut{Installed: []Installed{}, Languages: o.Languages, Checked: o.Checked, Free: o.Free, StoreSize: o.StoreSize}
-	limit := time.Now().AddDate(0, 0, m.k.Settings.Int(setEnd)).Format(time.DateOnly)
+	dates, err := m.dates(c)
+	if err != nil {
+		return ListOut{}, err
+	}
+	calendar, now, lead := m.calendar(c), time.Now(), m.k.Settings.Int(setEnd)
 	for _, i := range o.Installed {
-		x := Installed{Version: i, EndsSoon: i.End != "" && i.End <= limit, Users: []User{}}
+		// The calendar may be later than the list of downloads.
+		if u := use(&[]UsedLine{}, calendar, dates, i.Lang, i.Version, now, lead); u.End != "" {
+			i.End = u.End
+		}
+		stage, _ := stageOf(i.End, now, lead)
+		x := Installed{Version: i, EndsSoon: stage != fine && stage != unknown, Users: []User{}}
 		for _, u := range users {
 			if u.Lang == i.Lang && u.Version == i.Version {
 				x.Users = append(x.Users, u)
@@ -375,6 +413,15 @@ func (m *Module) forgetChoice(ctx context.Context, project, lang string) {
 // Needs tells which versions a project needs and which one it gets. The choice
 // is remembered, so that a later installation changes nothing by itself.
 func (m *Module) Needs(c *core.Ctx, p Project) (run.NeedsOut, error) {
+	return m.needs(c, c.Worker(), p)
+}
+
+// needsOf asks the worker of the account that the project belongs to.
+func (m *Module) needsOf(c *core.Ctx, p Project) (run.NeedsOut, error) {
+	return m.needs(c, c.WorkerOf(p.Account), p)
+}
+
+func (m *Module) needs(c *core.Ctx, w core.Part, p Project) (run.NeedsOut, error) {
 	chosen := map[string]string{}
 	rows, err := m.k.DB().QueryContext(c, `SELECT lang, version FROM run_choices WHERE project=?`, p.ID)
 	if err != nil {
@@ -389,7 +436,7 @@ func (m *Module) Needs(c *core.Ctx, p Project) (run.NeedsOut, error) {
 		chosen[l] = v
 	}
 	rows.Close()
-	out, err := core.Call[run.NeedsOut](c, c.Worker(), "run.needs", run.DirIn{Dir: p.Dir, Project: p.ID, Chosen: chosen})
+	out, err := core.Call[run.NeedsOut](c, w, "run.needs", run.DirIn{Dir: p.Dir, Project: p.ID, Chosen: chosen, Place: m.place(c, p.ID)})
 	if err != nil {
 		return out, err
 	}
@@ -419,7 +466,8 @@ func Missing(n run.Need) error {
 }
 
 var stepText = map[string]string{"downloading": "Downloading", "signature": "Checking the signature", "unpacking": "Unpacking", "testing": "Trying it out",
-	"installing": "Installing packages", "scripts": "Running the allowed scripts", "weaknesses": "Looking for known weaknesses", "environment": "Preparing the environment"}
+	"installing": "Installing packages", "scripts": "Running the allowed scripts", "weaknesses": "Looking for known weaknesses", "environment": "Preparing the environment",
+	"locking": "Writing the lock file anew", "check": "Running the check of the project", "copying": "Copying the project", "reading": "Reading the lock files", "asking": "Comparing with the weakness data", "details": "Reading the details", "before": "Trying the present version for comparison"}
 
 func say(j *core.Job, s *run.Step) {
 	t := stepText[s.Step]
@@ -507,6 +555,7 @@ func (m *Module) depsIn(c *core.Ctx, in DepsIn) (Project, run.DepsIn, error) {
 	}
 	w.Project, w.Dir, w.Manager, w.Scripts, w.Allow, w.Plan, w.Gentle, w.Build = p.ID, p.Dir, in.Manager, in.Scripts, in.Allow, in.Plan, in.Gentle, in.Build
 	w.Level, w.StoreMB = m.k.Settings.String(setLevel), int64(m.k.Settings.Int(setStore))<<10
+	w.Place, w.Fresh = m.place(c, p.ID), in.fresh
 	if in.Mode != "update" {
 		w.Plan = ""
 	}
@@ -579,6 +628,11 @@ func (m *Module) Bins(c *core.Ctx, p Project) []string {
 	n, err := m.Needs(c, p)
 	if err != nil {
 		return out
+	}
+	// Programs of an environment come before those of the version itself, as
+	// if it had been activated.
+	if n.Env != nil && n.Env.Usable() && n.Env.Bin != "" {
+		out = append(out, n.Env.Bin)
 	}
 	for _, x := range n.Needs {
 		if x.Bin != "" {

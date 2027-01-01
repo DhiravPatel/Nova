@@ -102,6 +102,16 @@ func (u *Units) systemd(s Spec, dir, hand string) (string, error) {
 	if s.Tasks > 0 {
 		props = append(props, v("TasksMax", uint64(s.Tasks)))
 	}
+	if s.Once && s.Limit > 0 {
+		// The keeper ends the program in time; this holds also without it.
+		props = append(props, v("RuntimeMaxUSec", uint64((s.Limit+polite+10*time.Second)/time.Microsecond)))
+	}
+	if s.Weight > 0 {
+		props = append(props, v("CPUWeight", uint64(s.Weight)), v("IOWeight", uint64(s.Weight)))
+	}
+	if s.Nice > 0 {
+		props = append(props, v("Nice", int32(min(s.Nice, 19))))
+	}
 	if s.Low {
 		props = append(props, v("CPUWeight", uint64(30)), v("IOWeight", uint64(30)))
 	}

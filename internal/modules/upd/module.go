@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"strings"
 	"sync"
@@ -45,11 +46,18 @@ type module struct {
 
 	mu     sync.RWMutex
 	closed map[string]error // module or feature -> what people read
+
+	looks sync.Mutex // one try of an earlier version at a time
+	self  *self      // health of NOVA itself
+	errs  *ring      // the last errors of Core
+	facts facts      // packages for support
 }
 
 // Register adds the module to Core.
 func Register(k *core.Kernel) error {
-	m := &module{k: k, now: time.Now, closed: map[string]error{}}
+	m := &module{k: k, now: time.Now, closed: map[string]error{}, errs: &ring{}}
+	m.self = newSelf(m)
+	k.Log = slog.New(&listener{k.Log.Handler(), m.errs})
 	if err := k.Migrate("UPD", []string{`CREATE TABLE upd_facts (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`}); err != nil {
 		return err
 	}
@@ -61,6 +69,7 @@ func Register(k *core.Kernel) error {
 			Name: "Hour of the update window", Meaning: "Updates that wait for the window begin in this hour of the server's day"},
 		{Key: keyWatch, Kind: core.Int, Default: 5, Min: 2, Max: 60, Unit: "minutes"},
 		{Key: keyCritical, Kind: core.Choice, Default: updateIt, Options: []string{tellMe, closeIt, updateIt}},
+		{Key: keyChannel, Kind: core.Choice, Default: m.firstChannel(), Options: channels, Changed: m.look},
 	} {
 		if err := k.Setting(s); err != nil {
 			return err
@@ -70,9 +79,16 @@ func Register(k *core.Kernel) error {
 	k.Closed = m.isClosed
 	k.Jobs.Resumable(jobKind, m.follow)
 	m.actions()
+	m.channelActions()
+	m.earlierActions()
+	m.safeActions()
+	m.selfActions()
+	m.factsActions()
 	k.OnStart(func(ctx context.Context) error {
 		m.look(ctx)
+		m.safeTold(ctx)
 		k.Every(time.Minute, m.tick)
+		k.Every(time.Minute, m.self.tick)
 		return nil
 	})
 	return nil
@@ -151,7 +167,9 @@ func (m *module) look(ctx context.Context) {
 		return
 	}
 	m.ended(ctx)
-	offer := st.Offer(m.k.Version, m.release().Channel)
+	m.repaired(ctx)
+	m.channelEnds(ctx, st)
+	offer := st.Offer(m.k.Version, m.channel())
 	if offer != nil && m.once(ctx, "offered:"+offer.Version) {
 		urgency := "normal"
 		switch {
@@ -189,6 +207,7 @@ func (m *module) ended(ctx context.Context) {
 		m.k.Log.Error("the result of the update was not recorded", "err", err)
 	}
 	m.k.Emit("nova.updated", o, d)
+	m.wentBack(ctx, s)
 }
 
 // Told is a warning as this server sees it.
@@ -330,6 +349,9 @@ func (m *module) measure(ctx context.Context, n *Told, choice string, offer *upd
 
 // byItself starts an update without a person, once for each version.
 func (m *module) byItself(ctx context.Context, v *updater.Version) {
+	if m.paused(ctx) {
+		return // somebody went back; the next step is theirs
+	}
 	if !m.once(ctx, "by-itself:"+v.Version) {
 		return // it was tried; if it returned, a person decides
 	}

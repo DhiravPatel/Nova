@@ -1,9 +1,11 @@
 import { live } from '@/sdk/live.ts';
 import { defaultLook, look } from '@/sdk/look.ts';
+import { beforeLock, onLock } from '@/sdk/lock.ts';
+import { me } from '@/sdk/me.ts';
 import { transport } from '@/sdk/transport.ts';
 import { wish } from '@/sdk/wish.ts';
 import { stable } from '@/sdk/store.ts';
-import { desk, pack, unpack } from './desk.ts';
+import { desk, emptyDesk, pack, unpack, unsaved } from './desk.ts';
 
 const LOOK = 'nova.look';
 /** The look of the last visit, so that the first picture has the right theme. */
@@ -42,7 +44,7 @@ export async function loadLayout(): Promise<boolean> {
 async function save() {
   if (!loaded) return void loadLayout();
   const now = stable(pack());
-  if (now === saved || live.state.get().phase === 'lost') return;
+  if (now === saved || me.get()?.session.display || live.state.get().phase === 'lost') return;
   try {
     await wish('desktop.layout.set', { layout: pack() }, { interactive: false });
     saved = now;
@@ -50,6 +52,24 @@ async function save() {
     // Harmless changes wait: the next change or the returning connection tries again.
   }
 }
+/** Sends the windows at once, for the lock screen. It reads them before it waits for anything. */
+async function keepLayout(): Promise<void> {
+  clearTimeout(timer);
+  const now = pack();
+  if (!loaded || me.get()?.session.display || stable(now) === saved) return;
+  await transport().fetch('/api/v1/wish/desktop.layout.set', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Nova': '1' }, body: JSON.stringify({ input: { layout: now } }) });
+}
+/** Names of windows are contents as well. They come back from the server. */
+function forgetLayout(): void {
+  clearTimeout(timer);
+  loaded = false;
+  saved = '';
+  desk.set(emptyDesk);
+  unsaved.clear();
+}
+beforeLock(keepLayout);
+onLock(forgetLayout);
+
 const soon = () => {
   clearTimeout(timer);
   timer = setTimeout(() => void save(), 800);
@@ -69,7 +89,7 @@ export function startSaving(): () => void {
     live.state.on(() => (live.state.get().phase === 'live' && loaded && stable(pack()) !== saved ? soon() : undefined)),
   ];
   const leave = () => {
-    if (!loaded || stable(pack()) === saved) return;
+    if (!loaded || me.get()?.session.display || stable(pack()) === saved) return;
     void transport().fetch('/api/v1/wish/desktop.layout.set', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Nova': '1' }, body: JSON.stringify({ input: { layout: pack() } }) }).catch(() => {});
   };
   addEventListener('pagehide', leave);

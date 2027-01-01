@@ -252,6 +252,8 @@ export function Combobox({ value, onChange, options, label, mono, autoFocus, str
   const [active, setActive] = useState(-1);
   const f = useField(strict ? !options.some((o) => o.value === value) : value.trim() === '', label);
   const words = value.toLowerCase();
+  // A value of the list is shown by its name, but an emptied field stays empty while somebody types.
+  const named = strict && !(typed && value === '') ? options.find((o) => o.value === value)?.label : undefined;
   const shown = (typed ? options.filter((o) => `${o.value} ${o.label}`.toLowerCase().includes(words)) : options).slice(0, 200);
   const pick = (o: Option) => {
     onChange(o.value);
@@ -267,10 +269,10 @@ export function Combobox({ value, onChange, options, label, mono, autoFocus, str
       <P.Anchor asChild>
         <div className="relative">
           <input {...f} autoFocus={autoFocus} role="combobox" aria-expanded={open && shown.length > 0} aria-controls={list} aria-autocomplete="list" aria-activedescendant={open && active >= 0 ? `${list}-${active}` : undefined}
-            autoComplete="off" spellCheck={false} value={value} className={cx(box, 'pr-8', mono && 'font-mono')}
-            onChange={(e) => { onChange(e.target.value); setTyped(true); setOpen(true); setActive(-1); }}
+            autoComplete="off" spellCheck={false} value={named ?? value} className={cx(box, 'pr-8', mono && 'font-mono')}
+            onChange={(e) => { const x = e.target.value; onChange((strict ? options.find((o) => o.label.toLowerCase() === x.toLowerCase())?.value : undefined) ?? x); setTyped(true); setOpen(true); setActive(-1); }}
             onClick={() => setOpen(true)}
-            onBlur={() => setOpen(false)}
+            onBlur={() => { setOpen(false); setTyped(false); }}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault();

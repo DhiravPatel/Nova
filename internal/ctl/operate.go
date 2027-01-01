@@ -65,6 +65,9 @@ func runCheck(e *Env, args []string) error {
 			r.Verdict = "no"
 		}
 		r.Findings = append(r.Findings, f)
+		if f.Level == install.Fine {
+			r.Findings = append(r.Findings, e.selfFindings()...)
+		}
 	}
 	if asJSON {
 		j := json.NewEncoder(e.Out)
@@ -99,9 +102,13 @@ func runUpdate(e *Env, args []string) error {
 	var check, back, yes, status bool
 	var list, want string
 	var watch int
+	var way wayBack
 	f := e.flags("update")
 	f.BoolVar(&check, "check", false, "only look for a new version")
-	f.BoolVar(&back, "back", false, "go back to the version before")
+	f.BoolVar(&back, "back", false, "go back to the version before, or with --version to one of the last three")
+	f.StringVar(&way.records, "records", "", "with --back: translated, or of-then for the records of that time")
+	f.StringVar(&way.why, "reason", "", "with --back: text for the audit log")
+	f.BoolVar(&way.hole, "accept-hole", false, "with --back: also to a version with a hole that is being attacked")
 	f.BoolVar(&status, "status", false, "show the last update")
 	f.BoolVar(&yes, "yes", false, "do not ask")
 	f.StringVar(&list, "list", "", "use this signed list instead of fetching it")
@@ -152,7 +159,7 @@ func runUpdate(e *Env, args []string) error {
 		if st.VersionsError != "" {
 			fmt.Fprintln(e.ErrOut, "The list of versions was not renewed: "+st.VersionsError)
 		}
-		offer := st.Offer(e.Version, rel.Channel)
+		offer := st.Offer(e.Version, e.channel(rel))
 		if want != "" {
 			offer = st.List.Find(want)
 		}
@@ -180,10 +187,9 @@ func runUpdate(e *Env, args []string) error {
 		if err != nil {
 			return e.explain(err)
 		}
-		if st.Previous == nil {
-			return e.explain(errors.New("there is no stored version to go back to"))
+		if t, err = e.goingBack(st, want, way, watch); err != nil {
+			return e.explain(err)
 		}
-		t.Do, t.Version = "back", st.Previous.Version
 	}
 	if s, err := updater.LoadState(e.Dirs); err != nil || !s.Over() {
 		return e.explain(errors.Join(err, errors.New("NOVA is being updated right now. Look at it with: nova update --status")))

@@ -1,10 +1,11 @@
-import { Bell, Hammer, HardDrive, Search as SearchIcon, UserRound, Wifi, WifiOff, WifiLow } from 'lucide-react';
+import { Bell, Hammer, HardDrive, LifeBuoy, Search as SearchIcon, Siren, UserRound, Wifi, WifiOff, WifiLow } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { format } from '@/sdk/format.ts';
 import { isOver, jobs } from '@/sdk/jobs.ts';
 import { live, type Phase } from '@/sdk/live.ts';
+import { lockScreen } from '@/sdk/lock.ts';
 import { setLook, useLook } from '@/sdk/look.ts';
-import { can, useMe } from '@/sdk/me.ts';
+import { can, me, useMe } from '@/sdk/me.ts';
 import { notifyFault } from '@/sdk/action.ts';
 import { refreshMe, session, signOut } from '@/sdk/session.ts';
 import { useStore } from '@/sdk/store.ts';
@@ -65,6 +66,7 @@ export function Bar({ single }: { single: boolean }) {
             'divider',
             ...(me.raised ? [{ label: c('raise.menuEnd'), run: () => wish('prm.raise.end', {}).then(refreshMe, notifyFault) }, 'divider' as const]
               : me.permissions.includes('access.elevate') ? [{ label: c('raise.menu'), run: () => raiseOpen.set(true) }, 'divider' as const] : []),
+            ...(me.session.display ? [] : [{ label: c('me.lock'), keys: 'mod+shift+l', run: () => void lockScreen() }]),
             { label: c('me.signOut'), run: () => signOut().catch(notifyFault) },
           ]} />
       </div>
@@ -127,6 +129,40 @@ export function LostBanner() {
       ) : (
         <><p role="status" className="min-w-0 flex-1">{c('conn.newVersion')}</p><Button small variant="primary" onClick={() => location.reload()}>{c('conn.reload')}</Button></>
       )}
+    </div>
+  );
+}
+
+/** Stands on every page in safe mode (UPD-06), so that nobody looks for parts that are left out. */
+export function SafeBanner() {
+  const c = useCore();
+  const safe = useStore(session, (s) => s.hello?.safeMode === true);
+  if (!safe) return null;
+  return (
+    <div role="status" className="relative z-(--z-bar) flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-raised px-3 py-1.5">
+      <LifeBuoy size={17} aria-hidden className="text-warning" />
+      <p className="min-w-0 flex-1"><strong className="font-semibold">{c('safe.title')}</strong> {c('safe.body')}</p>
+      {can('server.settings') && <Button small onClick={() => openWindow('updates', { tab: 'health' })}>{c('safe.go')}</Button>}
+    </div>
+  );
+}
+
+/** Stands on every page after everybody was signed out, until an Owner ends it (IAM-17). */
+export function EmergencyBanner() {
+  const c = useCore();
+  const on = useStore(me, (m) => m?.emergency === true);
+  useEffect(() => {
+    const off = onEvent('access.emergency-started', () => void refreshMe());
+    // Its end has no event, so it is asked for.
+    const timer = on ? setInterval(() => void refreshMe(), 60_000) : undefined;
+    return () => { off(); clearInterval(timer); };
+  }, [on]);
+  if (!on) return null;
+  return (
+    <div role="alert" className="drop relative z-(--z-bar) flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-raised px-3 py-1.5">
+      <Siren size={17} aria-hidden className="text-danger" />
+      <p className="min-w-0 flex-1"><strong className="font-semibold">{c('emergency.title')}</strong> {c('emergency.body')}</p>
+      <Button small onClick={() => openWindow('account', { tab: 'emergency' })}>{c('emergency.go')}</Button>
     </div>
   );
 }

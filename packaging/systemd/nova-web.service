@@ -18,6 +18,9 @@ EnvironmentFile=-/etc/nova/environment
 Environment=GOMEMLIMIT=120MiB
 OOMScoreAdjust=-500
 LimitNOFILE=16384
+# The socket for the web server of this server, which is the only other way in.
+RuntimeDirectory=nova-door
+RuntimeDirectoryMode=0755
 InaccessiblePaths=/var/lib/nova
 ProcSubset=pid
 NoNewPrivileges=yes
@@ -48,7 +51,7 @@ CapabilityBoundingSet=
 AmbientCapabilities=
 UMask=0077
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
-# Alpha is reached only through a tunnel, which ends on this server.
+# The SSH tunnel ends on this server, and so does the web server in front.
 IPAddressDeny=any
 IPAddressAllow=localhost
 

@@ -170,6 +170,18 @@ func (m *Linux) Disarm(ctx context.Context) error {
 	return out
 }
 
+// Load has systemd read its definitions again.
+func (m *Linux) Load(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	b, err := units.OpenRoot(ctx)
+	if err != nil {
+		return err
+	}
+	defer b.Close()
+	return b.Reload(ctx)
+}
+
 // Unit does not wait for the job: during the start of the machine the job is
 // only carried out after this program has ended.
 func (m *Linux) Unit(ctx context.Context, name string, again bool) error {

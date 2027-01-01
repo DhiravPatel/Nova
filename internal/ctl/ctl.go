@@ -11,6 +11,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/nova-desktop/nova/internal/companion"
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/paths"
 )
@@ -24,6 +25,9 @@ func Run(ctx context.Context, d paths.Dirs, version string, args []string, out, 
 var errUsage = errors.New("wrong use")
 
 func run(e *Env, args []string) int {
+	if code, mine := e.companion(args); mine {
+		return code
+	}
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
 		usage(e.Out)
 		return 0
@@ -64,6 +68,8 @@ func usage(w io.Writer) {
 	for _, n := range slices.Sorted(maps.Keys(commands)) {
 		fmt.Fprintf(w, "  nova %-14s %s\n", n, commands[n].Help)
 	}
+	fmt.Fprintln(w)
+	companion.Usage(w)
 }
 
 // flags prepares the options of a command.

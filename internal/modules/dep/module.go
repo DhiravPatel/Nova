@@ -20,6 +20,7 @@ import (
 	"github.com/nova-desktop/nova/internal/modules/alr"
 	"github.com/nova-desktop/nova/internal/modules/bkp/plans"
 	"github.com/nova-desktop/nova/internal/modules/dom"
+	logs "github.com/nova-desktop/nova/internal/modules/log"
 	"github.com/nova-desktop/nova/internal/modules/mon"
 	"github.com/nova-desktop/nova/internal/modules/prj"
 	"github.com/nova-desktop/nova/internal/modules/scr"
@@ -172,6 +173,8 @@ func New(k *core.Kernel, build rpc.Dialer) (*Module, error) {
 			return err
 		}})
 	k.Provide("dep", m)
+	k.Provide("logs.releases", logs.Origin(forLogs{m}))
+	m.pausesInEmergencies()
 	k.Provide("dep.programs", programs{m})
 	k.Provide("dep.labels", mon.Labeller(labels{m}))
 	m.appActions()

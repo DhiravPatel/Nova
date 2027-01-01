@@ -60,7 +60,7 @@ func (e *engine) exec(ctx context.Context, id string, c recipe.Command, in io.Re
 	if err := valid(made.ID); err != nil {
 		return err
 	}
-	conn, r, err := e.line(ctx, made.ID)
+	conn, r, err := e.line(ctx, made.ID, false)
 	if err != nil {
 		return err
 	}
@@ -152,14 +152,14 @@ func (e *engine) end(ctx context.Context, id, run string, number *atomic.Pointer
 // line starts the program and keeps the connection as a line to it. The usual
 // client cannot close one direction alone, which is how the end of the input
 // is told, so the request is written by hand. It holds nothing but an identity.
-func (e *engine) line(ctx context.Context, run string) (*net.UnixConn, *bufio.Reader, error) {
+func (e *engine) line(ctx context.Context, run string, tty bool) (*net.UnixConn, *bufio.Reader, error) {
 	var d net.Dialer
 	c, err := d.DialContext(ctx, "unix", e.socket)
 	if err != nil {
 		return nil, nil, err
 	}
 	conn := c.(*net.UnixConn)
-	const body = `{"Detach":false,"Tty":false}`
+	body := `{"Detach":false,"Tty":` + strconv.FormatBool(tty) + `}`
 	_ = conn.SetDeadline(time.Now().Add(patience))
 	_, err = fmt.Fprintf(conn, "POST /v1.%d/exec/%s/start HTTP/1.1\r\nHost: engine\r\nContent-Type: application/json\r\nConnection: Upgrade\r\nUpgrade: tcp\r\nContent-Length: %d\r\n\r\n%s", e.minor, run, len(body), body)
 	r := bufio.NewReaderSize(conn, 64<<10)

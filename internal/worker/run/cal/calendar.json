@@ -1,0 +1,206 @@
+{
+ "languages": [
+  {
+   "id": "node",
+   "name": "Node.js",
+   "source": "github.com/nodejs/Release",
+   "checked": "2027-01-01",
+   "lines": [
+    {
+     "line": "27",
+     "start": "2027-04-22",
+     "lts": "2027-10-20",
+     "end": "2030-04-30",
+     "link": "https://nodejs.org/en/blog/release/v27.0.0"
+    },
+    {
+     "line": "26",
+     "name": "Lithium",
+     "start": "2026-05-05",
+     "lts": "2026-10-28",
+     "fixes": "2027-10-20",
+     "end": "2029-04-30",
+     "link": "https://nodejs.org/en/blog/release/v26.0.0",
+     "changes": [
+      "Packages with parts in C or C++ have to be built again or need a newer version.",
+      "response.writeHeader() is gone; writeHead() takes its place.",
+      "The inner modules _stream_readable, _stream_writable and similar ones are gone; “stream” takes their place.",
+      "module.register() prints a warning."
+     ]
+    },
+    {
+     "line": "25",
+     "start": "2025-10-15",
+     "fixes": "2026-04-01",
+     "end": "2026-06-01",
+     "link": "https://nodejs.org/en/blog/release/v25.0.0",
+     "changes": [
+      "Packages with parts in C or C++ have to be built again or need a newer version.",
+      "SlowBuffer and the recursive option of fs.rmdir() are gone; fs.rm() takes its place.",
+      "fs.F_OK, fs.R_OK, fs.W_OK and fs.X_OK are only found in fs.constants.",
+      "localStorage and sessionStorage exist without an option."
+     ]
+    },
+    {
+     "line": "24",
+     "name": "Krypton",
+     "start": "2025-05-06",
+     "lts": "2025-10-28",
+     "fixes": "2026-10-20",
+     "end": "2028-04-30",
+     "link": "https://nodejs.org/en/blog/release/v24.0.0",
+     "changes": [
+      "Packages with parts in C or C++ have to be built again or need a newer version.",
+      "npm moves to version 11.",
+      "url.parse() prints a warning; new URL() takes its place.",
+      "tls.createSecurePair(), dirent.path and fs.truncate() with an open file are gone."
+     ]
+    },
+    {
+     "line": "23",
+     "start": "2024-10-16",
+     "fixes": "2025-04-01",
+     "end": "2025-06-01",
+     "link": "https://nodejs.org/en/blog/release/v23.0.0",
+     "changes": [
+      "Packages with parts in C or C++ have to be built again or need a newer version."
+     ]
+    },
+    {
+     "line": "22",
+     "name": "Jod",
+     "start": "2024-04-24",
+     "lts": "2024-10-29",
+     "fixes": "2025-10-21",
+     "end": "2027-04-30",
+     "link": "https://nodejs.org/en/blog/release/v22.0.0",
+     "changes": [
+      "Packages with parts in C or C++ have to be built again or need a newer version.",
+      "“assert { type: 'json' }” in an import is now written “with { type: 'json' }”.",
+      "crypto.createCipher() and createDecipher() are gone; createCipheriv() takes their place.",
+      "util.isArray(), util.isString() and similar helpers print a warning."
+     ]
+    },
+    {
+     "line": "21",
+     "start": "2023-10-17",
+     "fixes": "2024-04-01",
+     "end": "2024-06-01",
+     "link": "https://nodejs.org/en/blog/release/v21.0.0"
+    },
+    {
+     "line": "20",
+     "name": "Iron",
+     "start": "2023-04-18",
+     "lts": "2023-10-24",
+     "fixes": "2024-10-22",
+     "end": "2026-04-30",
+     "link": "https://nodejs.org/en/blog/release/v20.0.0"
+    },
+    {
+     "line": "19",
+     "start": "2022-10-18",
+     "fixes": "2023-04-01",
+     "end": "2023-06-01",
+     "link": "https://nodejs.org/en/blog/release/v19.0.0"
+    },
+    {
+     "line": "18",
+     "name": "Hydrogen",
+     "start": "2022-04-19",
+     "lts": "2022-10-25",
+     "fixes": "2023-10-18",
+     "end": "2025-04-30",
+     "link": "https://nodejs.org/en/blog/release/v18.0.0"
+    }
+   ]
+  },
+  {
+   "id": "python",
+   "name": "Python",
+   "source": "peps.python.org",
+   "checked": "2027-01-01",
+   "lines": [
+    {
+     "line": "3.16",
+     "start": "2027-10-06",
+     "end": "2032-10-31",
+     "link": "https://docs.python.org/3/whatsnew/3.16.html"
+    },
+    {
+     "line": "3.15",
+     "start": "2026-10-09",
+     "end": "2031-10-31",
+     "link": "https://docs.python.org/3/whatsnew/3.15.html",
+     "changes": [
+      "Files are read and written as UTF-8 when no encoding is named.",
+      "The options of sqlite3.connect() have to be given by name."
+     ]
+    },
+    {
+     "line": "3.14",
+     "start": "2025-10-07",
+     "end": "2030-10-31",
+     "link": "https://docs.python.org/3/whatsnew/3.14.html",
+     "changes": [
+      "multiprocessing and ProcessPoolExecutor start their processes in another way on Linux; what is handed over has to be picklable.",
+      "Annotations are evaluated only when somebody asks for them.",
+      "asyncio.get_event_loop() fails when no loop is running."
+     ]
+    },
+    {
+     "line": "3.13",
+     "start": "2024-10-07",
+     "end": "2029-10-31",
+     "link": "https://docs.python.org/3/whatsnew/3.13.html",
+     "changes": [
+      "Many old modules are gone, among them cgi, crypt, imghdr, pipes, telnetlib and uu.",
+      "lib2to3 is gone.",
+      "locals() inside of a function gives a copy each time."
+     ]
+    },
+    {
+     "line": "3.12",
+     "start": "2023-10-02",
+     "end": "2028-10-31",
+     "link": "https://docs.python.org/3/whatsnew/3.12.html",
+     "changes": [
+      "distutils is gone; setuptools takes its place.",
+      "New environments no longer contain setuptools.",
+      "asyncore, asynchat, smtpd and imp are gone.",
+      "random.randrange() only takes whole numbers."
+     ]
+    },
+    {
+     "line": "3.11",
+     "start": "2022-10-24",
+     "end": "2027-10-31",
+     "link": "https://docs.python.org/3/whatsnew/3.11.html",
+     "changes": [
+      "Global options in a regular expression, such as (?i), are only allowed at its beginning.",
+      "random.sample() no longer takes a set.",
+      "open() no longer knows the mode “U”."
+     ]
+    },
+    {
+     "line": "3.10",
+     "start": "2021-10-04",
+     "end": "2026-10-01",
+     "link": "https://docs.python.org/3/whatsnew/3.10.html"
+    },
+    {
+     "line": "3.9",
+     "start": "2020-10-05",
+     "end": "2025-10-31",
+     "link": "https://docs.python.org/3/whatsnew/3.9.html"
+    },
+    {
+     "line": "3.8",
+     "start": "2019-10-14",
+     "end": "2024-10-07",
+     "link": "https://docs.python.org/3/whatsnew/3.8.html"
+    }
+   ]
+  }
+ ]
+}

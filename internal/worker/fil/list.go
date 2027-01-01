@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/nova-desktop/nova/internal/ops"
 	"github.com/nova-desktop/nova/internal/rpc"
 	"github.com/nova-desktop/nova/internal/worker/fil/filapi"
+	"github.com/nova-desktop/nova/internal/worker/fil/rights"
 	"github.com/nova-desktop/nova/internal/worker/safefs"
 	"github.com/nova-desktop/nova/internal/worker/sto/disks"
 )
@@ -436,8 +438,10 @@ func (s *Service) list(c *ops.Call, in filapi.Listing) (*filapi.Page, error) {
 
 // change is what a watcher reports. An empty one means "look again".
 type change struct {
-	names []Name
-	gone  bool
+	names  []Name
+	inside []Name // folders in which something changed, further down
+	gone   bool
+	deep   *filapi.Deep
 }
 
 // folder shows the first page as soon as possible and then every change.
@@ -454,7 +458,7 @@ func (s *Service) folder(c *ops.Call, in filapi.Listing, st *rpc.Stream) error {
 	ctx, cancel := context.WithCancel(c)
 	// The watcher begins before the reading, so that nothing falls between.
 	changes := make(chan change, 256)
-	polling := watch(ctx, d, changes)
+	polling, setting := watch(ctx, d, changes)
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	defer cancel()
@@ -495,9 +499,12 @@ func (s *Service) folder(c *ops.Call, in filapi.Listing, st *rpc.Stream) error {
 		return err
 	}
 	if polling != "" {
-		if err := st.Send(filapi.FolderMessage{Polling: polling}); err != nil {
+		if err := st.Send(filapi.FolderMessage{Polling: polling, Setting: setting, Value: settingValue(setting)}); err != nil {
 			return err
 		}
+	}
+	if in.Deep {
+		watchBelow(ctx, d, changes)
 	}
 	return s.live(ctx, d, in, sc.fits, changes, st)
 }
@@ -505,19 +512,41 @@ func (s *Service) folder(c *ops.Call, in filapi.Listing, st *rpc.Stream) error {
 const (
 	settle    = 150 * time.Millisecond
 	manyNames = 300
+	// calmPace: a build with thousands of files must not make the list flicker.
+	calmPace = 500 * time.Millisecond
 )
 
+// settingValue reads a limit of the kernel.
+func settingValue(name string) int {
+	if name == "" {
+		return 0
+	}
+	b, _ := os.ReadFile("/proc/sys/" + strings.ReplaceAll(name, ".", "/"))
+	n, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+	return n
+}
+
 func (s *Service) live(ctx context.Context, d *safefs.Dir, in filapi.Listing, fits func(Name) bool, changes <-chan change, st *rpc.Stream) error {
+	var last time.Time
 	for {
-		names := map[Name]bool{}
+		names, inside := map[Name]bool{}, map[Name]bool{}
 		reload := false
+		var deep *filapi.Deep
 		take := func(ch change) bool {
 			for _, n := range ch.names {
 				if !own(n) {
 					names[n] = true
 				}
 			}
-			reload = reload || (len(ch.names) == 0 && !ch.gone) || len(names) > manyNames
+			for _, n := range ch.inside {
+				if !own(n) {
+					names[n], inside[n] = true, true
+				}
+			}
+			if ch.deep != nil {
+				deep = ch.deep
+			}
+			reload = reload || (len(ch.names)+len(ch.inside) == 0 && ch.deep == nil && !ch.gone) || len(names) > manyNames
 			return ch.gone
 		}
 		select {
@@ -529,7 +558,7 @@ func (s *Service) live(ctx context.Context, d *safefs.Dir, in filapi.Listing, fi
 			}
 		}
 		// Changes come in groups. They are collected for a moment.
-		t := time.NewTimer(settle)
+		t := time.NewTimer(max(settle, calmPace-time.Since(last)))
 		for collecting := true; collecting; {
 			select {
 			case <-ctx.Done():
@@ -542,6 +571,12 @@ func (s *Service) live(ctx context.Context, d *safefs.Dir, in filapi.Listing, fi
 				}
 			case <-t.C:
 				collecting = false
+			}
+		}
+		last = time.Now()
+		if deep != nil {
+			if err := st.Send(filapi.FolderMessage{Deep: deep}); err != nil {
+				return err
 			}
 		}
 		if reload {
@@ -570,6 +605,9 @@ func (s *Service) live(ctx context.Context, d *safefs.Dir, in filapi.Listing, fi
 			case (!in.Hidden && n.Hidden()) || !fits(n) || (in.FoldersOnly && !folder):
 			default:
 				out.Put = append(out.Put, e)
+				if inside[n] {
+					out.Inside = append(out.Inside, n)
+				}
 			}
 		}
 		if len(out.Put)+len(out.Gone) > 0 {
@@ -679,6 +717,8 @@ type Properties struct {
 	Links  uint64           `json:"links"`
 	Disk   *filapi.Disk     `json:"disk"`
 	OpenBy []filapi.Program `json:"openBy"`
+	// Lists are extra access lists beside the rights.
+	Lists []string `json:"lists"`
 }
 
 func (s *Service) stat(c *ops.Call, in filapi.PathIn) (Properties, error) {
@@ -691,7 +731,7 @@ func (s *Service) stat(c *ops.Call, in filapi.PathIn) (Properties, error) {
 		st, _ := d.Stat()
 		e, err := s.look(d, "/", st).entry(".")
 		e.Name = "/"
-		return Properties{Entry: e, Path: "/", Real: "/", Links: st.Links, Disk: diskOf(d), OpenBy: []filapi.Program{}}, err
+		return Properties{Entry: e, Path: "/", Real: "/", Links: st.Links, Disk: diskOf(d), OpenBy: []filapi.Program{}, Lists: []string{}}, err
 	}
 	d, n, err := safefs.Locate(in.Path)
 	if err != nil {
@@ -714,7 +754,7 @@ func (s *Service) stat(c *ops.Call, in filapi.PathIn) (Properties, error) {
 	if err == nil {
 		real = real.Join(n)
 	}
-	return Properties{Entry: e, Path: in.Path, Real: real, Used: st.Used, Links: st.Links, Disk: diskOf(d), OpenBy: openBy([]Name{real})}, nil
+	return Properties{Entry: e, Path: in.Path, Real: real, Used: st.Used, Links: st.Links, Disk: diskOf(d), OpenBy: openBy([]Name{real}), Lists: rights.Lists(d, n)}, nil
 }
 
 // pollCopy polls with its own handle, because the caller closes d.

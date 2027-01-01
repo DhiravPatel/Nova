@@ -4,9 +4,9 @@ import { useT } from '@/i18n';
 import { openApp } from '@/sdk/apps.ts';
 import { toFault, type Fault } from '@/sdk/fault.ts';
 import { useMe } from '@/sdk/me.ts';
-import { notify } from '@/sdk/notices.ts';
 import { askPasskey, passkeysHere } from '@/sdk/passkeys.ts';
-import { session, sessionEnded } from '@/sdk/session.ts';
+import { lockedElsewhere } from '@/sdk/lock.ts';
+import { session } from '@/sdk/session.ts';
 import { useStore } from '@/sdk/store.ts';
 import { wish } from '@/sdk/wish.ts';
 import { Button, Checkbox, Dialog, Field, FaultNotice, Form, LinkButton, Notice, PasswordInput, TextInput, View } from '@/ui';
@@ -35,13 +35,12 @@ export function IdentityCheck({ action, what, onDone }: { action: string; what?:
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
 
-  /** Three wrong answers lock the session: the desktop stays behind the sign-in page. */
+  /** Three wrong answers lock the screen (IAM-05-E3). */
   const failed = (e: unknown) => {
     const f = toFault(e);
     if (f.code === 'IAM-05-E3') {
       onDone(false);
-      notify({ tone: 'warning', text: f.message, body: f.next, forMs: 0 });
-      return sessionEnded();
+      return lockedElsewhere();
     }
     setFault(f);
   };

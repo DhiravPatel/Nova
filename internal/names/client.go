@@ -30,6 +30,9 @@ func (c Client) Advice(ctx context.Context, in AdviceIn) (Advice, error) {
 func (c Client) Probe(ctx context.Context, in ProbeIn) (ProbeOut, error) {
 	return do[ProbeOut](ctx, c, OpProbe, in)
 }
+func (c Client) Cards(ctx context.Context) (Cards, error) {
+	return do[Cards](ctx, c, OpCards, struct{}{})
+}
 
 // Order returns the last step, with Chain or Rehearsed. step hears of each one
 // and may be nil. Ending the context gives the order up.

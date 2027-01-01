@@ -87,6 +87,9 @@ func (m *Module) Detect(ctx context.Context, n safefs.Name) (Detection, error) {
 // Recognise looks at one folder: Detect is made of it.
 func Recognise(d *safefs.Dir, rel string) (App, bool) { return look(d, rel) }
 
+// Leave tells which folders never hold a project: hidden ones and those of tools.
+func Leave(n safefs.Name) bool { return leave(n) }
+
 // Settle removes what is only a piece of the application around it.
 func Settle(all []App, n safefs.Name) []App { return settle(all, n) }
 

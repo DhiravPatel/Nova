@@ -6,9 +6,13 @@ A broken update returns by itself, see [Update](update.md). If a version works b
 sudo nova update --back
 ```
 
-or *Updates → Way back*. The version before is kept for 30 days.
+or *Updates → Earlier versions*. The last three versions are kept for 30 days each.
 
-**This brings back NOVA's own records from the moment before the update.** People, settings and messages added since then are lost. Your files, containers, databases and services are not touched.
+NOVA first tries the earlier version with a copy of your records. If it can read them, the present records stay. Otherwise it offers **the records from that time** and says what would be lost: days, people, projects and entries of the audit log. Your files, containers, databases and services are not touched.
+
+Afterwards NOVA does not update itself until you allow it again under *Updates*.
+
+If NOVA does not start, or behaves strangely, try `sudo nova safe-mode` or `sudo nova repair` first, see [Updates](../v1/upd.md).
 
 ## By hand, if nothing answers
 

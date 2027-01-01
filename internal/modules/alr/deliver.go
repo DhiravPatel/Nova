@@ -36,14 +36,18 @@ func (m *Module) look() (name, label string) {
 
 func (m *Module) message(kind string, l []told) Message {
 	name, label := m.look()
-	msg := Message{Kind: kind, Server: name, Label: label, At: core.FormatTime(m.now()), Severity: Notice, Alerts: []AlertInMail{}}
+	msg := Message{Kind: kind, Server: name, Label: label, Link: m.address(), At: core.FormatTime(m.now()), Severity: Notice, Alerts: []AlertInMail{}}
 	// The most important one first, good news last.
 	slices.SortStableFunc(l, func(a, b told) int {
 		w := func(t told) int {
 			if t.what == "resolved" {
 				return 0
 			}
-			return severityRank(t.Severity)
+			n := 2 * severityRank(t.Severity)
+			if t.Cause == "" { // the cause stands above its consequences
+				n++
+			}
+			return n
 		}
 		return w(b) - w(a)
 	})
@@ -83,40 +87,90 @@ func (m *Module) flush(ctx context.Context, now time.Time) {
 		m.k.Log.Error("channels cannot be read", "err", err)
 		return
 	}
+	for _, t := range last { // later looks know more about what belongs together
+		if a := m.find(t.ID); a != nil && a.active() && t.what != "resolved" {
+			if m.floods.By != byNothing && m.covered(a) {
+				a.Quiet = true
+			}
+			t.Cause, t.Quiet = a.Cause, a.Quiet
+			last[t.ID] = t
+		}
+	}
 	for _, ch := range chs {
-		var l []told
+		bundles := map[string][]told{}
+		var names []string
+		quiet := m.quietFor(ch.person, "", now)
 		for _, id := range order {
 			t := last[id]
 			if severityRank(t.Severity) < severityRank(ch.Severity) || t.Rule == channelBad && t.Object.ID == ch.ID || t.what == "resolved" && first[id] == "open" {
 				continue
 			}
-			l = append(l, t)
+			if r := m.rule(t.Rule); r != nil && r.Own != nil && !slices.Contains(r.Own.Channels, ch.ID) {
+				continue // an own rule names its ways
+			}
+			if t.Quiet && !m.together(t, order) {
+				continue // the message about the cause said it
+			}
+			if quiet != nil && (t.Severity != Critical || quiet.Hold) {
+				if t.what == "open" || t.what == "again" {
+					quiet.Kept = append(quiet.Kept, Kept{core.FormatTime(now), t.Rule, t.Title, t.Severity, t.Object})
+					m.saveWindow(ctx, quiet)
+				}
+				continue
+			}
+			b := m.bundle(t)
+			if bundles[b] == nil {
+				names = append(names, b)
+			}
+			bundles[b] = append(bundles[b], t)
 		}
-		if len(l) == 0 {
-			continue
-		}
-		kind := "alert"
-		if !slices.ContainsFunc(l, func(t told) bool { return t.what != "resolved" }) {
-			kind = "resolved"
-		}
-		if err := m.enqueue(ctx, ch.ID, m.message(kind, l)); err != nil {
-			m.k.Log.Error("delivery was not stored", "err", err)
+		for _, b := range names {
+			l := bundles[b]
+			if err := m.enqueue(ctx, ch.ID, m.message(kindOf(l), l)); err != nil {
+				m.k.Log.Error("delivery was not stored", "err", err)
+			}
 		}
 	}
 }
 
+// together tells whether the cause of an alert goes out in the same moment;
+// then both stand in one message.
+func (m *Module) together(t told, order []string) bool {
+	a := m.find(t.ID)
+	return a != nil && m.root(a).ID != a.ID && slices.Contains(order, m.root(a).ID)
+}
+
+func kindOf(l []told) string {
+	all := func(what string) bool {
+		return !slices.ContainsFunc(l, func(t told) bool { return t.what != what })
+	}
+	switch {
+	case all("resolved"):
+		return "resolved"
+	case all("taken"):
+		return "taken"
+	}
+	return "alert"
+}
+
 func (m *Module) enqueue(ctx context.Context, channel string, msg Message) error {
+	_, err := m.put(ctx, channel, msg)
+	return err
+}
+
+// put is enqueue and returns the identity of the delivery.
+func (m *Module) put(ctx context.Context, channel string, msg Message) (string, error) {
 	b, err := json.Marshal(msg)
 	if err != nil {
-		return err
+		return "", err
 	}
-	now := core.FormatTime(m.now())
-	_, err = m.k.Records.Exec(context.WithoutCancel(ctx), `INSERT INTO alr_delivery VALUES (?,?,?,?,?,'waiting',?,?,0,?,'','')`, core.NewID(), channel, now, msg.Kind, msg.Severity, msg.Subject(), string(b), now)
+	id, now := core.NewID(), core.FormatTime(m.now())
+	_, err = m.k.Records.Exec(context.WithoutCancel(ctx), `INSERT INTO alr_delivery VALUES (?,?,?,?,?,'waiting',?,?,0,?,'','')`, id, channel, now, msg.Kind, msg.Severity, msg.Subject(), string(b), now)
 	select {
 	case m.post <- struct{}{}:
 	default:
 	}
-	return err
+	return id, err
 }
 
 type delivery struct {
@@ -251,7 +305,7 @@ func (m *Module) join(ctx context.Context, l []delivery) []delivery {
 	var all Message
 	for i, d := range l {
 		var msg Message
-		if json.Unmarshal([]byte(d.message), &msg) != nil || msg.Kind == "test" {
+		if json.Unmarshal([]byte(d.message), &msg) != nil || len(msg.Alerts) == 0 {
 			return l
 		}
 		if i == 0 {
@@ -332,6 +386,10 @@ func (m *Module) attempt(ctx context.Context, ch *Channel, d delivery) bool {
 	}
 	f := fault.From(err)
 	again, _ := f.Data["again"].(bool)
+	if n, _ := f.Data["status"].(float64); n == 429 {
+		m.hold429(ctx, ch, d, f)
+		return false
+	}
 	if again && d.Attempts < len(pauses) {
 		wait := pauses[d.Attempts]
 		if ms, ok := f.Data["afterMs"].(float64); ok {
@@ -347,6 +405,26 @@ func (m *Module) attempt(ctx context.Context, ch *Channel, d delivery) bool {
 	m.setDelivery(ctx, d.ID, "failed", d.Attempts+1, "", "", f)
 	m.result(ctx, ch, err)
 	return false
+}
+
+// hold429 waits as long as the other side asks for. Everything for this
+// channel waits with it, so that afterwards the most important one goes first
+// and the rest travels in one message (ALR-08-E1).
+func (m *Module) hold429(ctx context.Context, ch *Channel, d delivery, was *fault.Fault) {
+	wait := time.Minute
+	if ms, ok := was.Data["afterMs"].(float64); ok {
+		wait = min(max(wait, time.Duration(ms)*time.Millisecond), 6*time.Hour)
+	}
+	until := core.FormatTime(m.now().Add(wait))
+	f := fault.Spec("ALR-08-E1").With("until", until).With("again", true)
+	// It counts as no attempt: the message is fine, only the moment is not.
+	m.setDelivery(ctx, d.ID, "waiting", d.Attempts, until, "", f)
+	if _, err := m.k.Records.Exec(context.WithoutCancel(ctx), `UPDATE alr_delivery SET next_at=? WHERE channel=? AND state='waiting' AND next_at<?`, until, ch.ID, until); err != nil {
+		m.k.Log.Error("delivery was not stored", "err", err)
+	}
+	if m.now().Sub(core.ParseTime(d.At)) > 2*time.Hour {
+		m.result(ctx, ch, f) // for so long it is as good as broken
+	}
 }
 
 // result keeps the state of a channel. A failing channel is itself an alert

@@ -6,13 +6,16 @@ export interface Me {
   person: { id: string; name: string; account: string; fullControl: boolean };
   roles: string[];
   permissions: string[];
-  session: { id: string; confirmedUntil: string };
+  /** Seconds: without activity from now on, in any case, and until the screen is locked (0: never). `display`: this browser only shows things. */
+  session: { id: string; confirmedUntil: string; idle?: number; limit?: number; lock?: number; display?: boolean };
   server: { name: string; label: ServerLabel; colour: string; production: boolean; lowMemory: boolean; version: string; mode: string };
   /** 'password': nothing else is possible until the password is changed. */
   must?: string;
   recovery?: { left: number; saved: boolean };
   /** Administrator rights for a short time, only in this browser (PRM-08). */
   raised?: { id: string; since: string; until: string; reason: string };
+  /** Everybody was signed out, and no Owner has ended it yet (IAM-17). Only for those who can do something about it. */
+  emergency?: boolean;
   /** When the last right of the person ends (PRM-06). */
   endsAt?: string;
 }

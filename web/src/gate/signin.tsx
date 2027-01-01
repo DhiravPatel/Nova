@@ -6,6 +6,7 @@ import { notify } from '@/sdk/notices.ts';
 import { askPasskey, passkeysHere } from '@/sdk/passkeys.ts';
 import { wish } from '@/sdk/wish.ts';
 import { Button, Checkbox, CodeBlock, Disclosure, Field, Form, LinkButton, Notice, PasswordInput, TextInput } from '@/ui';
+import { After, type AskMove, type News } from './after.tsx';
 import { Frame, Refusal, UseLocal } from './frame.tsx';
 import { useGate } from './texts.ts';
 
@@ -15,14 +16,17 @@ interface Answer {
   ticket?: string;
   methods?: ('app' | 'recovery')[];
   recoveryLeft?: number;
+  news?: News[];
+  move?: AskMove;
 }
 const ask = <T,>(action: string, input: unknown) => wish<T>(action, input, { interactive: false });
 
-export function SignIn({ hello, expired, note, onSignedIn, onCode }: {
+export function SignIn({ hello, expired, note, noteTone, onSignedIn, onCode }: {
   hello: Hello;
   expired: boolean;
   /** Why this page appears, for example after a claim whose answer was lost. */
   note?: string;
+  noteTone?: 'info' | 'warning';
   onSignedIn: () => Promise<void>;
   onCode: () => void;
 }) {
@@ -36,7 +40,12 @@ export function SignIn({ hello, expired, note, onSignedIn, onCode }: {
   const [fault, setFault] = useState<Fault | null>(null);
   const [stopped, setStopped] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [after, setAfter] = useState<Answer>();
 
+  const enter = async (a: Answer) => {
+    await onSignedIn();
+    if (a.recoveryLeft !== undefined) notify({ tone: 'warning', text: t('left', { left: a.recoveryLeft }), body: t('leftBody'), forMs: 0 });
+  };
   const run = async (fn: () => Promise<Answer>) => {
     if (busy) return;
     setBusy(true);
@@ -48,8 +57,8 @@ export function SignIn({ hello, expired, note, onSignedIn, onCode }: {
         setSecond({ ticket: a.ticket!, methods: a.methods ?? [] });
         setPassword('');
       } else {
-        await onSignedIn();
-        if (a.recoveryLeft !== undefined) notify({ tone: 'warning', text: t('left', { left: a.recoveryLeft }), body: t('leftBody'), forMs: 0 });
+        if (a.news?.length || a.move) setAfter(a);
+        else await enter(a);
         return;
       }
     } catch (e) {
@@ -69,13 +78,14 @@ export function SignIn({ hello, expired, note, onSignedIn, onCode }: {
   // Different keyboards write the same letter in different ways, so the password gets one form.
   const byPassword = () => run(() => ask<Answer>('iam.password.sign-in', { login: login.trim(), password: password.normalize('NFC'), stay }));
 
+  if (after) return <After hello={hello} news={after.news ?? []} move={after.move} onDone={() => enter(after)} />;
   const title = expired ? t('expired') : t('signIn', { server: hello.serverName });
   if (second) return <Frame title={t('second.title')} hello={hello}><Second key={second.ticket} {...second} busy={busy} fault={fault} onBack={() => { setSecond(null); setFault(null); }} onSend={(kind, code) => run(() => ask<Answer>('iam.second-factor', { ticket: second.ticket, kind, code, stay }))} /></Frame>;
   const box = <Checkbox checked={stay} onChange={setStay} label={t('stay')} hint={t('stayHint')} />;
   return (
     <Frame title={title} hello={hello}>
       {expired && <p>{t('expiredBody')}</p>}
-      {note && <Notice tone="success">{note}</Notice>}
+      {note && <Notice tone={noteTone ?? 'success'}>{note}</Notice>}
       <UseLocal />
       {way === 'passkey' ? (
         <>

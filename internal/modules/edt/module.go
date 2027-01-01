@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"sync"
 	"time"
 
 	"github.com/nova-desktop/nova/internal/core"
@@ -25,6 +26,11 @@ const (
 type module struct {
 	k *core.Kernel
 	d *drafts
+
+	styleMu  sync.Mutex
+	mu       sync.Mutex
+	accounts map[string]time.Time // accounts with helpers, and when one was asked for
+	told     map[string]time.Time
 }
 
 func file(p Name) core.Object {
@@ -83,6 +89,10 @@ func Register(k *core.Kernel) error {
 		k.Setting(core.SettingDef{Key: setSaving, Kind: core.Choice, Default: "off", Options: []string{"off", "after-pause", "when-leaving"}, Personal: true}),
 		k.Setting(core.SettingDef{Key: setTidy, Kind: core.Choice, Default: "project", Options: []string{"on", "off", "project"}, Personal: true}),
 		k.Setting(core.SettingDef{Key: setLarge, Kind: core.Int, Default: 20, Min: 1, Max: 200, Unit: "MB"}),
+		k.Setting(core.SettingDef{Key: setHelpers, Kind: core.Choice, Default: "auto", Options: []string{"auto", "always", "ask", "never"}}),
+		k.Setting(core.SettingDef{Key: setMemory, Kind: core.Int, Default: 0, Min: 0, Max: 16384, Unit: "MB"}),
+		k.Setting(core.SettingDef{Key: setIdle, Kind: core.Int, Default: 15, Min: 5, Max: 60, Unit: "min"}),
+		k.Setting(core.SettingDef{Key: setTrust, Kind: core.Choice, Default: "ask", Options: []string{"ask", "never"}}),
 	)
 	if err != nil {
 		return err
@@ -91,7 +101,7 @@ func Register(k *core.Kernel) error {
 	if err != nil {
 		return err
 	}
-	m := &module{k, d}
+	m := &module{k: k, d: d}
 	k.OnStart(d.begin)
 
 	view := func(name string) core.Action {
@@ -129,6 +139,14 @@ func Register(k *core.Kernel) error {
 	core.Stream(k, own("editor.draft.text"), d.text)
 	core.Handle(k, own("editor.draft.discard"), d.discard)
 	core.Handle(k, own("editor.draft.restore"), d.restore)
+
+	m.registerPlaces()
+	m.registerSearch()
+	m.registerTasks()
+	m.registerHelp()
+	m.registerConfig()
+	m.registerStyle()
+	m.registerDesktop()
 	return nil
 }
 

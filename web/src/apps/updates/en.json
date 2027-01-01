@@ -1,12 +1,38 @@
 {
   "app": {
     "title": "Updates",
-    "command": { "check": "Check for a new version of NOVA", "checkWords": "update, upgrade, version, release, about" }
+    "command": {
+      "check": "Check for a new version of NOVA",
+      "checkWords": "update, upgrade, version, release, about",
+      "health": "Check the health of NOVA",
+      "healthWords": "health, slow, broken, repair, safe mode, support, facts, memory"
+    }
   },
   "about": "About NOVA",
   "version": "Version",
   "channel": "Channel",
-  "channels": { "stable": "Stable", "long-term": "Long-term", "early": "Early", "nightly": "Nightly" },
+  "channels": {
+    "stable": "Stable",
+    "long-term": "Long-term",
+    "early": "Early",
+    "nightly": "Nightly",
+    "title": "Channel",
+    "body": "Decides which versions are offered here. Changing it installs nothing by itself and never moves this server back to an older version.",
+    "about": {
+      "stable": "Tested for a week by the makers and two more weeks by volunteers.",
+      "long-term": "Only corrections of security holes and serious errors, for 18 months. For servers that should change rarely.",
+      "early": "After a week with the makers. Good for a server that is less important.",
+      "nightly": "Every night, tested only by machines. Not for servers that matter."
+    },
+    "would": "Would offer NOVA {version} now.",
+    "none": "Offers nothing new right now.",
+    "unseen": "The list of versions names none yet.",
+    "ends": "Ends on {date}.",
+    "change": "Change to {channel}",
+    "done": "The channel is now {channel}.",
+    "chosen": "In use",
+    "several": "With several servers, let a less important one run ahead on Early and keep the others on Stable."
+  },
   "checked": "Last checked",
   "never": "Never",
   "supported": "Supported until",
@@ -18,27 +44,259 @@
   "unsupportedBody": "Support ended on {date}. Holes found since then are not closed in this version. Install a newer one.",
   "noKey": "This build cannot check for new versions.",
   "noKeyBody": "It contains no key for the signed list of versions. Install a released package to receive updates.",
-  "new": { "title": "New version", "version": "NOVA {version}", "security": "Closes a security hole", "critical": "Closes a critical hole" },
-  "notes": { "changed": "Works differently", "security": "Security holes closed", "fixed": "Corrected", "new": "New" },
+  "new": {
+    "title": "New version",
+    "version": "NOVA {version}",
+    "security": "Closes a security hole",
+    "critical": "Closes a critical hole"
+  },
+  "notes": {
+    "changed": "Works differently",
+    "security": "Security holes closed",
+    "fixed": "Corrected",
+    "new": "New"
+  },
   "install": {
-    "ask": "Update NOVA to {version}?", "verb": "Update to {version}", "keep": "Stay on {from}",
+    "ask": "Update NOVA to {version}?",
+    "verb": "Update to {version}",
+    "keep": "Stay on {from}",
     "body": "The desktop does not answer for a few seconds and then connects again. Terminals, containers, projects and databases keep running. If the new version does not work, NOVA returns to {from} by itself."
   },
   "back": {
-    "title": "Way back", "body": "NOVA {version} is kept until {date}.", "ask": "Go back to NOVA {version}?", "verb": "Go back to {version}", "keep": "Stay on this version",
-    "loss": "NOVA’s own records return to the moment before the update. Settings, people and messages added since then are lost. Your files, containers and databases are not touched."
+    "title": "Earlier versions",
+    "body": "Up to three versions are kept for 30 days each, together with the records of that time.",
+    "until": "Kept until {date}",
+    "hole": "Known hole",
+    "go": "Go back to {version}",
+    "again": "Return to {version}",
+    "dialog": "Go back to NOVA {version}",
+    "trying": "Trying the earlier version with a copy of your records …",
+    "records": "Records",
+    "translated": "Keep the present records",
+    "translatedHint": "People, settings and projects stay as they are.",
+    "unknown": "The earlier version knows less about: {list}. What is new there is ignored until you update again.",
+    "then": "Use the records of that time",
+    "thenHint": "From {date}. Lost are {days, plural, =0 {the changes of less than a day} one {# day} other {# days}}, {people, plural, one {# person} other {# people}}, {projects, plural, one {# project} other {# projects}} and {entries, plural, one {# entry} other {# entries}} in the audit log.",
+    "reason": "Reason",
+    "reasonHint": "Stands in the audit log. You may leave it empty.",
+    "attacked": "This version has a hole that is being attacked.",
+    "attackedBody": "NOVA will then only be reachable through the tunnel.",
+    "accept": "Go back all the same and limit NOVA to the tunnel",
+    "manager": "Updates by themselves pause afterwards. Your system’s package manager could still update NOVA together with everything else.",
+    "ask": "Go back to NOVA {version}?",
+    "verb": "Go back to {version}",
+    "keep": "Stay on this version",
+    "loss": "The present records are copied first. Your files, containers and databases are not touched. If the earlier version does not work, NOVA returns by itself."
   },
   "list": {
-    "unreachable": "The list of versions cannot be fetched.", "body": "Without internet, download the signed files on another computer and upload them here.",
-    "versions": "Upload list of versions", "notices": "Upload security notices", "done": "The signed list was accepted."
+    "unreachable": "The list of versions cannot be fetched.",
+    "body": "Without internet, download the signed files on another computer and upload them here.",
+    "versions": "Upload list of versions",
+    "notices": "Upload security notices",
+    "done": "The signed list was accepted."
   },
   "holes": {
-    "title": "Security notices", "safe": "Not affected", "open": "Open the function anyway", "opened": "The function is open again.",
+    "title": "Security notices",
+    "safe": "Not affected",
+    "open": "Open the function anyway",
+    "opened": "The function is open again.",
     "lifted": "Someone opened the function although the hole is not closed.",
-    "urgency": { "critical": "Critical", "high": "High", "medium": "Medium", "low": "Low" }
+    "urgency": {
+      "critical": "Critical",
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    }
   },
   "result": {
-    "kept": "NOVA was updated to {version}.", "back": "NOVA went back to {version}.", "at": "{time}",
-    "returned": "NOVA {to} did not work. NOVA returned to {from}.", "failed": "NOVA was not updated to {to}. Nothing was changed."
-  }
+    "kept": "NOVA was updated to {version}.",
+    "back": "NOVA went back to {version}.",
+    "at": "{time}",
+    "returned": "NOVA {to} did not work. NOVA returned to {from}.",
+    "failed": "NOVA was not updated to {to}. Nothing was changed."
+  },
+  "tab": {
+    "versions": "Versions",
+    "health": "Health"
+  },
+  "endsSoon": "Support for NOVA {version} ends on {date}.",
+  "endsSoonBody": "After that day, holes in this version are no longer closed. Install a newer version before then.",
+  "paused": {
+    "title": "NOVA does not update itself for now.",
+    "body": "Somebody went back to an earlier version. Updates stay a decision of a person until you allow them again.",
+    "go": "Let NOVA update itself again",
+    "done": "NOVA updates itself again, as the settings say."
+  },
+  "health": {
+    "ok": "All parts of NOVA answer.",
+    "bad": "{count, plural, one {One part} other {# parts}} of NOVA {count, plural, one {does} other {do}} not answer.",
+    "at": "Checked {time}",
+    "again": "Check again",
+    "parts": "Parts",
+    "details": "Show details for support",
+    "part": {
+      "records": "Records",
+      "web": "Desktop page",
+      "preview": "Previews",
+      "helper": "Actions with raised rights",
+      "broker": "Container access",
+      "sender": "Messages",
+      "data": "Databases",
+      "names": "Certificates and name servers"
+    },
+    "state": {
+      "ok": "Answers",
+      "asleep": "Sleeps until it is needed",
+      "silent": "Does not answer",
+      "unknown": "Not asked yet"
+    },
+    "restarted": "Started again at {time}",
+    "restart": "Start again",
+    "restartAsk": "Start “{part}” again?",
+    "restartBody": "What this part is doing right now is interrupted. Terminals, containers and projects keep running.",
+    "restartDone": "The part was started again.",
+    "column": {
+      "part": "Part",
+      "state": "State",
+      "time": "Answer",
+      "memory": "Memory",
+      "act": "Action"
+    },
+    "use": "Use",
+    "memory": "Memory",
+    "memoryText": "{used} of {promised} promised",
+    "memoryOver": "NOVA uses more memory than promised.",
+    "cause": {
+      "history": "The cause is a large history.",
+      "shells": "The cause is many open terminals.",
+      "part": "Most of it is used by: {part}."
+    },
+    "memoryUnknown": "Not measured on this system.",
+    "jobs": "Work",
+    "jobsText": "{running} running, {waiting} waiting",
+    "records": "Records",
+    "recordsText": "{size}, last copy {time}",
+    "recordsNone": "{size}, no copy yet",
+    "recordsOld": "The last copy of NOVA’s records is too old.",
+    "recordsOldBody": "Without a fresh copy, damaged records lose more. Look at the copies in Backups.",
+    "errors": "Last errors",
+    "noErrors": "No errors since the last start."
+  },
+  "repair": {
+    "title": "Installed files",
+    "body": "Compares files, accounts, folders and services with the install record. This only looks and changes nothing.",
+    "check": "Compare now",
+    "fine": "All {count} files and everything else are as they were installed.",
+    "wrong": "{count, plural, one {One thing differs} other {# things differ}} from the install record.",
+    "how": "Put it right on the server itself. The command asks before it changes anything.",
+    "disk": "The disk reports errors, so repairing now may make things worse.",
+    "openDisks": "Open Disks",
+    "kept": "Replaced files are kept for seven days in: {list}",
+    "name": "Name",
+    "problem": "Problem",
+    "say": {
+      "missing": "Missing",
+      "damaged": "Damaged",
+      "edited": "Edited by hand",
+      "rights": "Other owner or rights",
+      "off": "Switched off",
+      "masked": "Blocked by hand",
+      "added": "An addition of this server; it stays"
+    }
+  },
+  "safe": {
+    "title": "Safe mode",
+    "active": "NOVA runs in safe mode since {time}.",
+    "left": "Left out: {list}",
+    "broken": "{part} does not start: {reason}",
+    "on": "Switch the parts on one after another on the server:",
+    "end": "Return to normal on the server:",
+    "offTitle": "These parts are switched off",
+    "off": "{part}: {note}",
+    "allow": "Let one work again on the server:",
+    "last": "NOVA was in safe mode from {since} to {until}.",
+    "missed": "These schedules did not run in that time:",
+    "start": "If NOVA behaves strangely, it can start with only its most important parts. On the server:"
+  },
+  "facts": {
+    "title": "Facts for support",
+    "body": "Collects a readable text about NOVA on this server. Names, addresses and paths are replaced by marks and secrets are removed. Nothing is ever sent by itself.",
+    "contains": "Contains",
+    "choice": {
+      "versions": "Versions",
+      "states": "States",
+      "settings": "Settings that were changed",
+      "errors": "Errors"
+    },
+    "period": "Period",
+    "hours": {
+      "1": "Last hour",
+      "6": "Last 6 hours",
+      "24": "Last 24 hours",
+      "72": "Last 3 days",
+      "168": "Last week"
+    },
+    "collect": "Collect facts",
+    "none": "Choose at least one.",
+    "read": "Read everything before you store it",
+    "readBody": "Take out what should not be in the file. A mark such as [person 1] means the same everywhere in this text.",
+    "keep": "Keep “{part}”",
+    "part": {
+      "versions": "Versions",
+      "states": "States",
+      "files": "Installed files",
+      "settings": "Settings",
+      "errors": "Errors",
+      "jobs": "Failed jobs"
+    },
+    "without": "Remove lines with these words",
+    "withoutHint": "Separate several with commas.",
+    "store": "Store as a file",
+    "stored": "Stored as {name}.",
+    "discard": "Discard",
+    "large": "Larger than 5 MB. Choose a shorter time or fewer parts.",
+    "files": "Stored files",
+    "save": "Download",
+    "delete": "Delete",
+    "deleted": "The file was deleted."
+  },
+  "command": "Command for the server",
+  "module": {
+    "IAM": "Sign-in",
+    "INS": "Installation",
+    "PRM": "People and rights",
+    "DSK": "Desktop",
+    "FIL": "Files",
+    "TRM": "Terminal",
+    "EDT": "Editor",
+    "GIT": "Git",
+    "SCR": "Secrets",
+    "PRJ": "Projects",
+    "DBS": "Databases",
+    "RUN": "Runtimes",
+    "CTR": "Containers",
+    "PRV": "Previews",
+    "DOM": "Domains",
+    "DEP": "Releases",
+    "MON": "Monitoring",
+    "SVC": "Services",
+    "LOG": "Logs",
+    "ALR": "Alerts",
+    "BKP": "Backups",
+    "STO": "Disks",
+    "AUD": "Audit log",
+    "SET": "Settings",
+    "UPD": "Updates",
+    "SEC": "Security",
+    "PKG": "Packages",
+    "NET": "Network",
+    "AUT": "Schedules and automation",
+    "RBK": "Runbooks",
+    "APP": "App store",
+    "COL": "Collaboration",
+    "CLD": "Cloud",
+    "API": "API access",
+    "HLP": "Help"
+  },
+  "moduleCode": "{name} ({code})"
 }

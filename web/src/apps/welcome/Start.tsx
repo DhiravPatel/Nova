@@ -1,11 +1,11 @@
 import { CircleCheck, CircleDashed } from 'lucide-react';
 import { useT } from '@/i18n';
-import { can, listApps, openApp, openObject, useAction, useEvent, useMe, useWish } from '@/sdk';
+import { can, listApps, openApp, openObject, useAction, useEvent, useMe, useWindow, useWish } from '@/sdk';
 import { Button, Choice, Empty, Field, LinkButton, Notice, Page, Section, View } from '@/ui';
 
 type Step = 'create' | 'open' | 'change' | 'see' | 'next';
 type Start = 'sample' | 'repository' | 'look';
-export interface Welcome { choice: '' | Start; done: Step[]; project: string; hidden: boolean; team: boolean }
+export interface Welcome { choice: '' | Start; done: Step[]; project: string; hidden: boolean; team: boolean; adopt?: boolean }
 
 export default function Begin() {
   const welcome = useWish<Welcome>('ins.welcome.get', {});
@@ -14,6 +14,7 @@ export default function Begin() {
 
 function Steps({ w, put }: { w: Welcome; put: (n: Welcome) => void }) {
   const t = useT('ins');
+  const { setParams } = useWindow();
   const me = useMe();
   const save = useAction<Partial<Welcome>, Welcome>('ins.welcome.set', { onDone: put });
   // The real applications do the work. This page only watches what happens.
@@ -27,6 +28,7 @@ function Steps({ w, put }: { w: Welcome; put: (n: Welcome) => void }) {
   if (!w.choice && !w.team) {
     return (
       <Section title={title} description={t('start.body', { server: me.server.name })}>
+        {w.adopt && <div className="mb-4"><Notice title={t('foundHere.card')} action={{ label: t('foundHere.cardGo'), run: () => setParams({ tab: 'found' }) }}>{t('foundHere.cardBody')}</Notice></div>}
         <Field label={t('start.choice')} required>
           <Choice<Start> label={t('start.choice')} value={'' as Start} onChange={(choice) => save.run({ choice, hidden: choice === 'look' })}
             options={(['sample', 'repository', 'look'] as const).map((v) => ({ value: v, label: t(`start.${v}`), hint: t(`start.${v}Hint`) }))} />

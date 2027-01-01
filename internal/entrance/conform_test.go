@@ -94,7 +94,7 @@ func bring(t testing.TB, kind string, s *State, dir string) *bench {
 		env = append(env, "LD_LIBRARY_PATH="+libs[0])
 	}
 	b := &bench{kind: kind, dir: dir, s: s}
-	b.l = Layout{Root: dir + "/root", Proof: dir + "/proof", GateSocket: dir + "/gate.sock", HTTP: 18080, HTTPS: 18443, Alone: true, Version: versionOf(t, kind, bin, env)}
+	b.l = Layout{Root: dir + "/root", Proof: dir + "/proof", GateSocket: dir + "/gate.sock", DoorSocket: dir + "/door.sock", HTTP: 18080, HTTPS: 18443, Alone: true, Version: versionOf(t, kind, bin, env)}
 	if _, err := os.Stat("/proc/net/if_inet6"); err != nil {
 		b.l.NoIPv6 = true
 	}

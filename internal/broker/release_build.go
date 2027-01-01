@@ -270,7 +270,9 @@ func (e *engine) build(ctx context.Context, in *release.ImageIn, p *parcel, kit 
 		close(packed)
 	}()
 	defer func() { _ = r.Close(); <-packed }() // the file is closed after this
-	res, err := e.carry(ctx, http.MethodPost, "/build", buildQuery(in, kit, p.file, session, run), "application/x-tar", r)
+	query := buildQuery(in, kit, p.file, session, run)
+	moreOf(ctx).query(query) // of a build for people (images.go)
+	res, err := e.carry(ctx, http.MethodPost, "/build", query, "application/x-tar", r)
 	if err == nil {
 		defer res.Body.Close()
 		id, failed, err = readBuild(res.Body, t)

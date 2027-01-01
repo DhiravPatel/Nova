@@ -45,6 +45,10 @@ type State struct {
 	Records   string    `json:"records,omitempty"` // copy from before the exchange
 	DownMs    int64     `json:"downMs,omitempty"`  // how long the interface did not answer
 	SeenBoots int       `json:"seenBoots,omitempty"`
+	// Why and Lost belong to a way back (UPD-07). They stand here, because the
+	// records that could keep them may be replaced by older ones.
+	Why  string `json:"why,omitempty"`
+	Lost *Loss  `json:"lost,omitempty"`
 }
 
 func (s State) Over() bool {
@@ -60,7 +64,8 @@ type Previous struct {
 	Version string    `json:"version"`
 	File    string    `json:"file"`
 	Records string    `json:"records"`
-	Until   time.Time `json:"until"` // the way back ends here
+	Until   time.Time `json:"until"`       // the way back ends here
+	At      time.Time `json:"at,omitzero"` // age of Records
 }
 
 // Status is what Core and the interface may know. It holds no secret.
@@ -76,8 +81,10 @@ type Status struct {
 	List          *List     `json:"list,omitempty"`
 	Notices       *Notices  `json:"notices,omitempty"`
 	Previous      *Previous `json:"previous,omitempty"`
-	VersionsKey   string    `json:"versionsKey,omitempty"` // an announced replacement
-	NoticesKey    string    `json:"noticesKey,omitempty"`
+	// Earlier are the versions before Previous, newest first (UPD-07).
+	Earlier     []Previous `json:"earlier,omitempty"`
+	VersionsKey string     `json:"versionsKey,omitempty"` // an announced replacement
+	NoticesKey  string     `json:"noticesKey,omitempty"`
 }
 
 // Dir is the Updater's own folder. Only root writes there.
@@ -110,9 +117,13 @@ func (s *Status) save(d paths.Dirs) error {
 
 // Task is what the helper or the console asks of the Updater.
 type Task struct {
-	Do       string `json:"do"` // install, back
+	Do       string `json:"do"` // install, back, look
 	Version  string `json:"version"`
 	WatchMin int    `json:"watchMinutes"`
+	// Records chooses for a way back: Translated, OfThen, or "" for
+	// translated where possible.
+	Records string `json:"records,omitempty"`
+	Why     string `json:"why,omitempty"`
 }
 
 func SaveTask(d paths.Dirs, t Task) error {

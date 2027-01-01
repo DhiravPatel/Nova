@@ -7,6 +7,7 @@ import (
 
 	"github.com/nova-desktop/nova/internal/broker/guard"
 	"github.com/nova-desktop/nova/internal/logline"
+	"github.com/nova-desktop/nova/internal/logline/scan"
 	"github.com/nova-desktop/nova/internal/redact"
 )
 
@@ -25,6 +26,9 @@ const (
 	OpReveal  = "containers.reveal"
 	OpAct     = "containers.act"
 	OpLogs    = "containers.logs"
+	// Reading the past for the Log Center (LOG-03).
+	OpLogSearch = "containers.log-search"
+	OpLogAround = "containers.log-around"
 )
 
 // States of an engine.
@@ -61,10 +65,26 @@ type Engine struct {
 // Rules are the facts that only Core knows. They come with each request.
 type Rules struct {
 	Policy guard.Policy `json:"policy"`
-	// Folders of projects by the name that Compose gives them.
+	// Folders of projects, by the name that Compose gives them and by the
+	// identity that NOVA gives them.
 	Folders    map[string]string `json:"folders,omitempty"`
 	Production bool              `json:"production,omitempty"`
 	Cloud      bool              `json:"cloud,omitempty"`
+}
+
+// Same gives one name to a project. Compose knows it by a name and NOVA by an
+// identity; both lead to the same folder. The shortest name is for people.
+func (r Rules) Same(project string) string {
+	f := r.Folders[project]
+	if f == "" {
+		return project
+	}
+	for p, g := range r.Folders {
+		if g == f && (len(p) < len(project) || len(p) == len(project) && p < project) {
+			project = p
+		}
+	}
+	return project
 }
 
 type Port struct {
@@ -88,8 +108,12 @@ type Container struct {
 	Release   *Release `json:"release,omitempty"`
 	DependsOn []string `json:"dependsOn,omitempty"` // services of the same project
 
-	Status     string `json:"status"` // the engine's word: created, running, paused, restarting, exited, dead, removing
-	Health     string `json:"health,omitempty"`
+	Status string `json:"status"` // the engine's word: created, running, paused, restarting, exited, dead, removing
+	Health string `json:"health,omitempty"`
+	// CheckKind is the kind of its health check, Failing counts the last
+	// failures in a row.
+	CheckKind  string `json:"checkKind,omitempty"`
+	Failing    int    `json:"failing,omitempty"`
 	ExitCode   int    `json:"exitCode"`
 	OOM        bool   `json:"oom,omitempty"`
 	Error      string `json:"error,omitempty"` // why it could not be started
@@ -103,6 +127,7 @@ type Container struct {
 	LogDriver   string          `json:"logDriver"`
 	LogLimited  bool            `json:"logLimited"`
 	MemoryLimit int64           `json:"memoryLimit,omitempty"`
+	CPULimit    float64         `json:"cpuLimit,omitempty"`
 	StopTimeout int             `json:"stopTimeoutSec"`
 	Findings    []guard.Finding `json:"findings"`
 	Mark        string          `json:"mark"` // of the findings, for exceptions
@@ -238,6 +263,27 @@ type LogsIn struct {
 	Limit  int    `json:"limit,omitempty"`  // end after so many
 	Show   string `json:"show,omitempty"`   // "", output, errors
 	Follow bool   `json:"follow,omitempty"` //
+}
+
+// LogSearchIn searches the log of one container; a stream of scan.Part.
+type LogSearchIn struct {
+	Ref
+	Source  int        `json:"source"` // for Part.Source
+	Query   scan.Query `json:"query"`
+	Hide    scan.Hide  `json:"hide"`
+	Format  string     `json:"format,omitempty"`
+	Own     string     `json:"own,omitempty"`
+	After   string     `json:"after,omitempty"`
+	Seconds int        `json:"seconds"`
+}
+
+// LogAroundIn asks for the entries beside a hit: logapi.AroundOut.
+type LogAroundIn struct {
+	Ref
+	Pos    string    `json:"pos"`
+	Before int       `json:"before"`
+	Behind int       `json:"behind"`
+	Hide   scan.Hide `json:"hide"`
 }
 
 // LogsHead is the first message of the stream; logline.Batch follow.

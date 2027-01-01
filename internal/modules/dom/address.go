@@ -81,7 +81,7 @@ func (m *Module) view(c *core.Ctx, r *record, a *around) Address {
 		a = m.around()
 	}
 	x := Address{ID: r.ID, Name: r.name(), Shown: shown(r.name()), Names: append([]string{}, r.Names...), ToMain: r.ToMain, Project: r.Project, ProjectName: a.names[r.Project],
-		State: r.State, Problem: r.Problem, Routes: []Route{}, Redirects: r.Redirects, Certificate: m.certificateView(r), Record: r.Record, Notice: r.Notice, File: r.File, Kind: r.Kind, At: r.At, By: r.By,
+		State: r.State, Problem: r.Problem, Routes: []Route{}, Redirects: r.Redirects, Certificate: m.certificateView(r), Record: r.Record, Notice: r.Notice, File: r.File, Kind: r.Kind, Own: r.Own, At: r.At, By: r.By,
 		Protection: Protection{Kind: r.Protection.Kind, Roles: append([]string{}, r.Protection.Roles...), People: append([]string{}, r.Protection.People...), Open: append([]string{}, r.Protection.Open...), PassName: r.Protection.PassName}}
 	if r.Protection.Kind != none {
 		_ = m.k.DB().QueryRowContext(c, `SELECT count(*) FROM dom_token WHERE address=? AND until>?`, r.ID, core.FormatTime(m.now())).Scan(&x.Protection.Tokens)

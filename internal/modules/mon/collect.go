@@ -16,6 +16,7 @@ const (
 	liveEvery  = 2 * time.Second // while somebody watches
 	diskEvery  = time.Minute
 	groupsIdle = time.Minute
+	killsEvery = 4 * time.Second
 	groupsBusy = 10 * time.Second // while somebody watches or something is wrong
 )
 
@@ -62,7 +63,11 @@ func FileSystemSeries(mount string) string { return "fs:" + mount }
 // run is the only goroutine that touches the source and adds to the store.
 func (m *Module) run(ctx context.Context) {
 	defer m.src.Close()
+	defer m.nets.close()
 	defer func() {
+		if err := m.ledger.flush(context.WithoutCancel(ctx), m.k); err != nil {
+			m.k.Log.Error("the use of the projects was not stored", "err", err)
+		}
 		if m.store != nil {
 			if err := m.store.Close(); err != nil {
 				m.k.Log.Error("the history was not closed properly", "err", err)
@@ -112,6 +117,7 @@ func (m *Module) step(ctx context.Context, c *collector) {
 		}
 		c.disksAt = x.Clock
 	}
+	m.ledger.total(x, m.src.Machine().Cores)
 	c.s.add(x)
 	if x.Clock-c.s.since >= base-base/10 || x.Span == 0 {
 		if m.store != nil && x.Span > 0 {
@@ -139,11 +145,7 @@ func (m *Module) step(ctx context.Context, c *collector) {
 	}
 	m.mu.Unlock()
 	if c.groupsAt == 0 || x.Clock-c.groupsAt >= every {
-		if g, err := m.src.Groups(); err == nil {
-			m.mu.Lock()
-			m.units.update(g, x.Clock)
-			m.mu.Unlock()
-		}
+		m.lookAtGroups(ctx, x.Clock, x.At)
 		c.groupsAt = x.Clock
 	}
 	if x.Kills > 0 {
@@ -163,6 +165,32 @@ func (m *Module) step(ctx context.Context, c *collector) {
 	}
 }
 
+// lookAtGroups brings the live list and the sums of all units up to date.
+func (m *Module) lookAtGroups(ctx context.Context, clock time.Duration, at time.Time) {
+	g, err := m.src.Groups()
+	if err != nil {
+		return
+	}
+	m.nets.fill(ctx, g, clock)
+	m.mu.Lock()
+	m.units.update(g, clock)
+	m.mu.Unlock()
+	cards, err := m.src.Cards()
+	if err != nil {
+		cards = nil
+	}
+	m.ledger.take(m.src.Machine().Boot, clock, at, g, cards, m.label)
+	m.mu.Lock()
+	m.cards.update(cards, clock)
+	m.mu.Unlock()
+	if at.Sub(m.ledger.flushed) >= flushEvery {
+		m.ledger.flushed = at
+		if err := m.ledger.flush(ctx, m.k); err != nil && ctx.Err() == nil {
+			m.k.Log.Error("the use of the projects was not stored", "err", err)
+		}
+	}
+}
+
 // pause waits for the next look. A new watcher or a changed setting ends it.
 func (m *Module) pause(ctx context.Context, base time.Duration) bool {
 	m.mu.RLock()
@@ -178,10 +206,23 @@ func (m *Module) pause(ctx context.Context, base time.Duration) bool {
 	}
 	t := time.NewTimer(d)
 	defer t.Stop()
+	// An emergency stop is noticed within five seconds also by those who
+	// measure rarely (MON-05).
+	var often <-chan time.Time
+	if d > killsEvery {
+		x := time.NewTicker(killsEvery)
+		defer x.Stop()
+		often = x.C
+	}
+wait:
 	select {
 	case <-ctx.Done():
 		return false
 	case <-t.C:
+	case <-often:
+		if !m.src.Killed() {
+			goto wait
+		}
 	case <-m.wake:
 		if m.store != nil {
 			o := m.options()
@@ -218,6 +259,11 @@ type Use struct {
 	Memory uint64  `json:"memory"`
 	Read   float64 `json:"read"`
 	Write  float64 `json:"write"`
+	// In and Out are bytes per second on the network; Net is false if nobody
+	// counts them for this unit.
+	In  float64 `json:"in"`
+	Out float64 `json:"out"`
+	Net bool    `json:"net"`
 	// Project is filled in by the module that knows it.
 	Project     string `json:"project,omitempty"`
 	ProjectName string `json:"projectName,omitempty"`
@@ -245,11 +291,16 @@ func (u *usage) update(gs []meter.Group, clock time.Duration) {
 			by[unit.ID] = e
 		}
 		e.Memory += g.Memory
+		e.Net = e.Net || g.Net
 		if o, ok := u.last[g.Path]; ok && span > 0 && g.CPU >= o.CPU {
 			e.CPU += 100 * (g.CPU - o.CPU).Seconds() / span
 			if g.Read >= o.Read && g.Write >= o.Write {
 				e.Read += float64(g.Read-o.Read) / span
 				e.Write += float64(g.Write-o.Write) / span
+			}
+			if g.Net && o.Net && g.In >= o.In && g.Out >= o.Out {
+				e.In += float64(g.In-o.In) / span
+				e.Out += float64(g.Out-o.Out) / span
 			}
 			if g.Kills > o.Kills {
 				kills = append(kills, unit.ID)
@@ -267,6 +318,28 @@ func (u *usage) update(gs []meter.Group, clock time.Duration) {
 		return map[bool]int{true: -1, false: 1}[a.Memory > b.Memory]
 	})
 	u.at, u.last, u.list, u.kills = clock, last, list, kills
+}
+
+// cardUse is the present traffic of each kind of card. Guarded by Module.mu.
+type cardUse struct {
+	at   time.Duration
+	last map[string]meter.Card
+	now  map[string][2]float64 // in and out in bytes per second, by kind
+}
+
+func (u *cardUse) update(l []meter.Card, clock time.Duration) {
+	span := (clock - u.at).Seconds()
+	last, now := map[string]meter.Card{}, map[string][2]float64{}
+	for _, c := range l {
+		last[c.Name] = c
+		x := now[c.Kind]
+		if o, ok := u.last[c.Name]; ok && span > 0 && c.In >= o.In && c.Out >= o.Out {
+			x[0] += float64(c.In-o.In) / span
+			x[1] += float64(c.Out-o.Out) / span
+		}
+		now[c.Kind] = x
+	}
+	u.at, u.last, u.now = clock, last, now
 }
 
 // Labeller gives units of the kernel the names that people know. Containers
@@ -323,11 +396,17 @@ func (m *Module) killed(n int) {
 	d := core.Data{"count": n}
 	for _, u := range m.Top(100, byMemory) {
 		if slices.Contains(ids, u.ID) {
-			o = core.Object{Kind: u.Kind, ID: u.ID, Name: u.Name, Project: u.Project}
+			o = unitObject(u)
 		}
 	}
 	if t := m.Top(1, byMemory); len(t) > 0 {
 		d["largest"] = t[0].Name
 	}
-	m.k.Emit("memory.emergency-stop", o, d)
+	// The name of the program stands only in the log of the kernel.
+	m.k.Go(func(ctx context.Context) {
+		if name, limit := m.victim(ctx); name != "" {
+			d["victim"], d["limit"] = name, limit
+		}
+		m.k.Emit("memory.emergency-stop", o, d)
+	})
 }

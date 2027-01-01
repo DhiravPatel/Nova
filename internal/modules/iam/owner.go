@@ -94,7 +94,7 @@ func (m *Module) storeOwner(tx *sql.Tx, o NewOwner) (id string, err error) {
 		}
 	}
 	if o.Hash != "" {
-		if _, err := tx.Exec(`INSERT INTO iam_password VALUES (?,?,?) ON CONFLICT DO UPDATE SET hash = excluded.hash, changed_at = excluded.changed_at`, id, o.Hash, now); err != nil {
+		if _, err := tx.Exec(`INSERT INTO iam_password (person,hash,changed_at) VALUES (?,?,?) ON CONFLICT DO UPDATE SET hash = excluded.hash, changed_at = excluded.changed_at, blocked = 0`, id, o.Hash, now); err != nil {
 			return "", err
 		}
 	}
@@ -121,7 +121,8 @@ func (m *Module) SignInOwner(c *core.Ctx, id, method string) (*core.Person, erro
 	if err != nil {
 		return nil, err
 	}
-	return &p.Person, m.open(c, &p.Person, opening{method: method})
+	_, err = m.open(c, &p.Person, opening{method: method})
+	return &p.Person, err
 }
 
 // Identity is what the console and the claim page need to know of a person.

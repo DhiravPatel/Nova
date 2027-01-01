@@ -104,7 +104,9 @@ func workerDials(d paths.Dirs) core.Dials {
 	return core.Dials{Worker: func(a string) rpc.Dialer { return rpc.Unix(d.WorkerSocket(a)) }, Helper: rpc.Unix(d.HelperSocket()), Broker: rpc.Unix(d.BrokerSocket())}
 }
 
-func runCore(ctx context.Context, d paths.Dirs, log *slog.Logger) error {
+func runCore(ctx context.Context, d paths.Dirs, log *slog.Logger) (err error) {
+	mark, end := countStart(ctx, d)
+	defer func() { end(err) }()
 	key, err := core.LoadKey(d.TicketKey())
 	if err != nil {
 		return fmt.Errorf("signing key: %w (run `nova setup`)", err)
@@ -118,7 +120,7 @@ func runCore(ctx context.Context, d paths.Dirs, log *slog.Logger) error {
 		return err
 	}
 	defer k.Close()
-	if err := modules.Register(k); err != nil {
+	if err := modules.RegisterFor(k, mark); err != nil {
 		return err
 	}
 	if err := k.Start(); err != nil {
@@ -166,6 +168,7 @@ func runWeb(ctx context.Context, d paths.Dirs, log *slog.Logger) error {
 	}
 	s := &web.Server{Core: rpc.Unix(d.CoreSocket()), UI: webui.Files(), Log: log, PreviewPort: pp}
 	notifyReady()
+	defer runDoor(ctx, d, s)()
 	return s.Serve(ctx, ls...)
 }
 

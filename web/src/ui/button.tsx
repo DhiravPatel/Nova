@@ -1,5 +1,5 @@
 import { Check, Copy, LoaderCircle, type LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentPropsWithRef, type DragEvent, type MouseEvent, type ReactNode } from 'react';
 import { copyText } from '@/sdk/files.ts';
 import { cx, useCore } from './base.ts';
 import { Tooltip } from './layers.tsx';
@@ -109,5 +109,16 @@ export function CopyButton({ text, label, small = true }: { text: string | (() =
       />
       <span role="status" className="sr-only">{state === 'idle' ? '' : name}</span>
     </>
+  );
+}
+
+/** A whole line of a list that can be pressed, and dragged if it stands for files. Its content names it, unless `label` does. */
+export function LineButton({ label, title, current, inset = 0, children, ...on }: {
+  label?: string; title?: string; current?: boolean; inset?: 0 | 1; children: ReactNode;
+  onClick: () => void; onAuxClick?: (e: MouseEvent) => void; onDragStart?: (e: DragEvent) => void;
+}) {
+  return (
+    <button type="button" aria-label={label} title={title} aria-current={current || undefined} draggable={!!on.onDragStart} data-inset-focus="" {...on}
+      className={cx('flex min-h-8 w-full min-w-0 items-center gap-2 rounded-sm text-start hover:bg-hover', inset ? 'pl-7' : 'px-2')}>{children}</button>
   );
 }

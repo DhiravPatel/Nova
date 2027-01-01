@@ -430,6 +430,7 @@ type place struct {
 	other   string // what it is instead of ports, for releases
 	covered bool   // the gate or a notice answers instead of the target
 	notice  bool
+	port    int // instead of 443
 }
 
 func (m *Module) state(ctx context.Context, d *draft, a *around, e *entry.Server) (*entrance.State, []place, error) {
@@ -442,6 +443,9 @@ func (m *Module) state(ctx context.Context, d *draft, a *around, e *entry.Server
 			continue
 		}
 		x := entrance.Site{ID: r.ID, Names: r.Names, ToMain: r.ToMain, Routes: []entrance.Route{}, Headers: headers, Record: r.Record && slices.Contains(e.Can, "traffic")}
+		if r.Own {
+			x.Record = false
+		}
 		record = record || x.Record
 		if q := d.certs[r.Certificate]; q != nil && q.State != requested && q.Start != "" {
 			x.Certificate = q.ID
@@ -462,6 +466,9 @@ func (m *Module) state(ctx context.Context, d *draft, a *around, e *entry.Server
 			switch q.Target.Kind {
 			case folder:
 				o.Target = entrance.Target{Kind: entrance.Folder, Folder: q.Target.Folder, Whole: q.Target.Whole}
+			case door:
+				o.Target, p.other, p.port = entrance.Target{Kind: entrance.Door}, door, r.Port
+				x.Port, x.Record = r.Port, false
 			case redirect:
 				o.Target = entrance.Target{Kind: entrance.Leads, To: q.Target.To, Permanent: q.Target.Permanent}
 			case release, closed, last:
@@ -603,7 +610,7 @@ func (m *Module) views(d *draft, s *entrance.State, places []place, e *entry.Ser
 	for _, p := range places {
 		if !moved[p.site] {
 			if n[p.site]++; n[p.site] == 1 && p.tls {
-				far = append(far, view{probe: names.Probe{Address: "127.0.0.1", Port: 443, TLS: true, Name: p.name}, what: p.name})
+				far = append(far, view{probe: names.Probe{Address: "127.0.0.1", Port: p.https(), TLS: true, Name: p.name}, what: p.name})
 			}
 			continue
 		}
@@ -619,7 +626,7 @@ func (m *Module) views(d *draft, s *entrance.State, places []place, e *entry.Ser
 		}
 		v := view{probe: names.Probe{Address: "127.0.0.1", Port: 80, Name: p.name, Path: at}, what: p.name + at, fresh: first && !sites[p.site] && len(d.park) == 0, strict: len(d.park) > 0, notice: p.notice}
 		if p.tls {
-			v.probe.Port, v.probe.TLS = 443, true
+			v.probe.Port, v.probe.TLS = p.https(), true
 		}
 		o, had := old[p.site+"\x00"+p.path]
 		if p.tls && p.targets[0].Port > 0 && !p.covered && (!had || o.targets != p.targets || o.strip != p.strip || o.covered) {

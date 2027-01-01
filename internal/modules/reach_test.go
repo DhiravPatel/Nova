@@ -61,7 +61,7 @@ func seed(t *testing.T, k *coretest.Kit, home, name string) map[string]string {
 		t.Fatal(err)
 	}
 	id := func(s string) string { return name + "-" + s }
-	now := core.Now()
+	now, later := core.Now(), core.FormatTime(time.Now().Add(time.Hour))
 	text := func(v any) string {
 		b, err := json.Marshal(v)
 		if err != nil {
@@ -98,6 +98,9 @@ func seed(t *testing.T, k *coretest.Kit, home, name string) map[string]string {
 			{`INSERT INTO bkp_plans VALUES (?,?,?,'someone',?,'','','')`, []any{id("plan"), id("plan"), text(plans.Plan{ID: id("plan"), Name: id("plan"), Projects: []string{id("project")}, Every: "day"}), now}},
 			{`INSERT INTO bkp_copies VALUES (?,?,'complete',?,?)`, []any{id("copy"), id("plan"), now, text(plans.Copy{ID: id("copy"), Name: id("copy"), Plan: id("plan"), State: "complete", At: now, Parts: []plans.Part{{Kind: "project", ID: id("project"), Name: name, Dir: safefs.Name(dir), Project: id("project")}}})}},
 			{`INSERT INTO fil_uploads VALUES (?,'one',?,'ask',1,1,?,?,'open','')`, []any{id("upload"), dir, now, now}},
+			{`INSERT INTO mon_check VALUES (?,?,'web',?,0,'',300,?,0,1,'someone',?,'')`, []any{id("check"), id("check"), "https://" + name + ".example.org/", id("project"), now}},
+			{`INSERT INTO alr_own VALUES (?,1,?,?,'someone',0)`, []any{id("rule"), text(alr.Own{ID: id("rule"), Name: id("rule"), Condition: "above", Value: "project.mem:" + id("project"), Threshold: 1e9, ForSeconds: 300, Severity: "warning", Missing: "quiet", First: "Look", Title: id("rule"), Object: core.Object{Kind: "project", ID: id("project"), Name: name, Project: id("project")}, Version: 1, At: now}), now}},
+			{`INSERT INTO alr_window VALUES (?,?,?)`, []any{id("window"), text(alr.Window{ID: id("window"), For: "project", Target: core.Object{Kind: "project", ID: id("project"), Name: name, Project: id("project")}, From: now, Until: later, End: later, Reason: id("window"), By: "Someone", Kept: []alr.Kept{}}), later}},
 		} {
 			if _, err := tx.Exec(x.q, x.args...); err != nil {
 				t.Errorf("%s: %v", x.q, err)
@@ -109,7 +112,7 @@ func seed(t *testing.T, k *coretest.Kit, home, name string) map[string]string {
 		t.Fatal(err)
 	}
 	out := map[string]string{"file": filepath.Join(dir, "src"), "tree": filepath.Join(dir, "src"), "container": "docker/" + id("container"), "backup-plan": id("plan"), "copy": id("copy"), "service": name + ".service", "name": name}
-	for _, s := range []string{"project", "secret", "database", "query", "address", "app", "release", "run", "alert", "upload", "restored"} {
+	for _, s := range []string{"project", "secret", "database", "query", "address", "app", "release", "run", "alert", "upload", "restored", "check", "rule", "window"} {
 		out[s] = id(s)
 	}
 	return out
@@ -566,6 +569,8 @@ var look = []try{{}}
 
 const byPerson = "the records are read by the person who asks; tested in the module"
 
+const labels = "of a person, or of a project whose files they may read: TestFIL16_LabelsOfAProject"
+
 var rest = map[string][]try{
 	"alerts":                      {{want: `"open":1`, empty: "it only counts"}},
 	"alerts.overview":             look,
@@ -581,11 +586,15 @@ var rest = map[string][]try{
 	"backups.restore.files":       deny(M{"copy": "@copy", "name": "x", "kind": "project", "id": "@project", "paths": []string{"src"}, "how": "beside"}),
 	"backups.tests":               deny(M{"plan": "@backup-plan"}),
 	"backups.view":                deny(M{"copy": "@copy", "kind": "project", "id": "@project", "path": "src/zebra.txt"}),
+	"containers.describe":         mine("it reads what an image of the registry or the engine says about itself; containers and projects are not named"),
 	"containers.engines":          same("the engines are the same everywhere"),
 	"containers.guard":            same("no container of this test has a finding"),
+	"containers.judge":            deny(M{"engine": "docker", "project": "@project", "plan": M{"name": "x", "image": "example/x:1"}}),
+	"containers.kept":             same("nothing was changed in this test"),
 	"containers.list":             look,
 	"containers.live":             look,
 	"containers.pause":            mine("the kernel asks for each target, and nothing happens without one"),
+	"containers.removed":          same("nothing was removed in this test"),
 	"containers.restart":          mine("the kernel asks for each target, and nothing happens without one"),
 	"containers.start":            mine("the kernel asks for each target, and nothing happens without one"),
 	"containers.stop":             mine("the kernel asks for each target, and nothing happens without one"),
@@ -613,9 +622,24 @@ var rest = map[string][]try{
 	"editor.prefs":                mine(byPerson),
 	"editor.setPrefs":             mine(byPerson),
 	"events":                      mine("TestPRM05_Events"),
+	"files.favourite.add":         deny(M{"path": "@file"}),
+	"files.favourite.remove":      mine(byPerson),
+	"files.favourite.update":      mine(byPerson + "; a new path is asked for like that of files.favourite.add"),
+	"files.label.items":           mine(labels),
+	"files.label.remove":          mine(labels),
+	"files.label.save":            deny(M{"name": "x", "colour": "red", "project": "@project"}),
+	"files.label.set":             mine(labels),
+	"files.labelled":              deny(M{"path": "@file"}),
+	"files.marks":                 look,
+	"files.owners":                same("the accounts of the server, which everybody on it can read"),
 	"files.places":                same("the folders of the own account and the disks"),
 	"files.prefs":                 mine(byPerson),
 	"files.prefs.set":             mine(byPerson),
+	"files.recent.add":            deny(M{"path": "@file"}),
+	"files.recent.clear":          mine(byPerson),
+	"files.recent.pause":          mine(byPerson),
+	"files.rights.back":           mine(byPerson),
+	"files.rights.history":        mine(byPerson),
 	"files.transfer.continue":     mine(byPerson),
 	"files.transfer.discard":      mine(byPerson),
 	"files.transfer.unfinished":   mine(byPerson),
@@ -658,6 +682,34 @@ var rest = map[string][]try{
 	"jobs.stop":                   mine(byPerson),
 	"logs.follow":                 {{in: M{"kind": "service", "name": "@service"}, no: true}, {in: M{"kind": "file", "name": "/var/log/zebra"}, no: true}},
 	"logs.sources":                look,
+	"logs.list":                   look,
+	"logs.view":                   {{in: M{"sources": []string{"program:@project/main"}}, fails: "LOG-01-E1"}, {in: M{"sources": []string{"project:@project"}}, fails: "LOG-01-E1"}, {in: M{"sources": []string{"journal"}}, fails: "LOG-01-E1"}, {in: M{"sources": []string{"path:@file"}}, fails: "LOG-01-E1"}},
+	"logs.search":                 {{in: M{"sources": []string{"program:@project/main"}}, fails: "LOG-01-E1"}, {in: M{"sources": []string{"project:@project"}}, fails: "LOG-01-E1"}, {in: M{"sources": []string{"service:@service"}}, fails: "LOG-01-E1"}},
+	"logs.entry":                  deny(M{"source": "program:@project/main", "pos": "1"}),
+	"logs.format":                 deny(M{"source": "program:@project/main"}),
+	"logs.source.set":             deny(M{"key": "program:@project/main", "zone": "UTC"}),
+	"logs.errors":                 same("the collector has found nothing in this test; the rights are tested in the module: TestPRM05_LogCenter"),
+	"logs.errors.get":             deny(M{"id": "none"}),
+	"logs.errors.set":             deny(M{"ids": []string{"none"}, "state": "seen"}),
+	"logs.errors.split":           deny(M{"id": "none", "split": true}),
+	"logs.errors.tell":            mine(byPerson),
+	"logs.errors.tell.set":        mine(byPerson),
+	"logs.views":                  same("no view was saved in this test: TestPRM05_LogCenter in the module"),
+	"logs.views.open":             deny(M{"id": "none"}),
+	"logs.views.versions":         deny(M{"id": "none"}),
+	"logs.views.save":             {{in: M{"name": "x", "sources": []string{"program:@project/main"}}, fails: "INVALID"}},
+	"logs.views.back":             deny(M{"id": "none", "version": 1}),
+	"logs.views.remove":           deny(M{"id": "none"}),
+	"logs.views.restore":          deny(M{"id": "none"}),
+	"logs.files.find":             look,
+	"logs.files.look":             deny(M{"path": "@file"}),
+	"logs.files.add":              deny(M{"path": "@file", "name": "x"}),
+	"logs.files.change":           deny(M{"id": "none", "name": "x"}),
+	"logs.files.remove":           deny(M{"id": "none"}),
+	"logs.files.restore":          deny(M{"id": "none"}),
+	"logs.storage":                same("the sizes belong to sources of the whole server here"),
+	"logs.storage.noisy":          deny(M{"key": "journal"}),
+	"logs.storage.rule":           deny(M{"key": "journal"}),
 	"me.get":                      mine(byPerson),
 	"mon.program.end":             {{in: M{"id": 1, "start": 1, "name": "init", "how": "ask"}, fails: "MON-03-E1"}},
 	"mon.program.priority":        {{in: M{"id": 1, "start": 1, "name": "init", "how": "lower"}, fails: "MON-03-E1"}},
@@ -788,11 +840,40 @@ var inside = map[string]string{
 	"backups.database.restore copy":      ofIt,
 	"backups.database.restore database":  "a name inside of the database server",
 	"backups.database.exchange to":       "a name inside of the database server",
+	"containers.change engine":           ofIt,
+	"containers.change plan":             "the guard of the broker compares its volumes, networks and folders with the project",
+	"containers.change ifFails":          "a choice",
+	"containers.change.back engine":      ofIt,
+	"containers.create engine":           "the engine, not a container in it",
+	"containers.create plan":             "the guard of the broker compares its volumes, networks and folders with the project",
 	"containers.changes engine":          ofIt,
+	"containers.describe engine":         "the engine, not a container in it",
+	"containers.describe image":          "an image of a registry",
+	"containers.describe project":        "only repeats what the form knows; it is not used",
+	"containers.health engine":           ofIt,
+	"containers.health.set check":        "runs inside of the container that At names",
+	"containers.health.set engine":       ofIt,
+	"containers.health.set rule":         "numbers and a choice",
+	"containers.health.try check":        "runs inside of the container that At names",
+	"containers.health.try engine":       ofIt,
 	"containers.history engine":          ofIt,
+	"containers.holds engine":            ofIt,
 	"containers.inspect engine":          ofIt,
+	"containers.judge engine":            "the engine, not a container in it",
+	"containers.judge id":                "the container is checked in the module: TestCTR05_JudgeOnlyWhatIsSeen",
+	"containers.judge plan":              "the guard of the broker compares its volumes, networks and folders with the project",
+	"containers.judge project":           "tried above",
+	"containers.kept container":          "the list is narrowed in the module; an unknown one gives an empty list",
+	"containers.limits engine":           ofIt,
+	"containers.limits.back engine":      ofIt,
 	"containers.logs from":               "a place in the log",
+	"containers.needs engine":            ofIt,
+	"containers.plan engine":             ofIt,
+	"containers.remove volumes":          "only volumes of the containers that At names",
 	"containers.reveal engine":           ofIt,
+	"containers.save engine":             ofIt,
+	"containers.shell id":                "the door: random, for one session and one minute",
+	"containers.shell.open engine":       ofIt,
 	"databases.account.remove to":        ofIt,
 	"databases.admit database":           ofIt,
 	"databases.connect database":         "a name inside of a database server, with its own password",
@@ -810,6 +891,17 @@ var inside = map[string]string{
 	"domains.redirects.set remove":       ofIt,
 	"domains.redirects.set token":        ofIt,
 	"editor.save draft":                  "a draft; it is read by the person who asks",
+	"files.checksum kinds":               "names of methods",
+	"files.rights file":                  "numbers of permissions",
+	"files.rights folder":                "numbers of permissions",
+	"files.rights owner":                 "an account of the server",
+	"files.rights.plan account":          "an account of the server",
+	"files.rights.plan file":             "numbers of permissions",
+	"files.rights.plan folder":           "numbers of permissions",
+	"files.rights.plan owner":            "an account of the server",
+	"files.search include":               "endings; they only narrow the list",
+	"files.search kinds":                 "kinds of files",
+	"files.search owner":                 "an account; it only narrows the list",
 	"files.upload.check paths":           relative,
 	"files.upload.finish path":           relative,
 	"files.upload.piece path":            relative,

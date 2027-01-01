@@ -76,3 +76,38 @@ func release() {
 		held.b = nil
 	}
 }
+
+// processes returns the children of every process and the memory that belongs
+// to it alone.
+func processes() (kids map[int][]int, size map[int]int64) {
+	kids, size = map[int][]int{}, map[int]int64{}
+	d, err := os.Open("/proc")
+	if err != nil {
+		return
+	}
+	defer d.Close()
+	names, _ := d.Readdirnames(-1)
+	page := int64(os.Getpagesize())
+	for _, n := range names {
+		pid, err := strconv.Atoi(n)
+		if err != nil {
+			continue
+		}
+		b, _ := os.ReadFile("/proc/" + n + "/stat")
+		_, rest, ok := strings.Cut(string(b[strings.LastIndex(string(b), ")")+1:]), " ")
+		f := strings.Fields(rest)
+		if !ok || len(f) < 2 {
+			continue
+		}
+		parent, _ := strconv.Atoi(f[1])
+		kids[parent] = append(kids[parent], pid)
+		if b, err = os.ReadFile("/proc/" + n + "/statm"); err == nil {
+			if f := strings.Fields(string(b)); len(f) > 2 {
+				all, _ := strconv.ParseInt(f[1], 10, 64)
+				shared, _ := strconv.ParseInt(f[2], 10, 64)
+				size[pid] = max(0, all-shared) * page
+			}
+		}
+	}
+	return
+}

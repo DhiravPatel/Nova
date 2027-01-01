@@ -27,6 +27,7 @@ import (
 const (
 	setMinutes  = "svc.time-to-confirm-vital-changes"
 	setPersonal = "svc.personal-services"
+	setAttempts = "svc.restarts-allowed"
 )
 
 type Module struct {
@@ -48,12 +49,28 @@ type Module struct {
 	names    map[string]string // for the monitor
 	namesAt  time.Time
 
+	entries  map[string]Entry   // services that people have created with NOVA
+	seen     map[string]Seen    // failures that somebody has looked at and that do not matter
+	counted  map[string]uint32  // restarts by themselves, to notice new ones
+	waitsFor context.CancelFunc // of the planned restart
+	power    *Plan
+	asIs     func() (boot string, up time.Duration)
+
 	failing sync.Mutex // one comparison of failures at a time
 	asking  sync.Mutex // one question to the helper about changes at a time
 }
 
 var steps = []string{`
 CREATE TABLE svc_told (change TEXT PRIMARY KEY, at TEXT NOT NULL) STRICT;
+`, `
+CREATE TABLE svc_entry (unit TEXT PRIMARY KEY, project TEXT NOT NULL, person TEXT NOT NULL, at TEXT NOT NULL) STRICT;
+CREATE TABLE svc_past (id INTEGER PRIMARY KEY AUTOINCREMENT, unit TEXT NOT NULL, at TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('started','stopped','restarted','failed','again','changed')),
+  reason TEXT NOT NULL, by TEXT NOT NULL) STRICT;
+CREATE INDEX svc_past_unit ON svc_past (unit, id);
+CREATE TABLE svc_seen (unit TEXT PRIMARY KEY, cause TEXT NOT NULL, person TEXT NOT NULL, at TEXT NOT NULL) STRICT;
+-- The one plan for a restart, and after it what has to be there again.
+CREATE TABLE svc_power (id INTEGER PRIMARY KEY CHECK (id = 1), plan TEXT NOT NULL) STRICT;
 `}
 
 // Register adds the module to Core.
@@ -63,7 +80,7 @@ func Register(k *core.Kernel) error {
 }
 
 func register(k *core.Kernel) (*Module, error) {
-	m := &Module{k: k, open: units.Open, changed: make(chan struct{}), plans: map[string]plan{}, quiet: map[string]time.Time{}}
+	m := &Module{k: k, open: units.Open, changed: make(chan struct{}), plans: map[string]plan{}, quiet: map[string]time.Time{}, entries: map[string]Entry{}, seen: map[string]Seen{}, counted: map[string]uint32{}, asIs: thisStart}
 	if err := k.Migrate("SVC", steps); err != nil {
 		return nil, err
 	}
@@ -73,13 +90,26 @@ func register(k *core.Kernel) (*Module, error) {
 	if err := k.Setting(core.SettingDef{Key: setPersonal, Kind: core.Bool, Default: true}); err != nil {
 		return nil, err
 	}
+	if err := k.Setting(core.SettingDef{Key: setAttempts, Kind: core.Int, Default: 5, Min: 1, Max: 20}); err != nil {
+		return nil, err
+	}
 	k.EventsNeed("SVC", "services.read")
 	m.registerRead()
 	m.registerControl()
 	m.registerVital()
+	m.registerStart()
+	m.registerExplain()
+	m.registerSettings()
+	m.registerCreate()
+	m.registerFailures()
+	m.registerTimers()
+	m.registerPower()
 	k.Provide("svc", m)
 	k.Provide("svc.labels", m)
-	k.OnStart(func(context.Context) error {
+	k.OnStart(func(ctx context.Context) error {
+		if err := m.load(ctx); err != nil {
+			return err
+		}
 		if _, err := os.Stat("/run/systemd/system"); err != nil {
 			return nil //nolint:nilerr // development on another system
 		}
@@ -92,6 +122,9 @@ func register(k *core.Kernel) (*Module, error) {
 			m.askChanges(ctx)
 		})
 		k.Every(idle, m.glance)
+		k.Every(time.Minute, m.count)
+		k.Every(24*time.Hour, m.forget)
+		k.Go(m.arrived)
 		k.Every(5*time.Second, func(ctx context.Context) {
 			if m.waiting() {
 				m.askChanges(ctx)
@@ -110,6 +143,17 @@ type labels interface {
 
 // project asks PRJ to whom a service belongs. Without PRJ, to nobody.
 func (m *Module) project(u *units.Unit) (id, name string) {
+	m.mu.Lock()
+	e, ok := m.entries[u.Name]
+	m.mu.Unlock()
+	if ok && e.Project != "" {
+		if p, ok := core.Use[projects](m.k, "prj.releases"); ok {
+			if x, ok := p.Get(e.Project); ok {
+				return e.Project, x.Name
+			}
+		}
+		return e.Project, e.Project // the project decides who sees it, also when it cannot be asked
+	}
 	if l, ok := core.Use[labels](m.k, "prj.labels"); ok {
 		if _, id, name, ok := l.Label(procs.Unit{ID: "service:" + u.Name, Kind: "service", Name: u.Name}); ok {
 			return id, name
@@ -166,7 +210,7 @@ func (m *Module) conditions(context.Context) ([]alr.Condition, error) {
 	}
 	out := []alr.Condition{}
 	for _, u := range failed {
-		if !m.serious(u) {
+		if !m.serious(u) || m.marked(u) {
 			continue
 		}
 		o := m.object(u)
@@ -309,6 +353,9 @@ func (m *Module) askChanges(ctx context.Context) {
 	}
 	out := []Waiting{}
 	for _, x := range l {
+		if !strings.HasPrefix(x.What, "service.") {
+			continue // another module shows and announces it
+		}
 		if len(out) < 20 {
 			out = append(out, shown(x))
 		}

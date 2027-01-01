@@ -104,3 +104,74 @@ it('large files open in the viewer and can be searched', async () => {
   expect(await screen.findByText(/GET \/item\/0 200/)).toBeTruthy();
   expect(await problems()).toEqual([]);
 });
+
+const CONF = '/etc/nginx/nginx.conf';
+const saveWith = async (reason: string) => {
+  pressShortcut('mod+s');
+  const d = await screen.findByRole('dialog', { name: /Save nginx.conf with raised rights/ });
+  if (reason) await user.type(within(d).getByRole('textbox', { name: /Reason/ }), reason);
+  await user.click(within(d).getByRole('button', { name: 'Save file' }));
+};
+it('FIL-13: changes a protected file with a mark, a reason, a test, a way back and a reload', async () => {
+  const s = await mock(editorMock);
+  s.handle('services.reload', () => ({ id: 'j' }));
+  const w = await renderApp(app, { texts, params: { path: CONF } });
+  await user.click(await screen.findByRole('button', { name: 'Change with raised rights' }));
+  expect(await screen.findByText('You change a file of root with raised rights.')).toBeTruthy();
+  expect(screen.getByText('This file belongs to the package nginx-common.')).toBeTruthy();
+  expect(w.params().files).toBeUndefined(); // it is not opened again by itself
+  const before = files().text(CONF)!;
+  await type('broken {\n');
+  await saveWith('');
+  expect(await screen.findByText(/Line 7 is not closed/)).toBeTruthy(); // E1
+  expect(files().text(CONF)).toBe(before);
+  fireEvent.input(await area(), { target: { value: `${before}# more\n` } });
+  await waitFor(() => expect(screen.queryByText(/is not closed/)).toBeNull());
+  await saveWith('More for the sale');
+  await waitFor(() => expect(files().text(CONF)).toBe(`${before}# more\n`));
+  expect(s.log.findLast((l) => l.action === 'files.elevated.save')!.input).toMatchObject({ path: CONF, reason: 'More for the sale' });
+  expect(s.log.some((l) => l.action.startsWith('editor.draft.store'))).toBe(false);
+  await user.click(await screen.findByRole('button', { name: 'Reload nginx.service' }));
+  await waitFor(() => expect(s.log.findLast((l) => l.action === 'services.reload')?.input).toEqual({ unit: 'nginx.service' }));
+  await user.click(screen.getByRole('button', { name: 'Earlier versions' }));
+  const d = await screen.findByRole('dialog');
+  expect(await within(d).findByText('More for the sale')).toBeTruthy();
+  await user.click(within(d).getByRole('button', { name: /Restore the version from/ }));
+  await user.click(within(d).getByRole('button', { name: 'Restore' }));
+  await waitFor(() => expect(files().text(CONF)).toBe(before));
+  await waitFor(async () => expect((await area()).value).toBe(before));
+  expect(await problems()).toEqual([]);
+}, 60_000);
+
+it('FIL-13-E2: shows both versions when somebody else changed the protected file', async () => {
+  await mock(editorMock);
+  await renderApp(app, { texts, params: { path: CONF, raised: true } });
+  await screen.findByText('You change a file of root with raised rights.');
+  await type('# mine\n');
+  act(() => files().outside(CONF, '# theirs\n'));
+  await saveWith('');
+  expect(await screen.findByText(/This file was changed on the server/)).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Save your text' }));
+  const d = await screen.findByRole('dialog', { name: /Save nginx.conf/ });
+  await user.click(within(d).getByRole('button', { name: 'Save file' }));
+  await waitFor(() => expect(files().text(CONF)).toContain('# mine'));
+});
+
+it('FIL-13: additions go into a new file beside the one of the package', async () => {
+  const s = await mock(editorMock);
+  await renderApp(app, { texts, params: { path: CONF, raised: true } });
+  await user.click(await screen.findByRole('button', { name: 'Write additions there' }));
+  await screen.findByRole('tab', { name: /local\.conf/, selected: true });
+  await type('gzip on;\n');
+  pressShortcut('mod+s');
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save file' }));
+  await waitFor(() => expect(files().text('/etc/nginx/conf.d/local.conf')).toBe('gzip on;\n'));
+  expect(s.log.findLast((l) => l.action === 'files.elevated.save')!.input).toMatchObject({ version: '' });
+});
+
+it('FIL-13: without the right nothing is offered', async () => {
+  onlyPermissions(await mock(editorMock), ['files.read', 'files.write']);
+  await renderApp(app, { texts, params: { path: CONF } });
+  expect(await screen.findByText('This file belongs to root.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Change with raised rights' })).toBeNull();
+});

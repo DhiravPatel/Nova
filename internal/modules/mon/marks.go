@@ -2,6 +2,7 @@ package mon
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 	"time"
 
@@ -24,16 +25,60 @@ CREATE TABLE mon_mark (
   object_kind TEXT NOT NULL, object_id TEXT NOT NULL, object_name TEXT NOT NULL, person TEXT NOT NULL, detail TEXT NOT NULL
 ) STRICT;
 CREATE INDEX mon_mark_at ON mon_mark(at);
+`, `
+ALTER TABLE mon_mark ADD COLUMN project TEXT NOT NULL DEFAULT '';
+ALTER TABLE mon_mark ADD COLUMN data TEXT NOT NULL DEFAULT '';
+CREATE INDEX mon_mark_name ON mon_mark(name, at);
 `}
 
-// marked events and the permission for seeing them.
-var marked = map[string]string{
-	"server.started": "metrics.read", "memory.emergency-stop": "metrics.read", "health.changed": "",
-	"nova.updated": "metrics.read", "disk.emergency": "metrics.read", "disk.cleaned": "metrics.read",
-	"service.state-changed": "services.read", "service.failed": "services.read", "service.settings-changed": "services.read",
-	"container.state-changed": "containers.read", "container.created": "containers.read", "container.removed": "containers.read", "container.updated": "containers.read",
-	"project.started": "projects.read", "project.stopped": "projects.read", "project.runtime-changed": "projects.read", "project.dependencies-installed": "projects.read",
-	"setting.changed": "server.settings", "process.ended": "processes.read",
+// marked events: the permission for seeing them, the kind for the filter, and
+// what happened in words. Small ones are only shown on request.
+type mark struct {
+	need, kind, text string
+	small            bool
+}
+
+// Kinds of changes (MON-14).
+const (
+	kindRelease = "release"
+	kindPackage = "package"
+	kindSetting = "setting"
+	kindRun     = "run" // starts, stops and failures
+	kindAccess  = "access"
+	kindNetwork = "network"
+	kindData    = "data"
+	kindAlert   = "alert"
+	kindFile    = "file"
+	kindOther   = "other"
+)
+
+var changeKinds = []string{kindRelease, kindPackage, kindSetting, kindRun, kindAccess, kindNetwork, kindData, kindAlert, kindFile, kindOther}
+
+var marked = map[string]mark{
+	"server.started": {"metrics.read", kindRun, "The server started", false}, "server.restarting": {"metrics.read", kindRun, "The server was restarted", false}, "memory.emergency-stop": {"metrics.read", kindRun, "The system stopped a program, because memory was used up", false},
+	"health.changed": {}, "nova.updated": {"metrics.read", kindPackage, "NOVA was updated", false}, "nova.downgraded": {"metrics.read", kindPackage, "NOVA went back to an earlier version", false},
+	"disk.emergency": {"metrics.read", kindData, "The disk became full", false}, "disk.cleaned": {"metrics.read", kindData, "The disk was cleaned up", false}, "disk.grown": {"storage.read", kindData, "A disk was enlarged", false}, "disk.added": {"storage.read", kindData, "A disk was added", false},
+	"service.state-changed": {"services.read", kindRun, "The state of a service changed", false}, "service.failed": {"services.read", kindRun, "A service failed", false}, "service.settings-changed": {"services.read", kindSetting, "The settings of a service changed", false}, "service.created": {"services.read", kindRun, "A service was created", false},
+	"container.state-changed": {"containers.read", kindRun, "The state of a container changed", false}, "container.created": {"containers.read", kindRun, "A container was created", false}, "container.recreated": {"containers.read", kindRun, "A container was made anew", false},
+	"container.removed": {"containers.read", kindRun, "A container was removed", false}, "container.updated": {"containers.read", kindPackage, "A container got a new image", false}, "container.limits-changed": {"containers.read", kindSetting, "The limits of a container changed", false},
+	"image.pulled": {"containers.read", kindPackage, "An image was fetched", true}, "image.built": {"containers.read", kindPackage, "An image was built", true}, "engine.settings-changed": {"containers.read", kindSetting, "The settings of the container engine changed", false}, "stack.deployed": {"containers.read", kindRelease, "A stack was started or changed", false}, "stack.changed": {"containers.read", kindSetting, "The description of a stack changed", false},
+	"network.changed": {"containers.read", kindNetwork, "A container network changed", false},
+	"project.started": {"projects.read", kindRun, "A project was started", false}, "project.stopped": {"projects.read", kindRun, "A project was stopped", false}, "project.runtime-changed": {"projects.read", kindSetting, "A project got another language version", false}, "project.dependencies-installed": {"projects.read", kindPackage, "Packages of a project were installed", false},
+	"project.variables-changed": {"projects.edit", kindSetting, "Variables of a project changed", false}, "project.created": {"projects.read", kindOther, "A project was created", true}, "project.archived": {"projects.read", kindOther, "A project was archived", true}, "project.deleted": {"projects.read", kindOther, "A project was deleted", false},
+	"deployment.started": {"apps.read", kindRelease, "A release began", true}, "deployment.switched": {"apps.read", kindRelease, "A new release went live", false}, "deployment.rolled-back": {"apps.read", kindRelease, "A person went back to an earlier release", false}, "deployment.reversed": {"apps.read", kindRelease, "NOVA took a release back", false}, "deployment.database-changed": {"apps.read", kindRelease, "A release changed the database", false},
+	"app.maintenance": {"apps.read", kindRelease, "The maintenance page was switched", false}, "app.scaled": {"apps.read", kindSetting, "The number of copies changed", false}, "environment.changed": {"apps.read", kindSetting, "An environment changed", false}, "app.installed": {"metrics.read", kindPackage, "An application was installed", false}, "app.updated": {"metrics.read", kindPackage, "An application was updated", false}, "app.removed": {"metrics.read", kindPackage, "An application was removed", false},
+	"package.installed": {"packages.read", kindPackage, "Packages were installed", false}, "package.removed": {"packages.read", kindPackage, "Packages were removed", false}, "package.source-added": {"packages.read", kindPackage, "A source of packages was added", false}, "update.finished": {"packages.read", kindPackage, "Updates were installed", false}, "update.automatic-run": {"packages.read", kindPackage, "Updates were installed automatically", false}, "system.upgraded": {"packages.read", kindPackage, "The operating system got a new version", false},
+	"runtime.installed": {"runtimes.read", kindPackage, "A language version was installed", true}, "runtime.removed": {"runtimes.read", kindPackage, "A language version was removed", false},
+	"route.changed": {"domains.read", kindNetwork, "The way of an address changed", false}, "domain.connected": {"domains.read", kindNetwork, "An address was connected", false}, "certificate.renewed": {"domains.read", kindNetwork, "A certificate was renewed", false}, "certificate.failing": {"domains.read", kindNetwork, "A certificate could not be renewed", false}, "dns.changed": {"domains.read", kindNetwork, "Records of a name changed", false}, "address.protection-changed": {"domains.read", kindNetwork, "The protection of an address changed", false}, "proxy.adopted": {"domains.read", kindNetwork, "The web server changed hands", false},
+	"firewall.changed": {"security.read", kindNetwork, "The firewall changed", false}, "cloud.firewall-changed": {"cloud.read", kindNetwork, "The firewall of the provider changed", false}, "ssh.settings-changed": {"security.read", kindAccess, "The settings of SSH changed", false}, "ssh.key-changed": {"security.read", kindAccess, "A key for SSH changed", false}, "network.settings-changed": {"network.read", kindNetwork, "The network settings changed", false}, "vpn.member-changed": {"network.read", kindNetwork, "A member of the private network changed", false},
+	"integrity.changed": {"security.read", kindFile, "An important file changed", false}, "login.unusual": {"security.read", kindAccess, "An unusual sign-in", false}, "intrusion.suspected": {"security.read", kindAccess, "Signs of a break-in", false}, "exposure.found": {"security.read", kindNetwork, "A door is open to the internet", false},
+	"config.changed": {"files.read", kindSetting, "A configuration file changed", false}, "setting.changed": {"server.settings", kindSetting, "A setting of NOVA changed", false}, "module.switched": {"server.settings", kindSetting, "A part of NOVA was switched", false},
+	"person.joined": {"people.manage", kindAccess, "A person joined", false}, "person.removed": {"people.manage", kindAccess, "A person was removed", false}, "person.role-changed": {"people.manage", kindAccess, "The role of a person changed", false}, "token.created": {"people.manage", kindAccess, "An access token was created", false}, "token.revoked": {"people.manage", kindAccess, "An access token was withdrawn", false},
+	"secret.rotated": {"secrets.read", kindSetting, "A secret was changed", false}, "secret.assigned": {"secrets.read", kindSetting, "A secret was given to a program", false},
+	"database.restored": {"databases.read", kindData, "A database was restored", false}, "database.imported": {"databases.read", kindData, "Data was brought into a database", false}, "database.structure-changed": {"databases.read", kindData, "The structure of a database changed", false}, "database.upgraded": {"databases.read", kindData, "A database got a new version", false}, "database.created": {"databases.read", kindData, "A database was created", false},
+	"backup.finished": {"backups.read", kindData, "A backup ran", false}, "backup.restored": {"backups.read", kindData, "Something was restored from a backup", false}, "server.restored": {"backups.read", kindData, "The server was restored", false},
+	"run.finished": {"automation.read", kindRun, "A schedule ran", true}, "schedule.changed": {"automation.read", kindSetting, "A schedule changed", false}, "job.missed": {"apps.read", kindRun, "A job did not run", false},
+	"process.ended": {"processes.read", kindRun, "A person ended a program", false}, "check.failed": {"metrics.read", kindAlert, "An address did not answer", false}, "cloud.throttled": {"metrics.read", kindRun, "The provider slowed the machine down", false}, "cloud.resized": {"cloud.read", kindRun, "The machine got another size", false},
 }
 
 // Mark is a moment on the time line.
@@ -46,7 +91,8 @@ type Mark struct {
 }
 
 func (m *Module) listen() {
-	for name, need := range marked {
+	for name, k := range marked {
+		need := k.need
 		if need == "" {
 			continue
 		}
@@ -55,14 +101,22 @@ func (m *Module) listen() {
 				return
 			}
 			by, _ := e.Data["by"].(string)
+			if s, ok := e.Data["victim"].(string); ok && e.Object.Kind == "server" {
+				e.Object.Name = s
+			}
+			data := ""
+			if e.Name == "memory.emergency-stop" { // the page explains it later
+				b, _ := json.Marshal(map[string]any{"victim": e.Data["victim"], "largest": e.Data["largest"], "limit": e.Data["limit"] == true})
+				data = string(b)
+			}
 			detail := ""
 			for _, f := range []string{"to", "state", "new"} {
 				if v, ok := e.Data[f].(string); ok && detail == "" {
 					detail = v
 				}
 			}
-			_, err := m.k.Volatile.Exec(ctx, `INSERT OR IGNORE INTO mon_mark (event,at,name,need,object_kind,object_id,object_name,person,detail) VALUES (?,?,?,?,?,?,?,?,?)`,
-				e.ID, e.At, e.Name, need, e.Object.Kind, e.Object.ID, e.Object.Name, by, detail)
+			_, err := m.k.Volatile.Exec(ctx, `INSERT OR IGNORE INTO mon_mark (event,at,name,need,object_kind,object_id,object_name,person,detail,project,data) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+				e.ID, e.At, e.Name, need, e.Object.Kind, e.Object.ID, e.Object.Name, by, detail, e.Object.Project, data)
 			if err != nil && ctx.Err() == nil {
 				m.k.Log.Warn("mark was not stored", "err", err)
 			}
@@ -77,7 +131,7 @@ func (m *Module) listen() {
 }
 
 func (m *Module) marks(c *core.Ctx, from, to time.Time, limit int) ([]Mark, error) {
-	rows, err := m.k.Volatile.Read().QueryContext(c, `SELECT at,name,need,object_kind,object_id,object_name,person,detail FROM mon_mark WHERE at >= ? AND at < ? ORDER BY at DESC`,
+	rows, err := m.k.Volatile.Read().QueryContext(c, `SELECT at,name,need,object_kind,object_id,object_name,person,detail,project FROM mon_mark WHERE at >= ? AND at < ? ORDER BY at DESC`,
 		core.FormatTime(from), core.FormatTime(to))
 	if err != nil {
 		return nil, err
@@ -87,10 +141,10 @@ func (m *Module) marks(c *core.Ctx, from, to time.Time, limit int) ([]Mark, erro
 	for rows.Next() && len(out) < limit {
 		var x Mark
 		var need string
-		if err := rows.Scan(&x.At, &x.Name, &need, &x.Object.Kind, &x.Object.ID, &x.Object.Name, &x.By, &x.Detail); err != nil {
+		if err := rows.Scan(&x.At, &x.Name, &need, &x.Object.Kind, &x.Object.ID, &x.Object.Name, &x.By, &x.Detail, &x.Object.Project); err != nil {
 			return nil, err
 		}
-		if c.MayAll(need) {
+		if c.MayAt(need, x.Object) {
 			out = append(out, x)
 		}
 	}

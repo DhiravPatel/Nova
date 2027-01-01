@@ -17,6 +17,7 @@ import (
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/helper/log/logapi"
+	"github.com/nova-desktop/nova/internal/logline/scan"
 	"github.com/nova-desktop/nova/internal/redact"
 	"github.com/nova-desktop/nova/internal/rpc"
 	"github.com/nova-desktop/nova/internal/worker/safefs"
@@ -28,20 +29,46 @@ type Module struct {
 	hide   atomic.Pointer[redact.Redactor]
 	mu     sync.Mutex
 	stored *redact.Prints
+	own    []scan.Own           // the own patterns, for the parts that search
 	told   map[string]time.Time // source and kind -> last event
+
+	hmu   sync.Mutex
+	hunts map[string]*hunt // searches that run
+	slots chan struct{}
+
+	collecting sync.Mutex
+	seen       atomic.Int64 // the last run of the collector, milliseconds
 }
 
 var steps = []string{`
 CREATE TABLE log_pattern (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, expr TEXT NOT NULL, at TEXT NOT NULL, person TEXT NOT NULL) STRICT;
+`, `
+CREATE TABLE log_meta (key TEXT PRIMARY KEY, zone TEXT NOT NULL, format TEXT NOT NULL, own TEXT NOT NULL, kept INTEGER NOT NULL, seen TEXT NOT NULL) STRICT;
+CREATE TABLE log_added (id TEXT PRIMARY KEY, path TEXT NOT NULL, name TEXT NOT NULL, project TEXT NOT NULL, helper INTEGER NOT NULL, age INTEGER NOT NULL, account TEXT NOT NULL,
+  at TEXT NOT NULL, person TEXT NOT NULL, removed_at TEXT NOT NULL) STRICT;
+CREATE UNIQUE INDEX log_added_path ON log_added (path) WHERE removed_at = '';
+CREATE TABLE log_group (id TEXT PRIMARY KEY, project TEXT NOT NULL, key TEXT NOT NULL, title TEXT NOT NULL, level TEXT NOT NULL, spot TEXT NOT NULL, source TEXT NOT NULL, source_name TEXT NOT NULL,
+  state TEXT NOT NULL, first_at TEXT NOT NULL, last_at TEXT NOT NULL, count INTEGER NOT NULL, release TEXT NOT NULL, solved_at TEXT NOT NULL, returned INTEGER NOT NULL, split INTEGER NOT NULL,
+  changed_by TEXT NOT NULL, changed_at TEXT NOT NULL) STRICT;
+CREATE INDEX log_group_project ON log_group (project, last_at);
+CREATE TABLE log_tell (person TEXT PRIMARY KEY, new INTEGER NOT NULL, returned INTEGER NOT NULL, many INTEGER NOT NULL) STRICT;
+CREATE TABLE log_view (id TEXT PRIMARY KEY, project TEXT NOT NULL, owner TEXT NOT NULL, owner_name TEXT NOT NULL, home INTEGER NOT NULL, version INTEGER NOT NULL, used_at TEXT NOT NULL, removed_at TEXT NOT NULL) STRICT;
+CREATE TABLE log_view_version (view TEXT NOT NULL REFERENCES log_view (id) ON DELETE CASCADE, version INTEGER NOT NULL, spec TEXT NOT NULL, at TEXT NOT NULL, person TEXT NOT NULL, PRIMARY KEY (view, version)) STRICT, WITHOUT ROWID;
 `}
 
 var volatileSteps = []string{`
 CREATE TABLE log_find (source TEXT NOT NULL, kind TEXT NOT NULL, object TEXT NOT NULL, first_at TEXT NOT NULL, last_at TEXT NOT NULL, PRIMARY KEY (source, kind)) STRICT;
+`, `
+CREATE TABLE log_mark (key TEXT PRIMARY KEY, mark TEXT NOT NULL, at TEXT NOT NULL) STRICT;
+CREATE TABLE log_sample (grp TEXT NOT NULL, n INTEGER NOT NULL, at TEXT NOT NULL, source TEXT NOT NULL, pos TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY (grp, n)) STRICT, WITHOUT ROWID;
+CREATE TABLE log_hour (grp TEXT NOT NULL, hour TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (grp, hour)) STRICT, WITHOUT ROWID;
+CREATE TABLE log_flow (key TEXT NOT NULL, hour TEXT NOT NULL, bytes INTEGER NOT NULL, entries INTEGER NOT NULL, PRIMARY KEY (key, hour)) STRICT, WITHOUT ROWID;
+CREATE TABLE log_flood (key TEXT PRIMARY KEY, at TEXT NOT NULL) STRICT;
 `}
 
 // Register adds the module to Core.
 func Register(k *core.Kernel) error {
-	m := &Module{k: k, told: map[string]time.Time{}}
+	m := &Module{k: k, told: map[string]time.Time{}, hunts: map[string]*hunt{}, slots: make(chan struct{}, atOnce)}
 	m.hide.Store(redact.New(nil))
 	if err := k.Migrate("LOG", steps); err != nil {
 		return err
@@ -50,11 +77,28 @@ func Register(k *core.Kernel) error {
 		return err
 	}
 	k.EventsNeed("LOG", "logs.read")
+	for _, d := range []core.SettingDef{
+		{Key: setKeep, Kind: core.Int, Default: 14, Min: 1, Max: 400, Unit: "days", Permission: "logs.manage"},
+		{Key: setSize, Kind: core.Int, Default: 1024, Min: 10, Max: 102_400, Unit: "MB", Permission: "logs.manage"},
+	} {
+		if err := k.Setting(d); err != nil {
+			return err
+		}
+	}
 	k.Provide("log", m)
+	k.Locate("log-source", func(ctx context.Context, _ *core.Person, o core.Object) ([]core.Object, bool) {
+		a, err := m.addedOne(ctx, o.ID)
+		if err != nil {
+			return nil, false
+		}
+		return []core.Object{a.place()}, true
+	})
 	k.OnStart(func(ctx context.Context) error {
 		if err := m.reload(ctx); err != nil {
 			return err
 		}
+		k.Every(time.Minute, m.collect)
+		k.Every(6*time.Hour, m.tidy)
 		k.Every(6*time.Hour, func(ctx context.Context) {
 			_, _ = k.Volatile.Exec(ctx, `DELETE FROM log_find WHERE last_at < ?`, core.FormatTime(time.Now().Add(-30*24*time.Hour)))
 		})
@@ -64,6 +108,7 @@ func Register(k *core.Kernel) error {
 	look := core.Action{Name: "logs.sources", Feature: "LOG-02", Risk: core.View}
 	core.Handle(k, look, m.sources)
 	core.Stream(k, core.Action{Name: "logs.follow", Feature: "LOG-02"}, m.follow)
+	m.register()
 	manage := func(name string, r core.Risk) core.Action {
 		return core.Action{Name: name, Feature: "LOG-10", Risk: r}
 	}
@@ -92,15 +137,18 @@ func (m *Module) reload(ctx context.Context) error {
 		return err
 	}
 	var own []redact.Pattern
+	var texts []scan.Own
 	for _, p := range l {
 		if x, err := compile(p.Expr); err == nil {
 			own = append(own, redact.Pattern{Name: p.Name, Expr: x})
+			texts = append(texts, scan.Own{Name: p.Name, Expr: p.Expr})
 		} else {
 			m.k.Log.Error("own pattern cannot be read", "name", p.Name, "err", err)
 		}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.own = texts
 	var prints []redact.Prints
 	if m.stored != nil {
 		prints = append(prints, *m.stored)

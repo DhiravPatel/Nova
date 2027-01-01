@@ -15,6 +15,7 @@ import (
 	"errors"
 	"io/fs"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -59,10 +60,17 @@ func (h *helper) key(c *ops.Call, in api.KeyIn) (out api.KeyOut, err error) {
 	if len(in.Names) == 0 || len(in.Names) > mostNames {
 		return out, fault.Invalid("names", "Enter 1 to 100 names.")
 	}
+	full, numbers := []string(nil), []net.IP(nil)
 	for i, n := range in.Names {
-		if len(n) > 253 || !hostName.MatchString(n) || net.ParseIP(n) != nil || slices.Contains(in.Names[:i], n) {
+		if a, err := netip.ParseAddr(n); err == nil && a.String() == n && a.Zone() == "" && !a.Is4In6() && a.IsGlobalUnicast() && !a.IsPrivate() && !slices.Contains(in.Names[:i], n) {
+			numbers = append(numbers, a.AsSlice()) // the bare address of NOVA (INS-09)
+			continue
+		}
+		// What ends in a number is an address in an unusual form, such as 093.1.2.3 or 0x7f.1.
+		if last := n[strings.LastIndex(n, ".")+1:]; len(n) > 253 || !hostName.MatchString(n) || last[0] >= '0' && last[0] <= '9' || slices.Contains(in.Names[:i], n) {
 			return out, fault.Invalid("names", "One of the names is not a full name in small letters.").With("name", n)
 		}
+		full = append(full, n)
 	}
 	free, dir, gid, err := h.keeping(c, in.ID)
 	if err != nil {
@@ -73,7 +81,7 @@ func (h *helper) key(c *ops.Call, in api.KeyIn) (out api.KeyOut, err error) {
 	if err != nil {
 		return out, err
 	}
-	if out.Request, err = x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{DNSNames: in.Names}, key); err != nil {
+	if out.Request, err = x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{DNSNames: full, IPAddresses: numbers}, key); err != nil {
 		return out, err
 	}
 	b, err := keyPEM(key)
@@ -166,7 +174,7 @@ func (h *helper) store(c *ops.Call, in api.StoreIn) (out api.Stored, err error) 
 	if err != nil {
 		return out, err
 	}
-	if err := fits(chain, key, asked.DNSNames); err != nil {
+	if err := fits(chain, key, namesOf(asked.DNSNames, asked.IPAddresses)); err != nil {
 		return out, err
 	}
 	if err := h.whole(filepath.Join(dir, name), gid, map[string][]byte{"chain.pem": chainPEM(chain), "key.pem": pemKey}); err != nil {
@@ -503,15 +511,23 @@ func folderOf(c *x509.Certificate) string {
 	return hex.EncodeToString(s[:16])
 }
 
+// namesOf joins names and bare addresses.
+func namesOf(names []string, numbers []net.IP) []string {
+	out := append([]string{}, names...)
+	for _, n := range numbers {
+		if a, ok := netip.AddrFromSlice(n); ok {
+			out = append(out, a.Unmap().String())
+		}
+	}
+	return out
+}
+
 func stored(id string, c *x509.Certificate) api.Stored {
 	s := sha256.Sum256(c.Raw)
 	issuer := c.Issuer.CommonName
 	if len(c.Issuer.Organization) > 0 {
 		issuer = strings.TrimSpace(c.Issuer.Organization[0] + " " + issuer)
 	}
-	names := c.DNSNames
-	if names == nil {
-		names = []string{}
-	}
+	names := namesOf(c.DNSNames, c.IPAddresses)
 	return api.Stored{ID: id, Names: names, Issuer: issuer, Start: c.NotBefore.UTC().Format(time.RFC3339), End: c.NotAfter.UTC().Format(time.RFC3339), Fingerprint: hex.EncodeToString(s[:]), Leaf: string(onePEM(c))}
 }

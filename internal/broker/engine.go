@@ -200,6 +200,9 @@ func (e *engine) carry(ctx context.Context, method, path string, q url.Values, k
 	if body != nil {
 		req.Header.Set("Content-Type", kind)
 	}
+	if l := loginOf(ctx); l != "" { // for a registry (registries.go)
+		req.Header.Set("X-Registry-Auth", l)
+	}
 	res, err := e.c.Do(req)
 	if err != nil {
 		return nil, err

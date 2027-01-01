@@ -1,7 +1,7 @@
-import { ChevronDown, Ellipsis, FilePlus2, FolderOpen, FolderTree, History, PanelBottom, PanelRight, Play, RotateCcw, Save, SaveAll, Search, Settings2, SquareTerminal, X } from 'lucide-react';
+import { ChevronDown, Ellipsis, FilePlus2, FolderOpen, FolderTree, History, PanelBottom, PanelRight, Play, RotateCcw, Save, SaveAll, Search, Settings2, ShieldCheck, SquareTerminal, X } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react';
 import { useT } from '@/i18n';
-import { ask, format, isCancelled, notify, notifyFault, openApp, toFault, useCan, useConnection, useLook, useMe, useShortcut, useStream, useUnsaved, useWindow, useWish, wish } from '@/sdk';
+import { ask, format, holdsFiles, isCancelled, notify, notifyFault, openApp, toFault, useCan, useConnection, useFileDrop, useLook, useMe, useShortcut, useStream, useUnsaved, useWindow, useWish, wish } from '@/sdk';
 import { readerMode, type ScreenHandle } from '@/shared/terminal';
 import { Badge, Button, Empty, FaultNotice, IconButton, KeyRow, Menu, Notice, Page, Select, Skeleton, Split, Tabs, Time, Toolbar, type MenuItem } from '@/ui';
 import { CompareView } from './CompareView.tsx';
@@ -9,6 +9,8 @@ import { DraftList, EditorSettings, NewFile, OpenDialog, QuickOpen, SaveAs, type
 import { Docs, findDrafts, type Doc, type FoundDraft } from './docs.ts';
 import { isTouch, loadEngine, type Cursor, type Engine } from './engine.ts';
 import { languages } from './lang.ts';
+import type { RaisedAnswer } from './raised.ts';
+import { RaisedBars, RaisedSave, RaisedVersions } from './RaisedView.tsx';
 import { LargeView } from './LargeView.tsx';
 import { TerminalPanel } from './TerminalPanel.tsx';
 import { FileTree } from './FileTree.tsx';
@@ -55,6 +57,7 @@ function Editor({ engine, touch }: { engine: Engine | null; touch: boolean }) {
   const { params, setParams, setTitle, phone } = win;
   const me = useMe();
   const canWrite = useCan('files.write');
+  const canRaise = useCan('files.elevated');
   const conn = useConnection();
   const look = useLook();
   const root = typeof params.root === 'string' ? params.root : null;
@@ -65,7 +68,11 @@ function Editor({ engine, touch }: { engine: Engine | null; touch: boolean }) {
   const [docs, setDocs] = useState<Docs | null>(null);
   const list = useSyncExternalStore(docs?.on ?? nothing, docs?.get ?? (() => none));
   const doc = list.find((d) => d.path === on) ?? list[0];
+  /** Whoever may change this text: protected files have a right of their own. */
+  const mayEdit = doc?.raised ? canRaise : canWrite;
   const [asking, setAsking] = useState<Asking>(null);
+  const [saveRaised, setSaveRaised] = useState<{ path: string; answer: (a: RaisedAnswer | null) => void } | null>(null);
+  const [versionsOf, setVersionsOf] = useState<string | null>(null);
   const [start, setStart] = useState<FileStart | null>(null);
   const [cursor, setCursor] = useState<Cursor>({ line: 1, col: 1, selected: 0 });
   const [found, setFound] = useState<FoundDraft[]>([]);
@@ -93,6 +100,8 @@ function Editor({ engine, touch }: { engine: Engine | null; touch: boolean }) {
   useEffect(() => {
     if (!docs) return;
     docs.canWrite = canWrite;
+    docs.canRaise = canRaise;
+    docs.askRaised = (path) => new Promise((answer) => setSaveRaised({ path, answer: (a) => { setSaveRaised(null); answer(a); } }));
     if (prefs.data) docs.prefs = prefs.data;
     docs.askTidy = async (path, lines) => {
       if (read(TIDY)) return true;
@@ -102,7 +111,7 @@ function Editor({ engine, touch }: { engine: Engine | null; touch: boolean }) {
       void wish('editor.setPrefs', { tidy: 'off' }).then(() => prefs.retry(), notifyFault);
       return false;
     };
-  }, [docs, canWrite, prefs]);
+  }, [docs, canWrite, canRaise, prefs]);
 
   const remember = useCallback((patch: Record<string, unknown>) => setParams(patch, { replace: true }), [setParams]);
   const open = useCallback(async (path: string, at: { line?: number; col?: number } = {}, o?: { encoding?: string; raw?: boolean; draft?: FoundDraft }) => {
@@ -110,6 +119,14 @@ function Editor({ engine, touch }: { engine: Engine | null; touch: boolean }) {
     const ready = docs.open(path, at, o);
     remember({ on: path, files: docs.get().map((d) => d.path) });
     await ready;
+  }, [docs, remember]);
+
+  /** FIL-13: the server reads this one file with raised rights after an identity check. */
+  const raise = useCallback(async (path: string, at: { line?: number; col?: number } = {}, beside?: Doc['raised']) => {
+    if (!docs) return;
+    const ready = docs.openRaised(path, at, beside);
+    remember({ on: path });
+    remember({ on: await ready });
   }, [docs, remember]);
 
   // The files of the last visit, once, and then whatever the window is asked to open.
@@ -122,17 +139,18 @@ function Editor({ engine, touch }: { engine: Engine | null; touch: boolean }) {
       for (const f of files) void docs.open(f);
       void findDrafts(me.person.id).then(setFound);
     }
-    const p = params as { path?: unknown; line?: unknown; col?: unknown; ask?: unknown };
+    const p = params as { path?: unknown; line?: unknown; col?: unknown; ask?: unknown; raised?: unknown };
     if (typeof p.path === 'string') {
-      void open(p.path, { line: Number(p.line) || undefined, col: Number(p.col) || undefined });
-      remember({ path: undefined, line: undefined, col: undefined });
+      void (p.raised === true ? raise : open)(p.path, { line: Number(p.line) || undefined, col: Number(p.col) || undefined });
+      remember({ path: undefined, raised: undefined, line: undefined, col: undefined });
     }
     if (typeof p.ask === 'string') {
       setAsking(p.ask as Asking);
       remember({ ask: undefined });
     }
-  }, [docs, params, open, remember, me.person.id]);
-  const paths = list.map((d) => d.path).join('\n');
+  }, [docs, params, open, raise, remember, me.person.id]);
+  // A protected file is not opened again by itself: that needs the person each time.
+  const paths = list.filter((d) => !d.raised).map((d) => d.path).join('\n');
   useEffect(() => {
     if (docs && restored.current === docs) remember({ files: paths ? paths.split('\n') : undefined, on: doc?.path });
   }, [docs, paths, doc?.path, remember]);
@@ -159,7 +177,7 @@ function Editor({ engine, touch }: { engine: Engine | null; touch: boolean }) {
     return () => o.disconnect();
   }, [engine]);
 
-  const watched = useMemo(() => ({ files: list.filter((d) => d.state === 'ready' && d.base && !d.saving).map((d) => ({ path: d.path, version: d.base })) }), [list]);
+  const watched = useMemo(() => ({ files: list.filter((d) => d.state === 'ready' && d.base && !d.saving && !d.raised).map((d) => ({ path: d.path, version: d.base })) }), [list]);
   useStream<{ path: string; version?: string; gone?: boolean; writable?: boolean }>('editor.watch', watched, (n) => void docs?.news(n), { enabled: watched.files.length > 0 });
 
   // Unsaved text is sent as soon as the server is there again.
@@ -180,7 +198,7 @@ function Editor({ engine, touch }: { engine: Engine | null; touch: boolean }) {
     } catch (e) {
       const f = toFault(e);
       // The comparison or the bar above the text says what happened.
-      if (f.code !== 'EDT-02-E1' && f.code !== 'EDT-EXISTS' && !isCancelled(f)) notifyFault(f);
+      if (f.code !== 'EDT-02-E1' && f.code !== 'EDT-EXISTS' && f.code !== 'FIL-13-E1' && f.code !== 'FIL-13-E2' && !isCancelled(f)) notifyFault(f);
       return false;
     }
   }, [docs]);
@@ -188,7 +206,7 @@ function Editor({ engine, touch }: { engine: Engine | null; touch: boolean }) {
   const saveAll = async () => {
     for (const d of unsaved) if (!(await save(d.path))) throw toFault({ code: 'EDT-UNSAVED', message: t('save.stopped', { name: baseName(d.path) }) });
   };
-  useUnsaved(unsaved.length ? { name: unsaved.length === 1 ? baseName(unsaved[0]!.path) : t('save.files', { count: unsaved.length }), save: canWrite ? saveAll : undefined } : null);
+  useUnsaved(unsaved.length ? { name: unsaved.length === 1 ? baseName(unsaved[0]!.path) : t('save.files', { count: unsaved.length }), save: unsaved.every((d) => (d.raised ? canRaise : canWrite)) ? saveAll : undefined } : null);
   const close = async (path: string) => {
     const d = docs?.doc(path);
     if (!d) return;
@@ -218,8 +236,8 @@ function Editor({ engine, touch }: { engine: Engine | null; touch: boolean }) {
     wait(50);
   };
 
-  useShortcut('mod+s', t('menu.save'), () => doc && void save(doc.path), !!doc && canWrite);
-  useShortcut('mod+shift+s', t('menu.saveAs'), () => setAsking('as'), !!doc && ready && canWrite);
+  useShortcut('mod+s', t('menu.save'), () => doc && void save(doc.path), !!doc && mayEdit);
+  useShortcut('mod+shift+s', t('menu.saveAs'), () => setAsking('as'), !!doc && ready && canWrite && !doc.raised);
   useShortcut('mod+p', t('menu.quick'), () => setAsking('quick'), !!root);
   useShortcut('mod+o', t('menu.open'), () => setAsking('open'));
   useShortcut('ctrl+`', t('menu.terminal'), () => toggleTerminal(), !!root);
@@ -230,8 +248,9 @@ function Editor({ engine, touch }: { engine: Engine | null; touch: boolean }) {
     ...(canWrite ? [{ label: t('menu.new'), icon: FilePlus2, run: () => { setStart(null); setAsking('new'); } }] : []),
     ...(doc && ready ? [
       'divider' as const,
-      ...(canWrite ? [{ label: t('menu.saveAs'), icon: SaveAll, keys: 'mod+shift+s', run: () => setAsking('as') }] : []),
+      ...(canWrite && !doc.raised ? [{ label: t('menu.saveAs'), icon: SaveAll, keys: 'mod+shift+s', run: () => setAsking('as') }] : []),
       ...(doc.dirty && doc.base ? [{ label: t('menu.revert'), icon: RotateCcw, run: () => docs?.revert(doc.path) }] : []),
+      ...(doc.raised ? [{ label: t('raised.versions'), icon: History, run: () => setVersionsOf(doc.path) }] : []),
       { label: t('menu.find'), icon: Search, keys: 'mod+f', run: () => setTimeout(() => engine?.run('find')) },
       { label: t('menu.line'), run: () => setTimeout(() => engine?.run('line')) },
       { label: t('menu.wrap'), checked: wrap, run: () => { setWrap(!wrap); write(WRAP, wrap ? '' : '1'); } },
@@ -261,24 +280,33 @@ function Editor({ engine, touch }: { engine: Engine | null; touch: boolean }) {
     setAsking('new');
   };
 
+  /** Files of the server open here; a folder opens as a project (FIL-23). */
+  const serverDrop = useFileDrop({
+    app: 'editor', label: (f) => t('drop.open', { count: f?.length ?? 1 }), fits: (f) => f.length <= 20 && f.filter((x) => x.folder).length <= (f.length === 1 ? 1 : 0),
+    onFiles: (f) => {
+      if (f[0]!.folder) return remember({ root: f[0]!.path, side: undefined, shell: undefined });
+      void (async () => { for (const x of f) await open(x.path); })();
+    },
+  });
+
   // ---- drawing ----
   const body = (
     <div className="flex h-full min-h-0 flex-col">
-      {doc && <Bars doc={doc} canWrite={canWrite} docs={docs!} onSaveAs={() => setAsking('as')} onEncoding={encode} />}
+      {doc && <Bars doc={doc} canWrite={canWrite} docs={docs!} onSaveAs={() => setAsking('as')} onEncoding={encode} onRaise={canRaise ? () => void raise(doc.path) : undefined} onBeside={() => void raise(doc.raised!.beside!, {}, { service: doc.raised!.service, checker: doc.raised!.checker, special: doc.raised!.special, reasonNeeded: doc.raised!.reasonNeeded })} onVersions={() => setVersionsOf(doc.path)} />}
       <div className="relative min-h-0 flex-1">
         <Host engine={engine} hidden={!ready} />
         {doc?.state === 'loading' && <Waiting />}
-        {doc?.state === 'fault' && <Failed doc={doc} onRaw={() => void docs!.open(doc.path, {}, { raw: true })} onAgain={() => void docs!.open(doc.path)} />}
+        {doc?.state === 'fault' && <Failed doc={doc} onRaw={() => void docs!.open(doc.path, {}, { raw: true })} onRaise={canRaise && !doc.raised ? () => void raise(doc.path) : undefined} onAgain={() => void (doc.raised ? raise(doc.path) : docs!.open(doc.path))} />}
         {doc?.state === 'large' && doc.file && <LargeView key={doc.path} file={doc.file} canWrite={canWrite} />}
-        {doc?.conflict && engine && <CompareView key={`${doc.path}${doc.conflict.file.version}`} engine={engine} doc={doc} canWrite={canWrite} onDecide={(how, text) => void docs!.decide(doc.path, how, text)} onSaveAs={(text) => void docs!.decide(doc.path, 'later', text).then(() => setAsking('as'))} />}
+        {doc?.conflict && engine && <CompareView key={`${doc.path}${doc.conflict.file.version}`} engine={engine} doc={doc} canWrite={mayEdit} onDecide={(how, text) => void docs!.decide(doc.path, how, text)} onSaveAs={doc.raised ? undefined : (text) => void docs!.decide(doc.path, 'later', text).then(() => setAsking('as'))} />}
       </div>
       {touch && ready && <TouchKeys engine={engine!} readOnly={!!doc.file && !doc.file.writable} />}
-      {doc && ready && <Status doc={doc} cursor={cursor} onEncoding={encode} onEnds={(lineEnds) => docs!.setForm(doc.path, { lineEnds })} />}
+      {doc && ready && <Status doc={doc} cursor={cursor} onEncoding={doc.raised ? undefined : encode} onEnds={(lineEnds) => docs!.setForm(doc.path, { lineEnds })} />}
     </div>
   );
   const texts = doc ? (
     <Tabs label={t('tabs')} value={doc.path} onChange={(p) => remember({ on: p })} onClose={(p) => void close(p)}
-      tabs={list.map((d) => ({ id: d.path, label: baseName(d.path), closable: true, mark: d.dirty ? <Badge tone="warning">{t('tab.unsaved')}</Badge> : undefined }))}>
+      tabs={list.map((d) => ({ id: d.path, label: baseName(d.path), closable: true, mark: d.raised || d.dirty ? <>{d.raised && <Badge tone="warning">{t('raised.tab')}</Badge>}{d.dirty && <Badge tone="warning">{t('tab.unsaved')}</Badge>}</> : undefined }))}>
       {body}
     </Tabs>
   ) : <Begin root={root} drafts={found.filter((d) => !d.discardedAt)} loading={!docs} onOpen={() => setAsking('open')} onDrafts={() => setAsking('drafts')} engine={<Host engine={engine} hidden />} />;
@@ -294,14 +322,15 @@ function Editor({ engine, touch }: { engine: Engine | null; touch: boolean }) {
   ) : null;
 
   return (
-    <div className="h-full" onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()} onDrop={(e) => void drop(e)}>
+    <div className="h-full" onDragLeave={serverDrop.props.onDragLeave} onDragOver={(e) => { if (holdsFiles(e.dataTransfer)) serverDrop.props.onDragOver(e); else if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }} onDrop={(e) => { if (holdsFiles(e.dataTransfer)) serverDrop.props.onDrop(e); else void drop(e); }}>
+      {serverDrop.over && <p role="status" className="bg-tint px-(--pad) py-1 text-small">{serverDrop.over}</p>}
       <Page toolbar={
         <Toolbar label={t('app.title')}>
           {root && phone && <IconButton icon={FolderTree} label={t('menu.showTree')} pressed={!!params.tree || !doc} onClick={() => remember({ tree: params.tree ? undefined : true, side: undefined })} />}
           <span className="min-w-0 truncate font-mono text-small text-soft" title={shown(doc?.path ?? root ?? '')}>{shown(doc ? (root && doc.path.startsWith(`${root}/`) ? doc.path.slice(root.length + 1) : doc.path) : (root ?? ''))}</span>
           <Toolbar.Space />
           {root && !phone && <IconButton icon={place === 'right' ? PanelRight : PanelBottom} label={params.term ? t('menu.hideTerminal') : t('menu.terminal')} keys="ctrl+`" pressed={!!params.term} onClick={() => toggleTerminal()} />}
-          {canWrite && doc && doc.state === 'ready' && !doc.conflict && (doc.base === '' || (doc.file?.writable && !doc.raw && doc.file.exact)) && <Button icon={Save} variant={doc.dirty ? 'primary' : 'normal'} busy={doc.saving} onClick={() => void save(doc.path)}>{t('menu.save')}</Button>}
+          {mayEdit && doc && doc.state === 'ready' && !doc.conflict && (doc.base === '' || (doc.file?.writable && !doc.raw && doc.file.exact)) && <Button icon={Save} variant={doc.dirty ? 'primary' : 'normal'} busy={doc.saving} onClick={() => void save(doc.path)}>{t('menu.save')}</Button>}
           {!doc && <Button icon={FolderOpen} onClick={() => setAsking('open')}>{t('menu.open')}</Button>}
           <Menu align="end" items={items} label={t('menu.more')} trigger={<IconButton plain icon={Ellipsis} label={t('menu.more')} />} />
         </Toolbar>
@@ -313,6 +342,8 @@ function Editor({ engine, touch }: { engine: Engine | null; touch: boolean }) {
       {asking === 'new' && docs && <NewFile start={start} folder={start?.dir ?? root ?? (doc ? folderOf(doc.path) : null)} onClose={() => { setAsking(null); setStart(null); }} onCreate={(p, text) => { setAsking(null); setStart(null); void docs.create(p, text).then(() => remember({ on: p })); }} />}
       {asking === 'as' && doc && <SaveAs path={doc.path} onClose={() => setAsking(null)} onSave={async (to) => { const p = await docs!.save(doc.path, { to }); setAsking(null); remember({ on: p }); notify({ tone: 'success', text: t('save.as', { name: baseName(p) }) }); }} />}
       {asking === 'drafts' && <DraftList person={me.person.id} opened={list.filter((d) => d.dirty).map((d) => d.path)} onClose={() => { setAsking(null); void findDrafts(me.person.id).then(setFound); }} onOpen={(d) => { setAsking(null); void open(d.path, {}, { draft: d }); }} />}
+      {saveRaised && docs?.doc(saveRaised.path) && <RaisedSave doc={docs.doc(saveRaised.path)!} onAnswer={saveRaised.answer} />}
+      {versionsOf && docs?.doc(versionsOf) && <RaisedVersions doc={docs.doc(versionsOf)!} docs={docs} onClose={() => setVersionsOf(null)} />}
       {asking === 'settings' && <EditorSettings prefs={prefs.data} onPrefs={(p) => prefs.set((o) => ({ ...o, ...p }))} reader={reader} onReader={(v) => { readerMode.set(v); setReader(v); }} onClose={() => setAsking(null)} />}
     </div>
   );
@@ -357,19 +388,21 @@ function Begin({ root, drafts, loading, onOpen, onDrafts, engine }: { root: stri
 }
 
 /** What the person has to know about the text before going on. */
-function Bars({ doc, docs, canWrite, onSaveAs, onEncoding }: { doc: Doc; docs: Docs; canWrite: boolean; onSaveAs: () => void; onEncoding: (e: string) => Promise<void> }) {
+function Bars({ doc, docs, canWrite, onSaveAs, onEncoding, onRaise, onBeside, onVersions }: { doc: Doc; docs: Docs; canWrite: boolean; onSaveAs: () => void; onEncoding: (e: string) => Promise<void>; onRaise?: () => void; onBeside: () => void; onVersions: () => void }) {
   const t = useT('edt');
   const f = doc.file;
   const [sure, setSure] = useState('');
   if (doc.state !== 'ready' || doc.conflict) return null;
   const bars: ReactNode[] = [];
+  if (doc.raised) bars.push(<RaisedBars key="raised" doc={doc} docs={docs} onBeside={onBeside} onVersions={onVersions} />);
   if (doc.outside === 'changed') bars.push(<Notice key="out" tone="warning" title={t('outside.changed')} action={{ label: t('outside.compare'), run: () => docs.compare(doc.path) }}>{t('outside.changedBody')}</Notice>);
-  if (doc.outside === 'gone') bars.push(<Notice key="gone" tone="warning" title={t('outside.gone')} action={canWrite ? { label: t('outside.again'), run: () => docs.save(doc.path, { over: '' }).catch(notifyFault) } : undefined}>{t('outside.goneBody')}</Notice>);
+  if (doc.outside === 'gone') bars.push(<Notice key="gone" tone="warning" title={t('outside.gone')} action={canWrite && !doc.raised ? { label: t('outside.again'), run: () => docs.save(doc.path, { over: '' }).catch(notifyFault) } : undefined}>{t('outside.goneBody')}</Notice>);
   if (doc.restored) bars.push(<Notice key="back" title={t('draft.back')} action={doc.base ? { label: t('draft.discard'), run: () => docs.revert(doc.path) } : undefined}><Time at={doc.restored} /></Notice>);
   if (doc.kept === 'browser') bars.push(<Notice key="kept" tone="warning" title={t('draft.notStored')}>{t('draft.inBrowser')}</Notice>);
   if (doc.kept === 'nowhere') bars.push(<Notice key="kept" tone="danger" title={t('draft.nowhere')}>{t('draft.nowhereBody')}</Notice>);
-  if (f && !canWrite) bars.push(<Notice key="ro" title={t('only.role')} />);
-  else if (f && !f.writable) bars.push(<Notice key="ro" title={f.owner ? t('only.owner', { owner: f.owner }) : t('only.closed')} action={{ label: t('only.copy'), run: onSaveAs }}>{t('only.body')}</Notice>);
+  if (doc.raised) { /* said above */ }
+  else if (f && !canWrite) bars.push(<Notice key="ro" title={t('only.role')} />);
+  else if (f && !f.writable) bars.push(<Notice key="ro" title={f.owner ? t('only.owner', { owner: f.owner }) : t('only.closed')} action={onRaise ? { label: t('raised.open'), icon: ShieldCheck, run: onRaise } : { label: t('only.copy'), run: onSaveAs }}>{t('only.body')}{onRaise && <span className="mt-2 block"><Button small onClick={onSaveAs}>{t('only.copy')}</Button></span>}</Notice>);
   else if (doc.raw) bars.push(<Notice key="raw" title={t('raw.title')}>{t('raw.body')}</Notice>);
   else if (f && !f.exact) bars.push(<Notice key="exact" tone="warning" title={t('encoding.wrong')}><Encodings value={doc.form.encoding} onChange={onEncoding} /></Notice>);
   else if (f && !f.sure && sure !== doc.path) bars.push(<Notice key="sure" title={t('encoding.unsure', { name: doc.form.encoding.toUpperCase() })} onClose={() => setSure(doc.path)}><Encodings value={doc.form.encoding} onChange={onEncoding} /></Notice>);
@@ -380,7 +413,7 @@ function Encodings({ value, onChange }: { value: string; onChange: (e: string) =
   return <span className="mt-1 inline-flex max-w-full items-center gap-2">{t('encoding.try')} <Select small label={t('encoding.label')} value={value} onChange={(e) => void onChange(e)} options={encodings.map((e) => ({ value: e, label: e.toUpperCase() }))} /></span>;
 }
 
-function Status({ doc, cursor, onEncoding, onEnds }: { doc: Doc; cursor: Cursor; onEncoding: (e: string) => Promise<void>; onEnds: (e: 'lf' | 'crlf') => void }) {
+function Status({ doc, cursor, onEncoding, onEnds }: { doc: Doc; cursor: Cursor; onEncoding?: (e: string) => Promise<void>; onEnds: (e: 'lf' | 'crlf') => void }) {
   const t = useT('edt');
   const ends = doc.form.lineEnds || 'lf';
   const drop = (label: string, text: string, items: MenuItem[]) => (
@@ -392,18 +425,25 @@ function Status({ doc, cursor, onEncoding, onEnds }: { doc: Doc; cursor: Cursor;
       <span role="status">{doc.saving ? t('status.saving') : doc.dirty ? (doc.kept === 'server' ? t('status.draft') : t('status.unsaved')) : doc.file ? <>{t('status.saved')} <Time at={doc.file.modifiedAt} /></> : ''}</span>
       <span className="flex-1" />
       <span>{languages[doc.lang] ?? t('status.plain')}</span>
-      {drop(t('encoding.label'), doc.form.encoding.toUpperCase(), encodings.map((e) => ({ label: e.toUpperCase(), checked: e === doc.form.encoding, run: () => onEncoding(e) })))}
+      {onEncoding && drop(t('encoding.label'), doc.form.encoding.toUpperCase(), encodings.map((e) => ({ label: e.toUpperCase(), checked: e === doc.form.encoding, run: () => onEncoding(e) })))}
       {drop(t('ends.label'), t(`ends.${ends}`), (['lf', 'crlf'] as const).map((e) => ({ label: t(`ends.${e}`), checked: e === ends, run: () => onEnds(e) })))}
       {doc.file?.mode && <span className="font-mono" title={t('status.mode')}>{doc.file.mode}</span>}
     </div>
   );
 }
 
-function Failed({ doc, onRaw, onAgain }: { doc: Doc; onRaw: () => void; onAgain: () => void }) {
+/** The file is there, but this account may not read it. */
+const closedCodes = ['FIL-NO-ACCESS'];
+function Failed({ doc, onRaw, onRaise, onAgain }: { doc: Doc; onRaw: () => void; onRaise?: () => void; onAgain: () => void }) {
   const t = useT('edt');
   const f = doc.fault!;
   if (f.code === 'EDT-01-E1') return <Empty title={f.message} body={t('binary.body', { size: format.bytes(Number(f.data?.['size'] ?? 0)) })} action={{ label: t('binary.raw'), run: onRaw }} more={{ label: t('binary.folder'), run: () => openApp('files', { path: folderOf(doc.path) }) || notify({ text: t('binary.noFiles') }) }} />;
-  return <div className="p-4"><FaultNotice fault={f} retry={onAgain} /></div>;
+  return (
+    <div className="flex flex-col items-start gap-3 p-4">
+      <FaultNotice fault={f} retry={onAgain} />
+      {onRaise && closedCodes.includes(f.code) && <Button icon={ShieldCheck} onClick={onRaise}>{t('raised.open')}</Button>}
+    </div>
+  );
 }
 
 const symbols = ['{', '}', '(', ')', '[', ']', '<', '>', '=', '"', "'", '/', ':', ';', '$', '#', '_', '-', '|', '\\'];

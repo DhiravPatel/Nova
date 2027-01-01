@@ -144,11 +144,16 @@ func nginxShared(p *page, s *State, l Layout, sites []*site, steps int) {
 	p.put(`return 404;`)
 	p.put(`}`)
 	p.put(`}`)
-	certificate := ""
+	certificate, number := "", false
 	for _, x := range sites {
-		if x.secured {
-			certificate = x.Certificate
+		if x.secured && x.Port == 0 && !number {
+			// A browser names no server when it opens a bare address, so then the
+			// certificate of this server is shown.
+			certificate, number = x.Certificate, x.number()
 		}
+	}
+	if number && !l.Alone {
+		p.fail("a bare address needs a port of its own beside other sites")
 	}
 	if certificate == "" {
 		return
@@ -157,7 +162,7 @@ func nginxShared(p *page, s *State, l Layout, sites []*site, steps int) {
 	nginxListen(p, l, l.HTTPS, " ssl"+nginxH2(l))
 	p.put(`server_name %s;`, LiveName)
 	nginxTLS(p, s, l, certificate)
-	if l.has(1, 19, 4) {
+	if l.has(1, 19, 4) && !number {
 		p.put(`ssl_reject_handshake on;`)
 	}
 	p.put(`access_log off;`)
@@ -250,8 +255,8 @@ func nginxTLS(p *page, s *State, l Layout, certificate string) {
 func nginxNames(p *page, names []string) {
 	line := "server_name"
 	for _, n := range names {
-		if len(n) > 40 { // the table for names has a limit that only the whole nginx can change
-			line += ` "~^` + strings.ReplaceAll(n, ".", "[.]") + `$"`
+		if n = hostOf(n); len(n) > 40 && n[0] != '[' { // the table for names has a limit that only the whole nginx can change
+			line += ` "~^` + literal(n) + `$"`
 		} else {
 			line += " " + n
 		}
@@ -283,7 +288,7 @@ func nginxSite(p *page, s *State, l Layout, x *site) {
 		if x.ToMain {
 			to = x.main
 		}
-		p.put(`return 301 https://%s%s$request_uri;`, to, l.port())
+		p.put(`return 301 https://%s%s$request_uri;`, to, l.portOf(x))
 	} else {
 		text, retry := waiting()
 		nginxPage(p, text, retry)
@@ -338,7 +343,7 @@ func nginxSite(p *page, s *State, l Layout, x *site) {
 	}
 
 	p.put(`server {`)
-	nginxListen(p, l, l.HTTPS, " ssl"+nginxH2(l))
+	nginxListen(p, l, l.https(x), " ssl"+nginxH2(l))
 	nginxNames(p, x.names)
 	nginxTLS(p, s, l, x.Certificate)
 	p.put(`absolute_redirect off;`)
@@ -555,11 +560,14 @@ func nginxProxy(p *page, l Layout, x *site) {
 	p.put(`proxy_cache off;`)
 	p.put(`proxy_pass_request_headers on;`)
 	p.put(`proxy_pass_request_body on;`)
-	p.put(`proxy_set_header Host $host%s;`, l.port())
+	p.put(`proxy_set_header Host $host%s;`, l.portOf(x))
 	p.put(`proxy_set_header Upgrade $nova_upgrade;`)
 	p.put(`proxy_set_header Connection $nova_connection;`)
 	set := map[string]string{
-		"X-Forwarded-For": "$remote_addr", "X-Forwarded-Host": "$host" + l.port(), "X-Forwarded-Proto": "https", "X-Real-IP": "$remote_addr",
+		"X-Forwarded-For": "$remote_addr", "X-Forwarded-Host": "$host" + l.portOf(x), "X-Forwarded-Proto": "https", "X-Real-IP": "$remote_addr",
+	}
+	if x.door() {
+		p.put(`proxy_set_header %s $http_x_forwarded_for;`, DoorField)
 	}
 	if x.Gate != nil || x.asks() {
 		p.put(`proxy_set_header Cookie $nova_cookie;`)
@@ -644,6 +652,8 @@ func nginxRoute(p *page, l Layout, x *site, i int, r lane) {
 	switch t.Kind {
 	case Gone:
 		p.put(`return 410;`)
+	case Door:
+		p.put(`proxy_pass http://unix:%s;`, l.DoorSocket)
 	case Leads:
 		code, to := status(t.Permanent), p.goal(r.to, "$"+name+"_rest")
 		if r.to.asks() {

@@ -1,7 +1,7 @@
-import { ArrowLeft, Plug, Unplug } from 'lucide-react';
+import { ArrowLeft, Download, Plug, Unplug } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
-import { canOpenObject, openObject, useAction, useCan, useWish } from '@/sdk';
+import { canOpenObject, openObject, useAction, useCan, useWindow, useWish } from '@/sdk';
 import { Button, Card, Choice, Dialog, Form, IconButton, KeyValue, List, Notice, Page, Section, State, Toolbar, View } from '@/ui';
 import type { Engine, Engines as All } from './types.ts';
 
@@ -11,6 +11,7 @@ export function Engines({ back }: { back: () => void }) {
   const t = useT('ctr');
   const manage = useCan('engine.manage');
   const state = useWish<All>('containers.engines', {}, { on: ['engine.*', 'service.*'], keep: true });
+  const { setParams } = useWindow();
   const [open, setOpen] = useState<Engine | null>(null);
   const again = { invalidate: 'containers.engines', onDone: () => state.retry() };
   const disconnect = useAction<{ engine: string; use: string }>('containers.disconnect', { ...again, done: () => t('engine.disconnected'), ask: (i) => ({ title: t('engine.disconnectTitle', { name: i.engine }), body: t('engine.disconnectBody'), verb: t('engine.disconnect'), keep: t('guard.leave') }) });
@@ -21,7 +22,7 @@ export function Engines({ back }: { back: () => void }) {
           const there = d.engines.filter((e) => e.state !== 'absent');
           return (
             <div className="p-(--pad)">
-              {there.length === 0 && <Notice title={t('engine.none')}>{t('engine.noneBody')}</Notice>}
+              {there.length === 0 && <Notice title={t('engine.none')} action={manage ? { label: t('install.title'), run: () => setParams({ view: 'install' }) } : undefined}>{t('engine.noneBody')}</Notice>}
               <div className="flex flex-col gap-4">
                 {there.map((e) => {
                   const service = { kind: 'service', id: `${e.kind}.service`, name: `${e.kind}.service` };
@@ -47,6 +48,7 @@ export function Engines({ back }: { back: () => void }) {
                   );
                 })}
               </div>
+              {manage && there.length > 0 && <div className="mt-4"><Button small variant="quiet" icon={Download} onClick={() => setParams({ view: 'install' })}>{t('install.open')}</Button></div>}
               {manage && (
                 <div className="mt-6">
                   <Section title={t('accounts.title')} description={t('accounts.body')}>

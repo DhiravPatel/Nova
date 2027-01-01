@@ -10,13 +10,14 @@ import { InstallPage } from './Install.tsx';
 import { OpenBars } from './OpenBar.tsx';
 import { Home } from './Overview.tsx';
 import { SavedPage } from './Saved.tsx';
+import { display } from '@/shared/names';
 import { useOverview, useParams } from './work.tsx';
-import { Button, Empty, Page, Toolbar, View } from '@/ui';
+import { Button, Empty, Notice, Page, Toolbar, View } from '@/ui';
 
 export default function App() {
   const t = useT('dbs');
   const { phone } = useWindow();
-  const { p, go } = useParams();
+  const { p, go, set } = useParams();
   const state = useOverview();
   const connections = useMemo(() => state.data?.connections ?? [], [state.data]);
   const page = () => {
@@ -45,6 +46,7 @@ export default function App() {
   return (
     <div className="@container flex h-full min-h-0 flex-col">
       <OpenBars connections={connections} />
+      {p.bring && !p.db && <div className="px-(--pad) pt-2"><Notice title={t('import.waits', { file: display(p.bring.split('/').at(-1) ?? '') })} onClose={() => set({ bring: undefined }, { replace: true })}>{t('import.waitsBody')}</Notice></div>}
       <div className="min-h-0 flex-1">{page()}</div>
     </div>
   );

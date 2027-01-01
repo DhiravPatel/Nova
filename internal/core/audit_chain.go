@@ -62,6 +62,8 @@ func (n anchor) text() []byte { b, _ := json.Marshal(n); return b }
 
 func (a *Audit) box() (*seal.Box, error) { return seal.Load(a.key, "audit.anchor") }
 
+func (a *Audit) coverBox() (*seal.Box, error) { return seal.Load(a.key, "audit.shortened") }
+
 type rowQuery interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
@@ -89,11 +91,15 @@ func (a *Audit) lastAnchor(ctx context.Context, q rowQuery) (n *anchor, why stri
 }
 
 // auditRules are the triggers that protect the rows.
-var auditRules = []string{"audit_no_update", "audit_no_delete", "audit_chain", "audit_anchor_no_update", "audit_anchor_no_delete"}
+var auditRules = []string{"audit_no_update", "audit_no_delete", "audit_chain", "audit_anchor_no_update", "audit_anchor_no_delete", "audit_shortened_no_update", "audit_shortened_no_delete"}
 
 func (a *Audit) guard(ctx context.Context) error {
 	want := strings.Join(auditSteps, "\n")
+	older := a.older(ctx, a.s.Read())
 	for _, n := range auditRules {
+		if older && strings.HasPrefix(n, "audit_shortened") {
+			continue
+		}
 		var text string
 		err := a.s.Read().QueryRowContext(ctx, `SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?`, n).Scan(&text)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -135,18 +141,46 @@ func (a *Audit) Examine(ctx context.Context, step func(done int)) (Chain, error)
 			add(Break{Kind: BreakAnchor, Seq: n.Upto + 1, After: n.LastAt, Why: why})
 		}
 	}
+	blind := n != nil && why != ""
 	for {
-		l, err := a.Query(ctx, `WHERE seq > ? ORDER BY seq LIMIT 2000`, last)
+		l, covers, more, err := a.stretch(ctx, last)
 		if err != nil {
 			return r, err
 		}
 		for i := range l {
 			e := &l[i]
+			for len(covers) > 0 && covers[0].Last < e.Seq {
+				covers = covers[1:]
+			}
+			var in *stretchCover
+			if len(covers) > 0 && covers[0].First <= e.Seq {
+				in = covers[0]
+			}
 			switch {
 			case e.Seq != last+1:
 				add(Break{Kind: BreakMissing, Seq: e.Seq, At: e.At, After: at, Missing: e.Seq - last - 1})
-			case e.Prev != prev || e.digest() != e.Hash:
+				if in != nil {
+					in.told = true // the rest of its range cannot fit any more
+				}
+			case e.Prev != prev || in == nil && e.digest() != e.Hash:
 				add(Break{Kind: BreakChanged, Seq: e.Seq, At: e.At, After: at})
+				if in != nil {
+					in.told = true
+				}
+			}
+			if in != nil {
+				if in.rows == 0 {
+					in.at, in.after = e.At, at
+					if in.blind && !blind {
+						blind = true
+						add(Break{Kind: BreakAnchor, Seq: in.First, At: e.At, After: at, Why: "the key is not readable"})
+					}
+				}
+				in.take(e)
+				// Inside of a range the seal proves the rows together.
+				if (e.Seq == in.Last || i == len(l)-1) && !in.told && !in.holds() {
+					add(Break{Kind: BreakChanged, Seq: in.First, At: in.at, After: in.after})
+				}
 			}
 			if r.First == 0 {
 				r.First, r.From = e.Seq, e.At
@@ -160,7 +194,7 @@ func (a *Audit) Examine(ctx context.Context, step func(done int)) (Chain, error)
 		if step != nil {
 			step(r.Checked)
 		}
-		if len(l) < 2000 {
+		if !more {
 			break
 		}
 	}
@@ -221,6 +255,15 @@ func (a *Audit) Remove(ctx context.Context, before string) (out Removal, err err
 				upto = min(upto, end.Int64-1)
 			}
 			upto = min(upto, first.Int64+removeStep-1)
+			// Shortened rows are proven together, so they also go together.
+			covers, err := a.covers(ctx, tx, first.Int64, upto)
+			if err != nil {
+				return err
+			}
+			if n := len(covers); n > 0 && covers[n-1].Last > upto {
+				upto = covers[n-1].First - 1
+				covers = covers[:n-1]
+			}
 			if !first.Valid || upto < first.Int64 {
 				return nil
 			}
@@ -235,7 +278,7 @@ func (a *Audit) Remove(ctx context.Context, before string) (out Removal, err err
 			if old != nil {
 				at, prev, x.Count, x.FirstAt = old.Upto, old.Hash, old.Count, old.FirstAt
 			}
-			rows, err := tx.QueryContext(ctx, `SELECT `+auditColumns+` FROM audit WHERE seq <= ? ORDER BY seq`, upto+1)
+			rows, err := tx.QueryContext(ctx, `SELECT `+a.columns(ctx, tx)+` FROM audit WHERE seq <= ? ORDER BY seq`, upto)
 			if err != nil {
 				return err
 			}
@@ -245,20 +288,35 @@ func (a *Audit) Remove(ctx context.Context, before string) (out Removal, err err
 				if err != nil {
 					return err
 				}
-				if e.Seq != at+1 || e.Prev != prev || e.digest() != e.Hash {
+				in := len(covers) > 0 && covers[0].First <= e.Seq
+				if e.Seq != at+1 || e.Prev != prev || !in && e.digest() != e.Hash {
 					return ErrChain
 				}
-				at, prev = e.Seq, e.Hash
-				if e.Seq <= upto {
-					n++
-					x.Upto, x.Hash, x.LastAt = e.Seq, e.Hash, e.At
-					if x.FirstAt == "" {
-						x.FirstAt = e.At
+				if in {
+					covers[0].take(&e)
+					if e.Seq == covers[0].Last {
+						if !covers[0].holds() {
+							return ErrChain
+						}
+						covers = covers[1:]
 					}
+				}
+				at, prev = e.Seq, e.Hash
+				n++
+				x.Upto, x.Hash, x.LastAt = e.Seq, e.Hash, e.At
+				if x.FirstAt == "" {
+					x.FirstAt = e.At
 				}
 			}
 			if err := joinErr(rows.Err(), rows.Close()); err != nil {
 				return err
+			}
+			// The row that stays has to go on from the last one that goes.
+			var next string
+			if err := tx.QueryRowContext(ctx, `SELECT prev FROM audit WHERE seq=?`, at+1).Scan(&next); err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return err
+			} else if err != nil || next != prev || at != upto {
+				return ErrChain
 			}
 			x.Count += n
 			var rule string
@@ -285,7 +343,7 @@ func (a *Audit) Remove(ctx context.Context, before string) (out Removal, err err
 			return out, err
 		}
 		out.Count += n
-		if n < removeStep {
+		if n == 0 {
 			return out, nil
 		}
 	}

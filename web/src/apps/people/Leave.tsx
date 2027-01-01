@@ -30,6 +30,7 @@ function Dependents({ l }: { l: Leaving }) {
     ['projects', l.projects.map((x) => ({ key: x.id, text: t('leave.project', { name: x.name, account: x.account }) }))],
     ['apps', l.apps.map((x) => ({ key: x.id, text: x.name }))],
     ['plans', l.plans.map((x) => ({ key: x.id, text: x.name }))],
+    ['schedules', l.schedules.map((x) => ({ key: x.id, text: x.name }))],
     ['secrets', l.secrets.map((x) => ({ key: x.id, text: t('leave.secret', { name: x.name, project: x.project }) }))],
     ['programs', l.programs.map((x) => ({ key: `${x.id} ${x.start}`, text: x.project ? t('leave.program', { name: x.name, project: x.project }) : x.name }))],
   ];
@@ -53,7 +54,7 @@ function LeaveForm({ person, l, first, onDone, onCancel }: { person: Person; l: 
   const [programs, setPrograms] = useState<'leave' | 'stop'>('leave');
   const [to, setTo] = useState('');
   const [reason, setReason] = useState('');
-  const work = l.projects.length + l.apps.length + l.plans.length + l.secrets.length;
+  const work = l.projects.length + l.apps.length + l.plans.length + l.schedules.length + l.secrets.length;
   const others = (people.data ?? []).filter((x) => x.id !== person.id && x.state === 'active');
   const base = { person: person.id, name: person.name, programs };
   const suspend = useAction<Record<string, unknown>, Suspended>('prm.person.suspend', {

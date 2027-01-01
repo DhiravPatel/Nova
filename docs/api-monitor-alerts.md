@@ -1,7 +1,8 @@
 # System Monitor, alerts, notifications: actions and interfaces
 
 Shapes of notifications, layout and search: `web-server-shapes.md`. Times are RFC 3339 with milliseconds unless they are named
-`…Ms` or stand in a row of a curve (milliseconds since 1970). A missing value is `null`, never 0.
+`…Ms` or stand in a row of a curve (milliseconds since 1970). A missing value is left out, never 0 and never `null`.
+The additions of Stage 1.0 (explanations, project use, checks, own rules, answers, quiet times, sign of life) are in `v1/mon.md` and `v1/alr.md`.
 
 ## System Monitor (`internal/modules/mon`)
 

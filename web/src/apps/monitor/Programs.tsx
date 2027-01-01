@@ -1,9 +1,9 @@
-import { Ban, Info, ListTree, Pause, Play, Snail, Square, TrendingUp, Zap } from 'lucide-react';
+import { Ban, HeartPulse, Info, ListTree, Pause, Play, Snail, Square, TrendingUp, Zap } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useT, type T } from '@/i18n';
-import { format, useAction, useCan, useMe, useStream, useWindow } from '@/sdk';
-import { Breadcrumbs, Button, Code, Dialog, FaultNotice, IconButton, KeyValue, Notice, Page, SearchInput, Segmented, State, streamState, Table, Time, Toolbar, useSize, View, type Column, type MenuItem } from '@/ui';
-import { unitKey, unitName, type Program, type ProgramsMsg, type Unit } from './types.ts';
+import { canOpenObject, format, openApp, openObject, useAction, useCan, useMe, useStream, useWindow } from '@/sdk';
+import { Breadcrumbs, Button, Code, Dialog, IconButton, KeyValue, Notice, Page, SearchInput, Segmented, State, streamState, Table, Time, Toolbar, useSize, View, type Column, type MenuItem, type Sort } from '@/ui';
+import { plainId, unitKey, unitName, type Program, type ProgramsMsg, type Unit } from './types.ts';
 import { unitColumns } from './Overview.tsx';
 import type { Fault } from '@/sdk';
 
@@ -103,13 +103,15 @@ export function Programs() {
   }, [t, view, units, narrow]);
   const groupName = group && (units && groups[0] ? (groups[0].projectName ?? unitName(t, groups[0])) : group.replace(/^project:/, ''));
   const asGroups = view === 'project' && !group;
+  const sort: Sort | null = typeof params.sort === 'string' ? { by: params.sort, desc: params.up !== true } : null;
+  const onSort = (x: Sort | null) => setParams({ sort: x?.by, up: x && !x.desc ? true : undefined });
   const text = { text: search, clear: () => setParams({ search: undefined }) };
   return (
     <Page
       toolbar={
         <Toolbar label={t('tab.programs')}>
           <SearchInput label={t('programs.search')} value={search} onChange={(v) => setParams({ search: v })} />
-          <Segmented label={t('programs.view')} value={view} onChange={(v) => setParams({ view: v, group: undefined })}
+          <Segmented label={t('programs.view')} value={view} onChange={(v) => setParams({ view: v, group: undefined, sort: undefined, up: undefined })}
             options={[{ value: 'project', label: t('programs.project') }, { value: 'list', label: t('programs.list') }, { value: 'tree', label: t('programs.tree'), icon: ListTree }]} />
           <Segmented label={t('programs.show')} value={show} onChange={(v) => setParams({ show: v, group: undefined })} options={[{ value: 'own', label: t('programs.own') }, { value: 'all', label: t('programs.all') }]} />
           <Toolbar.Space />
@@ -117,15 +119,16 @@ export function Programs() {
         </Toolbar>}>
       <div className="flex h-full min-h-0 flex-col">
         {group && <div className="px-(--pad) pt-2"><Breadcrumbs label={t('programs.group')} parts={[{ label: t('programs.back'), go: () => setParams({ group: undefined }) }, { label: String(groupName) }]} /></div>}
+        {act.result && !chosen && <div className="p-2"><After act={act} /></div>}
         <div ref={box} className="min-h-0 flex-1">
           <View state={streamState(stream, data)} isEmpty={() => found.length === 0} search={text}
             empty={show === 'own' ? { title: t('programs.emptyOwn.title'), body: t('programs.emptyOwn.body'), action: { label: t('programs.showAll'), run: () => setParams({ show: 'all' }) } } : { title: t('programs.count', { shown: 0, total: data?.total ?? 0 }) }}>
             {(d) => asGroups ? (
-              <Table<Unit & { count: number }> key="groups" label={t('programs.group')} rows={groups} rowKey={(g) => g.id} fileName={t('tab.programs')} scope={show + search} onOpen={(g) => setParams({ group: g.id })}
+              <Table<Unit & { count: number }> key="groups" label={t('programs.group')} rows={groups} rowKey={(g) => g.id} fileName={t('tab.programs')} scope={show + search} sort={sort} onSort={onSort} onOpen={(g) => setParams({ group: g.id })}
                 columns={[...unitColumns(t) as Column<Unit & { count: number }>[], { id: 'count', header: t('programs.col.programs'), value: (g) => g.count, align: 'end', width: 100, hideBelow: 520 }]}
                 summary={`${t('programs.groups', { count: groups.length })}, ${t('programs.count', { shown: found.length, total: d.total })}`} />
             ) : (
-              <Table key={view} label={t('tab.programs')} rows={shown} rowKey={(p) => `${p.id}-${p.start}`} columns={columns} fileName={t('tab.programs')} scope={show + view + group + search}
+              <Table key={view} label={t('tab.programs')} rows={shown} rowKey={(p) => `${p.id}-${p.start}`} columns={columns} fileName={t('tab.programs')} scope={show + view + group + search} sort={view === 'tree' ? null : sort} onSort={onSort}
                 summary={t('programs.count', { shown: shown.length, total: d.total })} onOpen={(p) => setParams({ program: `${p.id}-${p.start}` })}
                 menu={([p]) => (p ? act.menu(p, units?.get(p.group), () => setParams({ program: `${p.id}-${p.start}` })) : [])} />
             )}
@@ -165,10 +168,10 @@ function useActions(t: T) {
   const mine = useMe().person.account;
   const mayEnd = useCan('processes.control');
   const others = useCan('server.power');
-  const [notice, setNotice] = useState<Fault | null>(null);
-  const unit = useRef('');
+  const [result, setResult] = useState<{ fault: Fault; unit?: Unit } | null>(null);
+  const about = useRef('');
   const done = (o: Done, i: Wish) => {
-    setNotice(o.notice ?? null);
+    setResult(o.notice ? { fault: o.notice, unit: o.unit } : null);
     return t(`end.done.${o.state}`, { name: i.name });
   };
   const end = useAction<Wish, Done>('mon.program.end', {
@@ -177,7 +180,7 @@ function useActions(t: T) {
       const k = i.how === 'force' ? 'force' : i.how === 'pause' ? 'pause' : '';
       const v = { name: i.name };
       const body = t(k ? `end.${k}Body` : i.children ? 'end.allBody' : 'end.body');
-      return { title: t(k ? `end.${k}Title` : 'end.title', v), body: unit.current ? `${body} ${t('end.belongs', { unit: unit.current })}` : body, verb: t(k ? `end.${k}Verb` : 'end.verb', v), keep: t('end.keep') };
+      return { title: t(k ? `end.${k}Title` : 'end.title', v), body: about.current ? `${body} ${about.current}` : body, verb: t(k ? `end.${k}Verb` : 'end.verb', v), keep: t('end.keep') };
     },
     undo: (o, i) => (o.state === 'paused' ? { action: 'mon.program.priority', input: { ...i, how: 'continue' } } : null),
   });
@@ -186,7 +189,12 @@ function useActions(t: T) {
     undo: (o, i) => (o.state === 'lowered' && others ? { action: 'mon.program.priority', input: { ...i, how: 'normal' } } : null),
   });
   const run = useCallback((p: Program, u: Unit | undefined, how: string, children = false) => {
-    unit.current = u ? (u.projectName ?? unitName(t, u)) : '';
+    // Who it belongs to and how long it has run already (MON-R4).
+    const project = u?.projectName && u.projectName !== unitName(t, u) ? t('end.project', { name: u.projectName }) : '';
+    about.current = [
+      u && t('end.belongs', { unit: unitName(t, u) }), project, t('end.age', { account: p.account, age: format.duration(Date.now() - Date.parse(p.started)) }),
+      u && ['service', 'personal', 'container'].includes(u.kind) && how !== 'pause' && t('end.again'),
+    ].filter(Boolean).join(' ');
     return (how === 'ask' || how === 'force' || how === 'pause' ? end : set).run({ id: p.id, start: p.start, name: p.name, how, children });
   }, [end, set, t]);
   const may = (p: Program) => mayEnd && (others || (!!mine && p.account === mine));
@@ -194,6 +202,7 @@ function useActions(t: T) {
     const why = p.vital ? { disabledReason: t('programs.menu.vital') } : {};
     return [
       { label: t('programs.menu.details'), icon: Info, run: details },
+      ...(u?.kind === 'nova' ? [{ label: t('again.nova'), icon: HeartPulse, run: () => openApp('updates', { tab: 'health' }) }] : []),
       ...(may(p) ? [
         'divider' as const,
         { label: t('programs.menu.end'), icon: Square, run: () => run(p, u, 'ask'), ...why },
@@ -206,7 +215,22 @@ function useActions(t: T) {
       ] : []),
     ];
   };
-  return { run, may, menu, notice, clear: () => setNotice(null), busy: end.busy || set.busy };
+  return { run, may, menu, result, clear: () => setResult(null), busy: end.busy || set.busy };
+}
+
+/** An effect that a person would not expect, with the way that leads further. */
+function After({ act }: { act: ReturnType<typeof useActions> }) {
+  const t = useT('mon');
+  const { setParams } = useWindow();
+  const { fault, unit: u } = act.result!;
+  const name = u ? unitName(t, u) : '';
+  const service = useAction<{ unit: string }>('services.stop', { onDone: act.clear, done: () => t('again.stopped', { name }) });
+  const mayService = useCan('services.control');
+  const at = u && plainId({ kind: u.kind, id: u.id, name: u.name });
+  const action = fault.code === 'MON-04-E2' ? { label: t('again.disk'), run: () => setParams({ tab: 'disk' }) }
+    : u?.kind === 'service' && mayService ? { label: t('again.stop', { name }), run: () => service.run({ unit: at!.id }) }
+      : at && canOpenObject(at) ? { label: t('health.object', { name }), run: () => openObject(at) } : undefined;
+  return <Notice tone="warning" title={fault.message} action={action} onClose={act.clear}>{fault.next}</Notice>;
 }
 
 function Details({ id, data, act, onClose }: { id: string; data: Data; act: ReturnType<typeof useActions>; onClose: () => void }) {
@@ -230,7 +254,7 @@ function Details({ id, data, act, onClose }: { id: string; data: Data; act: Retu
       </>}>
       <div className="flex flex-col gap-3">
         {!now && <Notice tone="info">{t('ended')}</Notice>}
-        {act.notice && <FaultNotice fault={act.notice} />}
+        {act.result && <After act={act} />}
         {p.fileGone && <Notice tone="warning">{t('details.fileGone', { file: p.file ?? p.name })}</Notice>}
         {odd && <Notice tone="warning">{t('details.fileOther', { name: p.name, file: p.file! })}</Notice>}
         <KeyValue items={[

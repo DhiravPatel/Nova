@@ -1,7 +1,7 @@
-import { Bell, Columns2, Ellipsis, ExternalLink, LayoutGrid, ListTree, Maximize2, Minimize2, Pencil, Plus, RotateCcw, Rows2, Save, Settings2, ShieldAlert, SquareArrowRight, SquareTerminal, X } from 'lucide-react';
+import { Bell, Box, Columns2, Ellipsis, ExternalLink, LayoutGrid, ListTree, Maximize2, Minimize2, Pencil, Plus, RotateCcw, Rows2, Save, Settings2, ShieldAlert, SquareArrowRight, SquareTerminal, X } from 'lucide-react';
 import { Suspense, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useT } from '@/i18n';
-import { notify, notifyFault, openApp, toFault, useShortcut, useWindow, useWish, wish } from '@/sdk';
+import { can, notify, notifyFault, openApp, shellQuote, toFault, useShortcut, useWindow, useWish, wish } from '@/sdk';
 import { shellName, standardPrefs, TerminalScreen, useChoices, type ScreenHandle, type ShellInfo } from '@/shared/terminal';
 import { Badge, Button, Empty, IconButton, Menu, Tabs, Tooltip, useSize, View, type MenuItem } from '@/ui';
 import { Arrangements, OpenDialog, Rename, SaveArrangement, Settings, Shells, type Arrangement } from './dialogs.tsx';
@@ -9,6 +9,7 @@ import { fits, fromSaved, grid, MAX_PARTS, measure, neighbour, parts, readTabs, 
 
 type Open = 'list' | 'open' | 'rename' | 'settings' | 'save' | 'arrangements' | null;
 interface Where { folder?: string; project?: string; plain?: boolean; shell?: string }
+const none: string[] = [];
 const REOPEN_MS = 10 * 60_000;
 
 export default function App() {
@@ -153,6 +154,23 @@ export default function App() {
     else if (arrangement) void openArrangement(arrangement as Arrangement, true);
     else void newTab({ folder: typeof folder === 'string' ? folder : undefined, project: typeof project === 'string' ? project : undefined }).then(() => setParams({ folder: undefined, project: undefined }, { replace: true }));
   });
+  // FIL-23: the paths go into the shown shell as soon as it is connected, or into a new one.
+  const insert = Array.isArray(params.insert) ? params.insert.filter((x): x is string => typeof x === 'string' && x.startsWith('/')) : none;
+  const target = current && infos[current.on] && infos[current.on]!.state !== 'ended' ? current.on : undefined;
+  const wantsShell = insert.length > 0 && (!current || infos[current.on]?.state === 'ended');
+  const opening = useRef(false);
+  useEffect(() => {
+    if (!insert.length) return;
+    const screen = target && screens.current.get(target);
+    if (screen) {
+      setParams({ insert: undefined }, { replace: true });
+      screen.paste(`${insert.map(shellQuote).join(' ')} `);
+      screen.focus();
+    } else if (wantsShell && !opening.current) {
+      opening.current = true;
+      void newTab({}).finally(() => { opening.current = false; if (!latest.current.current) setParams({ insert: undefined }, { replace: true }); });
+    }
+  }); // it looks again after each drawing, because the shell may not be there yet
   useEffect(() => {
     if (params.list) setDialog('list');
   }, [params.list]);
@@ -216,6 +234,7 @@ export default function App() {
       ] : []),
       ...(canReopen ? [{ label: t('menu.reopen'), icon: RotateCcw, run: () => reopen() }] : []),
       'divider',
+      ...(can('containers.exec') ? [{ label: t('menu.container'), icon: Box, run: () => void openApp('containers', { tab: 'shell' }) }] : []),
       { label: t('menu.list'), icon: ListTree, keys: 'ctrl+shift+s', run: () => setDialog('list') },
       { label: t('menu.arrangements'), icon: LayoutGrid, run: () => setDialog('arrangements') },
       ...(current ? [{ label: t('menu.save'), icon: Save, run: () => setDialog('save') }] : []),

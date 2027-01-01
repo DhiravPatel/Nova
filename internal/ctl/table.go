@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 
+	"github.com/nova-desktop/nova/internal/companion"
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/paths"
@@ -40,6 +41,9 @@ type Env struct {
 	In      io.Reader
 	Out     io.Writer
 	ErrOut  io.Writer
+
+	// Companion is set in tests only.
+	Companion *companion.Env
 }
 
 var errAway = errors.New("core does not answer")

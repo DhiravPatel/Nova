@@ -58,13 +58,14 @@ func TestLOG02_T01_Journal(t *testing.T) {
 	if os.Getuid() != 0 {
 		t.Skip("needs root")
 	}
+	from := time.Now().UnixNano()
 	if err := exec.Command("/usr/bin/systemd-run", "--wait", "--quiet", "--unit=ctr-log-test", "/bin/sh", "-c", `echo hello; echo "<3>bad thing"; printf 'raw \377 end\n'; head -c 60000 /dev/zero | tr '\0' y; echo`).Run(); err != nil {
 		t.Skip("no systemd: ", err)
 	}
 	_ = exec.Command("/usr/bin/journalctl", "--sync").Run()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	cmd := command(ctx, arguments(logapi.FollowIn{Kind: logapi.Service, Name: "ctr-log-test.service", Place: logapi.Place{Lines: 100, Limit: 100}})...)
+	cmd := command(ctx, arguments(logapi.FollowIn{Kind: logapi.Service, Name: "ctr-log-test.service", Place: logapi.Place{Since: from, Lines: 100, Limit: 100}})...)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)

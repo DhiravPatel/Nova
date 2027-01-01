@@ -1,6 +1,7 @@
 {
   "app": {
     "title": "Databases",
+    "accepts": { "open": "Look into the database", "import": "Import into a table" },
     "command": {
       "connect": "Connect a database",
       "connectWords": "postgresql, mysql, mariadb, sql, address, connection string",
@@ -1340,6 +1341,11 @@
     "lost": "{count, plural, one {# sign does not exist in this character set and was replaced} other {# signs do not exist in this character set and were replaced}}"
   },
   "import": {
+    "waits": "{file} is ready for the import.",
+    "waitsBody": "Open the database that should get its rows.",
+    "notHere": "Nothing can be imported into this database.",
+    "notHereBody": "It can only be read here, or your role does not include changing it.",
+    "dropServer": "Let go to look into this file.",
     "open": "Import a file",
     "into": "Into",
     "title": "Import a file into {table}",

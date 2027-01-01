@@ -6,10 +6,12 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/nova-desktop/nova/internal/core"
+	"github.com/nova-desktop/nova/internal/modules/aud"
 	"github.com/nova-desktop/nova/internal/modules/mon/history"
 	"github.com/nova-desktop/nova/internal/modules/mon/meter"
 	"github.com/nova-desktop/nova/internal/modules/mon/procs"
@@ -33,9 +35,16 @@ type Module struct {
 	findings []func(context.Context) []Finding
 	judge    judge
 	units    usage
+	cards    cardUse
 	usual    map[string]usualValue
 
-	watch watch
+	watch   watch
+	ledger  ledger
+	nets    accounting
+	live    live // guarded by mu
+	outside outside
+	cloud   cloud
+	checks  checks
 
 	manual bool // tests take the steps themselves
 }
@@ -82,21 +91,46 @@ func (m *Module) register() (err error) {
 		k.Setting(core.SettingDef{Key: "mon.measuring-interval", Kind: core.Int, Default: 5, Min: 1, Max: 60, Unit: "s", Changed: changed}),
 		k.Setting(core.SettingDef{Key: "mon.history", Kind: core.Int, Default: 365, Min: 7, Max: 3 * 365, Unit: "d", Changed: changed}),
 		k.Setting(core.SettingDef{Key: "mon.space-for-history", Kind: core.Int, Default: 500, Min: 50, Max: 20 << 10, Unit: "MB", Changed: changed}),
-		k.MigrateVolatile("MON", markSteps),
+		k.MigrateVolatile("MON", slices.Concat(markSteps, ledgerSteps, resultSteps)),
+		k.Migrate("MON", checkSteps),
 	)
 	if err != nil {
 		return err
 	}
 	k.EventsNeed("MON", "metrics.read")
 	k.Provide("mon", m)
+	k.Provide("history.events", aud.Happenings(m.forHistory))
 	m.registerHealth()
 	m.registerHistory()
 	m.registerPrograms()
+	m.registerExplain()
+	m.registerUse()
+	m.registerChanges()
+	m.registerCloud()
+	m.registerChecks()
 	m.listen()
 	k.OnStart(func(ctx context.Context) error {
+		if err := m.checks.load(ctx); err != nil {
+			return err
+		}
+		if !m.manual {
+			k.Go(m.checks.run)
+		}
+		k.Every(flushEvery, func(ctx context.Context) {
+			if err := m.checks.flush(ctx); err != nil && ctx.Err() == nil {
+				k.Log.Error("the results of checks were not stored", "err", err)
+			}
+		})
+		k.Every(6*time.Hour, func(ctx context.Context) {
+			if err := errors.Join(m.checks.tidy(ctx), m.ledger.tidy(ctx, k, m.now())); err != nil && ctx.Err() == nil {
+				k.Log.Warn("old values were not tidied up", "err", err)
+			}
+		})
 		if src == nil {
 			return nil
 		}
+		m.loadCloud(ctx)
+		m.ledger.load(ctx, k)
 		o := m.options()
 		if m.store, err = history.Open(o); err != nil {
 			// The server is worth more than its curves.
@@ -104,6 +138,7 @@ func (m *Module) register() (err error) {
 		}
 		if !m.manual {
 			k.Go(m.run)
+			k.Every(time.Minute, m.lookAtCloud)
 		}
 		return nil
 	})

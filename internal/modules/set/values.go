@@ -128,6 +128,9 @@ func (m *module) list(c *core.Ctx, _ struct{}) (ListOut, error) {
 		if d.Personal {
 			person = c.Person.ID
 		}
+		if d.Permission != "" && !c.Can(d.Permission) {
+			s.May = false
+		}
 		s.Value, s.Changed = m.k.Settings.Get(person, d.Key)
 		if !s.May && d.Kind == core.Text {
 			s.Value, s.Default, s.Hidden = nil, nil, true
@@ -152,6 +155,9 @@ func (m *module) set(c *core.Ctx, in SetIn, person string) (SetOut, error) {
 	d, ok := m.k.Settings.Def(in.Key)
 	if !ok {
 		return SetOut{}, fault.NotFound()
+	}
+	if d.Permission != "" && !c.MayAll(d.Permission) {
+		return SetOut{}, fault.Forbidden(d.Permission)
 	}
 	var value any
 	if !null(in.Value) {

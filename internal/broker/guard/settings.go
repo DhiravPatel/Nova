@@ -176,6 +176,11 @@ func (j *judge) hostPath(s, value, p string, readOnly bool) {
 	}
 	f := settle(j.Folder)
 	if j.Folder != "" && ownFolder(f) && known && within(lexical, f) && within(real, f) {
+		if !j.Existing && (j.Fixed == nil || !j.Fixed(lexical)) {
+			// The engine follows links anew at every start. Who owns a folder on
+			// the way can put a link to any place of the server there later.
+			j.add(HostFolder, s, value, "exchangeable").Admins = Hint
+		}
 		return
 	}
 	for _, q := range []string{lexical, real} {
@@ -511,6 +516,9 @@ func (j *judge) capability(s, v string) {
 	}
 }
 
+// GainOff reads "no-new-privileges" in all its spellings.
+func GainOff(v string) (on, ok bool) { return gainOff(v) }
+
 // gainOff reads "no-new-privileges" in all its spellings.
 func gainOff(v string) (on, ok bool) {
 	k, val, has := strings.Cut(v, "=")
@@ -810,7 +818,7 @@ func (j *judge) labels(s string, m map[string]string) {
 		return // the project was read from here
 	}
 	for _, k := range marks {
-		if v, ok := m[k]; ok && v != j.Project {
+		if v := m[k]; v != "" && v != j.Project && (j.Same == nil || j.Same(v) != j.Project) {
 			j.add(ForeignNetwork, s, k+"="+v, "project-mark")
 		}
 	}

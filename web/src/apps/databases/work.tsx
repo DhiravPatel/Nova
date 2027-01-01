@@ -12,7 +12,7 @@ export const has = (app: string) => listApps().some((a) => a.id === app);
 
 export interface Params {
   [key: string]: unknown;
-  db?: string; file?: string; tab?: string; schema?: string; table?: string; view?: 'rows' | 'structure'; filters?: Filter[]; sort?: Sort; connect?: boolean; from?: string; edit?: string; install?: boolean; admit?: string; query?: string; restore?: string; copy?: string; window?: string; zone?: Zone;
+  db?: string; file?: string; tab?: string; schema?: string; table?: string; view?: 'rows' | 'structure'; filters?: Filter[]; sort?: Sort; connect?: boolean; from?: string; edit?: string; install?: boolean; admit?: string; query?: string; restore?: string; copy?: string; bring?: string; window?: string; zone?: Zone;
 }
 export function useParams() {
   const w = useWindow();

@@ -41,6 +41,13 @@ type Module struct {
 	days    map[string]forecast
 	crashes map[string][]time.Time
 	group   []told
+	news    []told           // what the desktop has to learn after this look
+	after   []func()         // to be run without the lock
+	own     map[string]*Rule // rules that people have written
+	floods  floods
+	windows []*Window
+	was     map[string]bool // windows that were open at the last look
+	life    life
 	groupAt time.Time
 
 	wmu      sync.Mutex
@@ -56,6 +63,9 @@ type monitor interface {
 	OnReading(func(mon.Reading))
 	AddFindings(func(context.Context) []mon.Finding)
 }
+
+// calmly is the shortest time between two looks at the rules.
+const calmly = 400 * time.Millisecond
 
 // Register adds the module to Core.
 func Register(k *core.Kernel) error {
@@ -77,6 +87,7 @@ func (m *Module) register(k *core.Kernel) error {
 	}
 	m.k, m.box, m.wake, m.post = k, box, make(chan struct{}, 1), make(chan struct{}, 1)
 	m.held, m.pending, m.live, m.quick = map[string]*held{}, map[string]*Alert{}, map[string]*Alert{}, map[string]bool{}
+	m.own, m.was, m.floods = map[string]*Rule{}, map[string]bool{}, floods{By: byCause, Repeat: repeatOften}
 	m.over, m.days, m.crashes, m.watchers = map[string]override{}, map[string]forecast{}, map[string][]time.Time{}, map[chan struct{}]struct{}{}
 	changed := func(context.Context) { m.poke() }
 	err = errors.Join(
@@ -85,12 +96,14 @@ func (m *Module) register(k *core.Kernel) error {
 		k.Setting(core.SettingDef{Key: "alr.repeat-critical-alerts", Kind: core.Int, Default: 240, Min: 15, Max: 24 * 60, Unit: "min"}),
 		k.Setting(core.SettingDef{Key: "alr.test-channels", Kind: core.Choice, Default: "monthly", Options: []string{"weekly", "monthly"}}),
 		k.Setting(core.SettingDef{Key: "alr.messages-per-hour-and-channel", Kind: core.Int, Default: 10, Min: 1, Max: 100}),
+		k.Setting(core.SettingDef{Key: "alr.sign-of-life", Kind: core.Int, Default: 5, Min: 0, Max: 60, Unit: "min"}),
 	)
 	if err != nil {
 		return err
 	}
 	k.EventsNeed("ALR", "alerts.read")
 	k.Provide("alerts", m)
+	k.Provide("changes.alerts", mon.Lines(m.lines))
 	m.actions()
 	m.listen()
 	if m.mon != nil {
@@ -115,10 +128,17 @@ func (m *Module) register(k *core.Kernel) error {
 				case <-t.C:
 				}
 				m.evaluate(ctx)
+				// Thousands of events are one look, not thousands of them.
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(calmly):
+				}
 			}
 		})
 		k.Go(m.deliver)
-		k.Every(time.Hour, func(ctx context.Context) { m.clean(ctx); m.regular(ctx) })
+		k.Go(m.signs)
+		k.Every(time.Hour, func(ctx context.Context) { m.clean(ctx); m.regular(ctx); m.weekly(ctx) })
 		return nil
 	})
 	return nil
@@ -152,7 +172,12 @@ func (m *Module) set() string {
 	return Normal
 }
 
-func (m *Module) limits(r *Rule) limits { return r.limits(m.set(), m.over[r.ID]) }
+func (m *Module) limits(r *Rule) limits {
+	if o := r.Own; o != nil {
+		return limits{on: o.On, threshold: o.Threshold, after: time.Duration(o.ForSeconds) * time.Second}
+	}
+	return r.limits(m.set(), m.over[r.ID])
+}
 
 // possible tells whether anybody supplies what a rule needs.
 func (m *Module) possible(r *Rule) bool {
@@ -163,6 +188,10 @@ func (m *Module) possible(r *Rule) bool {
 		if m.mon == nil {
 			return false
 		}
+		if r.Sourced {
+			_, ok := m.mon.(interface{ Troubles() []mon.Trouble })
+			return ok
+		}
 		now, ok := m.mon.Now()
 		return ok && (r.ID != memPress || now.Machine.Pressure)
 	}
@@ -171,7 +200,7 @@ func (m *Module) possible(r *Rule) bool {
 			return true
 		}
 	}
-	return slices.ContainsFunc(m.k.Actions(), func(a core.Action) bool { return strings.HasPrefix(a.Feature, r.Needs+"-") })
+	return !r.Sourced && slices.ContainsFunc(m.k.Actions(), func(a core.Action) bool { return strings.HasPrefix(a.Feature, r.Needs+"-") })
 }
 
 func text(d core.Data, names ...string) string {
@@ -224,6 +253,35 @@ func (m *Module) listen() {
 	on("container.unhealthy", func(e core.Event) { m.Raise(unhealthy, e.Object, 0, "") })
 	on("container.removed", func(e core.Event) { m.Clear(unhealthy, e.Object); m.Clear(restarting, e.Object) })
 	on("container.state-changed", m.container)
+	// Who may see these things is decided more narrowly than for other alerts.
+	with := func(rule, need string) func(core.Event) {
+		return func(e core.Event) {
+			m.mu.Lock()
+			defer m.mu.Unlock()
+			m.hold(rule, e.Object, 0, "", need)
+		}
+	}
+	on("login.unusual", with(oddSignIn, "security.read"))
+	on("exposure.found", with(openDoor, "security.read"))
+	on("integrity.changed", with(fileEdited, "security.read"))
+	on("job.missed", func(e core.Event) { m.Raise(schedule, e.Object, 0, "") })
+	on("run.finished", func(e core.Event) {
+		switch text(e.Data, "result", "state") {
+		case "failed", "timeout", "stopped":
+			m.Raise(schedule, e.Object, 0, "")
+		case "":
+		default:
+			m.Clear(schedule, e.Object)
+		}
+	})
+	on("secret.expiring", func(e core.Event) {
+		if left, ok := e.Data["left"].(int); !ok || left <= 7 {
+			with(secretEnds, "secrets.read")(e)
+		}
+	})
+	on("secret.rotated", func(e core.Event) { m.Clear(secretEnds, e.Object) })
+	m.listenOwn()
+	m.listenWindows()
 }
 
 func (m *Module) container(e core.Event) {

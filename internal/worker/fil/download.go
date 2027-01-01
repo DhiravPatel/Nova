@@ -5,6 +5,7 @@ import (
 	"archive/zip"
 	"compress/flate"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -106,6 +107,9 @@ func (c *calm) Write(p []byte) (int, error) {
 }
 
 func (c *calm) rest() {
+	if c == nil { // the work has its own limits
+		return
+	}
 	total := time.Since(c.begun)
 	if work := total - c.waited; work > 2*time.Millisecond {
 		if pause := work - c.waited; pause > 0 {
@@ -146,10 +150,12 @@ func entryName(rel Name) string {
 type packer struct {
 	z   *zip.Writer
 	t   *tar.Writer
-	gz  *gzip.Writer
+	gz  io.WriteCloser
 	c   *calm
 	s   *Service
 	buf []byte
+	// told is called for every piece. May be nil.
+	told func(bytes int64)
 }
 
 func (p *packer) close() error {
@@ -216,6 +222,9 @@ func (p *packer) copy(w io.Writer, r io.Reader) (n int64, err error) {
 				return n, err
 			}
 			n += int64(k)
+			if p.told != nil {
+				p.told(int64(k))
+			}
 			p.c.rest()
 		}
 		if err == io.EOF {
@@ -256,7 +265,20 @@ func (s *Service) sendArchive(c *ops.Call, in filapi.DownloadIn, st *rpc.Stream)
 	if err := st.Send(h); err != nil {
 		return err
 	}
-	out := filapi.Sent{Secrets: []Name{}}
+	out, err := s.pack(c, p, in.Paths, in.LeaveOut, nil, nil)
+	if err != nil {
+		return err
+	}
+	if err := p.close(); err != nil {
+		return err
+	}
+	return st.Send(out)
+}
+
+// pack puts everything into an archive. Files that cannot be read are named in
+// a text inside. skip is left out: the archive itself.
+func (s *Service) pack(ctx context.Context, p *packer, paths []Name, leaveOut []string, skip *safefs.Info, tell func(at Name, files int64)) (out filapi.Sent, err error) {
+	out.Secrets = []Name{}
 	var leftOut, changed []string
 	note := func(l *[]string, count *int, rel Name, why string) {
 		if *count++; len(*l) < 10_000 {
@@ -264,7 +286,7 @@ func (s *Service) sendArchive(c *ops.Call, in filapi.DownloadIn, st *rpc.Stream)
 		}
 	}
 	tops := map[Name]int{}
-	for _, path := range in.Paths {
+	for _, path := range paths {
 		d, n, err := safefs.Locate(path)
 		if err != nil {
 			note(&leftOut, &out.Left, path.Base(), "")
@@ -275,15 +297,23 @@ func (s *Service) sendArchive(c *ops.Call, in filapi.DownloadIn, st *rpc.Stream)
 			stem, ext := safefs.SplitExt(n)
 			top = Name(fmt.Sprintf("%s (%d)%s", stem, tops[n], ext))
 		}
-		w := walker{ctx: c}
+		w := walker{ctx: ctx}
 		var fatal error
 		w.see = func(d *safefs.Dir, n, rel Name, info safefs.Info) error {
+			if (rel != top && own(n)) || (skip != nil && skip.Same(info)) {
+				return errSkip // unfinished files and the trash
+			}
+			if tell != nil {
+				tell(path+rel[len(top):], 0)
+			}
 			switch info.Kind {
 			case safefs.Folder:
 				if k := heavy(d, n); k != "" && rel != top {
-					for _, l := range in.LeaveOut {
+					for _, l := range leaveOut {
 						if l == k {
-							note(&leftOut, &out.Left, rel, " ("+k+")")
+							if skip == nil { // a download says it inside; here the person has just chosen it
+								note(&leftOut, &out.Left, rel, " ("+k+")")
+							}
 							return errSkip
 						}
 					}
@@ -327,6 +357,9 @@ func (s *Service) sendArchive(c *ops.Call, in filapi.DownloadIn, st *rpc.Stream)
 			}
 			out.Files++
 			out.Bytes += size
+			if tell != nil {
+				tell(path+rel[len(top):], 1)
+			}
 			return nil
 		}
 		w.problem = func(rel Name, err error) {
@@ -339,10 +372,10 @@ func (s *Service) sendArchive(c *ops.Call, in filapi.DownloadIn, st *rpc.Stream)
 		err = w.walk(d, n, top)
 		d.Close()
 		if fatal != nil {
-			return fatal
+			return out, fatal
 		}
 		if err != nil {
-			return err
+			return out, err
 		}
 	}
 	if len(leftOut)+len(changed) > 0 {
@@ -354,11 +387,8 @@ func (s *Service) sendArchive(c *ops.Call, in filapi.DownloadIn, st *rpc.Stream)
 			fmt.Fprintf(&b, "These %d files changed while they were being packed. Download them again if you need them:\n\n%s\n", out.Changed, strings.Join(changed, "\n"))
 		}
 		if _, err := p.add("NOVA - please read.txt", safefs.Info{Kind: safefs.File, Mode: 0o644, UID: s.uid, Modified: time.Now(), Size: int64(b.Len())}, "", strings.NewReader(b.String())); err != nil {
-			return err
+			return out, err
 		}
 	}
-	if err := p.close(); err != nil {
-		return err
-	}
-	return st.Send(out)
+	return out, nil
 }

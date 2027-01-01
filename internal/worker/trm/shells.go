@@ -20,10 +20,13 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode"
 
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/paths"
 	"github.com/nova-desktop/nova/internal/worker/trm/keep"
+	"github.com/nova-desktop/nova/internal/worker/trm/marks"
+	"github.com/nova-desktop/nova/internal/worker/trm/remote"
 )
 
 // outputLife is how long the output of an ended shell stays.
@@ -140,6 +143,9 @@ func (s *shells) ask(ctx context.Context, person, id string, r keep.Request) (ke
 		if err == nil {
 			return public(now), nil
 		}
+		if f := refused(err); f != nil {
+			return public(i), f
+		}
 		if i = s.settle(dir, i); i.State == keep.Running {
 			return i, fault.Unavailable("This shell").WithDetail(err.Error())
 		}
@@ -161,7 +167,7 @@ func (s *shells) request(ctx context.Context, dir string, i keep.Info, r keep.Re
 		return i, err
 	}
 	if m.Info == nil {
-		return i, errors.New(m.Error)
+		return i, answer(m.Error)
 	}
 	return *m.Info, nil
 }
@@ -253,8 +259,8 @@ func (s *shells) follow() (<-chan keep.Info, func()) {
 	return c, func() { s.fmu.Lock(); delete(s.followers, c); s.fmu.Unlock() }
 }
 
-func (s *shells) open(ctx context.Context, person string, in OpenIn) (keep.Info, error) {
-	none := keep.Info{}
+func (s *shells) open(ctx context.Context, person string, in OpenIn) (OpenOut, error) {
+	none := OpenOut{}
 	acc, err := account()
 	if err != nil {
 		return none, err
@@ -270,16 +276,36 @@ func (s *shells) open(ctx context.Context, person string, in OpenIn) (keep.Info,
 		// Whoever has no login shell gets none by choosing another one.
 		return none, fault.Spec("TRM-01-E1").WithStatus(403)
 	}
+	if in.Raised != nil && in.Ssh != nil || len(in.Start) > startMax || strings.ContainsFunc(in.Start, unicode.IsControl) {
+		return none, fault.Invalid("start", "This start action does not fit.")
+	}
 	folder, err := startFolder(string(in.Folder), acc.home)
+	gone := err != nil && in.HomeIfGone
+	if gone {
+		folder, err = acc.home, nil
+	}
 	if err != nil {
 		return none, err
+	}
+	var looked remote.Checked
+	if in.Ssh != nil {
+		if looked, err = s.reach(ctx, *in.Ssh); err != nil {
+			return none, err
+		}
+	}
+	if in.Raised != nil {
+		if err := maySudo(ctx); err != nil {
+			return none, err
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	n := 0
 	for _, i := range s.list(ctx, person) {
 		if i.State == keep.Running {
-			n++
+			if n++; in.Raised != nil && i.Raised != nil {
+				return none, fault.New(409, "TRM-09-ONE", "You already have an elevated shell.", "Go on in that one, or end it first.").With("id", i.ID)
+			}
 		}
 	}
 	if n >= in.Limit {
@@ -298,9 +324,28 @@ func (s *shells) open(ctx context.Context, person string, in OpenIn) (keep.Info,
 		}
 	}
 	_ = os.Chmod(s.root, 0o700)
-	i := keep.Info{ID: id, Person: person, Account: acc.name, Shell: shell, Folder: folder, Project: in.Project, Name: in.Name, Cols: in.Cols, Rows: in.Rows}
+	i := keep.Info{ID: id, Person: person, Account: acc.name, Shell: shell, Folder: folder, Project: in.Project, Name: in.Name, Profile: in.Profile, Cols: in.Cols, Rows: in.Rows}
 	i.Sock = socketPath(dir, id)
-	c := keep.Config{Info: i, Dir: dir, Args: arguments(shell, in.Plain), Env: environment(acc, shell, id, in.Env), Lines: in.Lines, KeepMs: in.KeepMs}
+	c := keep.Config{Info: i, Dir: dir, Args: arguments(shell, in.Plain), Env: environment(acc, shell, id, in.Env), Lines: in.Lines, KeepMs: in.KeepMs, Start: in.Start, Tag: in.Tag}
+	switch {
+	case in.Ssh != nil:
+		c.Remote, c.Shell, c.Folder, c.Start = in.Ssh.label(), sshExe, acc.home, ""
+		if c.Args, err = s.ssh().Prepare(dir, filepath.Dir(i.Sock), in.Ssh.Target, in.Ssh.Kept, looked); err != nil {
+			os.RemoveAll(dir)
+			return none, err
+		}
+	case in.Raised != nil:
+		raise(&c, *in.Raised)
+	case !in.Plain:
+		word := newID()
+		var ok bool
+		if c.Args, c.Env, ok = marks.Prepare(shell, word, dir, c.Args, c.Env); ok {
+			c.Word = word
+		}
+	}
+	if len(in.History) > 0 && in.Ssh == nil {
+		c.Past = &keep.Past{Dir: s.past(), Key: in.History}
+	}
 	if err := start(c); err != nil {
 		os.RemoveAll(dir)
 		return none, fault.New(500, "TRM-START", "The shell could not be started.", "Try again. The details say what the system answered.").WithDetail(err.Error())
@@ -316,7 +361,7 @@ func (s *shells) open(ctx context.Context, person string, in OpenIn) (keep.Info,
 		}
 	}
 	s.fmu.Unlock()
-	return public(i), nil
+	return OpenOut{public(i), gone}, nil
 }
 
 // spare finds a place for the few files of a shell in memory and connects it

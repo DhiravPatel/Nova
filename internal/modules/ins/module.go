@@ -12,9 +12,11 @@ import (
 )
 
 type Module struct {
-	k    *core.Kernel
-	iam  *iam.Module
-	apps pendingApps
+	k     *core.Kernel
+	iam   *iam.Module
+	apps  pendingApps
+	find  *finder
+	roads *roads
 }
 
 // prm registers later than this module, so it is looked up when it is needed.
@@ -36,6 +38,7 @@ func Register(k *core.Kernel) error {
 		return err
 	}
 	m := &Module{k: k, iam: i}
+	k.Provide("ins", m)
 	k.EventsNeed("INS", "server.settings")
 	m.registerHello()
 	m.registerClaim()
@@ -44,6 +47,12 @@ func Register(k *core.Kernel) error {
 	// Where people reach this server by SSH, as far as it is known.
 	k.Provide("ins.address", m.address)
 	m.registerWelcome()
+	if err := m.registerFound(); err != nil {
+		return err
+	}
+	if err := m.registerProfile(); err != nil {
+		return err
+	}
 	registerDev(m)
 	k.OnStart(func(ctx context.Context) error {
 		m.expire(ctx)

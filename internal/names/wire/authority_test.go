@@ -151,7 +151,7 @@ func newLab(t *testing.T, own bool) *lab {
 	port := freePort(t)
 	c := map[string]any{"listenAddress": fmt.Sprintf("127.0.0.1:%d", port), "certificate": write("cert.pem", cert), "privateKey": write("key.pem", key),
 		"httpPort": must(strconv.Atoi(p.webPort)), "tlsPort": 15999, "externalAccountBindingRequired": own, "retryAfter": map[string]int{"authz": 1, "order": 1},
-		"profiles": map[string]any{"default": map[string]any{"description": "x", "validityPeriod": 7776000}}}
+		"profiles": map[string]any{"default": map[string]any{"description": "x", "validityPeriod": 7776000}, shortLived: map[string]any{"description": "x", "validityPeriod": 576000}}}
 	if own {
 		c["externalAccountMACKeys"] = map[string]string{"kid-1": macKey}
 	}
@@ -209,7 +209,15 @@ func newLab(t *testing.T, own bool) *lab {
 
 func request(l ...string) []byte {
 	k := must(ecdsa.GenerateKey(elliptic.P256(), rand.Reader))
-	return must(x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{DNSNames: l}, k))
+	q := &x509.CertificateRequest{}
+	for _, n := range l {
+		if a := net.ParseIP(n); a != nil {
+			q.IPAddresses = append(q.IPAddresses, a)
+		} else {
+			q.DNSNames = append(q.DNSNames, n)
+		}
+	}
+	return must(x509.CreateCertificateRequest(rand.Reader, q, k))
 }
 
 // get orders as Core does.
@@ -509,5 +517,28 @@ func TestDOM03_ProofsNeverLeaveTheirFolder(t *testing.T) {
 	_ = os.Symlink(out, filepath.Join(root, ".well-known"))
 	if _, err := p.put("cccccccccccccccccccccc", "x"); err == nil {
 		t.Error("followed a link")
+	}
+}
+
+// A bare address gets a certificate of some days, and only a public one may
+// be asked for outside of tests.
+func TestINS09_T01_BareAddress(t *testing.T) {
+	l := newLab(t, false)
+	_, chain, f := l.get(names.OrderIn{Names: []string{"127.0.0.1"}})
+	if f != nil {
+		t.Fatal(f)
+	}
+	leaf := must(leafOf(chain))
+	if life := leaf.NotAfter.Sub(leaf.NotBefore); leaf.VerifyHostname("127.0.0.1") != nil || life > 8*24*time.Hour {
+		t.Errorf("%v %v %v", leaf.IPAddresses, leaf.DNSNames, life)
+	}
+	l.dev = false
+	if _, _, f := l.get(names.OrderIn{Names: []string{"127.0.0.1"}}); f == nil || f.Code != "INVALID" {
+		t.Error(f)
+	}
+	for _, n := range []string{"10.0.0.1", "192.168.1.1", "169.254.169.254", "fe80::1", "::ffff:8.8.8.8", "2001:DB8::1"} {
+		if _, err := readOrder(names.OrderIn{Names: []string{n}, Request: request(n), Key: l.key}); err == nil {
+			t.Error(n)
+		}
 	}
 }

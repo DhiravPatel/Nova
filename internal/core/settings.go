@@ -36,6 +36,8 @@ type SettingDef struct {
 	Module   string                `json:"module"`
 	Check    func(value any) error `json:"-"`
 	Changed  func(context.Context) `json:"-"`
+	// Permission is needed besides the general one for changing settings.
+	Permission string `json:"-"`
 }
 
 var settingSteps = []string{`

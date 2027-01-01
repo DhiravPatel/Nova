@@ -294,7 +294,7 @@ it('shows only what the person may do', async () => {
   onlyPermissions(s, ['files.read']);
   await show();
   await user.click(await screen.findByRole('button', { name: 'Actions for README.md' }));
-  expect((await screen.findAllByRole('menuitem')).map((m) => m.textContent)).toEqual(['OpenEnter', 'Download', 'Copy path']);
+  expect((await screen.findAllByRole('menuitem')).map((m) => m.textContent)).toEqual(['OpenEnter', 'Download', 'Label', 'Add to favourites', 'PropertiesAlt+Enter', 'Copy path']);
   expect(screen.queryByRole('button', { name: 'Upload' })).toBeNull();
 });
 

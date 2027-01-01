@@ -43,15 +43,17 @@ const (
 
 // Listing asks for a part of a folder.
 type Listing struct {
-	Path        Name    `json:"path"`
-	Sort        Sort    `json:"sort,omitempty"` // name
-	Descending  bool    `json:"descending,omitempty"`
-	Mixed       bool    `json:"mixed,omitempty"` // folders among the files
-	Hidden      bool    `json:"hidden,omitempty"`
-	Filter      string  `json:"filter,omitempty"`
-	FoldersOnly bool    `json:"foldersOnly,omitempty"`
-	Limit       int     `json:"limit,omitempty"`
-	After       *Cursor `json:"after,omitempty"`
+	Path        Name   `json:"path"`
+	Sort        Sort   `json:"sort,omitempty"` // name
+	Descending  bool   `json:"descending,omitempty"`
+	Mixed       bool   `json:"mixed,omitempty"` // folders among the files
+	Hidden      bool   `json:"hidden,omitempty"`
+	Filter      string `json:"filter,omitempty"`
+	FoldersOnly bool   `json:"foldersOnly,omitempty"`
+	// Deep also follows what changes in the folders below (FIL-19).
+	Deep  bool    `json:"deep,omitempty"`
+	Limit int     `json:"limit,omitempty"`
+	After *Cursor `json:"after,omitempty"`
 }
 
 // Cursor names the last entry of a page. It needs no memory on the server and
@@ -95,13 +97,26 @@ type FolderMessage struct {
 	Changes *Changes `json:"changes,omitempty"`
 	// Reload: too much has changed to be named.
 	Reload bool `json:"reload,omitempty"`
-	// Polling says why changes arrive with a delay: "limit" or "system".
+	// Polling says why changes arrive with a delay: "limit" or "network".
 	Polling string `json:"polling,omitempty"`
+	// Setting of the system that decides about the limit, with its value.
+	Setting string `json:"setting,omitempty"`
+	Value   int    `json:"value,omitempty"`
+	// Deep tells how much of the folders below is followed.
+	Deep *Deep `json:"deep,omitempty"`
+}
+
+type Deep struct {
+	Folders int `json:"folders"`
+	// Partial: there are more folders than can be followed.
+	Partial bool `json:"partial,omitempty"`
 }
 
 type Changes struct {
 	Put  []Entry `json:"put"`
 	Gone []Name  `json:"gone"`
+	// Inside names folders of this list in which something changed.
+	Inside []Name `json:"inside,omitempty"`
 }
 
 type Place struct {

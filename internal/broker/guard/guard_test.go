@@ -17,6 +17,7 @@ const pinned = "docker.io/library/nginx@sha256:0123456789abcdef0123456789abcdef0
 func facts() Facts {
 	links := map[string]string{"/srv/shop/out": "/etc", "/srv/shop/run": "/run", "/data/link": "/srv/shop/data", "/dev/disk/by-id/x": "/dev/sda", "/dev/innocent": "/dev/sda"}
 	return Facts{Policy: Strict(), Project: "shop", Folder: "/srv/shop",
+		Fixed: func(p string) bool { return !within(p, "/srv/shop/upload") },
 		Resolve: func(p string) (string, error) {
 			if strings.HasPrefix(p, "/proc/") || strings.HasPrefix(p, "/home/") {
 				return "", errors.New("permission denied")
@@ -41,6 +42,23 @@ func facts() Facts {
 		Container: func(n string) Group {
 			return map[string]Group{"shop-web": {Known: true, Project: "shop"}, "blog-web": {Known: true, Project: "blog"}}[n]
 		},
+	}
+}
+
+// A folder that others can exchange for a link is not handed to people without
+// administrator rights, because the engine follows links at every start.
+func TestCTR05_R2_ExchangeableFolder(t *testing.T) {
+	body := []byte(host(`"Binds":["/srv/shop/upload/a:/data"]`))
+	if o, a, _ := worst(Check(body, facts()), HostFolder); o != Refused || a != Hint {
+		t.Error(o, a)
+	}
+	f := facts()
+	f.Fixed = nil
+	if o, _, _ := worst(Check([]byte(host(`"Binds":["/srv/shop/data:/data"]`)), f), HostFolder); o != Refused {
+		t.Error("nobody looked, and it was allowed")
+	}
+	if f.Existing = true; len(Check(body, f)) != 0 {
+		t.Error("containers that exist are judged by their place only")
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nova-desktop/nova/internal/updater"
+	"github.com/nova-desktop/nova/internal/worker/run/cal"
 )
 
 // outside refuses folders of the project, so that a key can never be
@@ -70,7 +71,7 @@ func keygen(args []string) error {
 // checksum of every package from the folder with the packages.
 func sign(args []string) error {
 	f := flag.NewFlagSet("sign", flag.ExitOnError)
-	kind := f.String("kind", "", "versions or notices")
+	kind := f.String("kind", "", "versions, notices or calendar")
 	key := f.String("key", "", "file with the secret key")
 	in := f.String("in", "", "draft")
 	out := f.String("out", "", "signed list")
@@ -121,8 +122,18 @@ func sign(args []string) error {
 		}
 		head(&n.Head)
 		payload, err = json.Marshal(n)
+	case "calendar": // of the languages, with the key of the notices
+		k = updater.KindCalendar
+		var c cal.Calendar
+		if err := strict(draft, &c); err != nil {
+			return err
+		}
+		if err := c.Check(); err != nil {
+			return err
+		}
+		payload, err = json.Marshal(c)
 	default:
-		return errors.New("-kind is versions or notices")
+		return errors.New("-kind is versions, notices or calendar")
 	}
 	if err != nil {
 		return err

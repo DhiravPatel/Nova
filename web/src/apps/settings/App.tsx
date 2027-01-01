@@ -1,7 +1,7 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ScanSearch } from 'lucide-react';
 import { useMemo } from 'react';
 import { useT } from '@/i18n';
-import { openApp, useCan, useWindow, useWish } from '@/sdk';
+import { can, openApp, useCan, useWindow, useWish } from '@/sdk';
 import { Button, List, Page, SearchInput, Section, Split, Toolbar, Tree, View, type TreeNode } from '@/ui';
 import { LookPage } from './Look.tsx';
 import { MarkPage, MemoryPage, PrivacyPage, RecordsPage } from './Pages.tsx';
@@ -67,6 +67,7 @@ function Group({ group, settings, marked, manage }: { group: string; settings: S
   const own = settings.filter((s) => groupOf(s) === group);
   return (
     <Section title={groupName(t, group)} description={t(group.startsWith('you') ? 'about.you' : 'about.server')}>
+      {group === 'server.INS' && can('server.adopt') && <div className="mb-3"><Button icon={ScanSearch} onClick={() => openApp('welcome', { tab: 'found' })}>{t('adopt')}</Button></div>}
       {own.map((s) => <Row key={s.key} s={s} marked={s.key === marked} />)}
     </Section>
   );

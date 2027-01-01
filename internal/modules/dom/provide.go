@@ -176,6 +176,9 @@ func (m *Module) find(c *core.Ctx, q dsk.Query) ([]dsk.Found, error) {
 // late tells whether a certificate needs a person: two thirds of its time
 // are over and the attempts fail.
 func late(q *cert, now time.Time) bool {
+	if q.issued() && q.brief() {
+		return q.Attempts >= 2 || core.ParseTime(q.End).Sub(now) < 48*time.Hour
+	}
 	return q.issued() && q.Attempts > 0 && (q.State == failed || q.State == expired) && q.used(now) >= 100.0*2/3
 }
 

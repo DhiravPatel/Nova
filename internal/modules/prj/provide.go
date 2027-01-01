@@ -105,6 +105,16 @@ func (s forRun) OfAccount(_ context.Context, account string) ([]run.Project, err
 	return out, nil
 }
 
+// All lists the projects of all accounts, for the daily look at versions and
+// packages. Who shows them decides what a person may see.
+func (s forRun) All(context.Context) ([]run.Project, error) {
+	out := []run.Project{}
+	for _, p := range s.m.list(func(*Project) bool { return true }) {
+		out = append(out, p.short())
+	}
+	return out, nil
+}
+
 // folders is offered as "prj.folders": the folder of each project by the name
 // that container stacks in it carry. Two projects with the same name are both
 // left out, because then the name proves nothing.

@@ -19,6 +19,7 @@ const (
 	// The last word of a deleted application (Farewell). Nobody chooses these.
 	closed = "closed" // 410
 	last   = "last"   // a notice
+	door   = "door"   // NOVA itself (own.go)
 )
 
 // States of an address.
@@ -172,6 +173,10 @@ type record struct {
 	Told bool `json:"told,omitempty"`
 	// Home is where people sign in to NOVA, for notices that let them through.
 	Home string `json:"home,omitempty"`
+	// Own: people reach NOVA itself here, at Port if it is not 443. Only the
+	// connection settings change it (own.go).
+	Own  bool `json:"own,omitempty"`
+	Port int  `json:"port,omitempty"`
 }
 
 func (r *record) name() string { return r.Names[0] }
@@ -242,6 +247,7 @@ type Address struct {
 	Traffic     *Lately      `json:"traffic,omitempty"`
 	File        string       `json:"file,omitempty"`
 	Kind        string       `json:"kind,omitempty"`
+	Own         bool         `json:"own,omitempty"` // of NOVA itself
 	At          string       `json:"at"`
 	By          string       `json:"by"`
 }

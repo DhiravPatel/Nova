@@ -6,10 +6,15 @@
       "password": "Change password", "passwordWords": "passphrase, secret",
       "recovery": "Create recovery codes", "recoveryWords": "backup codes, lost phone, emergency",
       "sessions": "See and end sessions", "sessionsWords": "sign out everywhere, devices, browsers, log out",
-      "blocks": "See blocked networks", "blocksWords": "brute force, attack, guessing, unblock"
+      "tokens": "Create an access token", "tokensWords": "api key, script, automation, ci, secret, bearer, personal access token",
+      "blocks": "See blocked networks", "blocksWords": "brute force, attack, guessing, unblock",
+      "devices": "See new and known devices", "devicesWords": "this was not me, stolen, unknown sign-in, notice, browser",
+      "lock": "Choose when the screen is locked", "lockWords": "idle, away, screen saver, display, wall, kiosk",
+      "rules": "Limit how long sessions last", "rulesWords": "timeout, idle, expire, session length, policy",
+      "emergency": "Sign everyone out at once", "emergencyWords": "incident, panic, hacked, stolen, revoke all, kill switch"
     }
   },
-  "tabs": { "label": "Parts of your account", "methods": "Sign-in methods", "sessions": "Sessions", "blocks": "Blocked networks" },
+  "tabs": { "label": "Parts of your account", "methods": "Sign-in methods", "sessions": "Sessions", "devices": "Devices", "lock": "Screen lock", "tokens": "Access tokens", "rules": "Session limits", "blocks": "Blocked networks", "emergency": "Emergency" },
   "who": { "name": "Name", "login": "User name", "account": "Linux account", "none": "No Linux account" },
   "full": {
     "title": "The account {account} has full control of the server.", "short": "Full control",
@@ -22,7 +27,7 @@
     "add": "Add passkey", "none": "You have no passkey yet.",
     "notHere": "Passkeys cannot be added at this address, because it is a bare number. Open NOVA under “localhost”.",
     "notBrowser": "This browser does not support passkeys.",
-    "other": "Works only at {host}", "blocked": "Blocked, because it looked copied", "here": "Works at this address",
+    "other": "Works only at {host}", "blocked": "Blocked for safety", "here": "Works at this address",
     "name": "Name of the passkey", "nameHint": "For example “Work laptop”. Up to 40 characters.", "suggested": "My device",
     "continue": "Create passkey", "added": "The passkey {name} was added.", "rename": "Rename", "renamed": "The passkey is now called {name}.",
     "remove": "Remove", "removed": "The passkey {name} was removed.", "failed": "No passkey was created.", "failedBody": "The device or you stopped it. Nothing has changed.",
@@ -59,7 +64,7 @@
   "sessions": {
     "about": "Every browser in which you are signed in. End what you do not recognise, then change your password.",
     "device": "Browser", "state": "State", "method": "Signed in with", "ip": "Address", "started": "Started", "ends": "Ends without activity",
-    "current": "This browser", "active": "Active", "locked": "Locked",
+    "current": "This browser", "display": "Display", "active": "Active", "locked": "Locked",
     "tunnel": "SSH tunnel", "end": "End session",
     "methods": { "passkey": "Passkey", "password": "Password", "app": "Password and app", "recovery": "Password and recovery code", "claim": "Claim of the server", "development": "Development" },
     "others": "End all other sessions", "all": "End all sessions",
@@ -77,5 +82,107 @@
     "emptyTitle": "No network is blocked.", "emptyBody": "A network appears here after many wrong attempts to sign in, and disappears by itself.",
     "ask": "Remove the block of {network}?", "askBody": "Sign-in attempts from there are checked again at once.", "keep": "Keep blocked", "done": "{network} is no longer blocked.",
     "count": "{count, plural, one {# network} other {# networks}}"
+  },
+  "devices": {
+    "about": "You get a notice when your account is used in a browser for the first time. If you do not recognise one, say so: its session ends at once and what was used to sign in is blocked.",
+    "news": "New devices", "noNews": "No new device in the last 90 days.",
+    "mine": "This was me", "other": "This was not me", "stillOther": "It was not me after all", "mineOf": "This was me: {device}", "otherOf": "This was not me: {device}",
+    "mineDone": "The device is known now.", "wasMine": "That was you", "wasOther": "That was not you", "notSent": "The notice could not be sent.",
+    "channel": "Add a channel", "channelBody": "New devices are shown here and in the notification centre only.",
+    "suggest": "Are these notices a burden?", "suggestBody": "Browsers that delete their data look new every time. A passkey identifies your device properly.",
+    "when": "Tell me about", "whenHint": "NOVA does not look up where an address is. It compares networks with those you have used before.",
+    "whens": { "device": "Every new device", "device-and-place": "A new device in a new network only" }, "saved": "Saved.",
+    "known": "Known devices", "knownAbout": "Browsers in which you have signed in. A forgotten one counts as new at its next sign-in.",
+    "name": "Browser", "used": "Last sign-in", "forget": "Forget", "forgotten": "{name} counts as new from now on."
+  },
+  "steps": {
+    "title": "What to do next", "close": "Done",
+    "ended": "{ended, plural, =0 {That session had ended already.} other {That session has ended.}}", "blocked": "Blocked: {list}.", "nothing": "There was nothing to block.",
+    "what": { "passkey": "the passkey", "password": "your password", "app": "the authenticator app", "recovery": "your recovery codes" },
+    "password": "Set a new password that you use nowhere else.", "method": "Add a new passkey or app in place of the blocked one.", "recovery": "Create new recovery codes.",
+    "sessions": "End every other session that you do not recognise.", "audit": "Look at what was done in your name.", "auditOpen": "Open the audit log",
+    "emergency": "If more than one account may be affected, sign everyone out.", "tell": "Tell an Owner of this server what happened."
+  },
+  "lock": {
+    "about": "A locked screen shows nothing of this server. Programs, builds and file transfers go on. Your passkey or code brings everything back.",
+    "now": "Lock the screen now", "after": "Lock after", "afterHint": "Time without a key or a click.", "most": "This server allows {minutes} minutes at most.",
+    "minutes": "{minutes, plural, one {# minute} other {# minutes}}", "never": "Never", "saved": "Saved.",
+    "shows": "On the lock screen", "showsHint": "Names of projects are never shown.", "show": { "nothing": "Nothing", "clock": "The clock and your name", "alerts": "Also the number of open alerts" },
+    "neverHere": "Never lock this browser", "neverHint": "For a device that only you can reach.", "neverWarn": "Everybody who can reach this device can work in your name."
+  },
+  "display": {
+    "title": "Use this browser as a display", "about": "For a screen on a wall. It shows what a Viewer may see, can change nothing and is never locked.",
+    "start": "Make this a display", "ask": "Make this browser a display?", "askBody": "It loses your rights until somebody signs in again. Drafts stay in this browser.", "keep": "Keep my rights"
+  },
+  "rules": {
+    "about": "A session ends after some time without activity, and in any case after a longest time. Keys, clicks and typing in a terminal are activity; a log that scrolls is not. Changes reach all sessions within a minute.",
+    "tunnel": "Through the SSH tunnel", "public": "On a public address", "idle": "Without activity", "absolute": "At the latest after",
+    "unit": "Unit of “{label}”", "units": { "min": "minutes", "h": "hours", "d": "days" },
+    "length": { "min": "{n, plural, one {# minute} other {# minutes}}", "h": "{n, plural, one {# hour} other {# hours}}", "d": "{n, plural, one {# day} other {# days}}" },
+    "now": "Now {value}.", "recommended": "Recommended: {value}.", "isRecommended": "This is the recommended value.",
+    "roles": "Exceptions for roles", "rolesAbout": "They count for both ways. Who has several roles gets the limits of the strongest one.", "role": "Role", "addRole": "Add exception", "removeRole": "Remove the exception for {role}",
+    "more": "Displays and the lock screen", "display": "Life of a display", "displayHint": "A browser that only shows things, such as a screen on a wall. 90 days at most.",
+    "lock": "Lock the screen at the latest after", "lockHint": "Nobody can choose a longer time. 0 leaves it to each person.",
+    "reason": "Reason", "reasonHint": "It stands in the history of the settings.", "save": "Save limits", "same": "Nothing has changed.", "saved": "The new limits count from now on.",
+    "ends": "{ends, plural, one {# other session ends at once.} other {# other sessions end at once.}}", "anyway": "Change it anyway", "ownBody": "Choose a longer time, or sign in again afterwards.", "useRecommended": "Use the recommended values",
+    "day": {
+      "breaks": "People sign in again after a longer break.", "mornings": "People work all day with one sign-in and sign in again in the morning.",
+      "weekends": "People stay signed in over night and sign in again after a weekend.", "rarely": "People stay signed in even if they are away for days."
+    },
+    "dayEnd": "Even without a pause a new sign-in is needed after {length}."
+  },
+  "emergency": {
+    "title": "Sign everyone out", "again": "Sign everyone out again",
+    "about": "For the first minutes after something bad: all sessions, shared terminals and previews end, and programs with access tokens stop. Nothing is deleted.",
+    "running": "{name} signed everyone out.", "runningBody": "Until an Owner ends this, a password alone is not enough to sign in.",
+    "reason": "Reason", "reasonHint": "One sentence. It is shown to the others and stands in the audit log.", "since": "Since", "effect": "Stopped",
+    "numbers": "{sessions, plural, one {# session} other {# sessions}}, {tokens, plural, one {# access token} other {# access tokens}}, {others, plural, one {# webhook or link} other {# webhooks and links}}",
+    "keep": "Keep", "keeps": { "session": "My own session", "sessionHint": "You go on working here.", "nothing": "Nothing", "nothingHint": "If your own account may have been stolen. You sign in again." },
+    "tokens": "Access tokens", "token": { "pause": "Pause", "pauseHint": "You release them one by one when you trust them.", "revoke": "Revoke", "revokeHint": "They never work again. Programs need new ones." },
+    "start": "Sign everyone out", "ask": "Sign everyone out now?",
+    "askBody": "This ends {sessions, plural, one {# session} other {# sessions}} of {people, plural, one {# person} other {# people}} and stops {tokens, plural, one {# access token} other {# access tokens}}.", "keepAll": "Change nothing",
+    "started": "{sessions, plural, one {# session has} other {# sessions have}} ended, and {tokens, plural, one {# token has} other {# tokens have}} stopped.",
+    "releaseAll": "Release everything together", "releaseAllHint": "Possible for ten minutes, if this was a mistake.", "releasedAll": "{count, plural, one {# thing works} other {# things work}} again.",
+    "end": "End the emergency", "ownerEnds": "Only an Owner can end it.", "over": "The emergency is over. What is still paused stays paused.",
+    "paused": "Paused", "pausedAbout": "Decide for each whether you still trust it.", "stopped": "Release what you need below.",
+    "kind": "Kind", "kinds": { "token": "Access token", "webhook": "Incoming webhook", "link": "Link to a file" }, "of": "Person", "tried": "Tried since", "before": "Before:",
+    "cannot": "What this does not stop", "cannotBody": "Somebody with a shell of their own on the server is not affected. Look at these next:",
+    "programs": "Programs that you do not know.", "programsOpen": "Show programs", "keys": "SSH keys that open the server.", "keysOpen": "Show SSH keys", "cloud": "The account at your cloud provider. Change its password there."
+  },
+  "move": {
+    "title": "NOVA is moving to {host}", "body": "Your passkey does not work there. Register a new one while this address still works.", "bodyNumber": "Passkeys do not work there, because it is a bare number. Set up an authenticator app while this address still works.",
+    "register": "Register there", "linkMine": "Your personal link", "linkOf": "Link for {name}", "linkMineBody": "Open it in the browser that you use. It works once and only for you.",
+    "linkBody": "Give it to {name} on a way that nobody else reads. Whoever opens it first gets this account. It works once.", "link": "Link", "until": "It works until {time} and cannot be shown again.", "open": "Open the new address", "close": "Close",
+    "progress": "Move to {host}", "ready": "{ready} of {all} can sign in at the new address.", "late": "They cannot sign in once the old address is closed. Wait, or send each of them a link.",
+    "state": { "ready": "Ready", "invited": "Has a link", "waiting": "Not registered" }, "invite": "Create link", "inviteAgain": "Create another link", "inviteOf": "Create a link for {name}"
+  },
+  "tokens": {
+    "about": "A token lets a program work here in your name, with only the rights that you choose and for a limited time.",
+    "add": "Create access token", "emptyTitle": "You have no access token.", "emptyBody": "Create one for each program, so that you can revoke one without stopping the others.",
+    "emptyNot": "Creating tokens needs a right that you do not have.",
+    "name": "Name", "state": "State", "used": "Last used", "until": "Ends", "never": "Never", "active": "Active", "paused": "Paused",
+    "unused": "Not used", "less": "Fewer rights", "lost": "You no longer have this right", "count": "{count, plural, one {# token} other {# tokens}}",
+    "show": "Show details", "rights": "Rights", "networks": "Works from", "anywhere": "Anywhere", "created": "Created", "usedBy": "Last used by", "madeBy": "Made by the token",
+    "pausedTitle": "This token does not work at the moment.", "unusedBody": "Nothing has used this token for a long time. If you do not need it, revoke it.",
+    "why": { "limits": "Its program kept sending too many requests. Correct the program, then release the token.", "emergency": "All tokens were paused in an emergency. Somebody who manages emergencies can release it.", "other": "Somebody has to release it." },
+    "release": "Release", "released": "{name} works again.",
+    "revoke": "Revoke", "revoked": "{name} no longer works.", "askRevoke": "Revoke “{name}”?", "askRevokeBody": "Programs that use it stop working at once. This cannot be undone.", "keep": "Keep the token",
+    "replace": "Replace the secret", "askReplace": "Replace the secret of “{name}”?", "askReplaceBody": "You get a new secret with the same rights. The old one stops working at once."
+  },
+  "make": {
+    "about": "It can never do more than you can. If you lose a right, the token loses it too.",
+    "nameHint": "Say which program uses it, for example “Build system of the shop”.", "suggested": "Use “{name}”",
+    "add": "Add rights", "purpose": "Purpose", "purposes": { "deploy": "Deploy a project", "watch": "Watch the server", "backup": "Start backups", "one": "Choose one right" },
+    "right": "Right", "place": "Where", "placeHint": "The smaller the part, the less a lost token can do.", "folderHint": "Choose from the list, or type the full path of a folder.",
+    "choose": "Choose an entry from the list.", "addOne": "Add", "none": "None yet. A token starts without any right.", "empty": "Add at least one right.",
+    "remove": "Remove “{right}”", "wide": "More than you have",
+    "days": "Lifetime", "daysUnit": "days", "daysHint": "From 1 to {most} days. Every token ends.",
+    "networksHint": "One network in each line, like 203.0.113.0/24. Empty means anywhere. A lost token is useless elsewhere.", "here": "Add the network of this browser, {network}",
+    "leak": "If this token is lost", "submit": "Create token", "ask": "Create the token “{name}”?", "keep": "Do not create it"
+  },
+  "secret": {
+    "title": "The secret of “{name}”", "label": "Access token", "about": "Copy it now into the program that needs it. NOVA stores only a fingerprint and cannot show it again.",
+    "how": "Programs send it in the head “Authorization: Bearer”. Do not put it into code or messages.", "done": "I have copied it",
+    "ask": "Close without the secret?", "askBody": "The secret cannot be shown again. You can replace it later with a new one that has the same rights.", "close": "Close", "back": "Show it once more"
   }
 }

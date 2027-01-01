@@ -1,6 +1,7 @@
 {
   "app": {
     "title": "Editor",
+    "accepts": { "open": "Open in the editor" },
     "command": { "open": "Open file or folder", "openWords": "edit, code, text, project, config", "new": "Create file", "newWords": "write, text, code", "drafts": "Show unsaved texts", "draftsWords": "drafts, recover, lost, unsaved" }
   },
   "tabs": "Open files", "tab": { "unsaved": "Unsaved" },
@@ -26,7 +27,7 @@
     "title": "Go to file", "verb": "Open file", "name": "Part of the name or path", "none": "No file matches this name.", "hint": "Add a colon and a number to go to a line.", "reading": "The files of the project are being read.",
     "left": "{count, plural, one {One folder with dependencies is left out.} other {# folders with dependencies are left out.}}", "partial": "The project is very large, so not all of its files are listed."
   },
-  "drop": { "large": "{name} is too large for the editor. Upload it in Files.", "binary": "{name} is not text. Upload it in Files." },
+  "drop": { "open": "{count, plural, one {Let go to open it here.} other {Let go to open them here.}}", "large": "{name} is too large for the editor. Upload it in Files.", "binary": "{name} is not text. Upload it in Files." },
   "save": {
     "copy": "This folder allows no second file, so the old text was copied to {path} before saving.", "stopped": "{name} was not saved.", "files": "{count, plural, one {# file} other {# files}}", "as": "{name} was saved."
   },
@@ -52,6 +53,23 @@
     "nowhere": "This browser has no room for your text.", "nowhereBody": "Save the file now, or copy the text."
   },
   "only": { "role": "You can read this file. Your role does not include changing files.", "owner": "This file belongs to {owner}.", "closed": "This file cannot be changed.", "body": "Your account can read it, but not change it.", "copy": "Save a copy" },
+  "raised": {
+    "open": "Change with raised rights", "tab": "Raised", "mark": "You change a file of {owner} with raised rights.", "markBody": "Owner and rights stay as they are, and the old version is kept. Unsaved text is not kept as a draft.",
+    "special": {
+      "sudo": "This file decides who may become root. Content that would lock everybody out is refused. Unsaved text is not kept as a draft.",
+      "ssh": "This file decides who may sign in. Content that would lock everybody out is refused. Unsaved text is not kept as a draft.",
+      "start": "This file decides whether the server starts. Content that would stop it is refused. Unsaved text is not kept as a draft."
+    },
+    "title": "Save {name} with raised rights", "about": "The old version is kept, and you can restore it.", "reason": "Reason", "reasonHint": "It is stored with the change, for example “More connections for the sale”.", "reasonNeeded": "This is a production server. Write why the file is changed.", "reasonLong": "Write at most 300 characters.",
+    "check": "Test the file with {name} before saving", "checkAlways": "{name} tests the file before it is saved. This cannot be left out here.", "noChecker": "There is no test for this kind of file. Read your changes once more.", "unchecked": "A mistake in the file is then noticed only when its service starts.",
+    "ask": "Change {name}?", "askBody": "A wrong setting can stop services of this server.", "askSpecial": "A wrong setting here can lock everybody out. NOVA tests the file first.", "keep": "Leave it as it is",
+    "refused": "The file was not saved.", "saved": "The file was saved.", "stale": "{service} still works with the old settings.", "reload": "Reload {service}", "reloading": "{service} reads its settings again.",
+    "package": "This file belongs to the package {name}.", "packageBody": "An update may ask later about your changes.", "packageBeside": "An update may ask later about your changes. {path} is a place for additions that no update touches.", "beside": "Write additions there",
+    "bytes": "This text cannot be changed here safely.", "bytesBody": "It is not UTF-8, or its line ends are mixed. Change it in a terminal.",
+    "versions": "Earlier versions", "versionsOf": "Earlier versions of {name}", "versionsBody": "Each one was replaced at the time shown, for the reason beside it.", "noVersions": "There is no earlier version yet.", "noVersionsBody": "NOVA keeps one each time the file is changed here.",
+    "restore": "Restore", "restoreFrom": "Restore the version from {time}", "restoreAsk": "Restore an earlier version of {name}?", "restoreDirty": "Your unsaved changes are lost with this.", "restored": "The earlier version of {name} is back.",
+    "unsavedFirst": "{name} is open with changes of yours. Save or discard them first."
+  },
   "raw": { "title": "This is a raw view.", "body": "Every byte is one character. It can be read but not changed." },
   "binary": { "body": "It has {size}. You can look at its bytes, or find it in Files.", "raw": "Show raw view", "folder": "Show in Files", "noFiles": "Files is not part of your role here." },
   "encoding": {

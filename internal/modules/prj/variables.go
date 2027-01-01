@@ -531,6 +531,9 @@ func (s forSecrets) Programs(id string) []scr.Program {
 	if a, ok := core.Use[applications](s.m.k, "dep.programs"); ok {
 		out = append(out, a.Programs(id)...)
 	}
+	if a, ok := core.Use[interface{ Programs(project string) []scr.Program }](s.m.k, "aut.programs"); ok {
+		out = append(out, a.Programs(id)...) // schedules; they never run for long, so nothing is restarted
+	}
 	return out
 }
 

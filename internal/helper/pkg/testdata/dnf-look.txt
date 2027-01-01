@@ -1,0 +1,65 @@
+Answers of dnf 4.14 in Rocky Linux 9.9 (aarch64), recorded on 1 January 2027.
+=== dnf -q -C updateinfo list --updates --security
+RLSA-2026:100686 Important/Sec. curl-minimal-7.76.1-44.el9_9.1.aarch64
+RLSA-2026:115016 Important/Sec. expat-2.5.0-9.el9_9.11.aarch64
+RLSA-2026:100679 Important/Sec. expat-2.5.0-9.el9_9.8.aarch64
+RLSA-2026:109517 Moderate/Sec.  glib2-2.68.4-29.el9_9.2.aarch64
+RLSA-2026:110819 Important/Sec. glibc-2.34-290.el9_9.2.aarch64
+RLSA-2026:115930 Important/Sec. glibc-2.34-290.el9_9.3.aarch64
+RLSA-2026:110819 Important/Sec. glibc-common-2.34-290.el9_9.2.aarch64
+RLSA-2026:115930 Important/Sec. glibc-common-2.34-290.el9_9.3.aarch64
+RLSA-2026:110819 Important/Sec. glibc-minimal-langpack-2.34-290.el9_9.2.aarch64
+RLSA-2026:115930 Important/Sec. glibc-minimal-langpack-2.34-290.el9_9.3.aarch64
+=== dnf -q -C updateinfo info --updates --security openssl-libs
+===============================================================================
+  Important: curl security update
+===============================================================================
+  Update ID: RLSA-2026:100686
+       Type: security
+    Updated: 2026-12-04 18:59:28
+       Bugs: 2446448 - 
+           : 2446449 - 
+           : 2446450 - 
+           : 2461202 - 
+           : 2461204 - 
+           : 2461205 - 
+           : 2476979 - 
+           : 2496758 - 
+           : 2496759 - 
+           : 2496763 - 
+           : 2496764 - 
+           : 2496765 - 
+           : 2496767 - 
+           : 2496769 - 
+       CVEs: CVE-2026-11856
+           : CVE-2026-1965
+           : CVE-2026-3783
+           : CVE-2026-3784
+           : CVE-2026-5545
+           : CVE-2026-6253
+           : CVE-2026-6429
+           : CVE-2026-7168
+           : CVE-2026-8286
+           : CVE-2026-8458
+=== dnf -q -C repoquery --upgrades --qf %{name}|%{epoch}|%{version}|%{release}|%{arch}|%{reponame}|%{downloadsize}|%{installsize}|%{summary}
+curl-minimal|0|7.76.1|44.el9_9.1|aarch64|baseos|126535|249049|Conservatively configured build of curl for minimal installations
+expat|0|2.5.0|9.el9_9.11|aarch64|baseos|122130|341811|An XML parser library
+expat|0|2.5.0|9.el9_9.8|aarch64|baseos|121545|341803|An XML parser library
+glib2|0|2.68.4|29.el9_9.2|aarch64|baseos|2705504|13869319|A library of handy utility functions
+glibc-common|0|2.34|290.el9_9.2|aarch64|baseos|296588|1353490|Common binaries and locale data for glibc
+glibc-common|0|2.34|290.el9_9.3|aarch64|baseos|296730|1353490|Common binaries and locale data for glibc
+glibc-minimal-langpack|0|2.34|290.el9_9.2|aarch64|baseos|26865|0|Minimal language packs for glibc.
+glibc-minimal-langpack|0|2.34|290.el9_9.3|aarch64|baseos|26661|0|Minimal language packs for glibc.
+glibc|0|2.34|290.el9_9.2|aarch64|baseos|1786264|6385622|The GNU libc libraries
+glibc|0|2.34|290.el9_9.3|aarch64|baseos|1786016|6385622|The GNU libc libraries
+=== dnf -q -C --assumeno remove rpm
+Error: 
+ Problem: The operation would result in broken dependencies for the following protected packages: dnf
+  - package python3-rpm-4.16.1.3-43.el9_9.aarch64 from @System requires librpm.so.9()(64bit), but none of the providers can be installed
+  - package python3-rpm-4.16.1.3-43.el9_9.aarch64 from @System requires librpmio.so.9()(64bit), but none of the providers can be installed
+  - package python3-rpm-4.16.1.3-43.el9_9.aarch64 from @System requires rpm-libs(aarch-64) = 4.16.1.3-43.el9_9, but none of the providers can be installed
+  - package python3-dnf-4.14.0-37.el9.rocky.0.1.noarch from @System requires python3-rpm >= 4.14.0, but none of the providers can be installed
+  - package rpm-libs-4.16.1.3-43.el9_9.aarch64 from @System requires rpm = 4.16.1.3-43.el9_9, but none of the providers can be installed
+  - package dnf-4.14.0-37.el9.rocky.0.1.noarch from @System requires python3-dnf = 4.14.0-37.el9.rocky.0.1, but none of the providers can be installed
+  - conflicting requests
+  - problem with installed package dnf-4.14.0-37.el9.rocky.0.1.noarch

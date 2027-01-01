@@ -36,6 +36,8 @@ type linux struct {
 	namesAt                         time.Duration
 	last                            raw
 	diskNow, diskBefore             map[string]diskCount
+	about                           map[string]Disk // what does not change
+	killsSeen                       uint64
 }
 
 type raw struct {
@@ -115,12 +117,14 @@ func (l *linux) Clock() time.Duration {
 
 func (l *linux) names() {
 	l.diskNames, l.netNames = map[string]bool{}, map[string]bool{}
+	l.about = map[string]Disk{}
 	list, _ := os.ReadDir("/sys/block")
 	for _, e := range list {
 		n := e.Name()
 		// Combined devices would count everything twice.
 		if !strings.HasPrefix(n, "loop") && !strings.HasPrefix(n, "ram") && !strings.HasPrefix(n, "zram") && !strings.HasPrefix(n, "dm-") && !strings.HasPrefix(n, "md") {
 			l.diskNames[n] = true
+			l.about[n] = about(n)
 		}
 	}
 	list, _ = os.ReadDir("/sys/class/net")
@@ -184,6 +188,7 @@ func (l *linux) Read() (Sample, error) {
 	}
 	if b, err = l.read(l.vm); err == nil {
 		now.kills = parseKills(b)
+		l.killsSeen = now.kills
 	}
 
 	old := l.last
@@ -204,23 +209,190 @@ func (l *linux) Read() (Sample, error) {
 			set(PressIO, share(now.pio, old.pio, us))
 			set(PressIOF, share(now.pioF, old.pioF, us))
 		}
-		var r, w, busy float64
+		var r, w, busy, ops, spent float64
 		for n, d := range l.diskNow {
-			if o, ok := l.diskBefore[n]; ok && d.read >= o.read && d.write >= o.write {
-				r += rate(d.read, o.read, s.Span)
-				w += rate(d.write, o.write, s.Span)
-				busy = max(busy, min(100, float64(d.busy-min(o.busy, d.busy))/float64(s.Span.Milliseconds()+1)*100))
+			o, ok := l.diskBefore[n]
+			if !ok || d.read < o.read || d.write < o.write || d.reads < o.reads || d.writes < o.writes {
+				continue
 			}
+			x := l.about[n]
+			x.Read, x.Write = rate(d.read, o.read, s.Span), rate(d.write, o.write, s.Span)
+			x.Reads, x.Saves = rate(d.reads, o.reads, s.Span), rate(d.writes, o.writes, s.Span)
+			ms := float64(s.Span.Milliseconds() + 1)
+			x.Busy = min(100, float64(d.busy-min(o.busy, d.busy))/ms*100)
+			x.Queue = float64(d.queue-min(o.queue, d.queue)) / ms
+			x.Wait = math.NaN() // nobody asked, so nobody waited
+			took := float64(d.spent - min(o.spent, d.spent))
+			if n := d.reads - o.reads + d.writes - o.writes; n > 0 {
+				x.Wait = took / float64(n)
+				ops += float64(n)
+				spent += took
+			}
+			r, w, busy = r+x.Read, w+x.Write, max(busy, x.Busy)
+			s.Disks = append(s.Disks, x)
 		}
+		slices.SortFunc(s.Disks, func(a, b Disk) int { return cmp.Compare(a.Name, b.Name) })
 		set(DiskRead, r)
 		set(DiskWrite, w)
 		set(DiskBusy, busy)
+		set(DiskOps, ops/s.Span.Seconds())
+		if ops > 0 {
+			set(DiskWait, spent/ops)
+		}
 		set(NetIn, rate(now.in, old.in, s.Span))
 		set(NetOut, rate(now.out, old.out, s.Span))
 		s.Kills = now.kills - min(old.kills, now.kills)
 	}
 	l.diskNow, l.diskBefore = l.diskBefore, l.diskNow
 	return s, nil
+}
+
+// about reads what a disk says of itself.
+func about(n string) Disk {
+	dir := "/sys/block/" + n + "/"
+	text := func(f string) string {
+		b, _ := os.ReadFile(dir + f)
+		return strings.TrimSpace(string(b))
+	}
+	d := Disk{Name: n, Model: text("device/model")}
+	if b, err := os.ReadFile(dir + "size"); err == nil {
+		d.Size = number(b) * 512
+	}
+	switch {
+	case strings.HasPrefix(n, "vd") || strings.HasPrefix(n, "xvd"):
+		d.Kind = "virtual"
+	case strings.HasPrefix(n, "nvme"):
+		d.Kind = "nvme"
+	case text("queue/rotational") == "1":
+		d.Kind = "hdd"
+	default:
+		d.Kind = "ssd"
+	}
+	return d
+}
+
+func (l *linux) Killed() bool {
+	b, err := l.read(l.vm)
+	return err == nil && parseKills(b) > l.killsSeen
+}
+
+func (l *linux) Memory() (Memory, error) {
+	b, err := os.ReadFile("/proc/meminfo")
+	if err != nil {
+		return Memory{}, err
+	}
+	m := parseMem(b)
+	out := Memory{Total: m.total, Available: m.available, Free: m.free, Cache: min(m.cache(), m.total-min(m.free, m.total)), Kernel: m.kernel, Shared: m.shared,
+		SwapTotal: m.swapTotal, SwapUsed: m.swapTotal - min(m.swapFree, m.swapTotal)}
+	out.Used = m.total - min(m.total, out.Free+out.Cache)
+	out.Kernel = min(out.Kernel, out.Used)
+	return out, nil
+}
+
+// inside tells whether a card only connects parts of this server.
+func inside(n string) bool {
+	return n == "lo" || strings.HasPrefix(n, "docker") || strings.HasPrefix(n, "br-") || strings.HasPrefix(n, "podman") || strings.HasPrefix(n, "cni-") || strings.HasPrefix(n, "virbr")
+}
+
+func (l *linux) Cards() ([]Card, error) {
+	b, err := os.ReadFile("/proc/net/dev")
+	if err != nil {
+		return nil, err
+	}
+	v4, _ := os.ReadFile("/proc/net/route")
+	v6, _ := os.ReadFile("/proc/net/ipv6_route")
+	ways := parseWays(v4, v6)
+	out := []Card{}
+	for _, c := range parseCards(b) {
+		_, err := os.Stat("/sys/class/net/" + c.Name + "/device")
+		switch {
+		case inside(c.Name):
+			c.Kind = Inside
+		// Tunnels and bridges over a card would be counted twice.
+		case err != nil && !ways[c.Name] || l.virtual(c.Name, ways):
+			continue
+		case ways[c.Name]:
+			c.Kind = Internet
+		default:
+			c.Kind = Private
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+// virtual: a card without a device of its own, such as a tunnel, while a real
+// one leads outside as well.
+func (l *linux) virtual(n string, ways map[string]bool) bool {
+	real := func(n string) bool { _, err := os.Stat("/sys/class/net/" + n + "/device"); return err == nil }
+	if real(n) {
+		return false
+	}
+	for w := range ways {
+		if w != n && real(w) {
+			return true
+		}
+	}
+	return false
+}
+
+func (l *linux) Hardware() Hardware {
+	read := func(f string) string {
+		b, _ := os.ReadFile("/sys/class/dmi/id/" + f)
+		return strings.TrimSpace(strings.ToValidUTF8(string(b), ""))
+	}
+	return Hardware{Vendor: read("sys_vendor"), Product: read("product_name")}
+}
+
+// cardsOf reads the network cards that the programs of a group see.
+func cardsOf(group string) []Card {
+	b, err := os.ReadFile(groupRoot + group + "/cgroup.procs")
+	if err == nil && len(b) == 0 { // the programs are in an inner group
+		list, _ := os.ReadDir(groupRoot + group)
+		for _, e := range list {
+			if e.IsDir() && len(b) == 0 {
+				b, _ = os.ReadFile(groupRoot + group + "/" + e.Name() + "/cgroup.procs")
+			}
+		}
+	}
+	pid, _ := line(b)
+	if len(pid) == 0 || string(pid) == "0" {
+		return nil
+	}
+	if b, err = os.ReadFile("/proc/" + string(pid) + "/net/dev"); err != nil {
+		return nil
+	}
+	return parseCards(b)
+}
+
+// ownCards adds up the cards of a container. ok is false if it uses those of
+// the server, whose counters then lie between two looks at the server's.
+func ownCards(l []Card, before, after map[string]Card) (in, out uint64, ok bool) {
+	same := true
+	for _, c := range l {
+		if c.Name == "lo" {
+			continue
+		}
+		in, out, ok = in+c.In, out+c.Out, true
+		x, y := before[c.Name], after[c.Name]
+		same = same && y.Name != "" && c.In >= x.In && c.In <= y.In && c.Out >= x.Out && c.Out <= y.Out
+	}
+	return in, out, ok && !same
+}
+
+func hostCards() map[string]Card {
+	b, _ := os.ReadFile("/proc/net/dev")
+	out := map[string]Card{}
+	for _, c := range parseCards(b) {
+		out[c.Name] = c
+	}
+	return out
+}
+
+// containerGroup: only containers have a network of their own.
+func containerGroup(p string) bool {
+	n := strings.TrimSuffix(p[strings.LastIndexByte(p, '/')+1:], ".scope")
+	return len(n) >= 64 && strings.Trim(n[len(n)-64:], "0123456789abcdef") == ""
 }
 
 func (l *linux) FileSystems() ([]FileSystem, error) {
@@ -255,6 +427,8 @@ func (l *linux) Groups() ([]Group, error) {
 		return nil, nil
 	}
 	var out []Group
+	cards := map[int][]Card{}
+	before := hostCards()
 	var walk func(rel string, depth int)
 	walk = func(rel string, depth int) {
 		list, err := os.ReadDir(groupRoot + rel)
@@ -288,10 +462,24 @@ func (l *linux) Groups() ([]Group, error) {
 			if b, err = os.ReadFile(filepath.Join(groupRoot, p, "memory.events")); err == nil {
 				g.Kills = parseKey(b, "oom_kill")
 			}
+			if containerGroup(p) {
+				cards[len(out)] = cardsOf(p)
+			}
 			out = append(out, g)
 		}
 	}
 	walk("", 0)
+	if len(cards) > 0 {
+		after := hostCards()
+		seen := map[[2]uint64]bool{}
+		for i := range out {
+			in, o, ok := ownCards(cards[i], before, after)
+			if k := [2]uint64{in, o}; ok && !seen[k] { // two containers can share one network
+				seen[k] = true
+				out[i].In, out[i].Out, out[i].Net = in, o, true
+			}
+		}
+	}
 	return out, nil
 }
 

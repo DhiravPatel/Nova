@@ -1,0 +1,76 @@
+{
+  "app": {
+    "title": "Automation",
+    "command": { "new": "Schedule a task", "newWords": "cron, timer, job, repeat, nightly, every day", "failed": "Show failed runs", "failedWords": "cron, job, error, missed, last night", "tables": "Show jobs of the old tables", "tablesWords": "crontab, cron, adopt, take over" }
+  },
+  "tab": { "schedules": "Schedules", "runs": "Runs", "tables": "Old tables" },
+  "tabs": "Parts of Automation",
+  "new": "Schedule a task", "search": "Search schedules", "back": "Back", "open": "Open", "none": "None", "actionsFor": "Actions for {name}",
+  "count": "{count, plural, one {# schedule} other {# schedules}}",
+  "column": { "name": "Name", "when": "When", "next": "Next run", "last": "Last run", "owner": "Runs as", "duration": "Duration", "state": "Result", "began": "Began", "schedule": "Schedule", "command": "Command", "ran": "Last ran" },
+  "empty": { "title": "No schedules yet.", "body": "A schedule runs a command or calls an address at chosen times, keeps the output and tells you when it fails. Jobs of the old tables are two tabs further.", "runs": "Nothing has run yet.", "runsFailed": "No run has failed.", "runsSlow": "No run took unusually long.", "tables": "No repeated jobs were found in the old tables." },
+  "state": { "planned": "Waiting", "running": "Running", "retrying": "Trying again", "succeeded": "Succeeded", "failed": "Failed", "stopped": "Stopped", "interrupted": "Interrupted", "skipped": "Skipped", "missed": "Missed", "paused": "Paused", "held": "Does not run", "ready": "Not run yet" },
+  "waits": { "overlap": "Waits for the end of the run before", "room": "Waits until other runs are finished", "load": "Waits until the server is less busy", "retry": "Tries again {time}" },
+  "slow": "Slow", "slowHint": "It took more than twice as long as usual.",
+  "pause": "Pause", "resume": "Resume", "edit": "Change", "remove": "Remove", "runNow": "Run now", "trial": "Show what it would do", "stop": "Stop this run",
+  "paused": "{name} is paused.", "resumed": "{name} runs again at its times.", "removed": "{name} was removed.", "stopping": "The run is being stopped.",
+  "stopAsk": { "title": "Stop the run of {name}?", "body": "It is ended with everything it has started. What it has done already stays.", "keep": "Let it run" },
+  "giveBack": "Give back to the old table",
+  "giveAsk": { "title": "Give {name} back to the old table?", "body": "The schedule here ends, and the original line works again exactly as it was. The runs can still be seen for 30 days if you bring the schedule back.", "verb": "Give it back", "keep": "Keep it here" },
+  "given": "{name} is in its old table again.", "givenEnd": "{name} is in its old table again, at the end, because its remark was gone.",
+  "why": {
+    "taking": "Its line in the old table is still being changed.",
+    "handed": "It was handed over to {owner}. It rests until its new owner has looked at what it does, because it runs with their account.",
+    "emergency": "It was paused when everybody was signed out. Check what it does before you let it run again.",
+    "given": "It was given back to its old table, which runs it again."
+  },
+  "detail": {
+    "gone": "This schedule does not exist any more.", "what": "What it does", "when": "When it runs", "limits": "Limits", "runs": "Last runs", "allRuns": "Show all runs", "chart": "Duration of the last runs", "chartName": "Duration",
+    "times": "Next times in {zone}", "start": "After every start of the server", "zone": "Time zone", "spread": "Delay by chance", "spreadUpTo": "Up to {time}", "missed": "If the server was off", "as": "Runs as", "asValue": "{owner} ({account})", "project": "Project", "env": "Values of", "dir": "Folder", "dirProject": "The folder of the project", "dirHome": "The home folder of {account}", "vars": "Variables", "ask": "can be changed for one run",
+    "limit": "Ended after", "retry": "Tried again", "retryNever": "Never", "retryTimes": "{count, plural, one {Once} other {Up to # times}}", "harmful": "Never, because it must not happen twice", "overlap": "If the run before still works", "priority": "Priority", "keep": "Output is kept", "keepValue": "{days, plural, one {# day} other {# days}}, at most {mb} MB", "must": "Output must contain", "mustNot": "Output must not contain",
+    "usual": "Usually", "origin": "Came from", "originValue": "the old table, {time}",
+    "trend": "It takes {factor} times as long as two months ago.", "trendBody": "Growing data is the usual reason. Look whether the time limit still fits.",
+    "differs": "Its source was changed after it was scheduled.", "differsBody": "The schedule still runs the earlier text. Change the schedule to take over the new one."
+  },
+  "overlap": { "skip": "Skip the new one", "wait": "Let the new one wait", "end": "End the old one" },
+  "priority": { "low": "Low", "normal": "Normal", "high": "High" },
+  "missed": { "never": "Do not make up for it", "once": "Make up for it once", "all": "Make up for every time, up to 20" },
+  "env": { "development": "Development", "test": "Test", "production": "Production" },
+  "form": {
+    "new": "Schedule a task", "change": "Change {name}", "save": "Save schedule", "saved": "{name} is scheduled.", "changed": "{name} was changed.",
+    "what": "What", "when": "When", "more": "Limits and more",
+    "kind": "What it runs", "command": "Command", "request": "Call an address", "snippet": "Snippet", "task": "Task of a project",
+    "commandHint": "The same as in a terminal. Nobody is there to answer questions.", "source": "Which one", "name": "Name", "nameHint": "For example: Nightly report",
+    "project": "Project", "noProject": "No project", "env": "Values of the project for", "envHint": "The program receives the variables of this environment, and the secrets that were given to this schedule.",
+    "dir": "Folder", "dirHint": "Empty: the folder of the project, or your home folder.",
+    "method": "Method", "url": "Address", "urlHint": "Such as: https://example.org/refresh", "body": "Content", "headers": "Headers", "headersHint": "One in each line, such as: Accept: application/json. Take a secret by its name: Authorization: Bearer $'{'TOKEN'}'",
+    "vars": "Variables", "varName": "Name", "varValue": "Value", "varAsk": "Can be changed for one run", "varAdd": "Add a variable", "varRemove": "Remove {name}", "varsHint": "Not for passwords: give the schedule a secret of the project instead.",
+    "time": "Time", "timeHint": "In words or in the classic form: every day at 03:00, every Monday at 8:30, every 15 minutes, 0 3 * * *", "zone": "Time zone", "next": "The next five times", "startsWith": "It runs once after every start of the server.",
+    "close": "{name} begins at nearly the same time and usually takes {time}.", "closeBody": "Another time keeps the server quick for visitors.",
+    "missed": "If the server was off at a time", "spread": "Delay by chance, at most", "spreadHint": "Keeps ten jobs from beginning in the same second.",
+    "seconds": "End it after", "suggest": "From its usual duration: {time}", "useSuggest": "Use it", "repeatable": "It can be done twice without harm", "repeatableHint": "Leave this off for work that sends money or messages. Then it is never tried again by itself.", "retries": "Try again after a failure", "retriesHint": "The pauses between the attempts grow.",
+    "overlap": "If the run before still works", "priority": "Priority", "priorityHint": "Low work gives way to everything else, so that visitors do not notice it.",
+    "must": "The output must contain", "mustNot": "The output must not contain", "wordHint": "For programs that report success although they failed.", "keepDays": "Keep the output for", "keepMb": "Keep at most",
+    "unit": { "minutes": "minutes", "days": "days", "mb": "MB", "times": "times" },
+    "as": "It runs as you ({account}), with your rights and also when you are not signed in. If you lose a right, it stops.",
+    "newOwner": "If you change what it does, it will belong to you instead of {owner}, and run with your account.",
+    "noCommands": "Your role does not allow commands. You can schedule calls of addresses.",
+    "try": "Try it now", "tryHint": "Runs it once, really, in the same surroundings as later.", "tried": "The trial was successful.", "triedTime": "It took {time}.", "tryLog": "Output of the trial", "tryEmpty": "It has written nothing yet.",
+    "timeWrong": "Write a time.", "timeLimit": "Choose 1 second to 7 days."
+  },
+  "start": {
+    "title": "Run {name} now?", "body": "It runs as {owner} ({account}), with the same surroundings and limits as at its times. What it does is real.", "other": "It belongs to {owner} and runs with that account, although you start it.", "inputs": "Values for this run only", "counts": "This run stands for the missed one", "verb": "Run {name}", "keep": "Do not run it",
+    "running": "It is running already.", "watch": "Watch it", "what": "It will run"
+  },
+  "look": { "title": "What {name} would do", "as": "It would run as {account}. Nothing was started.", "tried": "Checked", "wrong": "Would fail", "skipped": "Not tried", "close": "Close", "surroundings": "Surroundings" },
+  "run": {
+    "title": "{name}, {time}", "log": "Output", "about": "About this run", "planned": "Planned for", "began": "Began", "ended": "Ended", "duration": "Duration", "usual": "usually {time}", "as": "Ran as", "by": "Started by", "byPlan": "Its schedule", "cpu": "Processor time", "peak": "Largest memory of a program", "attempts": "Attempts", "attempt": "Attempt {n}", "attemptOf": "Output of", "code": "Code {code}", "inputs": "Values for this run", "late": "It made up for {count, plural, one {a missed time} other {# missed times}}.",
+    "times": "{count, plural, one {# time} other {# times}}", "again": "Run it again", "cut": "Only the last 5 MB were kept.", "cutBody": "Let the program write into a file if you need everything.", "left": "{count, plural, one {A program} other {# programs}} had gone into the background and {count, plural, one {was} other {were}} ended too.", "gone": "The output was removed because of its age. The numbers stay.", "empty": "It has written nothing.", "over": "The run is over.", "last": "Last lines", "show": "Which runs", "all": "All", "failed": "Failed", "slow": "Slow", "more": "Show earlier ones", "unknown": "This run does not exist any more.", "notStarted": "It was not started, so there is no output."
+  },
+  "tables": {
+    "body": "These jobs are run by the system and not by NOVA. Nothing changes unless you take one over.", "own": "Your own table", "system": "Table of the system", "folder": "Folder of the system", "denied": "Your account may not read this place.", "missing": "This place could not be read.", "big": "This table is too large to show.",
+    "watched": "When they ran is taken from the log of the system, which begins {time}.", "notWatched": "The log of the system does not say when they ran.", "others": "Tables of other accounts can only be seen by these accounts themselves.",
+    "never": "Not seen in the log", "times": "{count, plural, one {once} other {# times}} in the log", "silent": "Output is thrown away", "gone": "The account {account} does not exist any more", "suspended": "The person of {account} is suspended", "taken": "Runs in NOVA", "odd": "Unusual form",
+    "adopt": "Take over", "adoptAsk": "Take over this job?", "adoptBody": "NOVA runs it from now on, with the same search path and the same times. The line stays in the table as a remark, so it can be given back at any time.", "collect": "Keep its output", "collectHint": "The line throws its output away. NOVA can keep it and tell you why a run failed.", "name": "Name", "project": "Project", "verb": "Take over job", "done": "{name} runs in NOVA now.", "onlyOwn": "Only the owner of this table can take over its jobs."
+  }
+}

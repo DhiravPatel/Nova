@@ -164,9 +164,14 @@ type Facts struct {
 	Cloud      bool // the server is a rented machine with a description service
 	// Resolve follows links in a path of the server. Somebody who may write in
 	// a folder of the project can exchange a link between this look and the
-	// moment when the engine opens the path. This gap cannot be closed from
-	// here; whoever creates containers for others has to mount by volume.
-	Resolve   func(string) (string, error)
+	// moment when the engine opens the path. New containers of people without
+	// administrator rights therefore get only folders that are Fixed.
+	Resolve func(string) (string, error)
+	// Fixed tells that nobody but root can exchange a part of the way to this
+	// path. Only asked for folders of a project in a new container.
+	Fixed func(string) bool
+	// Same gives the one name of a project that has several.
+	Same      func(project string) string
 	Network   func(name string) Group
 	Volume    func(name string) Group
 	Container func(name string) Group
@@ -240,6 +245,9 @@ func (j *judge) finish() []Finding {
 	}
 	return out
 }
+
+// Border tells whether a rule keeps a container apart from the server.
+func Border(r Rule) bool { return row(r).Border }
 
 // Stops returns the findings that stand against a wish: those that are
 // refused and those that need a reason. For a container that exists only the

@@ -31,6 +31,7 @@ type Tail struct {
 	buf  []byte
 	left int // lines until the end, -1 for no limit
 	live bool
+	from int64 // where the last returned line begins
 
 	mu   sync.Mutex // f may be exchanged while Close is called
 	stop context.CancelFunc
@@ -61,6 +62,9 @@ func New(ctx context.Context, open func() (*os.File, error), lines int, since in
 	}
 	return t, nil
 }
+
+// Begin is the position of the line that Next has returned.
+func (t *Tail) Begin() int64 { return t.from }
 
 // Close may be called while Next waits.
 func (t *Tail) Close() error {
@@ -105,6 +109,7 @@ func (t *Tail) Next() (logline.Raw, error) {
 		if i := bytes.IndexByte(t.rest, '\n'); i >= 0 {
 			l := t.rest[:i]
 			t.rest = t.rest[i+1:]
+			t.from = t.at
 			t.at += int64(i) + 1 + int64(t.drop)
 			text, cut := logline.Shorten(string(bytes.TrimSuffix(l, []byte("\r"))))
 			r := logline.Raw{Text: text, Cut: cut + t.drop, Pos: strconv.FormatInt(t.at, 10)}

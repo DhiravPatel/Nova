@@ -4,6 +4,7 @@ import { tr } from '@/i18n';
 import { setDesktop } from '@/sdk/apps.ts';
 import { jobs, isOver } from '@/sdk/jobs.ts';
 import { live } from '@/sdk/live.ts';
+import { watchActivity } from '@/sdk/lock.ts';
 import { useLook } from '@/sdk/look.ts';
 import { notify } from '@/sdk/notices.ts';
 import { refreshMe } from '@/sdk/session.ts';
@@ -12,7 +13,7 @@ import { onEvent } from '@/sdk/streams.ts';
 import { cx, useCore } from '@/ui/base.ts';
 import { Button, Count, Dialog, Empty, IconButton, useSize } from '@/ui';
 import { startAddress } from './address.ts';
-import { Bar, FullBanner, LostBanner } from './Bar.tsx';
+import { Bar, EmergencyBanner, FullBanner, LostBanner, SafeBanner } from './Bar.tsx';
 import { addPin, area, closeWin, desk, focusWin, frontOf, openWindow, place, setPins, single as singleStore, sweepDrafts, winTitle, type Mode, type Win } from './desk.ts';
 import { Dock } from './Dock.tsx';
 import { notes, startFeeds } from './feeds.ts';
@@ -60,11 +61,12 @@ export function Shell() {
       setReady(true);
     });
     const feeds = startFeeds();
+    const activity = watchActivity();
     sweepDrafts();
-    const rights = onEvent(['person.role-changed', 'role.changed', 'grant.expired', 'access.elevated', 'access.answered', 'server.ownership-changed', 'session.*', 'server.labelled', 'module.switched'], () => void refreshMe(), () => void refreshMe());
+    const rights = onEvent(['person.role-changed', 'role.changed', 'grant.expired', 'access.elevated', 'access.answered', 'server.ownership-changed', 'session.*', 'server.labelled', 'module.switched', 'setting.changed', 'access.policy-changed'], () => void refreshMe(), () => void refreshMe());
     const projects = onEvent('project.deleted', (e) => setPins((l) => (l.some((p) => 'object' in p && p.object.id === e.object.id) ? l.map((p) => ('object' in p && p.object.id === e.object.id ? { ...p, gone: true } : p)) : l)));
     live.onRestart = () => notify({ text: tr('core', 'conn.restarted'), tone: 'info', key: 'restart' });
-    return () => { gone = true; off(); feeds(); rights(); projects(); };
+    return () => { gone = true; off(); feeds(); rights(); projects(); activity(); };
   }, []);
 
   useEffect(() => {
@@ -88,7 +90,7 @@ export function Shell() {
   }, [foot]);
   return (
     <div className="flex h-full flex-col">
-      <div ref={bar} className="shrink-0"><RaisedEdge /><Bar single={single} /><LostBanner /><FullBanner /></div>
+      <div ref={bar} className="shrink-0"><RaisedEdge /><Bar single={single} /><LostBanner /><SafeBanner /><FullBanner /><EmergencyBanner /></div>
       <div className={cx('flex min-h-0 flex-1', side ? (dockPosition === 'left' ? 'flex-row-reverse' : 'flex-row') : 'flex-col')}>
         <Area single={single} ready={ready} />
         {single ? <BottomBar /> : <Dock />}

@@ -8,7 +8,8 @@ export { notify, dismissNotice, type NoticeSpec, type Tone } from './notices.ts'
 export { toFault, isCancelled, isDenied, NovaFault, type Fault } from './fault.ts';
 export { askForAccess, explainAccess, needOf, type AccessNeed, type AccessObject } from './access.ts';
 export { useMe, can, useCan, type Me } from './me.ts';
-export { defineApp, lazy, openApp, listApps, openObject, canOpenObject, pinObject, type AppDef, type Command, type OpenOptions } from './apps.ts';
+export { defineApp, lazy, openApp, listApps, openObject, canOpenObject, pinObject, type AppDef, type Command, type FileUse, type OpenOptions } from './apps.ts';
+export { filesType, startFileDrag, droppedFiles, holdsFiles, useFileDrop, receivers, sendFiles, cannotUse, shellQuote, type FileRef, type FileDrop, type Receiver } from './drag.ts';
 export { useWindow, useUnsaved, useShortcut, useConnection, type Params, type Unsaved, type WindowHandle } from './window.ts';
 export { useJob, useJobs, isOver, type Job } from './jobs.ts';
 export { useRun, type Run } from './run.ts';
@@ -16,5 +17,6 @@ export { drafts, useDraft, type Draft } from './drafts.ts';
 export { format } from './format.ts';
 export { upload, download, downloadUrl, saveText, copyText, type UploadOptions } from './files.ts';
 export { useLook, setLook, defaultLook, type Look } from './look.ts';
-export { completeSignIn, signOut } from './session.ts';
+export { completeSignIn, signOut, refreshMe } from './session.ts';
+export { lockScreen, onLock, signedOutToo } from './lock.ts';
 export { askPasskey, createPasskey, passkeysHere } from './passkeys.ts';

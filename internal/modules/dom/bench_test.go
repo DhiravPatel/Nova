@@ -425,7 +425,7 @@ func (w *world) probe(in names.ProbeIn) (names.ProbeOut, error) {
 }
 
 func (w *world) see(p names.Probe) names.Probed {
-	if p.Port != 80 && p.Port != 443 { // the program itself
+	if p.Port != 80 && p.Port != 443 && !p.TLS { // the program itself
 		if w.far[p.Port] {
 			return names.Probed{Failed: names.ProbeForbidden}
 		}

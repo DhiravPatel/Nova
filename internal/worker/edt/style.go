@@ -121,11 +121,20 @@ var numbers = regexp.MustCompile(`^(-?\d+)\.\.(-?\d+)$`)
 
 // matches knows the patterns of .editorconfig: * ? ** [abc] {a,b} {1..3}.
 func matches(pattern, rel string) bool {
-	if len(pattern) > 500 {
+	r := glob(pattern)
+	if r == nil {
 		return false
 	}
 	if !strings.Contains(pattern, "/") {
 		rel = path.Base(rel)
+	}
+	return r.MatchString(rel)
+}
+
+// glob makes an expression of such a pattern, or nothing.
+func glob(pattern string) *regexp.Regexp {
+	if len(pattern) > 500 {
+		return nil
 	}
 	pattern = strings.TrimPrefix(pattern, "/")
 	var b strings.Builder
@@ -199,5 +208,8 @@ func matches(pattern, rel string) bool {
 		}
 	}
 	r, err := regexp.Compile("^" + b.String() + "$")
-	return err == nil && r.MatchString(rel)
+	if err != nil {
+		return nil
+	}
+	return r
 }

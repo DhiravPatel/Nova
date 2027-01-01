@@ -1,5 +1,6 @@
 import type { Job } from '@/sdk';
 import { defineMock, fault, type MockStream } from '@/mock';
+import { versions } from './mock-versions.ts';
 import type { DepsOut, Env, Environment, Look, LivePart, Needs, Plan, Project, Runtimes, Row, Template, VariableSet } from './types.ts';
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
@@ -20,7 +21,9 @@ const templates = [
 const running = (port: number): LivePart['now'] => ({ phase: 'ready', code: 0, restarts: 0, port, listen: [{ port, open: false }], startedAt: ago(50), readyAt: ago(50) });
 
 /** Three invented projects: one runs, one has crashed, one came from outside. */
-export default defineMock(({ handle, stream, emit, job }) => {
+export default defineMock((api) => {
+  const { handle, stream, emit, job } = api;
+  versions(api);
   const make = (p: Partial<Project> & Pick<Project, 'id' | 'name'>): Project => ({
     dir: `${home}/${p.name}`, account: 'robin', source: 'template', origin: 'static', language: 'node', framework: 'nextjs', state: 'ready', trusted: true, readOnly: false, autoStart: false, decided: false,
     createdAt: ago(9000), activeAt: ago(30), parts: [], owner: 'Robin Example', mine: true, busy: false, ports: [], ...p,
@@ -151,6 +154,7 @@ s.send({ seq: 1, live: true, entries: ['▲ Next.js 16', '✓ Ready in 1.2 s', '
   let use = '24.1.0';
   handle('projects.runtimes', (i): Needs => {
     const p = need(i);
+    if (p.language === 'python') return { needs: [{ lang: 'python', name: 'Python', wish: '3.11', files: [], clash: false, use: '3.11.9' }], sets: [], confined: true, last: {}, env: { state: 'broken', place: 'inside', path: `${p.dir}/.venv`, name: '.venv', yours: false } };
     if (p.language !== 'node') return { needs: [], sets: [], confined: true, last: {} };
     return { needs: [{ lang: 'node', name: 'Node.js', wish: '24', file: '.node-version', files: [{ lang: 'node', file: '.node-version', text: '24' }], clash: false, use }], sets: [{ manager: 'npm', file: 'package.json', lock: 'package-lock.json', lang: 'node', state: 'ok', works: true }], confined: true, last: p.trusted ? { npm: last } : {} };
   });
@@ -187,7 +191,7 @@ s.send({ seq: 1, live: true, entries: ['▲ Next.js 16', '✓ Ready in 1.2 s', '
   handle('runtimes.remove', (i) => {
     const v = i as { lang: string; version: string };
     const x = runtimes.installed.find((y) => y.lang === v.lang && y.version === v.version);
-    if (x?.users.length) throw fault('RUN-IN-USE', `“${x.users[0]!.name}” uses this version.`, { next: 'Choose another version there first.' });
+    if (x?.users.length) throw fault('RUN-06-E1', `Node.js ${v.version} is used by the project “${x.users[0]!.name}”.`, { next: 'Choose another version there first.' });
     runtimes = { ...runtimes, installed: runtimes.installed.filter((y) => y !== x) };
     return { freed: x?.size ?? 0 };
   });

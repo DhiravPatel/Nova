@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/nova-desktop/nova/internal/core"
@@ -25,6 +26,7 @@ type Name = safefs.Name
 const (
 	keepUndo   = 30 * 24 * time.Hour
 	keepParts  = 24 * time.Hour
+	keepSizes  = 7 * 24 * time.Hour
 	long       = 10 * time.Minute
 	eventNames = 100
 )
@@ -55,6 +57,27 @@ CREATE TABLE fil_upload_files (
 ) STRICT;
 CREATE TABLE fil_prefs (person TEXT NOT NULL, kind TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (person, kind)) STRICT;
 CREATE TABLE fil_sweeps (day TEXT PRIMARY KEY) STRICT;
+`, `
+CREATE TABLE fil_rights (
+  id TEXT PRIMARY KEY, person TEXT NOT NULL, at TEXT NOT NULL, paths TEXT NOT NULL, count INTEGER NOT NULL,
+  raised INTEGER NOT NULL, done_at TEXT NOT NULL DEFAULT '', items BLOB NOT NULL
+) STRICT;
+CREATE INDEX fil_rights_person ON fil_rights(person, at);
+CREATE TABLE fil_favourites (
+  id TEXT PRIMARY KEY, person TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL, folder INTEGER NOT NULL, pos INTEGER NOT NULL,
+  UNIQUE (person, path)
+) STRICT;
+CREATE TABLE fil_recent (person TEXT NOT NULL, path TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (person, path)) STRICT;
+CREATE TABLE fil_labels (
+  id TEXT PRIMARY KEY, person TEXT NOT NULL, project TEXT NOT NULL, name TEXT NOT NULL, colour TEXT NOT NULL
+) STRICT;
+CREATE TABLE fil_labelled (label TEXT NOT NULL REFERENCES fil_labels(id) ON DELETE CASCADE, path TEXT NOT NULL, PRIMARY KEY (label, path)) STRICT;
+CREATE INDEX fil_labelled_path ON fil_labelled(path);
+`}
+
+// What can be counted again is not kept for ever.
+var volatileSteps = []string{`
+CREATE TABLE fil_sizes (person TEXT NOT NULL, path TEXT NOT NULL, at TEXT NOT NULL, counted TEXT NOT NULL, PRIMARY KEY (person, path)) STRICT;
 `}
 
 // Register adds the module to Core.
@@ -65,6 +88,8 @@ func register(k *core.Kernel) (*module, error) {
 	m.uploads.live = map[string]*liveUpload{}
 	err := errors.Join(
 		k.Migrate("FIL", steps),
+		k.MigrateVolatile("FIL", volatileSteps),
+		k.Setting(core.SettingDef{Key: "fil.versions-kept", Kind: core.Int, Default: 20, Min: 5, Max: 100}),
 		k.Setting(core.SettingDef{Key: "fil.hidden-files", Kind: core.Bool, Default: false, Personal: true}),
 		k.Setting(core.SettingDef{Key: "fil.trash-keeping-time", Kind: core.Int, Default: 30, Min: 1, Max: 90, Unit: "days"}),
 		k.Setting(core.SettingDef{Key: "fil.trash-size", Kind: core.Int, Default: 10, Min: 1, Max: 30, Unit: "percent"}),
@@ -81,6 +106,12 @@ func register(k *core.Kernel) (*module, error) {
 	m.trash()
 	m.transfer()
 	m.upload()
+	m.search()
+	m.archives()
+	m.facts()
+	m.rights()
+	m.elevated()
+	m.marks()
 	k.Every(30*time.Minute, m.tidy)
 	return m, nil
 }
@@ -134,6 +165,8 @@ type prefsIn struct {
 	Kind string `json:"kind"` // of folder: usual, pictures
 	// Hidden alone changes the person's setting fil.hidden-files.
 	Hidden *bool `json:"hidden,omitempty"`
+	// Two alone: whether the person likes two folders side by side.
+	Two *bool `json:"two,omitempty"`
 	prefs
 }
 
@@ -152,7 +185,7 @@ func (m *module) look() {
 	core.Handle(k, core.Action{Name: "files.stat", Feature: "FIL-01"}, pass[filapi.PathIn, json.RawMessage]("fil.stat"))
 	core.Handle(k, core.Action{Name: "files.measure", Feature: "FIL-01"}, pass[filapi.PathsIn, json.RawMessage]("fil.measure"))
 	core.Handle(k, core.Action{Name: "files.prefs", Feature: "FIL-01"}, func(c *core.Ctx, _ struct{}) (map[string]json.RawMessage, error) {
-		rows, err := k.DB().QueryContext(c, `SELECT kind, value FROM fil_prefs WHERE person=?`, c.Person.ID)
+		rows, err := k.DB().QueryContext(c, `SELECT kind, value FROM fil_prefs WHERE person=? AND kind IN ('usual','pictures','two')`, c.Person.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -174,6 +207,15 @@ func (m *module) look() {
 			_, err := k.Settings.Set(c, c.Person.Name, c.Person.ID, "fil.hidden-files", *in.Hidden)
 			return struct{}{}, err
 		}
+		put := func(kind, value string) error {
+			return k.Tx(c, func(tx *sql.Tx) error {
+				_, err := tx.Exec(`INSERT INTO fil_prefs VALUES (?,?,?) ON CONFLICT DO UPDATE SET value=excluded.value`, c.Person.ID, kind, value)
+				return err
+			})
+		}
+		if in.Two != nil { // FIL-22: two folders side by side
+			return struct{}{}, put("two", strconv.FormatBool(*in.Two))
+		}
 		if !slices.Contains([]string{"usual", "pictures"}, in.Kind) {
 			return struct{}{}, fault.Invalid("kind", "This kind of folder is not known.")
 		}
@@ -184,10 +226,7 @@ func (m *module) look() {
 			return struct{}{}, fault.Invalid("sort", "Choose name, size, date or kind.")
 		}
 		b, _ := json.Marshal(in.prefs)
-		return struct{}{}, k.Tx(c, func(tx *sql.Tx) error {
-			_, err := tx.Exec(`INSERT INTO fil_prefs VALUES (?,?,?) ON CONFLICT DO UPDATE SET value=excluded.value`, c.Person.ID, in.Kind, string(b))
-			return err
-		})
+		return struct{}{}, put(in.Kind, string(b))
 	})
 
 	core.Handle(k, core.Action{Name: "files.preview", Feature: "FIL-02"}, func(c *core.Ctx, in previewIn) (json.RawMessage, error) {
@@ -430,6 +469,12 @@ func (m *module) tidy(ctx context.Context) {
 	now := m.now()
 	if _, err := m.k.Records.Exec(ctx, `DELETE FROM fil_undo WHERE at < ?`, core.FormatTime(now.Add(-keepUndo))); err != nil {
 		m.k.Log.Warn("old ways back were not removed", "err", err)
+	}
+	if _, err := m.k.Records.Exec(ctx, `DELETE FROM fil_rights WHERE at < ?`, core.FormatTime(now.Add(-keepUndo))); err != nil {
+		m.k.Log.Warn("old owners and permissions were not removed", "err", err)
+	}
+	if _, err := m.k.Volatile.Exec(ctx, `DELETE FROM fil_sizes WHERE at < ?`, core.FormatTime(now.Add(-keepSizes))); err != nil {
+		m.k.Log.Warn("old sizes were not removed", "err", err)
 	}
 	m.abandonUploads(ctx, now.Add(-keepParts))
 	m.abandonTransfers(ctx, now.Add(-keepParts))

@@ -29,8 +29,13 @@ func (m *module) resume(ctx context.Context) error {
 		}
 		m.watch(p)
 	}
+	if err := m.resumeTapes(ctx); err != nil {
+		return err
+	}
+	m.k.Every(30*time.Second, m.checkRaised)
 	m.k.Every(time.Hour, func(ctx context.Context) {
 		_, _ = m.k.Records.Exec(ctx, `DELETE FROM trm_shells WHERE ended_at < ?`, core.FormatTime(time.Now().AddDate(0, 0, -30)))
+		m.cleanTapes(ctx)
 	})
 	return rows.Err()
 }
@@ -112,7 +117,12 @@ func (m *module) follow(ctx context.Context, person string) (gone bool) {
 			return false
 		}
 		var o trm.WatchOut
-		if json.Unmarshal(f.Message, &o) != nil || o.Shell.State != keep.Ended {
+		if json.Unmarshal(f.Message, &o) != nil {
+			continue
+		}
+		m.rang(c, o.Shell)
+		m.told(ctx, person, o.Shell)
+		if o.Shell.State != keep.Ended {
 			continue
 		}
 		m.ended(ctx, person, o.Shell)
@@ -124,6 +134,11 @@ func (m *module) follow(ctx context.Context, person string) (gone bool) {
 
 // ended records the end of a shell once, whoever notices it first.
 func (m *module) ended(ctx context.Context, person string, i keep.Info) {
+	m.endedBy(ctx, person, i, "")
+}
+
+// endedBy also names who ended the shell, if it was somebody else.
+func (m *module) endedBy(ctx context.Context, person string, i keep.Info, by string) {
 	ctx = context.WithoutCancel(ctx)
 	at := time.Now()
 	if i.EndedAt != nil {
@@ -141,6 +156,13 @@ func (m *module) ended(ctx context.Context, person string, i keep.Info) {
 	d := core.Data{"reason": i.Reason, "program": i.Program, "person": person}
 	if i.ExitCode != nil {
 		d["exitCode"] = *i.ExitCode
+	}
+	if by != "" {
+		d["by"] = by
+	}
+	m.raisedEnded(ctx, i, d)
+	if i.Remote != "" {
+		d["target"] = i.Remote
 	}
 	if err := m.k.Audit.System(ctx, "terminal.ended", "TRM-01", object(i), d); err != nil {
 		m.k.Log.Error("end of a shell is not in the audit log", "err", err)

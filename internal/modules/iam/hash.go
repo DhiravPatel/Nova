@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/argon2"
@@ -91,10 +92,46 @@ func random(n int) []byte {
 func (h *hasher) make(ctx context.Context, password string) (out string, err error) {
 	salt := random(saltLen)
 	p := passwordParams
-	err = h.do(ctx, func() {
-		out = fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, p.memory, p.passes, p.threads, b64.EncodeToString(salt), b64.EncodeToString(p.key([]byte(password), salt)))
-	})
+	err = h.do(ctx, func() { out = p.text([]byte(password), salt) })
 	return out, err
+}
+
+// text is the slow hash in its usual written form.
+func (p params) text(secret, salt []byte) string {
+	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, p.memory, p.passes, p.threads, b64.EncodeToString(salt), b64.EncodeToString(p.key(secret, salt)))
+}
+
+// tries lets a key through a few times and then once in six seconds.
+type tries struct {
+	mu sync.Mutex
+	m  map[string]try
+}
+
+type try struct {
+	left float64
+	at   time.Duration
+}
+
+const triesAtOnce = 10
+
+func (t *tries) allow(key string, now time.Duration) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.m == nil || len(t.m) > 4096 {
+		t.m = map[string]try{}
+	}
+	x, ok := t.m[key]
+	if !ok {
+		x = try{triesAtOnce, now}
+	}
+	x.left = min(triesAtOnce, x.left+(now-x.at).Seconds()/6)
+	x.at = now
+	ok = x.left >= 1
+	if ok {
+		x.left--
+	}
+	t.m[key] = x
+	return ok
 }
 
 var errHash = errors.New("stored password hash is damaged")

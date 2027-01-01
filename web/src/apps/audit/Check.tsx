@@ -1,11 +1,11 @@
 import { ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
-import { can, format, isOver, openApp, useAction, useJob, type Job, type WishState } from '@/sdk';
+import { can, format, isOver, useAction, useJob, type Job, type WishState } from '@/sdk';
 import { Button, Code, Dialog, JobProgress, KeyValue, LinkButton, Notice, State, Time, View } from '@/ui';
 import type { Break, Check, LogState } from './types.ts';
 
-export function CheckDialog({ state, onClose }: { state: WishState<LogState>; onClose: () => void }) {
+export function CheckDialog({ state, onClose, onRules }: { state: WishState<LogState>; onClose: () => void; onRules: () => void }) {
   const t = useT('audit');
   const [id, setId] = useState<string>();
   const job = useJob(id);
@@ -23,7 +23,7 @@ export function CheckDialog({ state, onClose }: { state: WishState<LogState>; on
               ...(s.check ? [{ label: t('check.last'), value: <Time at={s.check.at} /> }] : []),
               { label: t('check.entries'), value: format.number(s.entries) },
               { label: t('check.since'), value: s.firstAt ? <Time at={s.firstAt} as="dateTime" /> : '–' },
-              { label: t('check.kept'), value: <span className="flex flex-wrap gap-x-3">{t('check.keptDays', { count: s.keepDays })}{can('server.settings') && <LinkButton onClick={() => openApp('settings', { key: 'aud.keep-entries' })}>{t('check.settings')}</LinkButton>}</span> },
+              { label: t('check.kept'), value: <span className="flex flex-wrap gap-x-3">{t('check.keptDays', { count: s.keepDays })}{can('audit.manage') && <LinkButton onClick={onRules}>{t('check.settings')}</LinkButton>}</span> },
               { label: t('check.looks'), value: t(`looks.${s.looks}`) },
               ...(s.removed ? [{ label: t('check.removed'), value: t('check.removedBody', { count: s.removed.count, date: format.date(s.removed.to) }) }] : []),
             ]} />

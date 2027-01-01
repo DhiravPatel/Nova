@@ -1,5 +1,7 @@
 import { defineMock, fault, type MockStream } from '@/mock';
-import type { Finding, Guard, Policy, Row, State, Verb } from './types.ts';
+import { things } from './images/mock.ts';
+import { stacks } from './stacks/mock.ts';
+import type { Finding, Guard, Health, ImageFacts, Judged, Kept, Needs, Plan, Policy, RemovedOne, Row, State, TryStep, Verb } from './types.ts';
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 const id = (n: number) => String(n).padStart(2, '0').repeat(32);
@@ -19,7 +21,7 @@ const first = (): Row[] => [
   row(8, 'nova-a1-production-r1', 'running', { application: 'Newsletter', release: { app: 'a1', env: 'production', release: 'r1' }, image: 'nova/a1:r1', ports: [{ address: '127.0.0.1', port: 41800, inside: 8080, protocol: 'tcp' }] }),
 ];
 
-export default defineMock(({ handle, stream, emit, job }) => {
+export default defineMock(({ handle, stream, emit, job, server }) => {
   let rows = first();
   let use: 'full' | 'view' | undefined = 'full';
   let policy: Policy = { others: 'strict', own: [], admins: 'ask', registries: [], fixed: false };
@@ -98,6 +100,7 @@ export default defineMock(({ handle, stream, emit, job }) => {
       raw: i.view === 'raw' ? { Id: r.id, Name: `/${r.name}`, Config: { Env: ['NODE_ENV=production', 'DB_PASSWORD=[hidden]'] } } : undefined, use, exception: exceptions.find((x) => x.container === r.id), dependents: r.service === 'db' ? ['shop-api', 'shop-web'] : [],
     };
   });
+  making();
   handle('containers.changes', () => ({ total: 1, files: [{ path: '/etc/app.conf', kind: 'changed' }] }));
   handle('containers.history', (i) => [{ at: ago(12), before: 'healthy', state: rows.find((r) => r.id === i.id)?.state ?? 'removed', reason: 'memory', exitCode: 137 }, { at: ago(300), before: 'stopped', state: 'healthy', by: 'Robin Example' }]);
   handle('containers.reveal', (_, c) => {
@@ -112,6 +115,164 @@ export default defineMock(({ handle, stream, emit, job }) => {
     ]).filter((l) => (!i.levels || i.levels.includes((l as { level?: string }).level ?? 'none')) && (!i.text || l.text.toLowerCase().includes(i.text.toLowerCase()))).sort((a, b) => a.at.localeCompare(b.at));
     s.send({ seq: 1, entries: one(i.targets[0]!).name === 'shop-import' ? [] : lines, sources: i.targets.map((r) => r.name), live: true });
   });
+  // ---- Creating, changing and removing ----
+  function making() {
+    const now = (title: string, kind: string, step: string, end: () => unknown) => {
+      const j = { id: `ctr${++n}`, kind, title, canStop: false };
+      const first = job({ ...j, state: 'running', step });
+      setTimeout(() => {
+        try {
+          job({ ...j, state: 'succeeded', result: end() });
+        } catch (e) {
+          const { code, message, next, data } = e as ReturnType<typeof fault>;
+          job({ ...j, state: 'failed', error: { code, message, next, data, status: 409 } });
+        }
+      }, 30);
+      return first;
+    };
+    const planOf = (r: Row): Plan => ({
+      name: r.name, image: r.image, variables: [{ name: 'NODE_ENV', value: 'production' }, { name: 'DB_PASSWORD', value: '', secret: true, keep: true }], ports: [], mounts: [{ kind: 'volume', source: 'shop_data', target: '/data' }],
+      networks: ['shop_default'], memory: r.memoryLimit ?? 0, cpus: r.cpuLimit ?? 0, restart: 'unless-stopped', check: checks.get(r.id)?.check ?? { kind: 'image' },
+    });
+    const checks = new Map<string, Health>();
+    const limits = new Map<string, { memory: number; cpus: number }>();
+    let kept: Kept[] = [];
+    let gone: RemovedOne[] = [];
+    let installed = false;
+    const judge = (i: { plan: Plan; id?: string }): Judged => {
+      const p = i.plan;
+      const before = i.id ? planOf(one({ id: i.id })) : undefined;
+      const findings = [...(p.memory ? [] : [f('memory', 'HostConfig.Memory')]), ...(p.privileged ? [f('privileged', 'HostConfig.Privileged', 'true', { others: 'refused', admins: 'asks', critical: true })] : []), ...(p.ports.some((x) => x.reach === 'all') ? [f('ports', 'HostConfig.PortBindings')] : [])];
+      const diffs = before ? (['image', 'memory', 'cpus', 'user'] as const).filter((k) => (before[k] ?? '') !== (p[k] ?? '')).map((k) => ({ field: k, before: String(before[k] ?? ''), after: String(p[k] ?? '') })) : [];
+      if (before && p.mounts.length !== before.mounts.length) diffs.push({ field: 'mount' as 'image', before: '', after: p.mounts.at(-1)!.target });
+      const lost = p.image.startsWith('postgres') && !p.mounts.some((m) => m.target === '/var/lib/postgresql/data') ? ['/var/lib/postgresql/data'] : [];
+      const taken = !i.id && rows.some((r) => r.name === p.name);
+      return { verdict: p.privileged ? 'asks' : '', critical: !!p.privileged, findings, lost, taken, ...(taken && { free: `${p.name}-2` }), small: true, diffs, compose: `services:\n  ${p.name || 'app'}:\n    image: ${p.image}\n` };
+    };
+    handle('containers.describe', (i): ImageFacts => ({
+      name: i.image, present: !i.image.startsWith('far/'), size: 120e6, ports: i.image.startsWith('postgres') ? [{ inside: 5432, protocol: 'tcp', reach: 'server' }] : [], folders: [], variables: i.image.startsWith('postgres') ? [{ name: 'POSTGRES_PASSWORD', value: '', secret: true }] : [],
+      user: '', users: ['app'], command: [], entrypoint: [], arch: i.image.startsWith('other/') ? 'amd64' : 'arm64', serverArch: 'arm64',
+    }));
+    handle('containers.judge', judge);
+    handle('containers.create', (i: { plan: Plan; reason?: string; lose?: boolean; unlimited?: boolean }, c) => {
+      const j = judge(i);
+      if (j.taken) throw fault('CTR-05-E3', 'The name is taken.', { next: 'Choose another one.', data: { free: j.free, field: 'name' } });
+      if (j.verdict === 'asks' && !i.reason) throw fault('CTR-GUARD-ASKS', 'These settings give the container rights over the server.', { data: { findings: j.findings, critical: j.critical } });
+      if (!i.plan.memory && !i.unlimited) throw fault('CTR-NO-LIMIT', 'This server has little memory, and the container has no limit.', {});
+      if (j.lost.length && !i.lose) throw fault('CTR-05-E2', 'Data of this container would be lost.', { next: 'Add a volume.', data: { folders: j.lost } });
+      c.confirm('Critical', i.plan.name);
+      c.fresh();
+      return now(`Create ${i.plan.name}`, 'containers.create', 'Creating the container', () => {
+        const r = row(20 + rows.length, i.plan.name, 'running', { image: i.plan.image, memoryLimit: i.plan.memory || undefined });
+        rows = [...rows, r];
+        tell();
+        return { engine: 'docker', id: r.id, name: r.name, state: 'running' };
+      });
+    });
+    handle('containers.plan', (i) => {
+      const r = one(i);
+      return { plan: planOf(r), image: { name: r.image, present: true, size: 120e6, ports: [], folders: [], variables: [], user: 'node', users: ['node'], command: [], entrypoint: [], arch: 'arm64', serverArch: 'arm64' }, sharing: [], keepFor: 24, ...(r.project && { stack: { project: r.project, service: r.service, folder: `/srv/${r.project}` } }) };
+    });
+    handle('containers.change', (i: { id: string; plan: Plan; lose?: boolean }, c) => {
+      const r = one(i);
+      if (r.name === 'worker' && !i.lose && !i.plan.mounts.some((m) => m.fill)) throw fault('CTR-10-E2', 'This container holds files that exist only inside.', { next: 'Copy them into a volume first.', data: { folders: ['/var/cache/worker'] } });
+      c.confirm('Disrupt', r.name);
+      return now(`Change ${r.name}`, 'containers.change', 'Exchanging the containers', () => {
+        if (i.plan.image.includes('broken')) throw fault('CTR-10-E1', 'The new version did not become healthy. The old one runs again.', { next: 'Compare both logs.', data: { lines: ['new: cannot start'], oldLines: ['old: ready'] } });
+        const next = { ...r, id: id(40 + n), image: i.plan.image, memoryLimit: i.plan.memory || undefined };
+        kept = [{ id: 'k1', container: { engine: 'docker', id: next.id, name: r.name }, old: { engine: 'docker', id: r.id, name: `${r.name}.nova-kept` }, diffs: judge(i).diffs, until: new Date(Date.now() + 864e5).toISOString(), at: ago(0), by: 'Robin Example' }];
+        rows = rows.map((x) => (x.id === r.id ? next : x));
+        tell();
+        return { engine: 'docker', id: next.id, name: r.name, state: 'healthy' };
+      });
+    });
+    handle('containers.kept', (i) => kept.filter((k) => !i.container || k.container.id === i.container));
+    handle('containers.change.back', (i, c) => {
+      const r = one(i);
+      c.confirm('Disrupt', r.name);
+      return now(`Put ${r.name} back`, 'containers.change.back', 'Exchanging the containers', () => {
+        const old = kept[0]!.old.id;
+        rows = rows.map((x) => (x.id === r.id ? { ...x, id: old } : x));
+        kept = [];
+        tell();
+        return { engine: 'docker', id: old, name: r.name, state: 'healthy' };
+      });
+    });
+    handle('containers.needs', (i): Needs => {
+      const r = one(i);
+      const at = Array.from({ length: 24 }, (_, x) => ({ at: ago(600 - x * 25), cpu: 0.1 + (x % 5) / 20, memory: (180 + (x % 7) * 10) * 1e6 }));
+      return { memory: r.memoryLimit ?? 0, cpus: r.cpuLimit ?? 0, ...(r.status === 'running' && { now: { cpu: 12, memory: 200 << 20 } }), points: at, peakMemory: 240 << 20, peakCpu: 0.3, since: ago(600), suggestMemory: 320 << 20, suggestCpus: 0.5, kills: r.reason === 'memory' ? [ago(12)] : [], before: limits.get(r.id), reads: r.image.startsWith('postgres') };
+    });
+    handle('containers.limits', (i, c) => {
+      const r = one(i);
+      if (i.memory && i.memory < 200 << 20) throw fault('CTR-09-E1', 'It uses 200 MB now. A limit of 100 MB would stop it.', { next: 'Choose a higher limit.', data: { suggest: 256 << 20 } });
+      c.confirm('Disrupt', r.name);
+      const before = { memory: r.memoryLimit ?? 0, cpus: r.cpuLimit ?? 0 };
+      limits.set(r.id, before);
+      put(r.id, { ...(i.memory && { memoryLimit: i.memory }), ...(i.cpus && { cpuLimit: i.cpus }) });
+      return { before, after: { memory: i.memory ?? before.memory, cpus: i.cpus ?? before.cpus } };
+    });
+    handle('containers.limits.back', (i, c) => {
+      c.confirm('Disrupt', one(i).name);
+      const b = limits.get(i.id)!;
+      limits.delete(i.id);
+      put(i.id, { memoryLimit: b.memory || undefined, cpuLimit: b.cpus || undefined });
+      return { before: b, after: b };
+    });
+    const health = (i: { id: string }): Health => checks.get(i.id) ?? { check: { kind: 'image' }, rule: { do: 'tell' }, forced: false, restarts: one(i).state === 'unhealthy' ? 2 : 0 };
+    handle('containers.health', health);
+    handle('containers.health.set', (i, c) => {
+      const r = one(i);
+      c.confirm('Disrupt', r.name);
+      const rule = { ...i.rule, ...(i.check && !i.now && { pending: i.check }) };
+      checks.set(r.id, { ...health(i), ...(i.check && i.now && { check: i.check }), rule });
+      return { rule, ...(i.now && i.check && { job: now(`Change ${r.name}`, 'containers.change', 'Exchanging the containers', () => ({ engine: 'docker', id: r.id, name: r.name, state: 'healthy' })) }) };
+    });
+    stream('containers.health.try', (i: { check: { path?: string } }, s) => {
+      const bad = i.check.path === '/login';
+      for (let x = 1; x <= 10; x++) s.send({ n: x, good: !bad, code: bad ? 1 : 0, tookMs: 12 + x, ...(bad && { status: 302, to: '/login/', output: '302 Found' }) } satisfies TryStep);
+      s.send({ n: bad ? 0 : 10, good: !bad, code: 0, tookMs: 0, over: true, ...(bad && { why: 'redirect' }) } satisfies TryStep);
+    });
+    handle('containers.holds', (i) => {
+      const r = one(i);
+      return { inside: r.name === 'mailer' ? 4_200_000 : 0, files: r.name === 'mailer' ? 12 : 0, some: r.name === 'mailer' ? ['/var/spool/mail/1'] : [], volumes: r.project ? [{ name: 'shop_data', target: '/data', size: 1.5e9, users: [r.name] }, { name: 'shop_shared', target: '/shared', size: 2e6, users: [r.name, 'shop-web', 'shop-api'] }] : [], sharing: [], running: r.status === 'running', addresses: r.name === 'shop-web' ? ['shop.example.com'] : [], kept: 0 };
+    });
+    handle('containers.remove', (i, c) => {
+      const l = (i.targets as Row[]).map(one);
+      c.confirm('Destroy', l.length === 1 ? l[0]!.name : `${l.length} containers`);
+      c.fresh();
+      return now('Remove', 'containers.remove', l[0]!.name, () => {
+        rows = rows.filter((r) => !l.some((x) => x.id === r.id));
+        gone = [...l.map((r) => ({ id: `g${r.id}`, engine: 'docker', name: r.name, project: undefined, plan: planOf(r), removed: i.volumes ?? [], kept: r.project ? ['shop_shared'] : [], at: ago(0), by: 'Robin Example' })), ...gone];
+        tell();
+        return l.map((r) => ({ name: r.name, removed: i.volumes ?? [], kept: r.project ? ['shop_shared'] : [] }));
+      });
+    });
+    handle('containers.removed', () => gone);
+    handle('containers.shell.open', (i, c) => {
+      const r = one(i);
+      if (r.name === 'portainer-agent' && !i.reason) throw fault('CTR-SHELL-REASON', 'This container has rights over the server, so a shell in it needs a reason.', { next: 'Enter why you need this shell.', data: { field: 'reason' } });
+      c.confirm('Critical', r.name);
+      c.fresh();
+      return { door: 'shell-door' };
+    });
+    handle('containers.engine.look', (i) => ({
+      system: 'Debian 13', choices: [{ kind: 'docker', source: 'https://download.docker.com/linux/debian' }, { kind: 'podman', version: '5.4.2' }].map((x) => (installed && x.kind === 'podman' ? { ...x, why: 'there' } : x)), older: [{ name: 'docker.io' }], memory: 2 ** 30, free: 8e9, need: 2 ** 30,
+      usual: '172.17.0.0/16', used: ['172.17.0.0/16', ...(i.avoid ?? [])], range: i.avoid?.length ? '10.200.0.0/16' : '172.18.0.0/16', firewall: 'ufw', advice: 'podman', containers: [{ engine: 'docker', name: 'shop-web', status: 'running' }],
+      ...(installed && { made: { kind: 'podman', at: ago(0), ready: true, packages: ['podman'], replaced: [] } }),
+    }));
+    handle('containers.engine.install', (i, c) => {
+      const name = i.kind === 'docker' ? 'Docker' : 'Podman';
+      c.confirm('Critical', name);
+      c.fresh();
+      return now(`Install ${name}`, 'containers.engine.install', 'Fetching the packages', () => { installed = true; return { kind: i.kind, version: '5.4.2', range: '172.18.0.0/16', packages: ['podman'], left: [] }; });
+    });
+    handle('containers.engine.remove', (_, c) => {
+      c.confirm('Critical', 'Podman');
+      c.fresh();
+      return now('Remove Podman', 'containers.engine.remove', 'Stopping its containers', () => { installed = false; return { kind: 'podman', packages: ['podman'], left: [{ path: '/var/lib/containers' }] }; });
+    });
+  }
   const table: Guard['rows'] = [['privileged', 1, 0], ['host-folder', 1, 0], ['engine-socket', 1, 0], ['ports', 0, 1], ['foreign-network', 1, 1], ['unknown', 1, 0]].map(([rule, border, loose]) => ({ rule: String(rule), others: 'refused', admins: rule === 'unknown' ? 'refused' : 'asks', border: !!border, loose: !!loose }));
   const guard = (): Guard => ({ policy, rows: table, exceptions, risky: rows.filter((r) => r.findings.some((x) => x.others === 'refused')) });
   handle('containers.guard', guard);
@@ -132,4 +293,6 @@ export default defineMock(({ handle, stream, emit, job }) => {
     exceptions = [];
     return guard();
   });
+  stacks({ handle, stream, emit, job, server });
+  things({ handle, stream, emit, job, server });
 });

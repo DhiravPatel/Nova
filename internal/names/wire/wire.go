@@ -88,6 +88,8 @@ func (p *Part) handle(ctx context.Context, _ rpc.Peer, r rpc.Request, s *rpc.Str
 		return with(r, func(in names.AdviceIn) (names.Advice, error) { return p.advice(ctx, in) })
 	case names.OpProbe:
 		return with(r, func(in names.ProbeIn) (names.ProbeOut, error) { return p.probe(ctx, in) })
+	case names.OpCards:
+		return with(r, func(struct{}) (names.Cards, error) { return cards(), nil })
 	}
 	return nil, fault.NotFound()
 }

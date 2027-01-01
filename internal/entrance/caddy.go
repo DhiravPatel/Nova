@@ -50,7 +50,7 @@ func caddy(s *State, l Layout, out map[string][]byte) error {
 func caddyNames(p *page, scheme string, names []string, port int) {
 	list := make([]string, len(names))
 	for i, n := range names {
-		list[i] = fmt.Sprintf("%s://%s:%d", scheme, n, port)
+		list[i] = fmt.Sprintf("%s://%s:%d", scheme, hostOf(n), port)
 	}
 	p.put(`%s {`, strings.Join(list, ", "))
 }
@@ -100,7 +100,7 @@ func caddySite(p *page, s *State, l Layout, x *site) {
 		if x.ToMain {
 			to = x.main
 		}
-		p.put(`header Location "https://%s%s%s"`, to, l.port(), caddyURI)
+		p.put(`header Location "https://%s%s%s"`, to, l.portOf(x), caddyURI)
 		p.put(`respond 301`)
 	} else {
 		text, retry := waiting()
@@ -122,12 +122,26 @@ func caddySite(p *page, s *State, l Layout, x *site) {
 		p.put(`}`)
 	}
 
-	caddyNames(p, "https", x.names, l.HTTPS)
+	if x.number() {
+		// A browser names no server when it opens a bare address, so only a site
+		// without a name has a certificate for it.
+		p.put(`https://:%d {`, l.https(x))
+	} else {
+		caddyNames(p, "https", x.names, l.https(x))
+	}
 	caddyTLS(p, s, l, x)
 	if s.Traffic != nil && x.Record {
 		caddyTraffic(p, s.Traffic, x)
 	}
 	p.put(`route {`)
+	if x.number() {
+		hosts := make([]string, len(x.names))
+		for i, n := range x.names {
+			hosts[i] = n // Caddy compares without brackets
+		}
+		p.put(`@foreign not host %s`, strings.Join(hosts, " "))
+		p.put(`abort @foreign`)
+	}
 	caddyStart(p)
 	if x.Hooks {
 		p.put("@hook path_regexp `^%s(?:/|$)`", literal(strings.TrimSuffix(HookPath, "/")))
@@ -147,6 +161,9 @@ func caddySite(p *page, s *State, l Layout, x *site) {
 	}
 	for _, f := range answerFields(x.Headers) {
 		p.put(`header ?%s %s`, f[0], p.q(f[1]))
+	}
+	if x.door() {
+		p.put(`request_header %s {http.request.header.X-Forwarded-For}`, DoorField)
 	}
 	for _, f := range spellings(append([]string{UserField}, believed...)...) {
 		p.put(`request_header -%s`, f)
@@ -427,6 +444,13 @@ func caddyRoute(p *page, l Layout, i int, r lane) {
 	switch t.Kind {
 	case Gone:
 		p.put(`respond 410`)
+	case Door:
+		p.put(`reverse_proxy unix/%s {`, l.DoorSocket)
+		p.put(`header_up X-Real-IP {http.request.remote.host}`)
+		p.put(`transport http {`)
+		p.put(`dial_timeout 10s`)
+		p.put(`}`)
+		p.put(`}`)
 	case Leads:
 		if r.to.rest {
 			caddyKeep(p, "{nova_rest}", caddyURI, r.restExpr())

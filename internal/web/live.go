@@ -47,6 +47,8 @@ type clientFrame struct {
 	After   *int64          `json:"after"`
 	Data    json.RawMessage `json:"data"`
 	At      json.RawMessage `json:"at"`
+	// Idle marks what the page does by itself. It is no activity (IAM-08).
+	Idle bool `json:"idle"`
 }
 
 type serverFrame struct {
@@ -78,6 +80,10 @@ type liveConn struct {
 }
 
 func (s *Server) live(w http.ResponseWriter, r *http.Request) {
+	if isProgram(r) {
+		writeFault(w, fault.New(403, "NOT-FOR-PROGRAMS", "Programs cannot open the live channel.", "Ask for the state again after a while, or follow a job by its number."))
+		return
+	}
 	t := token(r)
 	if t == "" {
 		writeFault(w, fault.SignedOut())
@@ -92,7 +98,9 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	ws.SetReadLimit(liveBudget)
 	ctx, stop := context.WithCancel(r.Context())
 	defer stop()
-	c := &liveConn{s: s, ws: ws, ctx: ctx, stop: stop, token: t, meta: s.meta(r), slots: make(chan struct{}, maxWishes), subs: map[uint32]*rpc.Call{}}
+	meta := s.meta(r)
+	meta.Live, meta.Idle = true, false
+	c := &liveConn{s: s, ws: ws, ctx: ctx, stop: stop, token: t, meta: meta, slots: make(chan struct{}, maxWishes), subs: map[uint32]*rpc.Call{}}
 	for i := range c.out {
 		c.out[i] = make(chan outFrame, 16)
 	}
@@ -226,7 +234,9 @@ func (c *liveConn) sub(id uint32) *rpc.Call {
 }
 
 func (c *liveConn) wish(f clientFrame) {
-	out, err := c.s.ask(c.ctx, core.Wish{Token: c.token, Action: f.Action, Input: f.Input, Confirm: f.Confirm, Idem: f.Idem, Meta: c.meta})
+	meta := c.meta
+	meta.Idle = f.Idle
+	out, err := c.s.ask(c.ctx, core.Wish{Token: c.token, Action: f.Action, Input: f.Input, Confirm: f.Confirm, Idem: f.Idem, Meta: meta})
 	if err == nil && (out.Session != nil || out.Clear) {
 		// A cookie can only travel with an ordinary answer.
 		err = fault.New(400, "USE-HTTP", "This step has to be sent as an ordinary request.", "Reload the page and try again.")
@@ -250,7 +260,9 @@ func (c *liveConn) subscribe(wg *sync.WaitGroup, f clientFrame) {
 		c.send(pControl, serverFrame{T: "end", ID: f.ID, Error: tooMany()})
 		return
 	}
-	call, err := c.s.openStream(c.ctx, core.Wish{Token: c.token, Action: f.Stream, Input: f.Input, After: f.After, Meta: c.meta})
+	meta := c.meta
+	meta.Idle = f.Idle
+	call, err := c.s.openStream(c.ctx, core.Wish{Token: c.token, Action: f.Stream, Input: f.Input, After: f.After, Meta: meta})
 	if err != nil {
 		c.send(pControl, serverFrame{T: "end", ID: f.ID, Error: fault.From(err)})
 		return
@@ -271,8 +283,13 @@ func (c *liveConn) subscribe(wg *sync.WaitGroup, f clientFrame) {
 		}
 		// The end follows the last output on the same level, never before it.
 		c.send(pMessage, end)
-		if end.Error != nil && end.Error.Code == "SIGNED-OUT" {
-			c.send(pControl, serverFrame{T: "signedOut"})
+		if end.Error != nil {
+			switch end.Error.Code {
+			case "SIGNED-OUT":
+				c.send(pControl, serverFrame{T: "signedOut"})
+			case "LOCKED":
+				c.send(pControl, serverFrame{T: "locked"})
+			}
 		}
 	})
 }

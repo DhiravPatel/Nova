@@ -124,7 +124,7 @@ func (g *Grant) everywhere() bool { return g.Scope.Kind == ScopeEverything && le
 // wholeYet are permissions that the specification also gives for a project, but
 // whose pages show the whole server in this release: a limited grant holds
 // nothing of them.
-var wholeYet = []string{"metrics.read", "audit.read"}
+var wholeYet = []string{"metrics.read"}
 
 // besides are permissions on the server as such that say nothing about what a
 // grant excepts. Without them, one exception would take away the runtimes and
@@ -184,15 +184,47 @@ func (p *Person) begun(now time.Time) *Person {
 		return nil
 	}
 	q := *p
-	q.live, q.Grants = nil, p.Rights(now)
+	q.live, q.Grants = nil, p.present(now)
 	for i := range q.Grants {
 		q.Grants[i].Until = time.Time{}
 	}
 	return &q
 }
 
-// Rights lists the grants that count at a moment, for the page of a person.
+// Rights lists the grants that count at a moment, for the page of a person and
+// for whoever passes them on. While a program acts, they are cut to what it may
+// do itself, so that it can give nothing to others that it does not have.
 func (p *Person) Rights(now time.Time) []Grant {
+	list := p.present(now)
+	if p.Limit == nil {
+		return list
+	}
+	out := []Grant{}
+	for _, l := range p.Limit {
+		for _, g := range list {
+			if !l.active(now) || !g.holds(l.Permission) {
+				continue
+			}
+			// Where two limits cannot be compared, nothing is left.
+			x := l
+			switch {
+			case l.everywhere():
+				x.Scope, x.Except = g.Scope, g.Except
+			case !g.everywhere() && (g.Scope.Kind != l.Scope.Kind || g.Scope.ID != l.Scope.ID || g.Scope.Env != l.Scope.Env):
+				continue
+			case !g.everywhere():
+				x.Except = append(slices.Clone(l.Except), g.Except...)
+			}
+			if x.Until.IsZero() || !g.Until.IsZero() && g.Until.Before(x.Until) {
+				x.Until = g.Until
+			}
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+func (p *Person) present(now time.Time) []Grant {
 	return slices.DeleteFunc(slices.Clone(p.grants()), func(g Grant) bool { return !g.active(now) })
 }
 
@@ -220,6 +252,7 @@ const (
 	RuleState      = "state"      // the person is suspended or removed
 	RuleUnknown    = "unknown"    // the object is not known, or belongs nowhere
 	RuleConsole    = "console"    // only root on the server itself
+	RuleProgram    = "program"    // the access token is limited further than its person
 	RuleUnreadable = "unreadable" // a rule cannot be read, so the answer is no
 )
 
@@ -300,8 +333,27 @@ func ruleOf(g *Grant, o Object) string {
 	return RuleGrant
 }
 
+// both asks the grants of a person and, if a program acts for them, the limit of
+// the program too. Each of the two can only take away.
+func (p *Person) both(ask func([]Grant) Decision) Decision {
+	d := ask(p.grants())
+	if !d.Allowed || p.Limit == nil {
+		return d
+	}
+	l := ask(p.Limit)
+	if l.Allowed {
+		return d
+	}
+	l.Rule = RuleProgram
+	return l
+}
+
 // one is the heart of every decision. Nothing else says yes.
 func one(p *Person, permission string, o Object, now time.Time) Decision {
+	return p.both(func(list []Grant) Decision { return oneOf(list, permission, o, now) })
+}
+
+func oneOf(list []Grant, permission string, o Object, now time.Time) Decision {
 	d := Decision{Rule: RuleNoGrant, Place: o}
 	rank := 0
 	closest := func(n int, rule string, g *Grant) {
@@ -309,7 +361,6 @@ func one(p *Person, permission string, o Object, now time.Time) Decision {
 			rank, d.Rule, d.Grant = n, rule, g
 		}
 	}
-	list := p.grants()
 	for i := range list {
 		g := &list[i]
 		if !g.holds(permission) {
@@ -334,8 +385,11 @@ func one(p *Person, permission string, o Object, now time.Time) Decision {
 
 // whole decides about the server as such.
 func whole(p *Person, permission string, now time.Time) Decision {
+	return p.both(func(list []Grant) Decision { return wholeOf(list, permission, now) })
+}
+
+func wholeOf(list []Grant, permission string, now time.Time) Decision {
 	d := Decision{Rule: RuleNoGrant}
-	list := p.grants()
 	for i := range list {
 		g := &list[i]
 		if !g.holds(permission) {
@@ -355,25 +409,26 @@ func whole(p *Person, permission string, now time.Time) Decision {
 
 // server is whole, but an exception does not count where it has no meaning.
 func server(p *Person, permission string, now time.Time) Decision {
-	d := whole(p, permission, now)
-	if d.Allowed || d.Rule != RuleEverywhere || !slices.Contains(besides, permission) {
-		return d
-	}
-	for _, g := range p.grants() {
-		if g.active(now) && g.holds(permission) && g.Scope.Kind == ScopeEverything {
-			return Decision{Allowed: true, Rule: ruleOf(&g, Object{}), Grant: &g}
+	return p.both(func(list []Grant) Decision {
+		d := wholeOf(list, permission, now)
+		if d.Allowed || d.Rule != RuleEverywhere || !slices.Contains(besides, permission) {
+			return d
 		}
-	}
-	return d
+		for _, g := range list {
+			if g.active(now) && g.holds(permission) && g.Scope.Kind == ScopeEverything {
+				return Decision{Allowed: true, Rule: ruleOf(&g, Object{}), Grant: &g}
+			}
+		}
+		return d
+	})
 }
 
 func somewhere(p *Person, permission string, now time.Time) bool {
-	for _, g := range p.grants() {
-		if g.active(now) && g.holds(permission) && fits(g.Scope.Kind, permission) {
-			return true
-		}
-	}
-	return false
+	return p.both(func(list []Grant) Decision {
+		return Decision{Allowed: slices.ContainsFunc(list, func(g Grant) bool {
+			return g.active(now) && g.holds(permission) && fits(g.Scope.Kind, permission)
+		})}
+	}).Allowed
 }
 
 // Allowed is the first gate: does the person hold the permission at least
@@ -611,6 +666,21 @@ func (e *entry) touches(raw []byte, at []string) ([]touched, error) {
 	return out, nil
 }
 
+// Touches lists what an input names, for the reference of the interface. It
+// decides nothing.
+func (k *Kernel) Touches(action string, raw []byte) ([]Object, error) {
+	e := k.actions[action]
+	if e == nil {
+		return nil, fault.NotFound()
+	}
+	l, err := e.touches(raw, k.reach[action].At)
+	out := make([]Object, 0, len(l))
+	for _, t := range l {
+		out = append(out, t.Object)
+	}
+	return out, err
+}
+
 func collect(v any, path []string, found func(string)) {
 	switch v := v.(type) {
 	case []any:
@@ -675,7 +745,9 @@ func (k *Kernel) within(ctx context.Context, p *Person, e *entry, raw []byte, no
 
 // limitless is true for people who hold a role on the whole server.
 func limitless(p *Person, now time.Time) bool {
-	return slices.ContainsFunc(p.grants(), func(g Grant) bool { return g.Role != "" && g.active(now) && g.everywhere() })
+	return p.both(func(list []Grant) Decision {
+		return Decision{Allowed: slices.ContainsFunc(list, func(g Grant) bool { return g.Role != "" && g.active(now) && g.everywhere() })}
+	}).Allowed
 }
 
 // Explain is the answer to "may this person send this wish?", by the code that
@@ -692,12 +764,9 @@ func (k *Kernel) Explain(ctx context.Context, p *Person, action string, raw []by
 // visible tells whether a person has anything to do with a place: they hold
 // some right there. Otherwise the object does not exist for them.
 func (k *Kernel) visible(p *Person, at Object, now time.Time) bool {
-	for _, g := range p.grants() {
-		if g.active(now) && g.covers(".read", at) {
-			return true
-		}
-	}
-	return false
+	return p.both(func(list []Grant) Decision {
+		return Decision{Allowed: slices.ContainsFunc(list, func(g Grant) bool { return g.active(now) && g.covers(".read", at) })}
+	}).Allowed
 }
 
 // Visible is visible for other modules.

@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { useT } from '@/i18n';
 import { can, format, useAction, useJobs, useWish, type Job } from '@/sdk';
 import { Button, Empty, FaultNotice, JobProgress, List, Notice, Progress, SearchInput, Section, State, Time } from '@/ui';
-import { display } from './names.ts';
+import { baseOf, display } from './names.ts';
 import { clearDone, goOn, stop, uploads, type Upload } from './uploads.ts';
-import { undo, watch } from './work.tsx';
+import type { RightsEntry } from './types.ts';
+import { rightsBack, undo, watch } from './work.tsx';
 
 interface Unfinished { id: string; at: string; paths: string[]; to: string; move: boolean }
 interface Back { id: string; kind: string; title: string; count: number; at: string }
@@ -18,6 +19,7 @@ export function Transfers() {
   const jobs = useJobs();
   const rest = useWish<Unfinished[]>('files.transfer.unfinished', {}, { on: ['file.*'], keep: true });
   const backs = useWish<Back[]>('files.undo.list', {}, { on: ['file.*'], keep: true });
+  const rights = useWish<RightsEntry[]>('files.rights.history', {}, { on: ['file.*'], keep: true, enabled: can('files.permissions') });
   const change = can('files.write');
   const again = useAction<{ id: string }, Job>('files.transfer.continue', { onDone: (j) => { watch(j); rest.retry(); } });
   const drop = useAction<{ id: string }>('files.transfer.discard', { done: () => t('unfinished.removed'), onDone: () => rest.retry() });
@@ -27,7 +29,8 @@ export function Transfers() {
   const ups = mine.filter((u) => fits(display(u.folder))).toReversed();
   const open = (rest.data ?? []).filter((u) => fits(u.paths.map(display).join(' ')));
   const undos = (backs.data ?? []).filter((b) => fits(display(b.title)));
-  const nothing = !ups.length && !list.length && !open.length && !undos.length;
+  const earlier = (rights.data ?? []).filter((r) => fits(r.paths.map(display).join(' ')));
+  const nothing = !ups.length && !list.length && !open.length && !undos.length && !earlier.length;
   return (
     <div className="flex h-full flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b border-line px-(--pad) py-2">
@@ -59,6 +62,16 @@ export function Transfers() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t(`undo.${b.kind}`, { name: display(b.title), count: b.count })} <span className="text-small text-soft"><Time at={b.at} /></span></span>
                 <Button small icon={Undo2} onClick={() => void undo(b.id).then(() => backs.retry())}>{t('undo.do')}</Button>
+              </div>
+            )} />
+          </Section>
+        )}
+        {earlier.length > 0 && (
+          <Section title={t('rights.history')} description={t('rights.historyNote')}>
+            <List label={t('rights.history')} items={earlier.slice(0, 30)} itemKey={(r) => r.id} render={(r) => (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t('rights.historyItem', { name: display(baseOf(r.paths[0]!)), count: r.count })} <span className="text-small text-soft"><Time at={r.at} /></span></span>
+                {(!r.raised || can('files.elevated')) && <Button small icon={Undo2} onClick={() => void rightsBack(r.id, r.raised).then(() => rights.retry())}>{t('rights.restore')}</Button>}
               </div>
             )} />
           </Section>

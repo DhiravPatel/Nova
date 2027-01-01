@@ -58,9 +58,63 @@ type Row struct {
 	// Application is the name that people gave to what this container runs, if
 	// it belongs to a release. Its own name has only identities.
 	Application string `json:"application,omitempty"`
+	// Adopted: somebody brought it into NOVA (INS-13). It gives no rights.
+	Adopted *Adopted `json:"adopted,omitempty"`
+
+	// Kept: it was replaced and waits for the way back, or belongs to a shell.
+	Kept bool `json:"kept,omitempty"`
 
 	crashed []time.Time
 	rev     int64
+	own     string // project for which NOVA made it
+}
+
+// Adopted names the project in which an adopted container was placed, if there
+// is one and the person may see it.
+type Adopted struct {
+	Project string `json:"project,omitempty"`
+	Name    string `json:"name,omitempty"`
+}
+
+type finder interface {
+	Placed(kind, location string) (core.Object, bool)
+	OnChange(fn func())
+}
+
+// adopted marks the rows that one person gets.
+func (m *Module) adopted(c *core.Ctx, l []Row) {
+	f, ok := core.Use[finder](m.k, "ins.found")
+	if !ok {
+		return
+	}
+	for i := range l {
+		r := &l[i]
+		place := r.Engine + "/" + r.Name
+		if r.Project != "" {
+			place = r.Engine + "/stack/" + r.Project
+		}
+		o, is := f.Placed("containers", place)
+		if !is {
+			continue
+		}
+		r.Adopted = &Adopted{}
+		if o.ID != "" && c.Sees(o) {
+			r.Adopted = &Adopted{o.ID, o.Name}
+		}
+	}
+}
+
+// remark sends all rows again after something was adopted or released.
+func (m *Module) remark() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, e := range m.engines {
+		e.rev++
+		for _, r := range e.rows {
+			r.rev = e.rev
+		}
+	}
+	m.tell()
 }
 
 // full tells whether the container has full control of the server.
@@ -220,6 +274,7 @@ func (m *Module) stream(ctx context.Context, e *engine) error {
 				return nil
 			}
 			m.calm(e)
+			m.care(e)
 		case x := <-events:
 			if x.Action == "stop" {
 				m.planned(x.ID, "")
@@ -304,6 +359,7 @@ func (m *Module) apply(e *engine, l []api.Container, ids []string) {
 	for i := range l {
 		names[i] = m.application(l[i].Release)
 	}
+	projects := m.projectNames()
 	m.mu.Lock()
 	first := !e.loaded
 	if first {
@@ -313,7 +369,10 @@ func (m *Module) apply(e *engine, l []api.Container, ids []string) {
 	for i, x := range l {
 		seen[x.ID] = true
 		old := e.rows[x.ID]
-		r := &Row{Container: x, Application: names[i]}
+		r := &Row{Container: x, Application: names[i], Kept: strings.Contains(x.Name, api.KeptEnd), own: m.own[x.ID]}
+		if r.own != "" && r.Project == "" {
+			r.Project = projects[r.own]
+		}
 		if old != nil {
 			r.crashed = old.crashed
 		}
@@ -518,8 +577,18 @@ func (m *Module) announce(c change) {
 		return
 	}
 	d := core.Data{"image": r.Image}
+	m.reacts(c)
+	if r.Kept {
+		return // people see its successor
+	}
 	switch {
 	case r.State == Removed:
+		m.mu.Lock()
+		for k, v := range m.fate[r.ID] {
+			d[k] = v
+		}
+		delete(m.fate, r.ID)
+		m.mu.Unlock()
 		m.k.Emit("container.removed", m.object(r), d)
 		return
 	case c.before == "":
@@ -531,7 +600,7 @@ func (m *Module) announce(c change) {
 	}
 	m.k.Emit("container.state-changed", m.object(r), d)
 	if r.State == Unhealthy {
-		m.k.Emit("container.unhealthy", m.object(r), core.Data{"image": r.Image})
+		m.k.Emit("container.unhealthy", m.object(r), core.Data{"image": r.Image, "check": r.CheckKind, "failures": r.Failing})
 	}
 }
 
@@ -540,7 +609,7 @@ func (m *Module) announce(c change) {
 func (m *Module) watched() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return len(m.subs) > 0 || time.Since(m.idle) < linger
+	return len(m.subs) > 0 || time.Since(m.idle) < linger || len(m.health) > 0
 }
 
 // tell wakes all watchers. m.mu is held.
@@ -704,8 +773,9 @@ func (m *Module) live(c *core.Ctx, _ struct{}, s *rpc.Stream) error {
 	}
 }
 
-// use comes from the System Monitor, which measures all control groups anyway.
-func (m *Module) use() map[string]Need {
+// measured comes from the System Monitor, which measures all control groups
+// anyway.
+func (m *Module) measured() map[string]Need {
 	x, ok := core.Use[*mon.Module](m.k, "mon")
 	if !ok {
 		return nil

@@ -5,6 +5,7 @@ import { ask, passkeysHere, useAction, useMe, useWindow, useWish, wish } from '@
 import { Badge, Button, Dialog, Field, Form, IconButton, KeyValue, Menu, Notice, Page, RecoveryCodes, Section, TextInput, Time, View } from '@/ui';
 import { FullControl } from './App.tsx';
 import { AppDialog, PasskeyDialog, PasswordDialog } from './dialogs.tsx';
+import { MoveMine, MoveProgress } from './Move.tsx';
 import type { Account } from './types.ts';
 
 export default function Methods() {
@@ -54,6 +55,8 @@ function Content({ a, open, show, again }: { a: Account; open: string; show: (wh
   const usable = a.passkeys.some((k) => !k.blocked);
   return (
     <div className="mx-auto max-w-2xl">
+      {a.move && <div className="mb-4"><MoveMine move={a.move} /></div>}
+      <MoveProgress />
       <Section title={a.person.name}>
         <KeyValue items={[{ label: t('who.login'), value: a.person.login }, { label: t('who.account'), value: a.person.account || t('who.none') }]} />
         {a.person.fullControl.length > 0 && <div className="mt-3"><FullControl account={a.person.account} why={a.person.fullControl} /></div>}

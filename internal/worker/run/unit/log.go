@@ -37,6 +37,21 @@ type logger struct {
 	size int64
 	n    int64
 	red  map[string]*redact.Stream
+
+	watch []string
+	seen  map[string]bool
+}
+
+// found returns the watched words that have appeared.
+func (l *logger) found() (out []string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, w := range l.watch {
+		if l.seen[w] {
+			out = append(out, w)
+		}
+	}
+	return out
 }
 
 func openLog(dir string, r *redact.Redactor) (*logger, error) {
@@ -67,6 +82,14 @@ func (l *logger) add(s, text string) {
 	if r := l.red[s]; r != nil {
 		text, _ = logline.Shorten(text)
 		text, _ = r.Line(logline.Clean(text))
+		for _, w := range l.watch {
+			if !l.seen[w] && strings.Contains(text, w) {
+				if l.seen == nil {
+					l.seen = map[string]bool{}
+				}
+				l.seen[w] = true
+			}
+		}
 	}
 	l.n++
 	b := strconv.AppendInt(nil, l.n, 10)

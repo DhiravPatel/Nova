@@ -32,6 +32,8 @@ const maxSeq = 128
 // calm reports that no sequence is unfinished, so output can be cut here.
 func (m *modes) calm() bool { return m.st == 0 }
 
+func (m *modes) on(n int) bool { return slices.Contains(m.set, n) }
+
 func (m *modes) alt() bool {
 	return slices.Contains(m.set, 1049) || slices.Contains(m.set, 1047) || slices.Contains(m.set, 47)
 }

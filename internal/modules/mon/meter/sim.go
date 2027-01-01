@@ -24,6 +24,9 @@ type Sim struct {
 	Disks []FileSystem
 	Units []Group
 	Load  bool // the units use much
+	Nets  []Card
+	Mem   *Memory
+	Hard  Hardware
 }
 
 const gib = 1 << 30
@@ -63,6 +66,7 @@ func (s *Sim) Read() (Sample, error) {
 		MemUsed: 1.35*gib + 0.35*gib*w(1800, 0), MemCache: 1.6 * gib, SwapUsed: 0.05 * gib,
 		PressCPU: 2*w(300, 0) + 14*peak, PressMem: 0.1 * w(500, 0), PressMemF: 0, PressIO: 1.5 * w(200, 0), PressIOF: 0.4 * w(200, 0),
 		DiskRead: 2e5 * w(90, 0), DiskWrite: 9e5*w(60, 1) + 2e7*peak, DiskBusy: 3 + 6*w(60, 1), NetIn: 4e4 + 3e5*w(120, 2), NetOut: 9e4 + 1.4e6*w(120, 2),
+		DiskOps: 20 + 300*w(60, 1), DiskWait: 0.6 + 0.8*w(60, 1),
 	}
 	out := Sample{At: at, Clock: c, Values: make([]float64, len(Fixed)), Kills: s.kills}
 	s.kills = 0
@@ -76,7 +80,34 @@ func (s *Sim) Read() (Sample, error) {
 			out.Values[i] = f
 		}
 	}
+	if out.Span > 0 {
+		g := func(n string) float64 { return out.Get(n) }
+		out.Disks = []Disk{{Name: "sim1", Kind: "virtual", Size: 140 * gib, Read: g(DiskRead), Write: g(DiskWrite), Reads: g(DiskOps) / 4, Saves: g(DiskOps) * 3 / 4, Wait: g(DiskWait), Queue: g(DiskBusy) / 100, Busy: g(DiskBusy)}}
+	}
 	return out, nil
+}
+
+func (s *Sim) Killed() bool { s.mu.Lock(); defer s.mu.Unlock(); return s.kills > 0 }
+
+func (s *Sim) Hardware() Hardware { s.mu.Lock(); defer s.mu.Unlock(); return s.Hard }
+
+func (s *Sim) Memory() (Memory, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.Mem != nil {
+		return *s.Mem, nil
+	}
+	return Memory{Total: 4 * gib, Available: 2500 << 20, Used: 1500 << 20, Cache: 1640 << 20, Free: 956 << 20, Kernel: 150 << 20, Shared: 50 << 20, SwapTotal: gib, SwapUsed: 50 << 20}, nil
+}
+
+func (s *Sim) Cards() ([]Card, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.Nets != nil {
+		return append([]Card{}, s.Nets...), nil
+	}
+	t := uint64(s.now().Sub(s.start).Seconds())
+	return []Card{{Name: "lo", Kind: Inside, In: t * 9000, Out: t * 9000}, {Name: "eth0", Kind: Internet, In: t * 190_000, Out: t * 790_000}}, nil
 }
 
 func (s *Sim) FileSystems() ([]FileSystem, error) {
@@ -94,7 +125,7 @@ func (s *Sim) Groups() ([]Group, error) {
 	c := s.now().Sub(s.start)
 	return []Group{
 		{Path: "/system.slice/nginx.service", CPU: c / 50, Memory: 24 << 20},
-		{Path: "/system.slice/postgresql.service", CPU: c / 12, Memory: 380 << 20},
+		{Path: "/system.slice/postgresql.service", CPU: c / 12, Memory: 380 << 20, Read: uint64(c.Seconds()) * 50_000, Write: uint64(c.Seconds()) * 200_000},
 		{Path: "/system.slice/ssh.service", CPU: c / 5000, Memory: 6 << 20},
 	}, nil
 }

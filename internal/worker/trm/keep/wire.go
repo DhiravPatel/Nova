@@ -2,7 +2,7 @@
 // pseudo terminal and the saved output, so that the browser, the Front Door,
 // Core and the Session Worker can all end without the shell noticing.
 //
-// It depends on nothing else of NOVA. That keeps it small (every shell has its
+// It uses almost nothing else of NOVA. That keeps it small (every shell has its
 // own process), and it keeps its language fixed: a keeper that was started
 // before an update has to be understood by the worker that comes after it.
 // Fields may be added; none may change its meaning.
@@ -33,7 +33,7 @@ const (
 
 // Request opens every connection to a keeper.
 type Request struct {
-	Op string `json:"op"` // info, watch, attach, set, release, end
+	Op string `json:"op"` // info, watch, attach, set, release, end, bell, type, extend
 
 	// attach
 	Client  string  `json:"client,omitempty"`
@@ -41,6 +41,14 @@ type Request struct {
 	Cols    int     `json:"cols,omitempty"`
 	Rows    int     `json:"rows,omitempty"`
 	Visible bool    `json:"visible,omitempty"`
+	// Take closes the other views: the shell goes on here (TRM-04).
+	Take bool `json:"take,omitempty"`
+	// Size says whose window decides: FitMine, FitKeep or empty for the
+	// smallest one.
+	Size string `json:"size,omitempty"`
+	// Record is the view of Core that keeps the output of an elevated shell. It
+	// is nobody who looks, but the program waits for it.
+	Record bool `json:"record,omitempty"`
 
 	// set
 	Name   *string `json:"name,omitempty"`
@@ -49,8 +57,69 @@ type Request struct {
 	// release: end after this time unless somebody attaches or a program runs
 	AfterMs int64 `json:"afterMs,omitempty"`
 
-	// end
+	// end: hang up and wait, or Now without waiting. Polite never kills.
 	Reason string `json:"reason,omitempty"`
+	Polite bool   `json:"polite,omitempty"`
+	Now    bool   `json:"now,omitempty"`
+
+	// bell; nil switches it off
+	Bell *Bell `json:"bell,omitempty"`
+
+	// type: a whole command at the prompt. Tag comes back with its result.
+	Text string `json:"text,omitempty"`
+	Tag  string `json:"tag,omitempty"`
+
+	// extend: the new end of an elevated shell
+	Until *time.Time `json:"until,omitempty"`
+}
+
+// Values of Size.
+const (
+	FitMine = "mine"
+	FitKeep = "keep"
+)
+
+// Bell tells what somebody wants to hear about (TRM-14). It rings once for
+// each of them.
+type Bell struct {
+	Finished bool   `json:"finished,omitempty"`
+	Failed   bool   `json:"failed,omitempty"`
+	SilentMs int64  `json:"silentMs,omitempty"`
+	Text     string `json:"text,omitempty"`
+	Outside  bool   `json:"outside,omitempty"` // also to the channels of the person
+}
+
+// Rang is the last ring. N grows, so that it is told once.
+type Rang struct {
+	N       int    `json:"n"`
+	Why     string `json:"why"` // finished, failed, silent, text
+	Program string `json:"program"`
+	Code    int    `json:"code"`
+	Ms      int64  `json:"ms"`
+	// Seen: somebody was looking at the shell.
+	Seen bool `json:"seen,omitempty"`
+	// Asks: the output stands in a line that has not ended, perhaps a question.
+	Asks    bool `json:"asks,omitempty"`
+	Outside bool `json:"outside,omitempty"`
+}
+
+// Last is the result of the last command that the shell reported.
+type Last struct {
+	N    int    `json:"n"`
+	Code int    `json:"code"`
+	Ms   int64  `json:"ms"`
+	Tag  string `json:"tag,omitempty"`
+}
+
+// Raised is set for a shell with root rights (TRM-09).
+type Raised struct {
+	Until time.Time `json:"until"`
+	// Last is the latest possible end. systemd enforces it, whatever happens
+	// to NOVA.
+	Last time.Time `json:"last"`
+	// Over: the time is up. The running program may finish; nothing new begins.
+	Over     bool `json:"over,omitempty"`
+	Recorded bool `json:"recorded,omitempty"`
 }
 
 // Control is what a viewer sends besides input.
@@ -58,6 +127,7 @@ type Control struct {
 	Ack     *uint64 `json:"ack,omitempty"` // position up to which the output is on the screen
 	Resize  *Size   `json:"resize,omitempty"`
 	Visible *bool   `json:"visible,omitempty"`
+	Size    *string `json:"size,omitempty"`
 }
 
 type Size struct {
@@ -74,6 +144,8 @@ type Message struct {
 	// Skipped counts bytes that are no longer saved.
 	Skipped uint64 `json:"skipped,omitempty"`
 	Error   string `json:"error,omitempty"`
+	// Taken: the shell goes on in another window. This view is over.
+	Taken bool `json:"taken,omitempty"`
 }
 
 type Attached struct {
@@ -101,6 +173,8 @@ const (
 	ByStop    = "stopped"  // the server was shut down
 	ByRestart = "restart"  // found after a restart of the server
 	ByLoss    = "vanished" // the keeper was killed
+	ByTime    = "time"     // the time of an elevated shell was over
+	ByRights  = "rights"   // the right to an elevated shell or its session ended
 )
 
 // Info describes a shell. It is also the file info.json in its folder.
@@ -134,6 +208,20 @@ type Info struct {
 	ExitCode *int       `json:"exitCode,omitempty"`
 	Signal   string     `json:"signal,omitempty"`
 	Reason   string     `json:"reason,omitempty"`
+
+	// Marks: the shell reports where its commands begin and end. Word is part
+	// of each report, so that the view can tell them from imitations.
+	Marks bool   `json:"marks,omitempty"`
+	Word  string `json:"word,omitempty"`
+	// CommandAt is the begin of the running command.
+	CommandAt *time.Time `json:"commandAt,omitempty"`
+	Last      *Last      `json:"last,omitempty"`
+	Bell      *Bell      `json:"bell,omitempty"`
+	Rang      *Rang      `json:"rang,omitempty"`
+	Raised    *Raised    `json:"raised,omitempty"`
+	Remote    string     `json:"remote,omitempty"`  // name of the other machine (TRM-10)
+	Profile   string     `json:"profile,omitempty"` // identity
+	Memory    int64      `json:"memory,omitempty"`  // filled in by the worker for lists
 }
 
 // Conn sends and receives frames. Write may be used by several goroutines.

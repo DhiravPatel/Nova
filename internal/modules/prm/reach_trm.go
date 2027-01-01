@@ -1,0 +1,45 @@
+package prm
+
+import "github.com/nova-desktop/nova/internal/core"
+
+func init() {
+	also(map[string]core.Reach{
+		"terminal.bell":              own(),
+		"terminal.cover":             own(),
+		"terminal.elevate":           server(),
+		"terminal.elevate.continue":  server(),
+		"terminal.elevate.extend":    server(),
+		"terminal.elevate.look":      server(),
+		"terminal.endOther":          server(),
+		"terminal.everyone":          server(),
+		"terminal.history":           own(),
+		"terminal.history.forget":    own(),
+		"terminal.history.remember":  own(),
+		"terminal.output":            own(),
+		"terminal.paths":             own(),
+		"terminal.preview":           own(),
+		"terminal.profile.look":      itself(),
+		"terminal.profile.remove":    own(),
+		"terminal.profile.restore":   own(),
+		"terminal.profile.return":    own(),
+		"terminal.profile.save":      itself("project:project"),
+		"terminal.profile.versions":  own(),
+		"terminal.profiles":          itself(),
+		"terminal.recording":         server(),
+		"terminal.recordings":        server(),
+		"terminal.remote.import":     own(),
+		"terminal.remote.key.bring":  own(),
+		"terminal.remote.key.make":   own(),
+		"terminal.remote.key.remove": own(),
+		"terminal.remote.open":       own(),
+		"terminal.remote.remove":     own(),
+		"terminal.remote.save":       own(),
+		"terminal.remote.trust":      own(),
+		"terminal.remotes":           own(),
+		"terminal.save":              own(),
+		"terminal.share":             itself("project:project"),
+		"terminal.shared":            itself(),
+		"terminal.shares":            own(),
+		"terminal.unshare":           own(),
+	})
+}

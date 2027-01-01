@@ -49,6 +49,15 @@ func fakeCore(t *testing.T) rpc.Dialer {
 				return nil, fault.SignedOut()
 			}
 			return core.Reply{Data: w.Token}, nil
+		case "meta":
+			return core.Reply{Data: map[string]any{"program": w.Meta.Program, "idle": w.Meta.Idle, "device": w.Meta.Device, "idem": w.Idem}}, nil
+		case "program":
+			return core.Reply{Data: 1, Session: &core.NewSession{Token: "secret", MaxAge: time.Hour}, Allowance: &core.Allowance{Limit: 300, Left: 7, Reset: 9},
+				Ends: &core.Ending{Version: "2.0", After: "2028-03-01", Use: "better.thing"}}, nil
+		case "busy":
+			return nil, fault.New(429, "API-05-E1", "Too many requests.", "Wait.").With("wait", 12)
+		case "api.describe":
+			return core.Reply{Data: map[string]any{"openapi": "3.1.0", "for": w.Token}}, nil
 		case "echo":
 			_, err := io.Copy(s, s.Reader())
 			return nil, err

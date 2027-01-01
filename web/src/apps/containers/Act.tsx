@@ -3,15 +3,16 @@ import { useT } from '@/i18n';
 import { isCancelled, isOver, notifyFault, toFault, useJob, useWindow, wish, type Fault, type Job } from '@/sdk';
 import { Checkbox, CodeBlock, Dialog, Field, Form, JobProgress, Notice, NumberInput, TextInput } from '@/ui';
 import { Findings } from './parts.tsx';
-import { ref, type Finding, type Row, type Verb } from './types.ts';
+import { Remove } from './Remove.tsx';
+import { ref, type Gone, type Finding, type Row, type Verb } from './types.ts';
 
 interface Wanted { verb: Verb; rows: Row[]; project?: string }
 interface Asked { wanted: Wanted; fault: Fault; more: More }
 interface More { timeoutSec?: number; include?: boolean; reason?: string }
 
-const Context = createContext<(w: Wanted) => void>(() => {});
-/** Starts, stops, restarts, pauses or continues containers, with all questions. */
-export const useAct = () => useContext(Context);
+const Context = createContext<{ act: (w: Wanted) => void; remove: (rows: Row[]) => void }>({ act: () => {}, remove: () => {} });
+/** Starts, stops, restarts, pauses, continues or removes containers, with all questions. */
+export const useContainers = () => useContext(Context);
 
 const interrupts = (v: Verb) => v !== 'start' && v !== 'unpause';
 
@@ -36,15 +37,37 @@ export function ActProvider({ rows, children }: { rows: Row[]; children: ReactNo
   }, []);
   const act = useCallback((w: Wanted) => (interrupts(w.verb) ? setQuestion(w) : void send(w, {})), [send]);
 
+  const [removing, setRemoving] = useState<Row[] | null>(null);
+  const [gone, setGone] = useState<Gone[] | null>(null);
+  const { params, setParams } = useWindow();
+  const value = useMemo(() => ({ act, remove: setRemoving }), [act]);
+  const shown = params.container;
   return (
-    <Context value={act}>
+    <Context value={value}>
       <div className="flex h-full min-h-0 flex-col">
         {job && <LastJob key={job.id} id={job.id} first={job.first} onClose={() => setJob(null)} />}
+        {gone && <Removal gone={gone} onClose={() => setGone(null)} />}
         <div className="min-h-0 flex-1">{children}</div>
       </div>
       {question && <Question all={rows} wanted={question} onClose={() => setQuestion(null)} send={async (m) => { await send(question, m); setQuestion(null); }} />}
+      {removing && <Remove rows={removing} onClose={() => setRemoving(null)} gone={(l) => { setGone(l); if (removing.some((r) => r.id === shown)) setParams({ container: undefined, tab: undefined }); }} />}
       {asked && <Rights asked={asked} onClose={() => setAsked(null)} again={(m) => { setAsked(null); void send(asked.wanted, { ...asked.more, ...m }); }} />}
     </Context>
+  );
+}
+
+function Removal({ gone, onClose }: { gone: Gone[]; onClose: () => void }) {
+  const t = useT('ctr');
+  const { setParams } = useWindow();
+  const kept = [...new Set(gone.flatMap((g) => g.kept))];
+  const failed = gone.flatMap((g) => Object.entries(g.failed ?? {}));
+  return (
+    <div className="shrink-0 border-b border-line p-(--pad)">
+      <Notice tone={failed.length ? 'warning' : 'success'} title={t('remove.done', { names: gone.map((g) => g.name).join(', '), count: gone.length })} onClose={onClose} action={{ label: t('remove.where'), run: () => { onClose(); setParams({ view: 'removed' }); } }}>
+        {kept.length > 0 && <p>{t('removed.kept', { names: kept.join(', ') })}</p>}
+        {failed.map(([name, why]) => <p key={name}>{name}: {why}</p>)}
+      </Notice>
+    </div>
   );
 }
 

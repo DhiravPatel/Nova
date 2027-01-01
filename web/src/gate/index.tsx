@@ -17,6 +17,8 @@ import { useGate } from './texts.ts';
 export interface GateProps {
   hello: Hello;
   reason: 'signIn' | 'claim' | 'expired';
+  /** What happened before: on the lock screen (IAM-07-E1, E2) or in an emergency (IAM-17-E2). */
+  why?: 'ended' | 'failures' | 'emergency';
   onSignedIn: () => Promise<void>;
 }
 
@@ -37,10 +39,11 @@ addEventListener('hashchange', () => {
   fromLink = takeCode() || fromLink;
 });
 
-export default function Gate({ hello, reason, onSignedIn }: GateProps) {
+export default function Gate({ hello, reason, why, onSignedIn }: GateProps) {
   const [code] = useState(() => fromLink);
   const [page, setPage] = useState<'claim' | 'signIn' | 'owned'>(reason === 'claim' ? 'claim' : code && reason === 'signIn' ? (hello.reset ? 'claim' : 'owned') : 'signIn');
-  const [note, setNote] = useState<string>();
+  const t = useGate();
+  const [note, setNote] = useState<string | undefined>(why && t(why === 'emergency' ? 'outToo' : `lock.${why}`));
   const leave = async () => {
     fromLink = '';
     await onSignedIn();
@@ -48,7 +51,7 @@ export default function Gate({ hello, reason, onSignedIn }: GateProps) {
   if (hello.safe === false) return <Unsafe hello={hello} />;
   if (page === 'claim') return <Claim hello={hello} code={code} reset={reason !== 'claim'} onSignedIn={leave} onSignIn={(why) => { setNote(why); setPage('signIn'); }} />;
   if (page === 'owned') return <Owned hello={hello} onSignIn={() => setPage('signIn')} />;
-  return <SignIn hello={hello} expired={reason === 'expired'} note={note} onSignedIn={leave} onCode={() => setPage('claim')} />;
+  return <SignIn hello={hello} expired={reason === 'expired'} note={note} noteTone={why === 'failures' || why === 'emergency' ? 'warning' : why && 'info'} onSignedIn={leave} onCode={() => setPage('claim')} />;
 }
 
 export function Unsafe({ hello }: { hello: Hello }) {

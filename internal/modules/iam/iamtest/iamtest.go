@@ -47,6 +47,11 @@ func Internet(k *core.Kernel, ip string) *Browser {
 	return &Browser{K: k, Meta: core.Meta{IP: netip.MustParseAddr(ip), Host: "nova.example.com", Origin: "https://nova.example.com", TLS: true, Public: true, Agent: "Mozilla/5.0 (Macintosh) Firefox/140.0"}}
 }
 
+// Program is a program on another computer with an access token.
+func Program(k *core.Kernel, token, ip string) *Browser {
+	return &Browser{K: k, Token: token, Meta: core.Meta{IP: netip.MustParseAddr(ip), Host: "nova.example.com", Origin: "https://nova.example.com", TLS: true, Public: true, Agent: "curl/8.9", Program: true}}
+}
+
 // Try sends a wish. confirm is the name of the object, if the action asks.
 func (b *Browser) Try(action string, in any, confirm ...string) (json.RawMessage, error) {
 	return b.send(core.OpWish, action, in, confirm...)

@@ -23,6 +23,7 @@ type SessionOut struct {
 	EndsAt    string `json:"endsAt"` // without further activity
 	Current   bool   `json:"current"`
 	Locked    bool   `json:"locked"`
+	Display   bool   `json:"display"` // it only shows things
 }
 
 type EndIn struct {
@@ -53,7 +54,7 @@ func (m *Module) registerSessions() {
 	core.Handle(m.k, core.Action{Name: "iam.sessions.end", Feature: "IAM-06", Permission: core.SignedIn}, m.endSessions)
 	// Signing out interrupts nothing that somebody else could miss, so it
 	// asks no question.
-	core.Handle(m.k, core.Action{Name: "iam.signOut", Feature: "IAM-06", Permission: core.SignedIn, Risk: core.Change}, func(c *core.Ctx, _ empty) (empty, error) {
+	core.Handle(m.k, core.Action{Name: "iam.signOut", Feature: "IAM-06", Permission: core.SignedIn, Risk: core.Change, WhenLocked: true}, func(c *core.Ctx, _ empty) (empty, error) {
 		c.ClearSession()
 		_, err := m.end(c, ending{only: c.Session.ID, reason: "sign-out", by: c.Person.ID, byName: c.Person.Name})
 		return empty{}, err
@@ -84,29 +85,25 @@ func (m *Module) sessions(c *core.Ctx, in SessionsIn) ([]SessionOut, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := m.k.DB().QueryContext(c, `SELECT id, device, method, ip, mode, stay, created_at, seen_at, state FROM iam_session WHERE person = ? AND state <> 'ended' ORDER BY seen_at DESC, id`, p.ID)
+	rows, err := m.k.DB().QueryContext(c, `SELECT id, device, method, ip, mode, stay, created_at, seen_at, state, born, active, display FROM iam_session WHERE person = ? AND state <> 'ended' ORDER BY seen_at DESC, id`, p.ID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := []SessionOut{}
-	now := m.now()
 	for rows.Next() {
 		var s SessionOut
 		var r row
-		if err := rows.Scan(&s.ID, &s.Device, &s.Method, &s.IP, &s.Mode, &r.stay, &s.StartedAt, &s.SeenAt, &r.state); err != nil {
+		var born, active int64
+		if err := rows.Scan(&s.ID, &s.Device, &s.Method, &s.IP, &s.Mode, &r.stay, &s.StartedAt, &s.SeenAt, &r.state, &born, &active, &s.Display); err != nil {
 			return nil, err
 		}
-		r.mode, r.created, r.seen = s.Mode, core.ParseTime(s.StartedAt), core.ParseTime(s.SeenAt)
-		if m.over(&r, now) != "" {
+		r.mode, r.display, r.roles = s.Mode, s.Display, p.Roles
+		r.times(born, active, s.StartedAt, s.SeenAt)
+		if m.over(&r, m.steady()) != "" {
 			continue
 		}
-		idle, absolute := m.limits(s.Mode, r.stay)
-		end := r.seen.Add(idle)
-		if x := r.created.Add(absolute); x.Before(end) {
-			end = x
-		}
-		s.EndsAt, s.Current, s.Locked = core.FormatTime(end), s.ID == c.Session.ID, r.state == "locked"
+		s.EndsAt, s.Current, s.Locked = m.wallOf(m.endOf(&r)), s.ID == c.Session.ID, r.state == "locked"
 		out = append(out, s)
 	}
 	return out, rows.Err()

@@ -250,6 +250,14 @@ func (v Value) MarshalJSON() ([]byte, error) {
 	return []byte(formatFloat(f)), nil
 }
 
+// Maybe is a number that is left out if nobody knows it.
+type Maybe float64
+
+var unknownValue = Maybe(math.NaN())
+
+func (v Maybe) IsZero() bool                 { return math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) }
+func (v Maybe) MarshalJSON() ([]byte, error) { return Value(v).MarshalJSON() }
+
 // Health is the answer to "how is the server?".
 type Health struct {
 	State    string             `json:"state"`
@@ -270,10 +278,14 @@ type Health struct {
 	Problem  *fault.Fault       `json:"problem,omitempty"`
 }
 
+// values leaves out what was not measured: rates need two looks, and some
+// kernels have no pressure values.
 func values(s meter.Sample) map[string]Value {
 	out := make(map[string]Value, len(s.Values))
 	for i, v := range s.Values {
-		out[meter.Fixed[i]] = Value(v)
+		if !Maybe(v).IsZero() {
+			out[meter.Fixed[i]] = Value(v)
+		}
 	}
 	return out
 }

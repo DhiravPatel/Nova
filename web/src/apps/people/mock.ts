@@ -263,8 +263,8 @@ export default defineMock(({ handle, emit, server }) => {
   handle('prm.leave.look', ({ person: id }): Leaving => {
     const p = find(id);
     return id === 'p2'
-      ? { sessions: 0, access: p.access.length, projects: [], apps: [], plans: [], secrets: [], programs: [], account: '', fullControl: [], others: [] }
-      : { sessions: 2, access: p.access.length, projects: [{ id: 'blog', name: 'blog', account: 'kim' }], apps: [], plans: [{ id: 'n1', name: 'nightly' }], secrets: [{ id: 's1', name: 'STRIPE_KEY', project: 'blog' }], programs: [{ id: '812', start: '1', name: 'node server.js', project: 'blog' }], account: p.account, fullControl: p.fullControl, others: [] };
+      ? { sessions: 0, access: p.access.length, projects: [], apps: [], plans: [], schedules: [], secrets: [], programs: [], account: '', fullControl: [], others: [] }
+      : { sessions: 2, access: p.access.length, projects: [{ id: 'blog', name: 'blog', account: 'kim' }], apps: [], plans: [{ id: 'n1', name: 'nightly' }], schedules: [{ id: 'r1', name: 'Weekly report' }], secrets: [{ id: 's1', name: 'STRIPE_KEY', project: 'blog' }], programs: [{ id: '812', start: '1', name: 'node server.js', project: 'blog' }], account: p.account, fullControl: p.fullControl, others: [] };
   });
   handle('prm.person.suspend', ({ person: id, name, programs }, c) => {
     c.confirm('Critical', name);

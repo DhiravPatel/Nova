@@ -181,6 +181,9 @@ func (m *Module) act(c *core.Ctx, verb string, in ActIn) (core.JobInfo, error) {
 		if r.Tool != "" {
 			return core.JobInfo{}, fault.New(409, "CTR-OTHER-TOOL", "The container "+r.Name+" is managed by "+r.Tool+".", "Change it there, so that two programs do not work against each other.").With("tool", r.Tool)
 		}
+		if r.Kept {
+			return core.JobInfo{}, m.ours(&r)
+		}
 		if r.Release != nil {
 			return core.JobInfo{}, fault.From(api.OfRelease(r.Release)).With("name", r.Name).With("application", r.Application)
 		}
@@ -350,18 +353,33 @@ func (m *Module) endedAtOnce(c *core.Ctx, x *Row) error {
 	f := fault.Spec("CTR-04-E2").With("container", x.ID).With("exitCode", x.ExitCode).With("cause", cause(x))
 	f.Message = fmt.Sprintf("It stopped after %s with code %d.", n, x.ExitCode)
 	f.Next = "Read its last lines."
-	if l, err := m.logCenter(); err == nil && m.may(c, "containers.logs", x) {
-		if e, err := l.Tail(c, m.source(c, x.ref(), ""), logapi.Place{Lines: 50, Limit: 50}); err == nil {
-			lines := make([]string, len(e))
-			for i := range e {
-				if lines[i] = e[i].Text; len(lines[i]) > 500 {
-					lines[i] = strings.ToValidUTF8(lines[i][:500], "") + "…"
-				}
-			}
-			f = f.With("lines", lines)
-		}
+	if l := m.linesOf(c, x.ref()); l != nil {
+		f = f.With("lines", l)
 	}
 	return f
+}
+
+// linesOf reads the end of a log, if the person may see it.
+func (m *Module) linesOf(c *core.Ctx, r api.Ref) []string {
+	x, _, ok := m.row(r.Engine, r.ID)
+	if !ok {
+		x = Row{Container: api.Container{Engine: r.Engine, ID: r.ID, Name: r.Name}}
+	}
+	l, err := m.logCenter()
+	if err != nil || !m.may(c, "containers.logs", &x) {
+		return nil
+	}
+	e, err := l.Tail(c, m.source(c, r, ""), logapi.Place{Lines: 50, Limit: 50})
+	if err != nil {
+		return nil
+	}
+	lines := make([]string, len(e))
+	for i := range e {
+		if lines[i] = e[i].Text; len(lines[i]) > 500 {
+			lines[i] = strings.ToValidUTF8(lines[i][:500], "") + "…"
+		}
+	}
+	return lines
 }
 
 // cause is a likely one, which the interface puts into words.

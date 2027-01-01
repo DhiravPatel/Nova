@@ -41,6 +41,8 @@ type AccountOut struct {
 	Recovery         RecoveryState `json:"recovery"`
 	PasskeysPossible bool          `json:"passkeysPossible"`
 	OnlyOwner        bool          `json:"onlyOwner"`
+	// Move is set while this person should register at NOVA's new address.
+	Move *MoveAsk `json:"move,omitempty"`
 }
 
 type PasskeyOut struct {
@@ -118,7 +120,8 @@ type passwordDone struct {
 
 func (m *Module) registerMethods() {
 	own := func(name, feature string, r core.Risk) core.Action {
-		return core.Action{Name: name, Feature: feature, Permission: core.SignedIn, Risk: r}
+		// A program never touches the ways in which a person proves who they are.
+		return core.Action{Name: name, Feature: feature, Permission: core.SignedIn, Risk: r, Programs: core.No}
 	}
 	// IAM-R6: every change of a sign-in method needs a fresh check.
 	fresh := func(name, feature string) core.Action {
@@ -185,7 +188,7 @@ func (m *Module) account(c *core.Ctx, _ empty) (out AccountOut, err error) {
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return out, err
 	}
-	err = m.k.DB().QueryRowContext(c, `SELECT changed_at FROM iam_password WHERE person = ?`, p.ID).Scan(&out.Password.ChangedAt)
+	err = m.k.DB().QueryRowContext(c, `SELECT changed_at FROM iam_password WHERE person = ? AND blocked = 0`, p.ID).Scan(&out.Password.ChangedAt)
 	out.Password.Set = err == nil
 	if err != nil && !errNoRows(err) {
 		return out, err
@@ -198,6 +201,7 @@ func (m *Module) account(c *core.Ctx, _ empty) (out AccountOut, err error) {
 	var owners int
 	err = m.k.DB().QueryRowContext(c, `SELECT count(*) FROM iam_owner`).Scan(&owners)
 	out.OnlyOwner = owners == 1
+	out.Move = m.moveAsk(c, p.ID)
 	return out, err
 }
 
@@ -281,7 +285,7 @@ var errLastMethod = fault.New(409, "IAM-LAST-METHOD", "This is your last strong 
 // that removes one, so that two removals at once cannot take the last two.
 func strongLeft(tx *sql.Tx, person string) (n int, err error) {
 	err = tx.QueryRow(`SELECT (SELECT count(*) FROM iam_passkey WHERE person = ?1 AND blocked = 0) + (SELECT count(*) FROM iam_totp WHERE person = ?1 AND active = 1)
-	  * EXISTS(SELECT 1 FROM iam_password WHERE person = ?1)`, person).Scan(&n)
+	  * EXISTS(SELECT 1 FROM iam_password WHERE person = ?1 AND blocked = 0)`, person).Scan(&n)
 	return n, err
 }
 
@@ -312,9 +316,14 @@ func (m *Module) removeKey(c *core.Ctx, in idIn) (out nameIn, err error) {
 // NewAppSecret makes the parts that a person needs for an app.
 func (m *Module) NewAppSecret(meta core.Meta, login string) (secret []byte, s AppSetup, err error) {
 	secret = random(totpSecret)
+	s, err = m.appSetup(meta, login, secret)
+	return secret, s, err
+}
+
+func (m *Module) appSetup(meta core.Meta, login string, secret []byte) (s AppSetup, err error) {
 	s = AppSetup{Secret: grouped(b32.EncodeToString(secret)), URI: totpURI(secret, m.Server(meta).Name, login), ExpiresAt: core.FormatTime(m.now().Add(pendingLife))}
 	s.Picture, err = qr.Rows(s.URI)
-	return secret, s, err
+	return s, err
 }
 
 func (m *Module) beginApp(c *core.Ctx, in nameIn) (out AppSetup, err error) {
@@ -546,8 +555,9 @@ func (m *Module) setPassword(c *core.Ctx, in passwordSet) (out passwordDone, err
 	if err := m.CheckPassword(in.Password, m.Server(c.Meta).Name, p.login, p.Name, p.Account); err != nil {
 		return out, err
 	}
-	old, err := m.passwordHash(c, p.ID)
-	if err != nil {
+	// A blocked one is compared as well: it never comes back.
+	var old string
+	if err := m.k.DB().QueryRowContext(c, `SELECT hash FROM iam_password WHERE person = ?`, p.ID).Scan(&old); err != nil && !errNoRows(err) {
 		return out, err
 	}
 	if old != "" {
@@ -564,7 +574,7 @@ func (m *Module) setPassword(c *core.Ctx, in passwordSet) (out passwordDone, err
 		return out, err
 	}
 	err = m.k.Tx(c, func(tx *sql.Tx) error {
-		if _, err := tx.Exec(`INSERT INTO iam_password VALUES (?,?,?) ON CONFLICT DO UPDATE SET hash = excluded.hash, changed_at = excluded.changed_at`, p.ID, h, core.FormatTime(m.now())); err != nil {
+		if _, err := tx.Exec(`INSERT INTO iam_password (person,hash,changed_at) VALUES (?,?,?) ON CONFLICT DO UPDATE SET hash = excluded.hash, changed_at = excluded.changed_at, blocked = 0`, p.ID, h, core.FormatTime(m.now())); err != nil {
 			return err
 		}
 		_, err := tx.Exec(`UPDATE iam_session SET must = '' WHERE id = ?`, c.Session.ID)
@@ -596,7 +606,7 @@ func (m *Module) removePassword(c *core.Ctx, _ empty) (out empty, err error) {
 		if keys == 0 {
 			return fault.New(409, "IAM-LAST-METHOD", "Without a passkey you need your password to sign in.", "Add a passkey first.")
 		}
-		r, err := tx.Exec(`DELETE FROM iam_password WHERE person = ?`, c.Person.ID)
+		r, err := tx.Exec(`DELETE FROM iam_password WHERE person = ? AND blocked = 0`, c.Person.ID)
 		if err != nil {
 			return err
 		}

@@ -136,7 +136,7 @@ func understandSite(s *Site, n int) (*site, error) {
 		return nil, wrong("sites", "This address is not valid.")
 	}
 	for _, n := range x.Names {
-		if err := nameFits(n); err != nil {
+		if err := s.nameFits(n); err != nil {
 			return nil, wrong("names", err.Error())
 		}
 	}

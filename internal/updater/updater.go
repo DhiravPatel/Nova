@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
+	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/install"
 	"github.com/nova-desktop/nova/internal/paths"
 )
@@ -32,6 +34,10 @@ func Run(ctx context.Context, d paths.Dirs, version string, args []string, log *
 		}
 		var errs []error
 		for _, w := range what {
+			if w == OwnPackage {
+				errs = append(errs, FetchOwn(ctx, d, version))
+				continue
+			}
 			errs = append(errs, Fetch(ctx, d, version, w))
 		}
 		return errors.Join(errs...)
@@ -47,8 +53,11 @@ func Run(ctx context.Context, d paths.Dirs, version string, args []string, log *
 		if err != nil {
 			return err
 		}
-		if (t.Do != "install" && t.Do != "back") || !ValidVersion(t.Version) {
-			return fmt.Errorf("unknown task %+v", t)
+		if err := t.Check(); err != nil {
+			return err
+		}
+		if t.Do == DoLook {
+			return x.look(ctx, t.Version)
 		}
 		return x.run(ctx, t)
 	case "settle":
@@ -61,6 +70,24 @@ func Run(ctx context.Context, d paths.Dirs, version string, args []string, log *
 
 // Start has systemd run the Updater. It returns at once.
 func Start(ctx context.Context, d paths.Dirs, t Task) error {
+	// A look that is still running would swallow the next task.
+	for end := time.Now().Add(20 * time.Second); ; {
+		s, err := install.Systemctl(ctx, "show", "--property=ActiveState", "--value", "nova-updater.service")
+		if err != nil {
+			return err
+		}
+		if s = strings.TrimSpace(s); s != "active" && s != "activating" && s != "deactivating" {
+			break
+		}
+		if time.Now().After(end) {
+			return fault.New(409, "BUSY", "The Updater is still at work.", "Wait a moment and try again.")
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
 	if err := SaveTask(d, t); err != nil {
 		return err
 	}

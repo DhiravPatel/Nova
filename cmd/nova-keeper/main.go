@@ -15,9 +15,11 @@ import (
 	"strconv"
 	"syscall"
 
+	"github.com/nova-desktop/nova/internal/worker/edt/guest/enter"
 	"github.com/nova-desktop/nova/internal/worker/prj/static"
 	"github.com/nova-desktop/nova/internal/worker/run/unit"
 	"github.com/nova-desktop/nova/internal/worker/trm/keep"
+	"github.com/nova-desktop/nova/internal/worker/trm/marks"
 )
 
 func main() {
@@ -31,8 +33,12 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	switch {
+	case len(args) > 2 && args[0] == enter.Role:
+		return enter.Run(args[1:])
 	case len(args) == 1: // the name of the shell, for the list of processes
 		return keep.Run(ctx, os.Stdin, os.Stdout)
+	case len(args) == 2 && args[0] == "marks":
+		return marks.Print(os.Stdout, args[1])
 	case len(args) == 2 && args[0] == "part":
 		return unit.Run(ctx, args[1])
 	case len(args) == 2 && args[0] == "static":

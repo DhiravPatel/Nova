@@ -25,6 +25,11 @@ type Status struct {
 	Notices        []Told            `json:"notices"`
 	Update         *updater.State    `json:"update,omitempty"`
 	Previous       *updater.Previous `json:"previous,omitempty"`
+	// Earlier are the versions that can be gone back to, newest first.
+	Earlier []Earlier `json:"earlier"`
+	// SupportEnds: less than 90 days are left.
+	SupportEnds bool `json:"supportEnds,omitempty"`
+	Paused      bool `json:"paused,omitempty"` // no update by itself after going back
 }
 
 type versionIn struct {
@@ -80,24 +85,12 @@ func (m *module) actions() {
 		if in.WatchMinutes < 2 || in.WatchMinutes > 60 {
 			return core.JobInfo{}, fault.Invalid("watchMinutes", "Enter 2 to 60 minutes.")
 		}
-		if o := st.Offer(k.Version, m.release().Channel); o == nil || o.Version != in.Version {
+		if o := st.Offer(k.Version, m.channel()); o == nil || o.Version != in.Version {
 			return core.JobInfo{}, fault.New(409, "UPD-NOT-OFFERED", "This version is not offered for this server.", "Check for new versions and choose the one that is shown.")
 		}
 		c.Note("from", k.Version)
 		c.Note("to", in.Version)
 		return m.start(c, updater.Task{Do: "install", Version: in.Version, WatchMin: in.WatchMinutes})
-	})
-	core.Handle(k, core.Action{Name: "upd.back", Feature: "UPD-02"}, func(c *core.Ctx, in versionIn) (core.JobInfo, error) {
-		st, err := updater.LoadStatus(k.Dirs)
-		if err != nil {
-			return core.JobInfo{}, err
-		}
-		if p := st.Previous; p == nil || p.Version != in.Version || !m.now().Before(p.Until) {
-			return core.JobInfo{}, fault.New(409, "UPD-NO-WAY-BACK", "This version is not stored any more.", "The version before an update is kept for 30 days.")
-		}
-		c.Note("from", k.Version)
-		c.Note("to", in.Version)
-		return m.start(c, updater.Task{Do: "back", Version: in.Version, WatchMin: k.Settings.Int(keyWatch)})
 	})
 	// Lifting a measure opens a function with a known hole.
 	core.Handle(k, core.Action{Name: "upd.lift", Feature: "UPD-04", Risk: core.Change}, func(c *core.Ctx, in noticeIn) (Status, error) {
@@ -141,8 +134,9 @@ func (m *module) status(c *core.Ctx) (Status, error) {
 	}
 	rel := m.release()
 	_, kerr := updater.ParseKey(rel.VersionsKey)
-	out := Status{Version: m.k.Version, Channel: rel.Channel, Repository: rel.Repository, Updates: kerr == nil,
-		Offer: st.Offer(m.k.Version, rel.Channel), Notices: m.notices(st), Previous: st.Previous, Detail: st.VersionsError}
+	out := Status{Version: m.k.Version, Channel: m.channel(), Repository: rel.Repository, Updates: kerr == nil,
+		Earlier: m.earlier(st), Paused: m.paused(c),
+		Offer: st.Offer(m.k.Version, m.channel()), Notices: m.notices(st), Previous: st.Previous, Detail: st.VersionsError}
 	if out.Previous != nil && !m.now().Before(out.Previous.Until) {
 		out.Previous = nil
 	}
@@ -158,6 +152,7 @@ func (m *module) status(c *core.Ctx) (Status, error) {
 	if own := st.List.Find(m.k.Version); own != nil && !own.SupportedUntil.IsZero() {
 		out.SupportedUntil = &own.SupportedUntil
 		out.Unsupported = m.now().After(own.SupportedUntil)
+		out.SupportEnds = !out.Unsupported && own.SupportedUntil.Sub(m.now()) < notice
 	}
 	choice := m.k.Settings.String(keyCritical)
 	for i := range out.Notices {

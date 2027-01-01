@@ -220,6 +220,15 @@ func takeBack(ctx context.Context, d paths.Dirs) error {
 	return nil
 }
 
+// GiveBack makes Core the owner of its records and keys again.
+func GiveBack(d paths.Dirs) error {
+	uid, gid, err := setup.UID(setup.CoreAccount)
+	if err != nil {
+		return err
+	}
+	return errors.Join(chownAll(d.Core(), uid, gid), chownAll(filepath.Dir(d.TicketKey()), uid, gid))
+}
+
 func chownAll(dir string, uid, gid int) error {
 	return filepath.WalkDir(dir, func(p string, _ fs.DirEntry, err error) error {
 		if err != nil {

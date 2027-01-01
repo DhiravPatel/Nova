@@ -64,11 +64,21 @@ func (m *Module) control(c *core.Ctx, in controlIn, action string) (core.JobInfo
 		if err := j.Record(phase, d); err != nil {
 			m.k.Log.Error("the result of an action on a service is not in the audit log", "err", err)
 		}
+		if kind := map[string]string{"start": "started", "stop": "stopped", "restart": "restarted"}[action]; kind != "" && err == nil {
+			m.note(u.Name, kind, "asked", nameOf(c.Person))
+		}
 		if err != nil {
 			return nil, err
 		}
 		return res, nil
 	})
+}
+
+func nameOf(p *core.Person) string {
+	if p == nil {
+		return ""
+	}
+	return p.Name
 }
 
 func (m *Module) carry(j *core.Job, u *units.Unit, in controlIn, action string) (Result, error) {

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -122,9 +123,8 @@ type start struct {
 	Ignore bool
 }
 
-// check runs the test as a short unit of systemd, not as a child of the
-// helper: these programs open sockets to look at their addresses, and the
-// helper has no network. tested is false if no test exists or could run.
+// check runs the test of a known program. tested is false if no test exists or
+// could run.
 func check(ctx context.Context, b *units.Bus, u *units.Unit) (tested bool, err error) {
 	argv, _ := b.Args(ctx, u.Name)
 	t, program := testOf(u, argv)
@@ -136,18 +136,31 @@ func check(ctx context.Context, b *units.Bus, u *units.Unit) (tested bool, err e
 		return false, nil
 	}
 	defer os.RemoveAll(dir)
+	failed, out, err := runs(ctx, b, dir, "NOVA: test of the settings of "+u.Name, append([]string{program}, t.args...), nil)
+	if err != nil || failed && out == "" {
+		return false, nil // it could not even begin; that says nothing about the settings
+	}
+	if failed {
+		return true, mistake(t.name, out)
+	}
+	return true, nil
+}
+
+// runs has a fixed command run as a short unit of systemd, not as a child of
+// the helper: these programs open sockets to look at their addresses, and the
+// helper has no network. dir is an own folder for its output.
+func runs(ctx context.Context, b *units.Bus, dir, title string, argv, env []string) (failed bool, text string, err error) {
 	out := filepath.Join(dir, "out")
 	if err := os.WriteFile(out, nil, 0o600); err != nil {
-		return false, nil
+		return false, "", err
 	}
 	v := func(x any) dbus.Variant { return dbus.MakeVariant(x) }
-	name := filepath.Base(dir) + ".service"
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	err = b.Transient(ctx, name, []property{
-		{"Description", v("NOVA: test of the settings of " + u.Name)}, {"Type", v("oneshot")}, {"CollectMode", v("inactive-or-failed")},
-		{"ExecStart", v([]start{{program, append([]string{program}, t.args...), false}})},
-		{"Environment", v([]string{"LC_ALL=C", "PATH=/usr/sbin:/usr/bin:/sbin:/bin"})},
+	err = b.Transient(ctx, filepath.Base(dir)+".service", []property{
+		{"Description", v(title)}, {"Type", v("oneshot")}, {"CollectMode", v("inactive-or-failed")},
+		{"ExecStart", v([]start{{argv[0], argv, false}})},
+		{"Environment", v(append([]string{"LC_ALL=C", "PATH=/usr/sbin:/usr/bin:/sbin:/bin"}, env...))},
 		{"TimeoutStartUSec", v(uint64(15_000_000))}, {"NoNewPrivileges", v(true)}, {"ProtectSystem", v("full")},
 		{"StandardInput", v("null")}, {"StandardOutputFile", v(out)}, {"StandardErrorFile", v(out)},
 	}, []struct {
@@ -155,18 +168,74 @@ func check(ctx context.Context, b *units.Bus, u *units.Unit) (tested bool, err e
 		Props []property
 	}{})
 	var bad *units.JobError
-	if err == nil {
-		return true, nil
+	if err != nil && (!errors.As(err, &bad) || bad.Result != "failed") {
+		return false, "", err
 	}
-	if !errors.As(err, &bad) || bad.Result != "failed" {
-		return false, nil
-	}
-	f, err := os.ReadFile(out)
-	if err != nil || len(f) == 0 {
-		return false, nil // it could not even begin; that says nothing about the settings
+	f, ferr := os.ReadFile(out)
+	if ferr != nil {
+		return err != nil, "", ferr
 	}
 	if len(f) > 64<<10 {
 		f = f[:64<<10]
 	}
-	return true, mistake(t.name, string(f))
+	return err != nil, string(f), nil
+}
+
+// verify has systemd itself examine a unit with a new addition, before it is
+// in effect.
+func verify(ctx context.Context, b *units.Bus, u *units.Unit, text string) error {
+	main, err := os.ReadFile(u.File)
+	if err != nil {
+		return err
+	}
+	return examineFiles(ctx, b, u.Name, string(main), text)
+}
+
+var complaint = regexp.MustCompile(`:(\d+): (.+)$`)
+
+func examineFiles(ctx context.Context, b *units.Bus, name, main, text string) error {
+	dir, err := os.MkdirTemp("/run", "nova-check-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	def := filepath.Join(dir, name)
+	err = os.WriteFile(def, []byte(main), 0o644) //nolint:gosec // as readable as the original
+	if err == nil && text != "" {
+		err = os.Mkdir(def+".d", 0o755) //nolint:gosec // as readable as the original
+		if err == nil {
+			err = os.WriteFile(filepath.Join(def+".d", AdditionName), []byte(head+text), 0o644) //nolint:gosec // as readable as the original
+		}
+	}
+	if err != nil {
+		return err
+	}
+	// The folder comes first, so its addition takes the place of the present
+	// one; the colon at the end adds the usual folders.
+	failed, out, err := runs(ctx, b, dir, "NOVA: test of a definition", []string{"/usr/bin/systemd-analyze", "verify", "--man=no", def}, []string{"SYSTEMD_UNIT_PATH=" + dir + ":"})
+	if err != nil {
+		return nil //nolint:nilerr // without the program the own examination has to be enough
+	}
+	skip := strings.Count(head, "\n")
+	for l := range strings.Lines(out) {
+		l = strings.TrimSpace(l)
+		if text != "" && !strings.Contains(l, AdditionName+":") || text == "" && !strings.Contains(l, def+":") {
+			continue // about other units, or a weakness of the original
+		}
+		if m := complaint.FindStringSubmatch(l); m != nil {
+			n, _ := strconv.Atoi(m[1])
+			if text != "" {
+				n -= skip
+			}
+			f := fault.Spec("SVC-06-E1").With("line", n).With("field", "text").WithDetail(l)
+			f.Message, f.Next = fmt.Sprintf("Line %d: %s", n, strings.ReplaceAll(m[2], dir, "")), "Correct this line. This is what the system's own test says."
+			return f
+		}
+	}
+	if failed && strings.Contains(out, "bad unit file setting") {
+		f := fault.Spec("SVC-06-E1")
+		f.Message, f.Next = "The system cannot use these settings together.", "Look at the message of its own test."
+		return f.WithDetail(short(strings.ReplaceAll(out, dir, "")))
+	}
+	return nil
 }

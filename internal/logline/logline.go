@@ -20,6 +20,9 @@ type Raw struct {
 	From  string `json:"from,omitempty"`  // program and number
 	Cut   int    `json:"cut,omitempty"`   // bytes that were left out
 	Pos   string `json:"pos,omitempty"`   // position in the source
+	Unit  string `json:"unit,omitempty"`  // the service, if one source holds several
+	// Local: the time names no zone, and it could not be found out.
+	Local bool `json:"local,omitempty"`
 }
 
 // Batch is a message of a reader. Live is set when everything that existed at

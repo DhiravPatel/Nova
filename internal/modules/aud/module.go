@@ -25,7 +25,10 @@ type module struct {
 	now  func() time.Time
 	last int64 // the newest entry of the run before
 
-	care sync.Mutex // one check or removal at a time
+	care sync.Mutex // one check, removal or shortening at a time
+
+	ruleMu sync.Mutex
+	rule   Rules // as it was told last
 }
 
 // Register adds the module to Core.
@@ -37,8 +40,12 @@ func Register(k *core.Kernel) error {
 func register(k *core.Kernel) (*module, error) {
 	m := &module{k: k, now: time.Now}
 	err := errors.Join(
-		k.Migrate("AUD", []string{`CREATE TABLE aud_fact (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`}),
-		k.Setting(core.SettingDef{Key: keyKeep, Kind: core.Int, Default: 365, Min: 30, Max: 3650, Unit: "days"}),
+		k.Migrate("AUD", []string{`CREATE TABLE aud_fact (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`, `
+CREATE TABLE aud_filter (id TEXT PRIMARY KEY, person TEXT NOT NULL, by_name TEXT NOT NULL, name TEXT NOT NULL, shared INTEGER NOT NULL, chosen TEXT NOT NULL, at TEXT NOT NULL) STRICT;
+CREATE INDEX aud_filter_person ON aud_filter(person);
+`}),
+		k.Setting(core.SettingDef{Key: keyKeep, Kind: core.Int, Default: 365, Min: 30, Max: 3650, Unit: "days", Permission: manage, Check: m.keepable, Changed: m.ruled}),
+		k.Setting(core.SettingDef{Key: keyAddresses, Kind: core.Choice, Default: AddressesShortened, Options: []string{AddressesFull, AddressesShortened, AddressesNone}, Permission: manage, Changed: m.ruled}),
 		k.Setting(core.SettingDef{Key: core.SettingLooks, Kind: core.Choice, Default: core.LooksSensitive, Options: []string{core.LooksNone, core.LooksSensitive, core.LooksAll}}),
 		k.DB().QueryRow(`SELECT coalesce(max(seq),0) FROM audit`).Scan(&m.last),
 	)
@@ -47,8 +54,12 @@ func register(k *core.Kernel) (*module, error) {
 	}
 	k.EventsNeed("AUD", read)
 	m.registerList()
+	m.registerFilters()
 	m.registerCheck()
+	m.registerRules()
+	core.Handle(k, core.Action{Name: "audit.history", Feature: "AUD-03", Permission: core.SignedIn, Risk: core.View}, m.history)
 	k.OnStart(func(ctx context.Context) error {
+		m.ruled(ctx)
 		if err := m.settle(ctx); err != nil {
 			// The server is worth more than a complete story about yesterday.
 			k.Log.Error("cut off actions could not be closed in the audit log", "err", err)

@@ -46,6 +46,10 @@ type SignInOut struct {
 	// Must is "password" if the password has to be changed first.
 	Must         string `json:"must,omitempty"`
 	RecoveryLeft *int   `json:"recoveryLeft,omitempty"`
+	// News are sign-ins on new devices that the person has not answered yet.
+	News []News `json:"news,omitempty"`
+	// Move is set if the person should register at NOVA's new address.
+	Move *MoveAsk `json:"move,omitempty"`
 }
 
 var (
@@ -54,6 +58,7 @@ var (
 	errSuspended = fault.Spec("IAM-02-E3").WithStatus(403)
 	errUseKey    = fault.New(403, "IAM-SECOND-FACTOR", "Your account has a passkey, so the password alone is not enough.", "Sign in with the passkey, at an address where it works.")
 	errTicket    = fault.New(403, "IAM-START-AGAIN", "That took too long, so the sign-in starts again.", "Enter your name and password again.")
+	errAlarm     = fault.New(403, "IAM-SECOND-FACTOR", "Everyone was signed out, and until that is over a password alone is not enough.", "Ask an Owner of this server.")
 	errNoSecond  = fault.New(403, "IAM-SECOND-FACTOR", "This address needs a second factor, and your account has none.", "Sign in through the SSH tunnel and set up an authenticator app or a passkey.")
 )
 
@@ -77,7 +82,7 @@ func (m *Module) signInPasskey(c *core.Ctx, in PasskeyIn) (out SignInOut, err er
 	}
 	// A signature cannot be guessed, so there is no pause that somebody could
 	// use to lock the real person out.
-	p, _, err := m.verifyKey(c, in.Passkey, "sign-in")
+	p, key, err := m.verifyKey(c, in.Passkey, "sign-in")
 	if err != nil {
 		if p != nil {
 			m.refused(c, p, "passkey", "copied", 1)
@@ -88,16 +93,24 @@ func (m *Module) signInPasskey(c *core.Ctx, in PasskeyIn) (out SignInOut, err er
 		m.refused(c, p, "passkey", "suspended", 1)
 		return out, errSuspended
 	}
-	return m.welcome(c, p, opening{method: "passkey", stay: in.Stay})
+	return m.welcome(c, p, opening{method: "passkey", stay: in.Stay, factor: key.id})
 }
 
 // welcome opens the session and records it.
 func (m *Module) welcome(c *core.Ctx, p *person, o opening) (SignInOut, error) {
-	if err := m.open(c, &p.Person, o); err != nil {
+	notice, strong, err := m.unusual(c, &p.Person, c.Meta)
+	if err != nil {
+		m.k.Log.Error("a sign-in could not be compared with earlier ones", "err", err)
+	}
+	id, err := m.open(c, &p.Person, o)
+	if err != nil {
 		return SignInOut{}, err
 	}
 	m.record(c, p, "done", core.Data{"method": o.method, "stay": o.stay})
-	return SignInOut{Done: true, Must: o.must}, nil
+	if notice {
+		m.announce(c, &p.Person, News{session: id, factor: o.factor, Method: o.method, Strong: strong, Device: deviceName(c.Meta.Agent), IP: ipText(c.Meta.IP), Mode: mode(c.Meta)})
+	}
+	return SignInOut{Done: true, Must: o.must, News: m.unanswered(c, p.ID, id), Move: m.moveAsk(c, p.ID)}, nil
 }
 
 func (m *Module) record(c *core.Ctx, p *person, phase string, d core.Data) {
@@ -238,12 +251,19 @@ func (m *Module) signInPassword(c *core.Ctx, in PasswordIn) (out SignInOut, err 
 		t := m.newTicket(c.Meta, p.ID, stored, must)
 		return SignInOut{Need: "second-factor", Ticket: t, Methods: methods}, nil
 	}
-	if any || Public(c.Meta) || m.k.Settings.String("iam.second-factor") == "everywhere" {
+	alarm, err := m.needsSecond(c, p)
+	if err != nil {
+		return out, err
+	}
+	if any || alarm || Public(c.Meta) || m.k.Settings.String("iam.second-factor") == "everywhere" {
 		// A password alone is not enough here, or the person has something
 		// stronger that cannot be used on this page.
 		m.refused(c, p, "password", "second-factor", 1)
 		if any {
 			return out, errUseKey
+		}
+		if alarm {
+			return out, errAlarm
 		}
 		return out, errNoSecond
 	}
@@ -255,7 +275,7 @@ func (m *Module) signInPassword(c *core.Ctx, in PasswordIn) (out SignInOut, err 
 }
 
 func (m *Module) passwordHash(ctx context.Context, person string) (hash string, err error) {
-	err = m.k.DB().QueryRowContext(ctx, `SELECT hash FROM iam_password WHERE person = ?`, person).Scan(&hash)
+	err = m.k.DB().QueryRowContext(ctx, `SELECT hash FROM iam_password WHERE person = ? AND blocked = 0`, person).Scan(&hash)
 	if errNoRows(err) {
 		err = nil
 	}
@@ -373,7 +393,14 @@ func (m *Module) signInSecond(c *core.Ctx, in SecondIn) (out SignInOut, err erro
 		return out, errSuspended
 	}
 	a.succeeded()
-	if out, err = m.welcome(c, p, opening{method: in.Kind, stay: in.Stay, must: h.Must}); err == nil && left >= 0 {
+	factor := ""
+	if in.Kind == "app" {
+		// The one whose code was used a moment ago.
+		if err := m.k.DB().QueryRowContext(c, `SELECT id FROM iam_totp WHERE person = ? AND active = 1 ORDER BY used_at DESC LIMIT 1`, p.ID).Scan(&factor); err != nil && !errNoRows(err) {
+			return out, err
+		}
+	}
+	if out, err = m.welcome(c, p, opening{method: in.Kind, stay: in.Stay, must: h.Must, factor: factor}); err == nil && left >= 0 {
 		out.RecoveryLeft = &left
 		m.tell(&p.Person, "identity.recovery-used", personObject(&p.Person), core.Data{"left": left, "ip": ipText(c.Meta.IP), "mode": mode(c.Meta)})
 	}

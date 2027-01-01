@@ -1,8 +1,8 @@
 import { useT } from '@/i18n';
-import { format, useCan } from '@/sdk';
+import { format, useCan, useWindow } from '@/sdk';
 import { Badge, Code, List, State, type MenuItem } from '@/ui';
-import { CirclePause, FileText, Play, RotateCw, Square, SquareArrowOutUpRight } from 'lucide-react';
-import { useAct } from './Act.tsx';
+import { CirclePause, FileText, Play, RotateCw, Settings2, Square, SquareArrowOutUpRight, SquareTerminal, Trash2 } from 'lucide-react';
+import { useContainers } from './Act.tsx';
 import type { Finding, Port, Row, State as S, Verb } from './types.ts';
 
 const tones = { created: 'neutral', starting: 'busy', healthy: 'success', running: 'success', unhealthy: 'danger', paused: 'off', stopped: 'off', crashed: 'danger', looping: 'danger', removed: 'off' } as const;
@@ -22,12 +22,19 @@ export const portsOf = (r: { ports: Port[] }) => [...new Set(r.ports.map(portTex
 /** Everything that can be done with one container or a whole project. */
 export function useMenu(open: (r: Row, tab?: string) => void, viewOnly: (engine: string) => boolean) {
   const t = useT('ctr');
-  const act = useAct();
+  const { act, remove } = useContainers();
+  const { setParams } = useWindow();
   const may = useCan('containers.lifecycle');
   const logs = useCan('containers.logs');
+  const shell = useCan('containers.exec');
+  const create = useCan('containers.create');
+  const drop = useCan('containers.delete');
+  /** Why a container cannot be changed here, whoever asks. */
+  const locked = (rows: Row[]) => (rows.some((r) => viewOnly(r.engine)) ? t('no.view') : rows.some((r) => r.release) ? t('no.release') : rows.find((r) => r.tool) ? t('no.tool', { tool: rows.find((r) => r.tool)!.tool! }) : undefined);
+  const removal = (rows: Row[]): MenuItem => ({ label: t('remove.do'), icon: Trash2, danger: true, run: () => remove(rows), disabledReason: !drop ? t('no.right') : locked(rows) });
   const item = (verb: Verb, icon: typeof Play, rows: Row[], project?: string): MenuItem => ({
     label: t(`verb.${verb}`), icon, run: () => act({ verb, rows, project }),
-    disabledReason: !may ? t('no.right') : rows.some((r) => viewOnly(r.engine)) ? t('no.view') : rows.some((r) => r.release) ? t('no.release') : rows.find((r) => r.tool) ? t('no.tool', { tool: rows.find((r) => r.tool)!.tool! }) : undefined,
+    disabledReason: !may ? t('no.right') : locked(rows),
   });
   const verbs = (rows: Row[], project?: string): MenuItem[] => {
     const on = rows.filter(running);
@@ -40,8 +47,13 @@ export function useMenu(open: (r: Row, tab?: string) => void, viewOnly: (engine:
   };
   return {
     verbs,
+    removal,
+    locked,
+    /** What belongs to one container beside starting and stopping it. */
+    more: (r: Row): MenuItem[] => ['divider', ...(r.kept ? [] : [{ label: t('change.menu'), icon: Settings2, run: () => setParams({ container: r.id, view: 'change' }), disabledReason: !create ? t('no.right') : locked([r]) }]), removal([r])],
     one: (r: Row): MenuItem[] => [
-      { label: t('open'), icon: SquareArrowOutUpRight, run: () => open(r) }, { label: t('tab.logs'), icon: FileText, run: () => open(r, 'logs'), disabledReason: logs ? undefined : t('no.logs') }, 'divider', ...verbs([r]),
+      { label: t('open'), icon: SquareArrowOutUpRight, run: () => open(r) }, { label: t('tab.logs'), icon: FileText, run: () => open(r, 'logs'), disabledReason: logs ? undefined : t('no.logs') },
+      ...(r.status === 'running' ? [{ label: t('tab.shell'), icon: SquareTerminal, run: () => open(r, 'shell'), disabledReason: shell ? undefined : t('no.right') }] : []), 'divider', ...verbs([r]),
     ],
   };
 }

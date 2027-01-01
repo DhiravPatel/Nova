@@ -87,4 +87,106 @@ export default defineMock(({ handle, emit }) => {
     blocks = blocks.filter((b) => b.network !== network);
     return {};
   });
+  type Right = { permission: string; scope: { kind: string; id?: string; name?: string } };
+  const token = (id: string, name: string, more: object = {}) => ({
+    id, name, rights: [{ permission: 'apps.deploy', scope: { kind: 'project', id: 'shop', name: 'shop' }, allows: 'Deploy applications', held: true }], networks: [] as string[], days: 90,
+    createdAt: ago(20_000), until: ago(-100_000), state: 'active', pausedFor: '', usedAt: ago(12), usedFrom: '203.0.113.9', usedBy: 'nova-companion/1.0', unused: false, ...more,
+  });
+  let tokens = [token('tb', 'Build system'), token('tn', 'Night check', { state: 'paused', pausedFor: 'limits', networks: ['203.0.113.0/24'] }), token('to', 'Old script', { unused: true, usedAt: ago(100_000) })];
+  const allowed: Record<string, string> = { 'apps.read': 'See applications', 'apps.deploy': 'Deploy applications', 'metrics.read': 'See measurements and history', 'alerts.read': 'See alerts', 'backups.read': 'See backups', 'backups.run': 'Start backups' };
+  handle('iam.tokens.list', () => structuredClone(tokens));
+  handle('iam.tokens.choices', () => ({
+    rights: Object.entries(allowed).map(([permission, allows]) => ({ permission, allows, risk: 'Change', scopes: permission.startsWith('apps') ? ['everything', 'project', 'environment'] : ['everything'] })),
+    places: [{ scope: { kind: 'project', id: 'shop', name: 'shop' }, project: 'shop' }, { scope: { kind: 'project', id: 'blog', name: 'blog' }, project: 'blog' }], longestDays: 365, here: '198.51.100.7/32',
+  }));
+  handle('iam.tokens.check', ({ rights }: { rights: Right[] }) => ({ tooWide: [], risk: rights.length ? 'Disrupt' : 'View', danger: rights.length ? `Whoever finds this token can: ${rights.map((r) => `${allowed[r.permission]?.toLowerCase()} on ${r.scope.name ?? 'the whole server'}`).join('; ')}.` : 'This token can do nothing yet.' }));
+  handle('iam.tokens.create', ({ name, rights, days, networks }: { name: string; rights: Right[]; days: number; networks: string[] }, c) => {
+    c.confirm('Critical', name);
+    c.fresh();
+    if (tokens.some((x) => x.name === name)) throw fault('IAM-12-E2', 'You already have a token with this name.', { data: { field: 'name', suggested: `${name} 2` } });
+    const made = token(`t${tokens.length + 1}`, name, { days, networks, usedAt: '', usedFrom: '', usedBy: '', createdAt: ago(0), until: ago(-days * 1440), rights: rights.map((r) => ({ ...r, allows: allowed[r.permission] ?? r.permission, held: true })) });
+    tokens = [made, ...tokens];
+    emit('token.created', { kind: 'token', id: made.id, name });
+    return { token: made, secret: `nova_${'abcdefghijkl'.repeat(2)}_${'x7'.repeat(21)}y` };
+  });
+  handle('iam.tokens.replace', ({ id, name }, c) => {
+    c.confirm('Critical', name);
+    c.fresh();
+    return { token: tokens.find((x) => x.id === id), secret: `nova_${'mnopqrstuvwx'.repeat(2)}_${'z3'.repeat(21)}y` };
+  });
+  handle('iam.tokens.revoke', ({ id, name }, c) => {
+    c.confirm('Disrupt', name);
+    tokens = tokens.filter((x) => x.id !== id);
+    emit('token.revoked', { kind: 'token', id, name });
+    return {};
+  });
+  handle('iam.tokens.release', ({ id }, c) => {
+    c.fresh();
+    Object.assign(tokens.find((x) => x.id === id)!, { state: 'active', pausedFor: '' });
+    emit('token.released', { kind: 'token', id });
+    return {};
+  });
+
+  // ---- New devices (IAM-15)
+  let news = [
+    { id: 'n1', device: 'Chrome, Windows', ip: '203.0.113.50', mode: 'public', method: 'password', at: ago(30), strong: true, state: 'open', sent: 'sent', here: false, active: true },
+    { id: 'n2', device: 'Safari, iPhone', ip: '127.0.0.1', mode: 'tunnel', method: 'passkey', at: ago(9000), strong: false, state: 'mine', sent: 'failed', here: false, active: false },
+  ];
+  let devices = [{ id: 'd1', name: 'Firefox, Linux', usedAt: ago(600), here: true }, { id: 'd2', name: 'Safari, iPhone', usedAt: ago(9000), here: false }];
+  let when = 'device';
+  handle('iam.devices.list', () => structuredClone({ news, devices, channel: false, missing: { code: 'IAM-15-E1', message: 'You will not be told about new devices until you add a channel.' }, when, suggest: news.filter((n) => n.state === 'mine').length >= 2 }));
+  handle('iam.devices.mine', ({ id }) => { news = news.map((n) => (n.id === id ? { ...n, state: 'mine' } : n)); return {}; });
+  handle('iam.devices.other', ({ id }, c) => {
+    c.fresh();
+    news = news.map((n) => (n.id === id ? { ...n, state: 'other', active: false } : n));
+    emit('session.ended', { kind: 'session', id: 's2', name: '' });
+    return { ended: 1, blocked: ['password'] };
+  });
+  handle('iam.devices.forget', ({ id }) => { const d = devices.find((x) => x.id === id)!; devices = devices.filter((x) => x !== d); return { name: d.name }; });
+  // ---- Screen lock (IAM-07)
+  const lock = { minutes: 15, most: 0, shows: 'clock', never: false, known: true };
+  handle('iam.lock.options', () => ({ ...lock }));
+  handle('iam.lock.never', ({ never }) => { lock.never = never; return {}; });
+  handle('iam.display.start', () => ({}));
+  handle('settings.personal.set', ({ key, value }) => {
+    if (key === 'iam.lock-the-screen-after') lock.minutes = value;
+    if (key === 'iam.on-the-lock-screen') lock.shows = value;
+    if (key === 'iam.new-device-notices') when = value;
+    return { value, before: null };
+  });
+  // ---- Session limits (IAM-08)
+  const good = { tunnel: { idle: 720, absolute: 720 }, public: { idle: 120, absolute: 168 }, roles: [] as { role: string; idle: number; absolute: number }[], display: 90, lock: 0 };
+  let limits = structuredClone({ ...good, tunnel: { idle: 1440, absolute: 720 } });
+  handle('iam.limits.get', () => structuredClone({ now: limits, recommended: good, mode: 'tunnel' }));
+  handle('iam.limits.look', (l: typeof good) => ({ signsOut: l.tunnel.absolute < 12, minutes: 4, ends: l.tunnel.idle < 60 ? 2 : 0 }));
+  handle('iam.limits.set', ({ anyway, reason: _, ...l }: typeof good & { anyway?: boolean; reason?: string }) => {
+    for (const k of ['tunnel', 'public'] as const) if (l[k].absolute > 2160) throw fault('IAM-08-E2', 'Ninety days is the longest a session can last.', { status: 422, data: { field: k } });
+    if (l.tunnel.absolute < 12 && !anyway) throw fault('IAM-08-E1', 'This change signs you out in 4 minutes.', { status: 409 });
+    limits = l;
+    emit('access.policy-changed', { kind: 'policy', id: 'sessions' });
+    return { now: l, recommended: good, mode: 'tunnel' };
+  });
+  // ---- Emergency (IAM-17)
+  let now: object | null = null;
+  let paused: { kind: string; id: string; name: string; of?: string; at: string; usedAt?: string; triedAt?: string }[] = [];
+  const would = { sessions: 3, people: 2, tokens: 2, others: 1 };
+  handle('iam.emergency.get', () => structuredClone({ now, paused, would, mayEnd: true, stopped: paused.some((p) => p.triedAt) ? { code: 'IAM-17-E1', message: 'One integration stopped because its token is paused.' } : undefined }));
+  handle('iam.emergency.start', ({ reason, keep, tokens: how }, c) => {
+    c.confirm('Critical', 'everyone');
+    c.fresh();
+    now = { id: 'e1', reason, by: 'Robin Example', at: ago(0), keep, tokens: how, numbers: would, undoUntil: ago(-10) };
+    paused = how === 'pause' ? [{ kind: 'token', id: 'tb', name: 'Build system', of: 'Robin Example', at: ago(0), triedAt: ago(0) }, { kind: 'webhook', id: 'w1', name: 'shop, live', at: ago(0) }] : [];
+    c.server.me.emergency = true;
+    emit('access.emergency-started', { kind: 'emergency', id: 'e1' });
+    if (keep === 'nothing') c.server.endSession();
+    return { numbers: would, signedOut: keep === 'nothing', left: [] };
+  });
+  handle('iam.emergency.release', ({ id }, c) => { c.fresh(); paused = paused.filter((p) => p.id !== id); return {}; });
+  handle('iam.emergency.release-all', (_, c) => { c.fresh(); const n = paused.length; paused = []; return { ended: n }; });
+  handle('iam.emergency.end', (_, c) => { c.fresh(); now = null; c.server.me.emergency = false; return {}; });
+  // ---- Move to another address (IAM-16)
+  handle('iam.move.get', () => ({ move: null }));
+  const link = (name: string) => ({ url: `https://nova.example.com/#/move/${'m'.repeat(43)}`, until: ago(-1440), name });
+  handle('iam.move.mine', (_, c) => { c.fresh(); return link('Robin Example'); });
+  handle('iam.move.invite', (_, c) => { c.fresh(); return link('Noor Example'); });
 });

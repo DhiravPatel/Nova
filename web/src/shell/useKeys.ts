@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { lockScreen } from '@/sdk/lock.ts';
 import { isMac, isTyping, matches, shortcuts } from '@/sdk/window.ts';
 import { undoLast } from '@/sdk/notices.ts';
 import { closeWin, desk, focusWin, frontOf, getWin, minimise, single, snap, toggleMax } from './desk.ts';
@@ -37,6 +38,12 @@ export function useKeys(): void {
       { keys: '?', run: () => keysOpen.set(true), typing: false },
     ];
     const down = (e: KeyboardEvent) => {
+      // Locking comes before everything, also in a terminal or a dialog (IAM-07).
+      if ((isMac ? e.metaKey : e.ctrlKey) && e.shiftKey && !e.altKey && e.code === 'KeyL') {
+        e.preventDefault();
+        e.stopPropagation();
+        return void lockScreen();
+      }
       // The way out works even where everything else is taken by a terminal.
       if (e.ctrlKey && e.shiftKey && e.key === 'Escape') {
         e.preventDefault();

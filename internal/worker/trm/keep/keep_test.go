@@ -107,6 +107,8 @@ type view struct {
 	noAck  bool
 	gone   bool
 	resets int
+	base   Request
+	took   bool
 }
 
 func (s *shell) view(client string) *view {
@@ -116,9 +118,27 @@ func (s *shell) view(client string) *view {
 	return v
 }
 
+// attach is a view with a request of its own.
+func (s *shell) attach(r Request) *view {
+	r.Op = "attach"
+	if r.Client == "" {
+		r.Client = "view"
+	}
+	if r.Cols == 0 {
+		r.Cols, r.Rows = 80, 24
+	}
+	v := &view{s: s, client: r.Client, base: r}
+	v.cond = sync.NewCond(&v.mu)
+	v.connect()
+	return v
+}
+
 func (v *view) connect() {
 	v.s.t.Helper()
-	r := Request{Op: "attach", Client: v.client, Cols: 80, Rows: 24, Visible: true}
+	r := v.base
+	if r.Op == "" {
+		r = Request{Op: "attach", Client: v.client, Cols: 80, Rows: 24, Visible: true}
+	}
 	v.mu.Lock()
 	if v.seen {
 		at := v.next
@@ -193,6 +213,7 @@ func (v *view) read(c *Conn) {
 				v.confirm(*m.InputAt)
 			}
 			v.skip += m.Skipped
+			v.took = v.took || m.Taken
 		}
 		v.cond.Broadcast()
 		v.mu.Unlock()

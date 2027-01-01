@@ -1,8 +1,9 @@
 import { ChevronRight, X, type LucideIcon } from 'lucide-react';
 import { Tabs as RT } from 'radix-ui';
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type DragEvent, type ReactNode, type RefObject } from 'react';
 import { cx, useCore } from './base.ts';
 import { IconButton } from './button.tsx';
+import { ContextMenu, type MenuItem } from './layers.tsx';
 
 /** The frame of an application: bar above, content, optional line below. */
 export function Page({ toolbar, footer, children, padded }: { toolbar?: ReactNode; footer?: ReactNode; children: ReactNode; padded?: boolean }) {
@@ -58,23 +59,53 @@ export interface Tab {
   mark?: ReactNode;
   closable?: boolean;
 }
+/** Tabs that can be carried to another place, also between several lists with the same kind. Everything must be possible through `menu` as well. */
+export interface TabDrag {
+  /** Kind of what is carried, such as 'application/x-nova-tab'. */
+  kind: string;
+  /** What travels with a tab. */
+  data: (id: string) => string;
+  /** Something of this kind was let go in front of a tab, or behind the last one. */
+  onDrop: (data: string, before?: string) => void;
+}
 /** Tabs with one panel. Delete closes a tab that can be closed. */
-export function Tabs({ tabs, value, onChange, onClose, label, extra, children }: { tabs: Tab[]; value: string; onChange: (id: string) => void; onClose?: (id: string) => void; label: string; extra?: ReactNode; children: ReactNode }) {
+export function Tabs({ tabs, value, onChange, onClose, label, extra, menu, drag, children }: { tabs: Tab[]; value: string; onChange: (id: string) => void; onClose?: (id: string) => void; label: string; extra?: ReactNode; menu?: (id: string) => MenuItem[]; drag?: TabDrag; children: ReactNode }) {
   const c = useCore();
+  const over = (e: DragEvent) => drag && e.dataTransfer.types.includes(drag.kind) && e.preventDefault();
+  const drop = (e: DragEvent) => {
+    const data = drag && e.dataTransfer.getData(drag.kind);
+    if (!data) return;
+    e.preventDefault();
+    e.stopPropagation();
+    drag.onDrop(data, (e.target as HTMLElement).closest<HTMLElement>('[data-tab]')?.dataset['tab']);
+  };
+  const strip = useRef<HTMLDivElement>(null);
+  // In a narrow window the chosen tab may lie outside of the visible part.
+  useLayoutEffect(() => {
+    const s = strip.current;
+    const tab = s?.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.parentElement;
+    if (!s || !tab) return;
+    const a = s.getBoundingClientRect();
+    const b = tab.getBoundingClientRect();
+    if (b.left < a.left || b.right > a.right) s.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
+  }, [value, tabs.length]);
   return (
     <RT.Root value={value} onValueChange={onChange} activationMode="manual" className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-end border-b border-line px-2">
-        <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]">
+        <div ref={strip} className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]" onDragOver={over} onDrop={drop}>
           <RT.List aria-label={label} className="flex w-max">
-            {tabs.map(({ icon: Icon, ...t }) => (
-              <div key={t.id} role="presentation" className={cx('relative flex items-center border-b-2', t.id === value ? 'border-accent' : 'border-transparent')}>
+            {tabs.map(({ icon: Icon, ...t }) => {
+              const tab = (
+              <div key={t.id} role="presentation" data-tab={t.id} draggable={drag ? true : undefined} onDragStart={drag && ((e) => { e.dataTransfer.setData(drag.kind, drag.data(t.id)); e.dataTransfer.effectAllowed = 'move'; })} className={cx('relative flex items-center border-b-2', t.id === value ? 'border-accent' : 'border-transparent')}>
                 <RT.Trigger value={t.id} aria-keyshortcuts={t.closable ? 'Delete' : undefined} data-inset-focus="" onKeyDown={(e) => t.closable && e.key === 'Delete' && onClose?.(t.id)}
                   className={cx('flex h-control items-center gap-1.5 rounded-sm px-3 whitespace-nowrap', t.closable && 'pr-1', t.id === value ? 'font-semibold' : 'text-soft hover:text-ink')}>
                   {Icon && <Icon size={16} aria-hidden />}<span className="max-w-48 truncate">{t.label}</span>{t.mark}
                 </RT.Trigger>
                 {t.closable && onClose && <span aria-hidden><IconButton small plain tabIndex={-1} icon={X} label={c('tab.close', { name: t.label })} onClick={() => onClose(t.id)} /></span>}
               </div>
-            ))}
+              );
+              return menu ? <ContextMenu key={t.id} items={() => menu(t.id)}>{tab}</ContextMenu> : tab;
+            })}
           </RT.List>
         </div>
         {extra && <div className="flex items-center pb-1">{extra}</div>}

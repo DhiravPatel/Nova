@@ -22,6 +22,7 @@ const (
 	OpList     = "nova.list"
 	OpExchange = "nova.exchange"
 	OpVerify   = "nova.verify"
+	OpRestart  = "nova.restart-part"
 )
 
 type FetchIn struct {
@@ -73,13 +74,8 @@ func Register(r *ops.Registry) {
 	// The Updater checks signature, version and checksum itself, so a wrong
 	// wish of Core cannot install anything that is not in the signed list.
 	ops.Handle(r, OpExchange, func(c *ops.Call, in updater.Task) (struct{}, error) {
-		switch {
-		case in.Do != "install" && in.Do != "back":
-			return struct{}{}, fault.Invalid("do", "Choose install or back.")
-		case !updater.ValidVersion(in.Version):
-			return struct{}{}, fault.Invalid("version", "This is not a version of NOVA.")
-		case in.WatchMin < 2 || in.WatchMin > 60:
-			return struct{}{}, fault.Invalid("watchMinutes", "Enter 2 to 60 minutes.")
+		if err := in.Check(); err != nil {
+			return struct{}{}, err
 		}
 		st, err := updater.LoadState(d)
 		if err != nil {
@@ -89,6 +85,15 @@ func Register(r *ops.Registry) {
 			return struct{}{}, fault.New(409, "BUSY", "NOVA is being updated right now.", "Wait until it is finished.")
 		}
 		return struct{}{}, updater.Start(c, d, in)
+	})
+	// "Start, stop, restart or reload a service", for four fixed services.
+	ops.Handle(r, OpRestart, func(c *ops.Call, in RestartIn) (struct{}, error) {
+		u, err := in.unit()
+		if err != nil {
+			return struct{}{}, err
+		}
+		_, err = install.Systemctl(c, "try-restart", u)
+		return struct{}{}, err
 	})
 	ops.Handle(r, OpVerify, func(_ *ops.Call, in VerifyIn) (VerifyOut, error) {
 		out := VerifyOut{Changed: []string{}}
@@ -104,6 +109,27 @@ func Register(r *ops.Registry) {
 		}
 		return out, nil
 	})
+}
+
+// RestartIn names a part of NOVA that works on demand.
+type RestartIn struct {
+	Part string `json:"part"`
+}
+
+// onDemand are the only parts that may be started again on a wish of Core.
+// Nothing is lost with them: their sockets stay open, and systemd starts them
+// with the next question. Core, the front door and the helper itself are not
+// among them; systemd starts those again when they end.
+var onDemand = map[string]string{
+	"broker": "nova-broker.service", "sender": "nova-sender.service", "data": "nova-data.service", "names": "nova-names.service",
+}
+
+func (in RestartIn) unit() (string, error) {
+	u, ok := onDemand[in.Part]
+	if !ok {
+		return "", fault.Invalid("part", "Choose broker, sender, data or names.")
+	}
+	return u, nil
 }
 
 func same(f install.File, quick bool) bool {

@@ -66,6 +66,7 @@
     "days": "{count, plural, one {# day} other {# days}} {hours} h"
   },
   "notice": { "undo": "Undo", "undone": "Undone.", "region": "Messages" },
+  "drop": { "unfit": "This application cannot open this kind of file.", "instead": "Use {name}" },
   "key": {
     "mod": "Ctrl", "alt": "Alt", "shift": "Shift", "ctrl": "Ctrl", "meta": "Meta", "arrowup": "↑", "arrowdown": "↓", "arrowleft": "←", "arrowright": "→", "escape": "Esc", "enter": "Enter", "space": "Space", "delete": "Del", "backquote": "` (key above Tab)"
   },
@@ -155,11 +156,17 @@
     "later": "Do this later"
   },
   "qr": "Picture with the key for your authenticator app",
+  "emergency": { "title": "Everyone was signed out.", "body": "An Owner has to end the emergency.", "go": "Open" },
   "full": {
     "title": "A disk of this server is full.",
     "body": "Programs may stop and changes may fail until there is room again.",
     "door": "Signing in still works. The first step then is to free some space.",
     "go": "Free some space"
+  },
+  "safe": {
+    "title": "NOVA runs in safe mode.",
+    "body": "Only sign-in, files, terminal, settings and repair are switched on.",
+    "go": "Show what is left out"
   },
   "conn": {
     "live": "Live", "slow": "Slow", "connecting": "Connecting", "lost": "Offline", "limited": "Limited", "idle": "Offline",
@@ -183,8 +190,14 @@
     "person": "{name}: look and session"
   },
   "me": {
-    "settings": "Desktop settings", "shortcuts": "Keyboard shortcuts", "share": "I am sharing my screen", "signOut": "Sign out", "theme": "Theme", "density": "Density",
+    "settings": "Desktop settings", "shortcuts": "Keyboard shortcuts", "share": "I am sharing my screen", "signOut": "Sign out", "lock": "Lock the screen", "theme": "Theme", "density": "Density",
     "signedInAs": "Account {account} on {server}"
+  },
+  "session": {
+    "ends": "You will be signed out in {minutes, plural, one {one minute} other {# minutes}}.",
+    "endsIdle": "Nobody has done anything here for a long time. Typed text is kept.",
+    "endsLimit": "This session has reached its longest time. Sign in again afterwards; typed text is kept.",
+    "stay": "Stay signed in"
   },
   "look": {
     "title": "Desktop settings", "description": "They belong to you and follow you to other browsers.",

@@ -43,6 +43,12 @@ type Entry struct {
 	Error      string          `json:"error,omitempty"`
 	Says       string          `json:"says,omitempty"` // the sentence of the error, if the specification has one
 	Detail     json.RawMessage `json:"detail"`
+	// Raised joins everything that was done during one elevation (PRM-08).
+	Raised    string `json:"raised,omitempty"`
+	RaisedFor string `json:"raisedFor,omitempty"`
+	// Program is the access token that acted for the person (IAM-12).
+	Program   string `json:"program,omitempty"`
+	ProgramID string `json:"programId,omitempty"`
 }
 
 // ListIn filters the log. Empty fields do not filter.
@@ -55,7 +61,10 @@ type ListIn struct {
 	Module  string   `json:"module"`
 	Risk    string   `json:"risk"`
 	Result  string   `json:"result"`
-	Object  string   `json:"object"` // identity of an object
+	Object  string   `json:"object"`  // identity of an object
+	Kind    string   `json:"kind"`    // of the object
+	Address string   `json:"address"` // a network address or its beginning
+	Raised  string   `json:"raised"`  // identity of an elevation
 	From    string   `json:"from"`
 	To      string   `json:"to"`
 }
@@ -67,11 +76,15 @@ type ListOut struct {
 	// SearchedTo is set when the time for one answer was over before the page
 	// was full. Everything newer has been searched.
 	SearchedTo string `json:"searchedTo,omitempty"`
+	// RemovedTo is the time up to which the kept time has removed entries.
+	RemovedTo string `json:"removedTo,omitempty"`
+	// Notice says that the chosen period begins before that time (AUD-02-E1).
+	Notice *fault.Fault `json:"notice,omitempty"`
 }
 
 const (
 	window = 20_000                 // rows looked at in one step
-	budget = 300 * time.Millisecond // for one answer
+	budget = 400 * time.Millisecond // for one answer
 )
 
 type query struct {
@@ -108,19 +121,31 @@ func (m *module) registerList() {
 		Entry
 		Steps []core.AuditEntry `json:"steps"`
 	}, err error) {
-		if out.Steps, err = k.Audit.Query(c, `WHERE id=? ORDER BY seq LIMIT 100`, in.ID); err != nil {
+		out.Steps = []core.AuditEntry{}
+		l, err := k.Audit.Query(c, `WHERE id=? ORDER BY seq LIMIT 100`, in.ID)
+		if err != nil {
 			return out, err
 		}
-		if len(out.Steps) == 0 {
+		r := newReader(c)
+		if len(l) == 0 || !r.sees(l[0].Object) {
 			return out, fault.NotFound()
 		}
-		out.Entry = m.join(out.Steps)
+		out.Entry = r.show(m.join(l))
+		for _, e := range l {
+			out.Steps = append(out.Steps, r.step(e))
+		}
 		return out, nil
 	})
 	core.Handle(k, core.Action{Name: "audit.choices", Feature: "AUD-01"}, m.choices)
 }
 
 func (m *module) list(c *core.Ctx, in ListIn) (ListOut, error) {
+	r := newReader(c)
+	return m.find(c, in, r, r.sees)
+}
+
+// find answers a filter with the entries whose object passes sees.
+func (m *module) find(c *core.Ctx, in ListIn, r *reader, sees func(core.Object) bool) (ListOut, error) {
 	out := ListOut{Entries: []Entry{}}
 	if in.Limit <= 0 || in.Limit > 500 {
 		in.Limit = 100
@@ -149,8 +174,41 @@ func (m *module) list(c *core.Ctx, in ListIn) (ListOut, error) {
 	if in.Risk != "" {
 		q.and(`a.risk=?`, in.Risk)
 	}
-	if in.Object != "" {
+	if in.Object != "" && in.Kind != "" { // through the index
+		q.and(`a.object_kind=? AND a.object_id=?`, in.Kind, in.Object)
+	} else if in.Object != "" {
 		q.and(`a.object_id=?`, in.Object)
+	} else if in.Kind != "" {
+		q.and(`a.object_kind=?`, in.Kind)
+	}
+	if in.Raised != "" {
+		if len(in.Raised) > 64 {
+			return out, fault.Invalid("raised", "Choose one of the offered elevations.")
+		}
+		q.and(`EXISTS (SELECT 1 FROM audit b WHERE b.id=a.id AND b.detail LIKE ? ESCAPE '\')`, like(`"raised":"`+in.Raised+`"`))
+	}
+	if in.Address != "" {
+		// A reader with limits learns nothing about addresses, also not by trying.
+		if !r.whole {
+			return out, fault.Invalid("address", "Addresses can only be searched by people who see the whole log.")
+		}
+		if strings.Trim(in.Address, "0123456789abcdefABCDEF:./") != "" || len(in.Address) > 64 {
+			return out, fault.Invalid("address", "Enter a network address or its beginning.")
+		}
+		short := core.ShortAddress(in.Address)
+		if short == "" {
+			short = in.Address
+		}
+		q.and(`(a.ip LIKE ? ESCAPE '\' OR a.ip=?)`, strings.TrimPrefix(like(strings.ToLower(in.Address)), "%"), short)
+	}
+	if !r.whole {
+		// Most of the log belongs to others: what has a project outside of the
+		// right is not even read.
+		l, err := r.projects()
+		if err != nil {
+			return out, err
+		}
+		q.and(`(a.project='' OR a.project IN (`+marks(len(l))+`))`, anys(l)...)
 	}
 	switch in.Result {
 	case "":
@@ -167,19 +225,24 @@ func (m *module) list(c *core.Ctx, in ListIn) (ListOut, error) {
 	}
 	if t := strings.TrimSpace(in.Text); t != "" {
 		p := like(t)
-		marks := strings.TrimSuffix(strings.Repeat("?,", len(in.Actions)), ",")
-		args := []any{p, p, p, p, p, p}
-		for _, x := range in.Actions {
-			args = append(args, x)
+		args := append([]any{p, p, p, p}, anys(in.Actions)...)
+		more := ""
+		if r.whole {
+			// Facts and addresses only for those who can read them.
+			more = ` OR a.ip LIKE ? ESCAPE '\' OR EXISTS (SELECT 1 FROM audit b WHERE b.id=a.id AND b.detail LIKE ? ESCAPE '\')`
+			args = append(args, p, p)
 		}
-		q.and(`(a.person_name LIKE ? ESCAPE '\' OR a.object_name LIKE ? ESCAPE '\' OR a.object_id LIKE ? ESCAPE '\' OR a.action LIKE ? ESCAPE '\' OR a.ip LIKE ? ESCAPE '\'
-			OR EXISTS (SELECT 1 FROM audit b WHERE b.id=a.id AND b.detail LIKE ? ESCAPE '\') OR a.action IN (`+marks+`))`, args...)
+		q.and(`(a.person_name LIKE ? ESCAPE '\' OR a.object_name LIKE ? ESCAPE '\' OR a.object_id LIKE ? ESCAPE '\' OR a.action LIKE ? ESCAPE '\'
+			OR a.action IN (`+marks(len(in.Actions))+`)`+more+`)`, args...)
+	}
+	var err error
+	if out.RemovedTo, err = m.k.Audit.RemovedTo(c); err != nil {
+		return out, err
 	}
 	var low, high int64
 	bounds, args := `SELECT coalesce(min(seq),0), coalesce(max(seq),-1) FROM audit`, []any{}
 	if in.From != "" || in.To != "" {
 		from, to := "", "9999"
-		var err error
 		if in.From != "" {
 			if from, err = moment("from", in.From); err != nil {
 				return out, err
@@ -190,6 +253,11 @@ func (m *module) list(c *core.Ctx, in ListIn) (ListOut, error) {
 				return out, err
 			}
 		}
+		if in.From != "" && out.RemovedTo != "" && from <= out.RemovedTo {
+			f := fault.Spec("AUD-02-E1").With("before", out.RemovedTo)
+			f.Message = "Entries before " + core.ParseTime(out.RemovedTo).Format("2 January 2006") + " were removed by the rule."
+			out.Notice = f
+		}
 		bounds, args = bounds+` WHERE at >= ? AND at <= ?`, []any{from, to}
 		q.and(`a.at >= ? AND a.at <= ?`, from, to)
 	}
@@ -199,21 +267,30 @@ func (m *module) list(c *core.Ctx, in ListIn) (ListOut, error) {
 	if in.Before > 0 {
 		high = min(high, in.Before-1)
 	}
-	first := []core.AuditEntry{}
+	first := []head{}
 	end := time.Now().Add(budget)
+scan:
 	for high >= low {
 		from := max(low, high-window+1)
-		l, err := c.K.Audit.Query(c, `a WHERE a.seq BETWEEN ? AND ?`+q.where.String()+` ORDER BY a.seq DESC LIMIT ?`,
-			append(append([]any{from, high}, q.args...), in.Limit-len(first))...)
+		// Only what the decision needs is read, and the rest of the page once.
+		most := window
+		if r.whole {
+			most = in.Limit - len(first)
+		}
+		l, err := m.heads(c, q.where.String(), append(append([]any{from, high}, q.args...), most))
 		if err != nil {
 			return out, err
 		}
-		first = append(first, l...)
-		if len(first) == in.Limit {
-			if s := first[len(first)-1].Seq; s > low {
-				out.Next = s
+		for _, h := range l {
+			if !sees(h.object) {
+				continue
 			}
-			break
+			if first = append(first, h); len(first) == in.Limit {
+				if h.seq > low {
+					out.Next = h.seq
+				}
+				break scan
+			}
 		}
 		high = from - 1
 		if high >= low && time.Now().After(end) {
@@ -225,26 +302,51 @@ func (m *module) list(c *core.Ctx, in ListIn) (ListOut, error) {
 	if len(first) == 0 {
 		return out, nil
 	}
-	ids := make([]any, len(first))
+	ids := make([]string, len(first))
 	for i, e := range first {
-		ids[i] = e.ID
+		ids[i] = e.id
 	}
-	rows, err := c.K.Audit.Query(c, `WHERE id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")+`) ORDER BY seq`, ids...)
+	rows, err := c.K.Audit.Query(c, `WHERE id IN (`+marks(len(ids))+`) ORDER BY seq`, anys(ids)...)
 	if err != nil {
 		return out, err
 	}
 	by := map[string][]core.AuditEntry{}
-	for _, r := range rows {
-		by[r.ID] = append(by[r.ID], r)
+	for _, x := range rows {
+		by[x.ID] = append(by[x.ID], x)
 	}
 	for _, e := range first {
-		x := m.join(by[e.ID])
+		if len(by[e.id]) == 0 { // removed by the kept time just now
+			continue
+		}
+		x := m.join(by[e.id])
 		if in.Result == Running && x.Result != Running || in.Result == Unknown && x.Result != Unknown {
 			continue
 		}
-		out.Entries = append(out.Entries, x)
+		out.Entries = append(out.Entries, r.show(x))
 	}
 	return out, nil
+}
+
+type head struct {
+	seq    int64
+	id     string
+	object core.Object
+}
+
+func (m *module) heads(c *core.Ctx, where string, args []any) (out []head, err error) {
+	rows, err := m.k.DB().QueryContext(c, `SELECT a.seq,a.id,a.object_kind,a.object_id,a.project FROM audit a WHERE a.seq BETWEEN ? AND ?`+where+` ORDER BY a.seq DESC LIMIT ?`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var h head
+		if err := rows.Scan(&h.seq, &h.id, &h.object.Kind, &h.object.ID, &h.object.Project); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
 }
 
 // join makes one entry of the rows of an action, oldest first.
@@ -252,6 +354,16 @@ func (m *module) join(rows []core.AuditEntry) Entry {
 	a, z := rows[0], rows[len(rows)-1]
 	e := Entry{Seq: a.Seq, ID: a.ID, At: a.At, Person: a.Person, PersonName: a.PersonName, IP: a.IP, Session: a.Session, Action: a.Action, Feature: a.Feature,
 		Risk: a.Risk, Object: a.Object, Detail: z.Detail, Way: "screen"}
+	var about struct {
+		Raised    any    `json:"raised"`
+		RaisedFor string `json:"raisedFor"`
+		Program   string `json:"program"`
+		ProgramID string `json:"programId"`
+	}
+	if json.Unmarshal(z.Detail, &about) == nil {
+		e.Raised, _ = about.Raised.(string) // some actions note a yes or no under this name
+		e.RaisedFor, e.Program, e.ProgramID = about.RaisedFor, about.Program, about.ProgramID
+	}
 	e.Module, _, _ = strings.Cut(a.Feature, "-")
 	e.Title = catalog.Features[a.Feature].Title
 	switch {
@@ -311,9 +423,20 @@ type ChoicesOut struct {
 // through the index, so a long log costs nothing.
 func (m *module) choices(c *core.Ctx, _ struct{}) (ChoicesOut, error) {
 	out := ChoicesOut{People: []Choice{}, Modules: []string{}}
-	rows, err := c.K.DB().QueryContext(c, `WITH RECURSIVE p(id) AS (
+	r := newReader(c)
+	people := `WITH RECURSIVE p(id) AS (
 		SELECT min(person) FROM audit WHERE person > '' UNION ALL SELECT (SELECT min(person) FROM audit WHERE person > p.id) FROM p WHERE p.id IS NOT NULL)
-		SELECT id, (SELECT person_name FROM audit WHERE person=p.id ORDER BY seq DESC LIMIT 1) FROM p WHERE id IS NOT NULL LIMIT 1000`)
+		SELECT id, (SELECT person_name FROM audit WHERE person=p.id ORDER BY seq DESC LIMIT 1) FROM p WHERE id IS NOT NULL LIMIT 1000`
+	args := []any{}
+	if !r.whole { // only who did something in the projects that this person sees
+		l, err := r.projects()
+		if err != nil {
+			return out, err
+		}
+		people = `SELECT person, max(person_name) FROM audit WHERE project <> '' AND project IN (` + marks(len(l)) + `) AND person > '' GROUP BY person LIMIT 1000`
+		args = anys(l)
+	}
+	rows, err := c.K.DB().QueryContext(c, people, args...)
 	if err != nil {
 		return out, err
 	}

@@ -3,6 +3,7 @@ import type { Fault } from '@/sdk/fault.ts';
 import { toFault } from '@/sdk/fault.ts';
 import { isOver, jobs, type Job } from '@/sdk/jobs.ts';
 import { live } from '@/sdk/live.ts';
+import { onLock } from '@/sdk/lock.ts';
 import { look } from '@/sdk/look.ts';
 import { notify, type Tone } from '@/sdk/notices.ts';
 import { openObject, canOpenObject } from '@/sdk/apps.ts';
@@ -54,6 +55,11 @@ export function interrupts(n: Notification): boolean {
   if (isQuiet(l.quiet) && n.severity !== 'critical') return false;
   return isUrgent(n) || l.interrupting === 'everything' || (l.interrupting === 'normal' && n.kind === 'job');
 }
+
+onLock(() => {
+  notes.set({ items: [], more: false, fault: null, loaded: false });
+  jobsState.set({ loaded: false, fault: null, movedAt: {} });
+});
 
 const byTime = (a: Notification, b: Notification) => (a.at < b.at ? 1 : -1);
 const merge = (now: Notification[], add: Notification[]) => {

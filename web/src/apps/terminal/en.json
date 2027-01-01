@@ -1,8 +1,10 @@
 {
   "app": {
     "title": "Terminal",
+    "accepts": { "insert": "Insert the path" },
     "command": { "new": "Open shell", "newWords": "console, command line, bash, ssh, prompt", "list": "Show running shells", "listWords": "sessions, tmux, screen, processes" }
   },
+  "drop": { "path": "{count, plural, one {Let go to insert the path. Nothing runs.} other {Let go to insert the paths. Nothing runs.}}" },
   "tabs": "Shells in this window",
   "screen": {
     "label": "Shell {name}. Control, Shift and Escape leave it.",
@@ -23,7 +25,7 @@
   "menu": {
     "more": "More for this terminal", "newTab": "Open shell in a new tab", "newIn": "Open shell in a folder", "right": "Split to the right", "below": "Split below", "grid": "Arrange as a grid",
     "zoom": "Enlarge this part", "unzoom": "Show all parts", "nextPart": "Show next part", "rename": "Name this shell", "detach": "Move tab to its own window", "closePart": "Close this part", "reopen": "Reopen closed part",
-    "list": "Shells on this server", "arrangements": "Open arrangement", "save": "Save arrangement", "settings": "Settings of the terminal",
+    "container": "Shell in a container", "list": "Shells on this server", "arrangements": "Open arrangement", "save": "Save arrangement", "settings": "Settings of the terminal",
     "copy": "Copy", "paste": "Paste", "selectAll": "Select all", "nothingSelected": "Nothing is selected."
   },
   "keys": { "title": "Extra keys", "left": "Left arrow", "up": "Up arrow", "down": "Down arrow", "right": "Right arrow" },
@@ -57,7 +59,7 @@
     "exit": "This shell has ended.", "code": "This shell has ended with the code {code}.", "signal": "This shell was ended by the signal {signal}.",
     "person": "You ended this shell at {time}.", "closed": "This shell ended at {time}, ten minutes after its part was closed.", "idle": "This shell ended at {time}, because it was not used for a long time.",
     "memory": "This shell was ended because the server ran out of memory.", "start": "Your shell's start file stopped with an error.", "stopped": "This shell ended when the server was switched off at {time}.",
-    "restart": "This shell ended when the server restarted at {time}.", "vanished": "This shell was ended from outside at {time}.", "gone": "This shell no longer exists.",
+    "restart": "This shell ended when the server restarted at {time}.", "vanished": "This shell was ended from outside at {time}.", "container": "The container stopped, so this shell ended.", "gone": "This shell no longer exists.",
     "new": "Open new shell", "newHere": "Open shell in the same folder", "plain": "Open plain shell", "close": "Close"
   },
   "list": {

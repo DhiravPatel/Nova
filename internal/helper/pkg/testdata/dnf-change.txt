@@ -1,0 +1,110 @@
+Answers of dnf 4.14 in Rocky Linux 9.9 (aarch64), recorded on 1 January 2027.
+=== dnf -C --assumeno --setopt=install_weak_deps=False install nginx
+Last metadata expiration check: 0:00:02 ago on Fri Jan  1 04:45:33 2027.
+Dependencies resolved.
+================================================================================
+ Package             Arch     Version                          Repository  Size
+================================================================================
+Installing:
+ nginx               aarch64  2:1.20.1-32.el9_9.2.rocky.0.1    appstream   39 k
+Installing dependencies:
+ acl                 aarch64  2.4.0-2.el9                      baseos      73 k
+ dbus                aarch64  1:1.12.20-10.el9_9.1             baseos     6.7 k
+ dbus-broker         aarch64  28-10.el9_9                      baseos     164 k
+ dbus-common         noarch   1:1.12.20-10.el9_9.1             baseos      14 k
+ kmod-libs           aarch64  28-11.el9                        baseos      61 k
+ libseccomp          aarch64  2.5.6-1.el9                      baseos      69 k
+ nginx-core          aarch64  2:1.20.1-32.el9_9.2.rocky.0.1    appstream  572 k
+ nginx-filesystem    noarch   2:1.20.1-32.el9_9.2.rocky.0.1    appstream   12 k
+ rocky-logos-httpd   noarch   90.17-1.el9                      appstream   24 k
+ systemd             aarch64  252-79.el9_9.rocky.0.1           baseos     3.8 M
+ systemd-pam         aarch64  252-79.el9_9.rocky.0.1           baseos     237 k
+ systemd-rpm-macros  noarch   252-79.el9_9.rocky.0.1           baseos      34 k
+
+Transaction Summary
+================================================================================
+Install  13 Packages
+
+Total download size: 5.0 M
+Installed size: 17 M
+Operation aborted.
+--- 1
+=== dnf -C --assumeno upgrade glibc-0:2.34-290.el9_9.3.aarch64 expat-0:2.5.0-9.el9_9.11.aarch64
+Last metadata expiration check: 0:00:02 ago on Fri Jan  1 04:45:33 2027.
+Dependencies resolved.
+================================================================================
+ Package                    Arch        Version                Repository  Size
+================================================================================
+Upgrading:
+ expat                      aarch64     2.5.0-9.el9_9.11       baseos     119 k
+ glibc                      aarch64     2.34-290.el9_9.3       baseos     1.7 M
+ glibc-common               aarch64     2.34-290.el9_9.3       baseos     290 k
+ glibc-minimal-langpack     aarch64     2.34-290.el9_9.3       baseos      26 k
+
+Transaction Summary
+================================================================================
+Upgrade  4 Packages
+
+Total download size: 2.1 M
+Operation aborted.
+--- 1
+=== dnf -C --assumeno remove tar
+Dependencies resolved.
+================================================================================
+ Package
+       Arch      Version              Repository                           Size
+================================================================================
+Removing:
+ tar   aarch64   2:1.34-13.el9_8      @68d8ffd1b34f4929a49c402085ad8661   3.0 M
+
+Transaction Summary
+================================================================================
+Remove  1 Package
+
+Freed space: 3.0 M
+Operation aborted.
+--- 1
+=== dnf -y --setopt=install_weak_deps=False install jq
+Last metadata expiration check: 0:00:06 ago on Fri Jan  1 04:45:33 2027.
+Dependencies resolved.
+================================================================================
+ Package           Architecture    Version                 Repository      Size
+================================================================================
+Installing:
+ jq                aarch64         1.6-21.el9_9            baseos         180 k
+Installing dependencies:
+ oniguruma         aarch64         6.9.6-1.el9.6           baseos         213 k
+
+Transaction Summary
+================================================================================
+Install  2 Packages
+
+Total download size: 394 k
+Installed size: 1.2 M
+Downloading Packages:
+(1/2): oniguruma-6.9.6-1.el9.6.aarch64.rpm      688 kB/s | 213 kB     00:00    
+(2/2): jq-1.6-21.el9_9.aarch64.rpm              492 kB/s | 180 kB     00:00    
+--------------------------------------------------------------------------------
+Total                                           400 kB/s | 394 kB     00:00     
+Running transaction check
+Transaction check succeeded.
+Running transaction test
+Transaction test succeeded.
+Running transaction
+  Preparing        :                                                        1/1 
+  Installing       : oniguruma-6.9.6-1.el9.6.aarch64                        1/2 
+  Installing       : jq-1.6-21.el9_9.aarch64                                2/2 
+  Running scriptlet: jq-1.6-21.el9_9.aarch64                                2/2 
+  Verifying        : jq-1.6-21.el9_9.aarch64                                1/2 
+  Verifying        : oniguruma-6.9.6-1.el9.6.aarch64                        2/2 
+
+Installed:
+  jq-1.6-21.el9_9.aarch64            oniguruma-6.9.6-1.el9.6.aarch64           
+
+Complete!
+--- 0
+=== dnf -C install -y nosuchthing
+Last metadata expiration check: 0:00:08 ago on Fri Jan  1 04:45:33 2027.
+No match for argument: nosuchthing
+Error: Unable to find a match: nosuchthing
+--- 1

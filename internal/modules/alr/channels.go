@@ -423,6 +423,7 @@ func (m *Module) confirm(c *core.Ctx, in confirmIn) (*Channel, error) {
 	if _, err := m.k.Records.Exec(c, `UPDATE alr_channel SET proven_at=?, code='' WHERE id=?`, core.FormatTime(m.now()), ch.ID); err != nil {
 		return nil, err
 	}
+	m.rememberAddress(c)
 	m.remind(c)
 	m.changed()
 	if ch, err = m.channel(c, in.ID); err != nil {

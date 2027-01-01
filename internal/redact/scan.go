@@ -17,7 +17,7 @@ var tokens [256][]token
 
 func init() {
 	for _, t := range []token{
-		{"github_pat_", "github-token", 22, false}, {"ghp_", "github-token", 36, false}, {"gho_", "github-token", 36, false}, {"ghu_", "github-token", 36, false}, {"ghs_", "github-token", 36, false}, {"ghr_", "github-token", 36, false},
+		{"nova_", "nova-token", 60, false}, {"github_pat_", "github-token", 22, false}, {"ghp_", "github-token", 36, false}, {"gho_", "github-token", 36, false}, {"ghu_", "github-token", 36, false}, {"ghs_", "github-token", 36, false}, {"ghr_", "github-token", 36, false},
 		{"glpat-", "gitlab-token", 20, false}, {"gldt-", "gitlab-token", 20, false}, {"glrt-", "gitlab-token", 20, false}, {"glcbt-", "gitlab-token", 20, false}, {"glptt-", "gitlab-token", 20, false}, {"glsa_", "grafana-token", 32, false},
 		{"AKIA", "aws-key", 16, false}, {"ASIA", "aws-key", 16, false},
 		{"sk-ant-", "model-service-key", 20, false}, {"sk-proj-", "model-service-key", 20, false}, {"sk-svcacct-", "model-service-key", 20, false}, {"sk-or-", "model-service-key", 20, false}, {"sk-", "model-service-key", 32, true},

@@ -5,7 +5,7 @@ import { completeSignIn, session, startSession } from '@/sdk/session.ts';
 import { useStore } from '@/sdk/store.ts';
 import { useCore } from '@/ui/base.ts';
 import { Button, useLate } from '@/ui';
-import { invitation } from '@/gate/link.ts';
+import { invitation, moving } from '@/gate/link.ts';
 import { gateWish } from '@/gate/wish.ts';
 import { Notices, Questions } from './Hosts.tsx';
 import { colourOf } from './ServerMark.tsx';
@@ -13,6 +13,8 @@ import { Shell } from './Shell.tsx';
 
 const Gate = lazy(() => import('@/gate/index.tsx'));
 const Invitation = lazy(() => import('@/gate/invitation.tsx'));
+const Move = lazy(() => import('@/gate/move.tsx'));
+const Lock = lazy(() => import('@/gate/lock.tsx'));
 const MustChange = lazy(() => import('@/gate/must.tsx'));
 const Pass = lazy(() => import('@/gate/pass.tsx'));
 const Reminder = lazy(() => import('@/gate/reminder.tsx'));
@@ -49,17 +51,20 @@ export function Root() {
   const must = useStore(me, (m) => m?.must);
   // Somebody who comes from a protected address sees no desktop.
   const [guest] = useState(() => gateWish());
-  const invite = useStore(invitation);
+  const invited = useStore(invitation);
+  const move = useStore(moving);
+  const invite = invited || move;
   const inside = s.state === 'in' || s.state === 'expired';
   return (
     <>
       {/* After the end of a session the desktop stays loaded but unreachable, so that typed text is kept. */}
       {inside && <div hidden={s.state === 'expired' || !!invite} inert={s.state === 'expired' || !!invite} className="h-full">{must && s.hello ? <Suspense fallback={<Starting />}><MustChange hello={s.hello} /></Suspense> : guest && s.hello ? <Suspense fallback={<Starting />}><Pass hello={s.hello} {...guest} /></Suspense> : <Shell />}</div>}
-      {/* The page behind an invitation goes before everything else, whoever is signed in here. */}
-      {invite && s.hello && s.state !== 'starting' && s.state !== 'unreachable' && <Suspense fallback={<Starting />}><Invitation key={invite} hello={s.hello} token={invite} /></Suspense>}
+      {/* The page behind a personal link goes before everything else, whoever is signed in here. */}
+      {invite && s.hello && s.state !== 'starting' && s.state !== 'unreachable' && <Suspense fallback={<Starting />}>{invited ? <Invitation key={invited} hello={s.hello} token={invited} /> : <Move key={move} hello={s.hello} token={move} />}</Suspense>}
       {!invite && (s.state === 'out' || s.state === 'expired') && s.hello && (
-        <Suspense fallback={<Starting />}><Gate hello={s.hello} reason={s.state === 'expired' ? 'expired' : s.hello.claimed ? 'signIn' : 'claim'} onSignedIn={completeSignIn} /></Suspense>
+        <Suspense fallback={<Starting />}><Gate hello={s.hello} why={s.why} reason={s.state === 'expired' ? 'expired' : s.hello.claimed ? 'signIn' : 'claim'} onSignedIn={completeSignIn} /></Suspense>
       )}
+      {s.state === 'locked' && !invite && s.hello && <Suspense fallback={<Starting />}><Lock hello={s.hello} /></Suspense>}
       {s.state === 'starting' && <Starting />}
       {s.state === 'unreachable' && <Unreachable />}
       {s.state === 'in' && <Questions />}

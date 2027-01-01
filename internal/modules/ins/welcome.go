@@ -17,6 +17,8 @@ type Welcome struct {
 	Project string   `json:"project"` // of the sample
 	Hidden  bool     `json:"hidden"`
 	Team    bool     `json:"team"` // somebody else was here first
+	// Adopt: offer to look for what already runs here (INS-13).
+	Adopt bool `json:"adopt"`
 }
 
 type WelcomeSet struct {
@@ -83,6 +85,7 @@ func (m *Module) welcome(c *core.Ctx) (w Welcome, err error) {
 	if err != nil {
 		return w, err
 	}
+	w.Adopt = m.k.Settings.Bool(setFound) && c.MayAll("server.adopt")
 	list, err := m.iam.Owners(c)
 	w.Team = len(list) > 0 && list[0].ID != c.Person.ID
 	return w, err

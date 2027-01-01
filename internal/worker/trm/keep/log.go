@@ -404,3 +404,36 @@ func OpenLog(dir string) (*Log, error) {
 	l.full = false
 	return l, nil
 }
+
+// Newest returns up to about most bytes from the end of the saved output. It
+// reads only the last pieces, so that a list with many shells stays quick.
+func Newest(dir string, most int) []byte {
+	l, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var out []byte
+	next := ""
+	for i := len(l) - 1; i >= 0 && len(out) < most; i-- {
+		n := l[i].Name()
+		if !strings.HasPrefix(n, "out-") || strings.HasSuffix(n, ".new") {
+			continue
+		}
+		at, gz := strings.CutSuffix(n, ".gz")
+		if at == next {
+			continue // both forms of the same piece
+		}
+		next = at
+		var b []byte
+		if gz {
+			b, err = readGzip(filepath.Join(dir, n))
+		} else {
+			b, err = os.ReadFile(filepath.Join(dir, n))
+		}
+		if err != nil || len(b) < 2 || len(b) < 2+int(binary.BigEndian.Uint16(b)) {
+			break
+		}
+		out = append(b[2+int(binary.BigEndian.Uint16(b)):], out...)
+	}
+	return out[max(0, len(out)-most):]
+}

@@ -6,17 +6,17 @@ import { FaultNotice, Notice } from '@/ui';
 import { useGate } from './texts.ts';
 
 /** The page around everything before the desktop. */
-export function Frame({ title, hello, children, wide }: { title: string; hello: Hello; children: ReactNode; wide?: boolean }) {
+export function Frame({ title, tab = title, hello, children, wide, bare }: { title: string; /** For the tab of the browser. */ tab?: string; hello: Hello; children: ReactNode; wide?: boolean; /** Not even the name of the server. */ bare?: boolean }) {
   const t = useGate();
   useEffect(() => {
-    document.title = title;
-  }, [title]);
+    document.title = tab;
+  }, [tab]);
   return (
     <main className="h-full overflow-y-auto bg-ground">
       <div className="flex min-h-full items-center justify-center p-4">
         <div className={`${wide ? 'w-xl' : 'w-md'} max-w-full rounded-lg bg-panel p-6 shadow-window`}>
           <h1 className="text-title font-semibold [overflow-wrap:anywhere]">{title}</h1>
-          <p className="mb-4 text-small text-soft [overflow-wrap:anywhere]">{hello.serverName} · {t(hello.mode === 'public' ? 'public' : 'tunnel')}</p>
+          <p className="mb-4 text-small text-soft [overflow-wrap:anywhere]">{!bare && <>{hello.serverName} · </>}{t(hello.mode === 'public' ? 'public' : 'tunnel')}</p>
           <div className="flex flex-col gap-4">
             {hello.diskFull && <Notice tone="warning" title={tr('core', 'full.title')}>{tr('core', 'full.door')}</Notice>}
             {children}

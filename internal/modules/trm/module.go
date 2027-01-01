@@ -33,6 +33,8 @@ const (
 	setAsk   = "trm.ask-before-pasting"
 	setSize  = "trm.font-and-size"
 	setCopy  = "trm.copy-on-select"
+	setPast  = "trm.command-history"
+	setTape  = "trm.record-raised-shells"
 
 	// wayBack is how long the shell of a closed part can be opened again.
 	wayBack = 10 * time.Minute
@@ -49,12 +51,15 @@ CREATE TABLE trm_arrangements (
   person TEXT NOT NULL, name TEXT NOT NULL, layout TEXT NOT NULL, updated_at TEXT NOT NULL,
   PRIMARY KEY (person, name)
 ) STRICT, WITHOUT ROWID;
-`}
+`, more}
 
 type module struct {
 	k       *core.Kernel
 	mu      sync.Mutex
 	watched map[string]bool
+	raising sync.Mutex // one elevated shell for each person
+	results []func(context.Context, Result)
+	last    map[string]string // tag of the last result of each shell
 }
 
 // ---- inputs and answers ----------------------------------------------------
@@ -67,6 +72,10 @@ type OpenIn struct {
 	Name    string      `json:"name,omitempty"`
 	Cols    int         `json:"cols,omitempty"`
 	Rows    int         `json:"rows,omitempty"`
+	// Profile opens with its values; what is written here wins (TRM-13).
+	Profile string `json:"profile,omitempty"`
+	// Seen names the start action that the person has looked at.
+	Seen string `json:"seen,omitempty"`
 }
 
 func (in OpenIn) Object() core.Object {
@@ -83,6 +92,7 @@ type EndIn struct {
 	ID string `json:"id"`
 	// Name is what the person sees: the name of the shell or its program.
 	Name string `json:"name"`
+	How  string `json:"how,omitempty"` // politely (from the start) or now
 }
 
 func (in EndIn) Object() core.Object { return core.Object{Kind: "shell", ID: in.ID, Name: in.Name} }
@@ -111,6 +121,8 @@ type ChoicesOut struct {
 	KeepMs     int64 `json:"keepMs"`
 	Limit      int   `json:"limit"`
 	Prefs      Prefs `json:"prefs"`
+	// History: commands of this person are remembered.
+	History bool `json:"history"`
 }
 
 // ---- registration ----------------------------------------------------------
@@ -126,11 +138,13 @@ func Register(k *core.Kernel) error {
 		k.Setting(core.SettingDef{Key: setSize, Kind: core.Int, Default: 14, Min: 8, Max: 32, Unit: "pixels", Personal: true}),
 		k.Setting(core.SettingDef{Key: setCopy, Kind: core.Bool, Default: false, Personal: true, Module: "TRM",
 			Name: "Copy on select", Meaning: "Selecting text in the terminal copies it"}),
+		k.Setting(core.SettingDef{Key: setPast, Kind: core.Bool, Default: true, Personal: true}),
+		k.Setting(core.SettingDef{Key: setTape, Kind: core.Choice, Default: "production", Options: []string{"never", "production", "always"}}),
 	)
 	if err != nil {
 		return err
 	}
-	m := &module{k: k, watched: map[string]bool{}}
+	m := &module{k: k, watched: map[string]bool{}, last: map[string]string{}}
 	k.OnStart(m.resume)
 
 	core.Handle(k, core.Action{Name: "terminal.choices", Feature: "TRM-01", Risk: core.View}, m.choices)
@@ -139,12 +153,19 @@ func Register(k *core.Kernel) error {
 	core.Handle(k, core.Action{Name: "terminal.list", Feature: "TRM-03"}, m.list)
 	core.Handle(k, core.Action{Name: "terminal.rename", Feature: "TRM-02", Risk: core.Change, Quiet: true}, m.rename)
 	core.Handle(k, core.Action{Name: "terminal.close", Feature: "TRM-02", Risk: core.Change, Quiet: true}, m.close)
-	core.Handle(k, core.Action{Name: "terminal.end", Feature: "TRM-03", Risk: core.Disrupt, Fresh: core.No}, m.end)
+	core.Handle(k, core.Action{Name: "terminal.end", Feature: "TRM-16", Risk: core.Disrupt, Fresh: core.No}, m.end)
 	core.Handle(k, core.Action{Name: "terminal.arrangements", Feature: "TRM-02"}, m.arrangements)
 	core.Handle(k, core.Action{Name: "terminal.arrangement.save", Feature: "TRM-02", Risk: core.Change, Quiet: true}, m.saveArrangement)
 	core.Handle(k, core.Action{Name: "terminal.arrangement.remove", Feature: "TRM-02", Risk: core.Change, Quiet: true}, m.removeArrangement)
 	core.Stream(k, core.Action{Name: "terminal.attach", Feature: "TRM-03"}, m.attach)
 	core.Stream(k, core.Action{Name: "terminal.picture", Feature: "TRM-06"}, m.picture)
+	m.registerOutput()
+	m.registerHistory()
+	m.registerProfiles()
+	m.registerRemote()
+	m.registerRaised()
+	m.registerTidy()
+	k.Provide("trm", &Module{m})
 	return nil
 }
 
@@ -154,7 +175,7 @@ func (m *module) choices(c *core.Ctx, _ struct{}) (ChoicesOut, error) {
 		return ChoicesOut{}, err
 	}
 	return ChoicesOut{ChoicesOut: w, SavedLines: m.k.Settings.Int(setLines), Limit: m.k.Settings.Int(setLimit),
-		KeepMs: int64(m.k.Settings.Int(setKeep)) * time.Hour.Milliseconds(), Prefs: m.prefs(c.Person.ID)}, nil
+		KeepMs: int64(m.k.Settings.Int(setKeep)) * time.Hour.Milliseconds(), Prefs: m.prefs(c.Person.ID), History: m.remembers(c.Person.ID)}, nil
 }
 
 func (m *module) prefs(person string) Prefs {
@@ -190,32 +211,65 @@ func checkName(n string) error {
 	return nil
 }
 
-func (m *module) open(c *core.Ctx, in OpenIn) (keep.Info, error) {
-	none := keep.Info{}
+func (m *module) open(c *core.Ctx, in OpenIn) (trm.OpenOut, error) {
+	none := trm.OpenOut{}
 	if err := checkName(in.Name); err != nil {
 		return none, err
 	}
-	w := trm.OpenIn{Folder: in.Folder, Project: in.Project, Shell: in.Shell, Plain: in.Plain, Name: in.Name, Cols: in.Cols, Rows: in.Rows,
-		Limit: m.k.Settings.Int(setLimit), Lines: m.k.Settings.Int(setLines), KeepMs: int64(m.k.Settings.Int(setKeep)) * time.Hour.Milliseconds()}
-	if in.Project != "" {
+	w := trm.OpenIn{Folder: in.Folder, Project: in.Project, Shell: in.Shell, Plain: in.Plain, Name: in.Name, Cols: in.Cols, Rows: in.Rows}
+	if in.Profile != "" {
+		if err := m.useProfile(c, in, &w); err != nil {
+			return none, err
+		}
+	}
+	if w.Project != "" {
 		if p, ok := core.Use[ProjectShell](m.k, "prj.shell"); ok {
-			folder, env, err := p.ShellOf(c, in.Project)
+			folder, env, err := p.ShellOf(c, w.Project)
 			if err != nil {
 				return none, err
+			}
+			for k, v := range w.Env {
+				if env == nil {
+					env = map[string]string{}
+				}
+				env[k] = v
 			}
 			if w.Env = env; w.Folder == "" {
 				w.Folder = safefs.Name(folder)
 			}
 		}
 	}
-	i, err := core.Call[keep.Info](c, c.Worker(), "term.open", w)
+	i, err := m.start(c, w)
 	if err != nil {
 		return none, err
 	}
+	m.k.EmitTo(c.Person.ID, "terminal.opened", object(i.Info), core.Data{"account": i.Account, "folder": i.Folder, "by": c.Person.Name, "profile": i.Profile})
+	return i, nil
+}
+
+// start opens a shell of any kind and follows it from then on.
+func (m *module) start(c *core.Ctx, w trm.OpenIn) (trm.OpenOut, error) {
+	w.Limit, w.KeepMs = m.k.Settings.Int(setLimit), int64(m.k.Settings.Int(setKeep))*time.Hour.Milliseconds()
+	if w.Lines == 0 {
+		w.Lines = m.k.Settings.Int(setLines)
+	}
+	if w.Ssh == nil && m.remembers(c.Person.ID) {
+		key, err := m.pastKey(c, c.Person.ID)
+		if err != nil { // a shell without a history is better than none
+			m.k.Log.Error("command history is not kept", "err", err)
+		}
+		w.History = key
+	}
+	i, err := core.Call[trm.OpenOut](c, c.Worker(), "term.open", w)
+	if err != nil {
+		return i, err
+	}
 	c.Note("shell", i.ID)
 	c.Note("account", i.Account)
-	c.Note("folder", safefs.Name(i.Folder).Display())
-	c.Note("program", i.Shell)
+	if w.Ssh == nil && w.Raised == nil {
+		c.Note("folder", safefs.Name(i.Folder).Display())
+		c.Note("program", i.Shell)
+	}
 	err = m.k.Tx(c, func(tx *sql.Tx) error {
 		_, err := tx.Exec(`INSERT INTO trm_shells (id,person,account,folder,project,opened_at) VALUES (?,?,?,?,?,?)`,
 			i.ID, c.Person.ID, i.Account, i.Folder, i.Project, core.Now())
@@ -226,7 +280,6 @@ func (m *module) open(c *core.Ctx, in OpenIn) (keep.Info, error) {
 		m.k.Log.Error("shell was not recorded", "err", err)
 	}
 	m.watch(c.Person.ID)
-	m.k.EmitTo(c.Person.ID, "terminal.opened", object(i), core.Data{"account": i.Account, "folder": i.Folder, "by": c.Person.Name})
 	return i, nil
 }
 
@@ -257,7 +310,7 @@ func (m *module) close(c *core.Ctx, in IDIn) (keep.Info, error) {
 }
 
 func (m *module) end(c *core.Ctx, in EndIn) (keep.Info, error) {
-	i, err := core.Call[keep.Info](c, c.Worker(), "term.end", trm.IDIn{ID: in.ID})
+	i, err := core.Call[keep.Info](c, c.Worker(), "term.end", trm.EndIn{ID: in.ID, How: in.How})
 	if err == nil && i.State == keep.Ended {
 		m.ended(c, c.Person.ID, i)
 	}
@@ -265,6 +318,10 @@ func (m *module) end(c *core.Ctx, in EndIn) (keep.Info, error) {
 }
 
 func (m *module) attach(c *core.Ctx, in trm.AttachIn, s *rpc.Stream) error {
+	in.Record = false
+	if err := m.mayTouch(c, in.ID); err != nil {
+		return err
+	}
 	call, err := core.Open(c, c.Worker(), "term.attach", in)
 	if err != nil {
 		return err

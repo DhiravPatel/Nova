@@ -1,9 +1,11 @@
 {
   "app": {
     "title": "Alerts",
-    "command": { "rules": "Show alert rules", "rulesWords": "thresholds, limits, warnings, strict, calm", "channel": "Add a channel for alerts", "channelWords": "email, smtp, slack, telegram, webhook, push, discord, teams, pagerduty, notify" }
+    "command": { "rules": "Show alert rules", "rulesWords": "thresholds, limits, warnings, strict, calm",
+      "quiet": "Plan a quiet time", "quietWords": "maintenance, silence, mute, window, downtime, do not disturb", "life": "Show the sign of life", "lifeWords": "heartbeat, offline, dead man switch, outside, silent",
+      "channel": "Add a channel for alerts", "channelWords": "email, smtp, slack, telegram, webhook, push, discord, teams, pagerduty, notify" }
   },
-  "tab": { "alerts": "Alerts", "rules": "Rules", "channels": "Channels" },
+  "tab": { "alerts": "Alerts", "rules": "Rules", "channels": "Channels", "quiet": "Quiet times", "life": "Sign of life" },
   "severity": { "critical": "Critical", "warning": "Warning", "notice": "Notice" },
   "state": { "open": "Open", "taken": "Taken by {name}", "postponed": "Postponed until {time}", "resolved": "Solved", "closed": "Closed", "pending": "Not told yet" },
   "reminder": { "title": "Alerts are only visible while you look at this page.", "body": "Add a way that reaches you away from it.", "action": "Add channel" },
@@ -12,12 +14,18 @@
   "noRecent": "Nothing was solved lately.",
   "since": "Since {time}", "returned": "{count, plural, one {Returned once} other {Returned # times}}",
   "first": "First step: {step}.",
-  "take": "Take", "took": "You take care of it.", "show": "Show {name}", "details": "Details", "actions": "More for {name}",
-  "postpone": "Postpone", "postponed": "Postponed until {time}.", "for": { "60": "For one hour", "480": "For eight hours", "1440": "For one day", "10080": "For one week" },
-  "close": "Close alert", "closed": "The alert is closed.", "noteLabel": "What was it?", "noteHint": "The next person who sees this alert reads your note.",
+  "take": "Take", "took": "You take care of it.", "join": "Join", "joined": "You help with it.", "giveBack": "Give it back", "gaveBack": "The alert is open for everybody again.", "endPostpone": "Show again now",
+  "times": "{count, plural, one {Once} other {# times}}", "many": "{count, plural, one {One thing} other {# things}}", "held": "Held back by a quiet time",
+  "follows": "{count, plural, one {One alert follows from it} other {# alerts follow from it}}", "solve": "What to do", "detailsOf": "Details of {name}", "show": "Show {name}", "details": "Details", "actions": "More for {name}",
+  "postpone": "Postpone", "postponed": "Postponed until {time}.", "for": { "15": "For 15 minutes", "60": "For one hour", "480": "For eight hours", "1440": "For one day", "10080": "For one week" },
+  "close": "Close alert", "closed": "The alert is closed.", "addNote": "Add note", "noteNow": "Note for the others", "noted": "Your note was added.", "closeAnyway": "Close although the cause is still there", "closeAnywayHint": "NOVA is silent about it until the cause is gone, or becomes worse.", "reason": "Why may it be closed?", "noteLabel": "What was it?", "noteHint": "The next person who sees this alert reads your note.",
   "rule": "Change rule",
   "col": { "title": "Alert", "severity": "Severity", "state": "State", "opened": "Began", "resolved": "Solved" },
-  "detail": { "history": "What happened", "earlier": "Earlier alerts of this kind", "value": "Now {value}, at worst {worst}; the limit is {limit}.", "done": "Close" },
+  "detail": {
+    "steps": "What helps", "tried": "Done", "asks": "NOVA asks before it begins.", "whoMay": "Your role does not permit this. {list} can do it.", "mayNot": "Your role does not permit this.", "did": "Started: {step}.", "books": "A runbook fits this alert:",
+    "contact": "Ask {list}.", "helpers": "Also working on it: {list}.", "above": "This is the cause", "below": "These follow from it", "curve": "The value around the beginning", "limit": "Limit", "measured": "Measured", "began": "The alert began",
+    "changes": "What happened in the hour before", "noChanges": "Nothing was changed.", "near": "Shortly before", "allChanges": "Show all changes", "complete": "Show everything",
+    "history": "What happened", "earlier": "Earlier alerts of this kind", "value": "Now {value}, at worst {worst}; the limit is {limit}.", "done": "Close" },
   "step": { "open": "Told people", "taken": "Taken", "postponed": "Postponed", "resolved": "Solved", "closed": "Closed", "by": "{text} by {name}" },
   "rules": {
     "strictness": "Strictness", "by-label": "By label of the server", "calm": "Calm", "normal": "Normal", "strict": "Strict",
@@ -31,6 +39,49 @@
     "saved": "{name} was changed.", "wasOff": "{name} is switched off.", "wasOn": "{name} is switched on.",
     "active": "This rule is on", "threshold": "Limit", "standard": "The standard value is {value}.", "save": "Save rule",
     "learningHint": "This rule needs a week of experience with this server before it speaks.", "percent": "percent", "crashes": "crashes in ten minutes", "cancel": "Cancel"
+  },
+  "own": {
+    "add": "Write own rule", "condition": "When", "value": "Value", "event": "Event", "over": "More than usual", "match": "Only with this word", "matchHint": "Optional. It is looked for in the name of the thing and in the description.",
+    "when": { "above": "Above a limit", "below": "Below a limit", "unusual": "Unusual for this hour", "missing": "No value arrives", "event": "Something happens" },
+    "whenHint": { "above": "Such as more than 80 percent.", "below": "Such as less than 1 GB of free space.", "unusual": "Compared with the same hour in former weeks.", "missing": "Such as a container that is gone.", "event": "Such as a release that went live." },
+    "for": "For at least", "forHint": "Short peaks then cause no alert.", "atOnce": "At once", "megabytes": "MB", "megabytesSecond": "MB a second", "unit": { "percent": "percent", "ms": "ms" },
+    "severity": { "notice": "Worth knowing, such as a release at night.", "warning": "Somebody should look at it today.", "critical": "Somebody has to act now, also at night." },
+    "missing": "Also tell me when there is no value", "missingHint": "For things that always have to run. Otherwise silence means nothing.",
+    "nameHint": "It applies to the name of a thing, also after it was made anew.", "first": "First step", "firstHint": "What should the person do first? Such as: Look at the queue of the shop.", "explanation": "Why this matters", "explanationHint": "Optional. Everybody who gets the alert reads it.",
+    "people": "People", "everybody": "Everybody who may see it. Or choose some:", "onlyThese": "Only these people see it on the desktop.", "noChannels": "No way outside is proven yet.", "needsChannel": "A critical rule needs at least one.", "someChannels": "Ways that reach people away from the desktop.",
+    "past": "The last 30 days", "looking": "Looking at the past.", "would": "It would have spoken {count, plural, one {once} other {# times}} since {since}.", "wouldNot": "It would not have spoken since {since}.", "together": "Together {time}.", "now": "The value is {value} now.",
+    "gaps": "This value exists only sometimes. Decide below whether its absence means trouble.", "better": "With {value} it would have spoken about once a week.", "useBetter": "Use {value}", "anyway": "Save anyway",
+    "test": "Send test", "tested": "A test of this rule is on its way to its recipients.", "older": "Show earlier forms", "remove": "Remove rule", "removed": "{name} was removed.", "versions": "Earlier forms of {name}", "version": "Form {number}, {time}, by {name}", "wasRemoved": "Removed", "restore": "Bring back form {number}", "restored": "{name} has its earlier form again.",
+    "say": { "above": "{title} above {limit} {time}", "below": "{title} below {limit} {time}", "unusual": "{title} {limit} above the usual {time}", "missing": "{title}: no value {time}", "event": "{title}" }, "during": "for {time}"
+  },
+  "floods": {
+    "open": "Combine alerts", "title": "Combine alerts", "hint": "One trouble should be one message, not hundreds.", "by": "Combine by",
+    "way": { "cause": "Cause", "project": "Project", "time": "Time", "off": "Nothing" }, "wayHint": { "cause": "A failed database explains the applications that fail with it. Different causes stay separate.", "project": "Everything of one project arrives together.", "time": "Everything that happens within a few minutes arrives together.", "off": "Every alert is a message of its own. Equal ones are still counted." },
+    "repeat": "Repeat critical alerts", "repeatHint": "Until somebody takes them.", "every": "Repeat every", "minutes": "minutes", "save": "Save choice", "saved": "The choice was saved.",
+    "report": "Rules that nobody listens to", "quiet": "{count, plural, =0 {There were no alerts in the last week.} one {There was one alert in the last week, and nothing to improve.} other {There were # alerts in the last week, and no rule was ignored.}}",
+    "noisy": "“{name}” spoke {times, plural, one {once} other {# times}} in a week, and nobody reacted {ignored, plural, one {once} other {# times}}.", "better": "With a limit of {value} it would be calmer.", "change": "Change {name}"
+  },
+  "quiet": {
+    "add": "Plan quiet time", "changeTitle": "Change quiet time", "hint": "Alerts are collected, and you get a summary at the end.", "empty": "No quiet times are planned.", "emptyBody": "During maintenance, NOVA collects the alerts instead of sending them, and tells you at the end what is still broken.",
+    "now": "Quiet now", "later": "Planned", "over": "Over", "for": { "server": "Whole server", "project": "Project", "rule": "Rule", "person": "Person" }, "of": "{kind} {name}",
+    "forLabel": "For", "forHint": "As narrow as possible. Everything else is still reported.", "forText": { "server": "Nothing but critical alerts is sent.", "project": "Only alerts of this project.", "rule": "Only this kind of alert.", "person": "Only messages to this person." }, "noTarget": "There is nothing to choose here.",
+    "whenLabel": "Begins", "begin": { "now": "Now", "later": "Later", "daily": "Daily", "weekly": "Weekly" }, "day": "Day", "firstDay": "First day", "time": "Time", "timeHint": "Hours and minutes, such as 22:00. Time zone: {zone}.", "badTime": "Enter a day and a time such as 22:00.", "days": "Days",
+    "length": "Lasts", "lengthHint": "It always has an end, and it can be extended.", "lastDay": "Last day", "lastDayHint": "Repeated quiet times also end, at most after a year.", "reason": "Reason", "reasonHint": "Others read it, such as: Moving the database.",
+    "hold": "Also hold back critical alerts", "holdHint": "Usually critical alerts come through.", "save": "Save quiet time", "saved": "It is quiet until {time}.",
+    "when": { "once": "{from} to {until}", "daily": "Every day {from} to {until}, until {end} ({zone})", "weekly": "{days}, {from} to {until}, until {end} ({zone})" }, "next": "Next: {time}.", "openUntil": "Quiet until {time}.",
+    "by": "({name})", "holds": "Holds back critical ones", "auto": "Opened by NOVA", "still": "{count, plural, one {One thing is broken at the moment.} other {# things are broken at the moment.}}", "kept": "{count, plural, one {One alert was held back} other {# alerts were held back}}",
+    "extend": "Extend", "extended": "It is quiet until {time}.", "end": "End now", "cancel": "Cancel quiet time", "ended": "The quiet time is over.", "change": "Change"
+  },
+  "life": {
+    "why": "A server that has failed cannot send an alert. So NOVA can tell another place regularly that it is alive. If the sign stays away, that place has to tell you.",
+    "how": "How to set it up", "step": { "1": "Choose a service for such signals, often called heartbeat or cron monitoring, or a page of your own on another server. NOVA does not bring one.", "2": "Create a monitor there that expects a sign every {minutes} minutes, and that tells you after two missing ones.", "3": "Copy the address that it gives you to this page.", "4": "Try it: NOVA is silent on purpose, and you confirm that the alarm arrived." },
+    "url": "Address of the other place", "urlHint": "Begins with https:// and has to lie outside of this server and its network.", "every": "Every", "everyHint": "Between 1 and 60 minutes. The alarm comes after two missing signs.", "save": "Switch on", "saved": "The first sign has arrived. Now try the alarm.",
+    "what": "What is sent", "whatHint": "Only this. No name, no address and no project.", "to": "To", "last": "Last sign that arrived",
+    "proof": { "new": "Not proven yet.", "trying": "NOVA is silent on purpose at the moment.", "proven": "The alarm works. Tried on {time}.", "failed": "The other place did not raise an alarm." },
+    "proofHint": { "new": "Nobody has seen yet that the other place really raises an alarm.", "proven": "Try it again after changes at the other place." }, "wait": "The alarm should arrive until {time}. Real alerts are sent as usual meanwhile.",
+    "fails": "{count, plural, one {The last sign did not arrive.} other {The last # signs did not arrive.}}", "failsHint": "The other place may raise an alarm although this server works.", "away": "The last time this server was silent ended on {time}.",
+    "try": "Try the alarm", "trying": "NOVA sends no sign until you answer.", "repairFirst": "The last sign did not arrive, so a trial would prove nothing.", "arrived": "The alarm arrived", "notArrived": "No alarm came", "late": "It arrived later", "works": "The alarm works.", "goesOn": "The signs go on. The setup is not proven.",
+    "switchOff": "Switch off", "off": "No signs are sent any more.", "changeIt": "Change address or time"
   },
   "channels": {
     "empty": { "title": "Only the desktop is set up.", "body": "Add a way that reaches you away from it." },

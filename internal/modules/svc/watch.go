@@ -410,7 +410,12 @@ func (m *Module) failures(l *look) {
 	m.failedAt = time.Now()
 	m.mu.Unlock()
 	for _, u := range fresh {
-		d := core.Data{"exitCode": u.ExitCode, "signal": u.ExitSignal, "cause": u.Result, "restarts": u.Restarts}
+		by := ""
+		if p, ok := m.plannedBy(u.Name); ok {
+			by = p.by
+		}
+		m.note(u.Name, "failed", diagnose(u, nil).ID, by)
+		d := core.Data{"exitCode": u.ExitCode, "signal": u.ExitSignal, "cause": u.Result, "restarts": u.Restarts, "times": m.times(u.Name)}
 		if p, ok := m.plannedBy(u.Name); ok {
 			d["by"] = p.by
 		}

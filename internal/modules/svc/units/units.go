@@ -19,13 +19,16 @@ type Unit struct {
 	Load        string // loaded, not-found, masked, error, bad-setting
 	Active      string
 	Sub         string
-	Type        string // simple, notify, oneshot, ...
-	File        string // of the definition
-	FileState   string // enabled, disabled, static, ...
+	Type        string   // simple, notify, oneshot, ...
+	File        string   // of the definition
+	FileState   string   // enabled, disabled, static, ...
+	DropIns     []string // files with additions, in the order of their effect
+	Stale       bool     // the files have changed since systemd read them
 	Main        uint32
 	Memory      uint64 // 0 if not measured
 	Since       time.Time
 	Ended       time.Time // of the last run
+	Began       time.Time // the present or last run
 	ExitCode    int
 	ExitSignal  bool // ExitCode is the number of a signal
 	Result      string
@@ -40,6 +43,7 @@ type Unit struct {
 	TriggeredBy, Triggers                             []string
 	RequiredBy, BoundBy, ConsistsOf, RequisiteOf      []string
 	Requires, Wants, BindsTo, Conflicts, ConflictedBy []string
+	WantedBy                                          []string
 	PropagatesStopTo, PropagatesReloadTo              []string
 	Actions                                           []string // of the machine, for example reboot
 	StopWhenGone                                      bool

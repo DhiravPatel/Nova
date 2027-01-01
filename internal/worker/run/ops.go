@@ -4,6 +4,7 @@ package run
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -12,13 +13,16 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/ops"
 	"github.com/nova-desktop/nova/internal/rpc"
+	"github.com/nova-desktop/nova/internal/worker/run/cal"
 	"github.com/nova-desktop/nova/internal/worker/run/rt"
 	"github.com/nova-desktop/nova/internal/worker/run/unit"
+	"github.com/nova-desktop/nova/internal/worker/run/weak"
 	"github.com/nova-desktop/nova/internal/worker/safefs"
 )
 
@@ -28,6 +32,10 @@ type Module struct {
 	Units *unit.Units
 	State string // folder for what NOVA remembers
 	Cache string // folder for what can be fetched again
+	// Source of the weakness data, replaced by tests.
+	Source   *weak.Source
+	Calendar *cal.Source
+	once     sync.Once
 }
 
 // Default is the module for the account of this process.
@@ -105,6 +113,7 @@ type DirIn struct {
 	Project string      `json:"project"`
 	// Chosen are the versions that were resolved before, by language.
 	Chosen map[string]string `json:"chosen,omitempty"`
+	Place  string            `json:"place,omitempty"` // of the environment for Python
 }
 
 // Need is what a project needs of one language.
@@ -126,6 +135,7 @@ type NeedsOut struct {
 	Sets  []Set  `json:"sets"`
 	// Confined: scripts of packages reach only the project while they run.
 	Confined bool `json:"confined"`
+	Env      *Env `json:"env,omitempty"` // of a project with Python
 }
 
 type SetIn struct {
@@ -327,6 +337,25 @@ func (m *Module) Needs(ctx context.Context, d *safefs.Dir, in DirIn) NeedsOut {
 		n.Clash = clash(l, n)
 		out.Needs = append(out.Needs, n)
 	}
+	for _, n := range out.Needs {
+		if n.Lang != "python" {
+			continue
+		}
+		e := m.EnvOf(d, in.Project, in.Place, n.Bin, n.Use)
+		out.Env = &e
+		for i, s := range out.Sets {
+			// What was installed into an environment that is gone, broken or
+			// of another version is not there for this project.
+			if s.Lang == "python" && s.Works {
+				switch {
+				case !e.Usable() || e.State == EnvOther && !e.Yours:
+					out.Sets[i].State = "missing"
+				case s.State == "missing":
+					out.Sets[i].State = "ok" // in a folder with another name
+				}
+			}
+		}
+	}
 	return out
 }
 
@@ -382,6 +411,9 @@ func (m *Module) Deps(ctx context.Context, in DepsIn, step func(Step)) (DepsOut,
 	if in.Memory <= 0 {
 		in.Memory = Limit()
 	}
+	if err := in.place(); err != nil {
+		return DepsOut{}, err
+	}
 	for _, a := range in.Allow {
 		if i := lastAt(a); i < 1 || !packageRule.MatchString(a[:i]) {
 			return DepsOut{}, fault.Invalid("allow", "This is not the name of a package.")
@@ -426,6 +458,22 @@ func inDir[Out any](n safefs.Name, fn func(*safefs.Dir) (Out, error)) (out Out, 
 func Register(r *ops.Registry) { Default().Register(r) }
 
 func (m *Module) Register(r *ops.Registry) {
+	m.registerWeak(r)
+	m.registerUsage(r)
+	ops.Handle(r, "run.calendar", func(c *ops.Call, _ None) ([]json.RawMessage, error) {
+		l, err := m.calendar().Load(c)
+		if err != nil {
+			return nil, fault.New(502, "RUN-NETWORK", "The calendar of the languages could not be loaded.", "Look at the connection of the server, or bring it in from a file.").WithDetail(err.Error())
+		}
+		return l, nil
+	})
+	ops.Stream(r, "run.trial", func(c *ops.Call, in TrialIn, s *rpc.Stream) error {
+		o, err := m.Trial(c, in, func(x Step) { _ = s.Send(TrialMsg{Step: &x}) })
+		if err != nil {
+			return err
+		}
+		return s.Send(TrialMsg{Out: &o})
+	})
 	ops.Handle(r, "run.overview", func(c *ops.Call, _ None) (Overview, error) { return m.Overview(c), nil })
 	ops.Handle(r, "run.refresh", func(c *ops.Call, _ None) (map[string]int, error) {
 		n, err := m.Store.Refresh(c)
@@ -460,6 +508,24 @@ func (m *Module) Register(r *ops.Registry) {
 			return err
 		}
 		return s.Send(DepsMsg{Out: &o})
+	})
+	ops.Stream(r, "run.env-make", func(c *ops.Call, in DepsIn, s *rpc.Stream) error {
+		e, err := m.MakeEnv(c, in, func(x Step) { _ = s.Send(EnvMsg{Step: &x}) })
+		if err != nil {
+			return err
+		}
+		return s.Send(EnvMsg{Env: &e})
+	})
+	ops.Handle(r, "run.env-remove", func(c *ops.Call, in DirIn) (RemoveOut, error) { return m.RemoveEnv(in) })
+	ops.Stream(r, "run.check", func(c *ops.Call, in CheckIn, s *rpc.Stream) error {
+		o, err := m.Check(c, in, func(x Step) { _ = s.Send(CheckMsg{Step: &x}) })
+		if err != nil {
+			return err
+		}
+		return s.Send(CheckMsg{Out: &o})
+	})
+	ops.Stream(r, "run.relock", func(c *ops.Call, in DepsIn, s *rpc.Stream) error {
+		return m.Relock(c, in, func(x Step) { _ = s.Send(DepsMsg{Step: &x}) })
 	})
 	ops.Handle(r, "run.deps-plan", func(c *ops.Call, in DepsIn) (PlanOut, error) {
 		if in.Memory <= 0 {

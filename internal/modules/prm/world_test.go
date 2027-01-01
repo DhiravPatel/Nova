@@ -173,7 +173,7 @@ func (x *kit) add(name string, strong bool, grants ...core.Grant) string {
 			return err
 		}
 		if strong {
-			if _, err := tx.Exec(`INSERT INTO iam_password VALUES (?,'x','now')`, id); err != nil {
+			if _, err := tx.Exec(`INSERT INTO iam_password (person,hash,changed_at) VALUES (?,'x','now')`, id); err != nil {
 				return err
 			}
 			if _, err := tx.Exec(`INSERT INTO iam_totp (id,person,name,secret,active,created_at) VALUES (?,?,'App',x'00',1,'now')`, core.NewID(), id); err != nil {

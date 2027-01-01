@@ -1,0 +1,272 @@
+{
+ "app": {
+  "title": "Packages",
+  "command": {
+   "updates": "Show system updates",
+   "updatesWords": "apt, dnf, upgrade, security, patch, outdated",
+   "install": "Install software",
+   "installWords": "apt install, dnf install, package, program, search",
+   "restarts": "Show what needs a restart",
+   "restartsWords": "reboot, kernel, needrestart, old files",
+   "sources": "Show package sources",
+   "sourcesWords": "repository, ppa, key, mirror, apt, dnf"
+  }
+ },
+ "tab": { "updates": "Updates", "software": "Software", "restarts": "Restarts", "sources": "Sources", "automatic": "Automatic", "history": "History" },
+ "close": "Close",
+ "stop": {
+  "busy": "Packages are being changed right now.",
+  "unfinished": "Complete the last installation first."
+ },
+ "silent": {
+  "some": "One source",
+  "why": "{why, select, key-expired {its key has expired} key-missing {its key is missing} other-system {it is made for another system} refused {it refused the request} other {it does not answer}}"
+ },
+ "run": {
+  "going": "{do, select, install {Software is being installed} update {Updates are being installed} remove {Software is being removed} back {Earlier versions are coming back} other {The last installation is being completed}}",
+  "phase": {
+   "waiting": "Waiting until another program has finished with the packages.",
+   "fetching": "Fetching {name}",
+   "changing": "Changing {name}",
+   "checking": "Checking services and ports.",
+   "over": "Almost done."
+  },
+  "safe": "This goes on by itself, even if you close this window."
+ },
+ "finish": {
+  "ask": "Complete the last installation?",
+  "body": "The packages that were left halfway are set up. New services stay off.",
+  "verb": "Complete the installation",
+  "keep": "Leave it unfinished",
+  "half": "Left halfway: {names}{more, plural, =0 {} other { and # more}}"
+ },
+ "log": { "open": "Open its log", "title": "Log of the package manager" },
+ "result": {
+  "worked": "{do, select, install {{count, plural, one {# package was installed.} other {# packages were installed.}}} update {{count, plural, one {# package was updated.} other {# packages were updated.}}} remove {{count, plural, one {# package was removed.} other {# packages were removed.}}} back {{count, plural, one {# package is back at its earlier version.} other {# packages are back at their earlier versions.}}} other {The installation was completed.}}",
+  "partly": "{do, select, remove {The packages were removed, but something needs your attention.} other {The packages were changed, but something does not run as before.}}",
+  "failed": "{do, select, install {The installation failed.} update {The update failed.} remove {The removal failed.} back {Going back failed.} other {Completing the installation failed.}}",
+  "interrupted": "This change was interrupted.",
+  "nothing": "Nothing was changed.",
+  "quiet": "{count, plural, one {Port {ports} no longer answers.} other {These ports no longer answer: {ports}.}}",
+  "sshFailed": "A new SSH connection was not accepted. Keep this session open and look at the SSH service.",
+  "sshOk": "A new SSH connection was tested and works.",
+  "notBack": "“{name}” did not start again. The services after it were not restarted.",
+  "held": "{count, plural, one {A new service waits until you start it:} other {New services wait until you start them:}}",
+  "look": "Look at {name}",
+  "came": "{count, plural, one {New service:} other {New services:}} {names}.",
+  "opened": "{count, plural, one {Port {ports} is open now.} other {These ports are open now: {ports}.}}",
+  "kept": "The removed settings are kept for 30 days and come back if you install the package again.",
+  "copies": "{count, plural, one {A copy of # project was made before.} other {Copies of # projects were made before.}}",
+  "server": "See why the server needs a restart",
+  "restarts": "See what needs a restart"
+ },
+ "settings": {
+  "title": "{count, plural, one {A settings file differs} other {# settings files differ}}",
+  "mine": "Yours is in use. The new one is {other}.",
+  "new": "The new one is in use. Yours is {other}.",
+  "open": "Open both"
+ },
+ "left": { "title": "These data stay on the server", "changed": "changed" },
+ "back": { "go": "{count, plural, one {Go back with {name}} other {Go back with # packages}}" },
+ "parts": {
+  "label": "Packages of this change", "name": "Package", "before": "Before", "after": "After", "none": "not installed", "version": "Version", "why": "Reason",
+  "asked": "You chose it", "unused": "Nothing else needs it", "along": "Goes along with the others"
+ },
+ "history": {
+  "what": "Change", "result": "Result", "person": "Person", "at": "Time", "empty": "No package was changed with NOVA yet", "emptyBody": "Every installation, update and removal appears here with its log.",
+  "did": "{do, select, install {Installed} update {Updated} remove {Removed} back {Went back with} other {Completed}} {count, plural, =0 {nothing} one {{names}} =2 {{names}} =3 {{names}} other {{names} and more}}",
+  "end": { "going": "Running", "worked": "Worked", "partly": "Needs attention", "failed": "Failed", "interrupted": "Interrupted", "nothing": "Nothing changed" },
+  "count": "{count, plural, one {# change} other {# changes}}",
+  "one": "One change of packages"
+ },
+ "plan": {
+  "title": "{do, select, install {Install {count, plural, one {{name}} other {# packages}}} update {Update {count, plural, one {{name}} other {# packages}}} remove {Remove {count, plural, one {{name}} other {# packages}}} other {Go back with {count, plural, one {{name}} other {# packages}}}}",
+  "short": "{do, select, install {Install} update {Update} remove {Remove} other {Go back}}",
+  "verb": "{do, select, install {Install {names}} update {Update {names}} remove {Remove {names}} other {Go back with {names}}}",
+  "ask": "{do, select, install {Install {names}?} update {Update {names}?} remove {Remove {names}?} other {Go back with {names}?}}",
+  "askBody": "{do, select, remove {The services of these packages stop. Data in their folders stay.} update {Affected services are restarted one after another and checked.} back {The earlier versions are installed. Holes that the newer ones closed are open again.} other {Exactly what the preview showed is installed.}}",
+  "askRemoves": "This removes {names}. Type the name to confirm the removal.",
+  "keep": "Change nothing",
+  "close": "Cancel",
+  "waiting": "Calculating what would happen …",
+  "none": "There is no preview yet.",
+  "needed": "A project uses this. Decide below whether to remove it anyway.",
+  "again": "Look again",
+  "sum": "{install, plural, =0 {Installs nothing new} one {Installs # package} other {Installs # packages}}, {update, plural, =0 {updates nothing} one {updates # package} other {updates # packages}}, {services, plural, =0 {brings no known service} one {brings # new service} other {brings # new services}}{ports, plural, =0 {} one { on # port} other { on # ports}}, and {remove, plural, =0 {removes nothing} one {removes # package} other {removes # packages}}.",
+  "size": "{load} to fetch. Afterwards {less, select, true {{disk} less} other {{disk} more}} on the disk.{known, select, true { {free} are free now.} other {}}",
+  "frees": "Frees {size}.",
+  "quiet": "The preview uses the lists of the others, and the last list of this one.",
+  "removes": "{count, plural, one {# package is removed} other {# packages are removed}}",
+  "updates": "{do, select, back {{count, plural, one {# package goes back} other {# packages go back}}} other {{count, plural, one {# package is updated} other {# packages are updated}}}}",
+  "installs": "{count, plural, one {# package is installed} other {# packages are installed}}",
+  "parents": "{of} came along with {list}.",
+  "service": "{count, plural, =0 {New service {name}} one {New service {name} on port {ports}} other {New service {name} on ports {ports}}}",
+  "usedBy": "Uses it right now",
+  "interrupts": "Is interrupted or needs a restart",
+  "kept": "Settings from an earlier removal come back. They are kept until {date}.",
+  "server": "Only a restart of the server puts all of this to use. NOVA does not restart it by itself.",
+  "ssh": "Open SSH connections stay. A new one is tested afterwards.",
+  "clean": "Free some space",
+  "project": "Open {name}"
+ },
+ "choose": {
+  "recommended": "Also install recommended additions",
+  "recommendedHint": "They are useful for most people, but the program works without them.",
+  "start": "Start new services right away",
+  "startHint": "Otherwise they wait until you have looked at their settings.",
+  "purge": "Also remove its settings",
+  "purgeHint": "They are kept for 30 days in case you install it again. Data are never removed here.",
+  "unused": "{count, plural, =0 {Also remove companions that nothing else needs} one {Also remove # companion that nothing else needs} other {Also remove # companions that nothing else needs}}",
+  "unusedHint": "Check this list, because these marks are often wrong on older servers: {names}{more, plural, =0 {} other { and # more}}",
+  "anyway": "Remove it anyway",
+  "anywayHint": "The projects named above may stop working.",
+  "keep": "Do not restart services now",
+  "keepHint": "They keep running with the old files until you restart them."
+ },
+ "restore": {
+  "label": "Way back",
+  "copies": "Copy the projects first",
+  "copiesHint": "Makes a copy of {names} before anything changes.",
+  "none": "No copy",
+  "returns": "{count, plural, =0 {The sources no longer have the earlier versions.} other {The sources still have the earlier version of # of {all, plural, one {# package} other {# packages}}.}}",
+  "honest": "NOVA makes no snapshot of the whole disk. If you need one, make it at your provider first."
+ },
+ "differ": {
+  "label": "If settings files differ",
+  "show": "Keep mine and show me the differences", "showHint": "The new file is stored beside yours.",
+  "mine": "Keep mine", "mineHint": "The new file is stored beside yours as well.",
+  "new": "Take the new ones", "newHint": "Your file is stored beside the new one."
+ },
+ "updates": {
+  "name": "Package", "kind": "Meaning", "interrupts": "Interrupts", "version": "Version", "size": "Size",
+  "search": "Search updates", "show": "Show", "all": "All, security first", "security": "Only security", "project": "For {name}",
+  "check": "Check for updates",
+  "close": "{count, plural, one {Install # security update} other {Install # security updates}}",
+  "everything": "{count, plural, one {Install # update} other {Install all # updates}}",
+  "chosen": "{count, plural, one {Install this update} other {Install # chosen updates}}",
+  "none": "Everything is up to date", "noneHere": "No update of this kind", "showAll": "Show all updates",
+  "sum": "{count, plural, one {# update} other {# updates}}, {security, plural, =0 {none for security} other {# for security}}, {size}",
+  "server": "Needs a restart of the server", "more": "and {count} more", "nothing": "Nothing that runs now",
+  "checked": "Last checked", "never": "Never checked"
+ },
+ "kind": {
+  "security": "Security", "repair": "Repair", "version": "New version",
+  "rated": "{kind}, {level, select, critical {critical} important {important} moderate {moderate} other {low}}",
+  "attacked": "Attacked now", "attackedBody": "This closes a hole that is known to be attacked. Install it soon."
+ },
+ "waits": {
+  "short": "Not yet",
+  "steps": "The distribution hands this update out step by step. It reaches this server in the next days by itself.",
+  "held": "This package is held back on this server.",
+  "needs-more": "This update needs other packages that would change as well. Choose it on its own to see them."
+ },
+ "kernel": {
+  "title": "{urgent, select, true {A new kernel closes security holes} other {A new kernel is available}}",
+  "body": "It is installed separately, because it only works after a restart of the server.",
+  "go": "Look at the kernel update"
+ },
+ "due": { "title": "A restart of the server has been due since {time}", "body": "Until then some updates are installed, but not in use." },
+ "changes": { "title": "What changes", "none": "The source describes no changes" },
+ "software": {
+  "where": "Where to look", "here": "Installed", "sources": "Package sources",
+  "search": { "here": "Search installed software", "sources": "Search by name, purpose or command" },
+  "noSource": "No source offers it", "from": "Comes from", "vital": "Essential", "vitalWhy": "Without this package the server would not start.", "held": "Held back",
+  "along": "Show what came along", "reason": "Reason", "onPurpose": "Installed on purpose", "companion": "Came along with something else",
+  "remove": "{count, plural, one {Remove # package} other {Remove # packages}}", "removeOne": "Remove {name}",
+  "noMatch": "No package matches", "instead": "Search the package sources instead", "clear": "Clear the search", "nothing": "Nothing was installed on purpose",
+  "count": "{count, plural, one {# package} other {# packages}}, {size}"
+ },
+ "search": {
+  "from": "Sources", "system": "Of the system", "all": "All sources", "state": "State", "installed": "Installed", "foreign": "Other source",
+  "install": "{count, plural, one {Look at # installation} other {Look at installing #}}", "look": "Look at the installation",
+  "start": "What are you looking for?", "startBody": "Enter a name, a purpose such as picture converter, or a command.",
+  "none": "Nothing found for “{text}”", "noneBody": "Try another word, or the English name of its purpose.",
+  "quiet": "The others were searched. The list is from", "showAll": "Show all sources",
+  "hidden": "{count, plural, one {# hit comes from another source} other {# hits come from other sources}}",
+  "count": "{count, plural, one {# package} other {# packages}}",
+  "foreignTitle": "This does not come from the system itself", "foreignBody": "Its publisher decides what is in it. Install it only if you trust them.",
+  "old": "This version may be old", "newer": "{app, select, runtimes {For projects, NOVA installs newer versions of this language separately from the system.} databases {NOVA can set up a newer version of this database.} other {Its makers offer newer versions as a container.}}",
+  "newerGo": "{app, select, runtimes {Open Runtimes} databases {Open Databases} other {Open Containers}}",
+  "why": "Found by", "by": "{by, select, name {Its name} command {A command it brings} other {Its description or purpose}}"
+ },
+ "restarts": {
+  "name": "Program", "way": "How to renew it", "reason": "Reason", "show": "Show", "seen": "Visitors notice",
+  "kind": { "all": "All", "services": "Services", "containers": "Containers", "server": "Server" },
+  "files": "{count, plural, one {# replaced file} other {# replaced files}}",
+  "none": "Nothing needs a restart", "noneBody": "Everything runs with the files that are installed.", "onlyServer": "Only the server itself needs a restart",
+  "patched": "The running kernel is repaired while it runs", "order": "{count, plural, one {# program} other {# programs, in the order that interrupts least}}",
+  "programs": "Programs", "container": "Open the container", "service": "Open the service"
+ },
+ "way": {
+  "alone": "Restart the service", "server": "Restart the server", "vital": "Restart in Services, with a way back", "container": "Renew the container", "personal": "Restart in Services", "session": "Sign out and in again",
+  "nova": "Restarts with NOVA", "service": "Restart in Services", "system": "Restart the server"
+ },
+ "wayLong": {
+  "alone": "A restart within seconds is enough.", "vital": "The server depends on this service. Services restarts it with a timer that protects you.",
+  "container": "Its image holds old files. Create it again from a newer image.", "personal": "This is a service of one person. It is restarted in Services.",
+  "session": "This is an open session of {account}. It is not ended. It is renewed at the next sign-in.", "nova": "This is a part of NOVA. It is renewed when NOVA restarts.",
+  "service": "Restart it in Services.", "system": "Only a restart of the server renews this."
+ },
+ "renew": {
+  "ask": "{count, plural, one {Restart {name}?} other {Restart # services?}}", "body": "They stop for a few seconds, one after another. If one does not come back, the others are left alone.",
+  "verb": "{count, plural, one {Restart {name}} other {Restart # services}}", "keep": "Leave them running",
+  "all": "{count, plural, one {Restart # service} other {Restart all # services}}", "chosen": "{count, plural, one {Restart # chosen service} other {Restart # chosen services}}",
+  "done": "{count, plural, one {# service runs with the new files.} other {# services run with the new files.}}", "left": "Not touched: {names}"
+ },
+ "server": {
+  "title": "The server itself needs a restart", "kernel": "Kernel {from} runs, and {to} is installed.", "for": "Because of: {names}", "since": "Due since {date}.",
+  "how": "NOVA cannot restart the server in this version. Choose a quiet moment and use a terminal:", "command": "Command that restarts the server"
+ },
+ "source": {
+  "name": "Source", "state": "State", "owner": "Belongs to", "used": "In use", "fine": "In order", "off": "Removed", "silent": "Does not answer",
+  "nova": "NOVA", "system": "The system", "other": "Another publisher",
+  "add": "Add a source", "unsafe": "{count, plural, one {# source is not safe} other {# sources are not safe}}", "unsafeBody": "Each source can bring programs with full rights onto this server. Look at the marked ones.",
+  "none": "No package source is set up", "noneBody": "Without a source there are no updates.", "count": "{count, plural, one {# source} other {# sources}}",
+  "removed": "{name} was removed.", "removeAsk": "Remove the source {name}?", "removeBody": "{count, plural, =0 {No installed package comes from it.} one {# installed package stays, but gets no more updates.} other {# installed packages stay, but get no more updates.}} You can put the source back later.", "remove": "Remove {name}", "keep": "Keep the source",
+  "returned": "{name} is back.", "backAsk": "Put the source {name} back?", "backBody": "It gets the same key and the same limits as before.", "back": "Put {name} back", "leave": "Leave it removed",
+  "address": "Address", "addressHint": "From the page of the publisher, beginning with https://", "suites": "Version of the system", "suitesHint": "As the publisher names it, such as noble or stable", "parts": "Parts", "partsHint": "Such as main. Leave it empty only if the version ends in a slash.",
+  "may": "May replace", "mayOwn": "It is the system itself", "mayOnly": "Only its own packages", "mayOnlyHint": "It can never replace a package of the system. This is a very effective limit.",
+  "mayAll": "Everything, also packages of the system", "mayAllHint": "Choose this only if the publisher asks for it and you trust them fully.",
+  "first": "Preferred for these packages", "firstHint": "Exact names, if the system has packages with the same names. Otherwise leave it empty.",
+  "usedBy": "{count, plural, one {# package: {names}} other {# packages, such as {names}}}", "unused": "No installed package comes from it", "file": "File", "lists": "Last list",
+  "newKey": "Find the new key on the page of the publisher. Remove this source, add it again with the new key, and compare the fingerprint.",
+  "others": "Other ways to get its packages", "otherWay": "{app, select, runtimes {{name}: a language version of NOVA} databases {{name}: a database set up by NOVA} other {{name}: a container}}",
+  "publisher": "Name of the publisher", "publisherHint": "You recognise the source by it later.", "addBody": "A source is a promise to accept whatever its owner publishes. Add only publishers that you trust.",
+  "addAsk": "Add the source {name}?", "addOwn": "It can install its own packages with full rights, but not replace those of the system.", "addAll": "It can replace every package of this server.",
+  "addVerb": "Add {name}", "keepOut": "Do not add it", "added": "{name} was added and answers.", "this": "the source"
+ },
+ "warning": {
+  "no-key": "Without a key", "key-for-everything": "Its key vouches for everything", "key-unreadable": "Its key cannot be read", "not-encrypted": "Not encrypted", "not-used": "Not in use", "trusted": "Signatures are not checked",
+  "key-expired": "Its key has expired", "key-revoked": "Its key was withdrawn", "other-system": "Made for another system", "old": "No longer maintained"
+ },
+ "warningWhy": {
+  "no-key": "Nobody can tell whether its packages are genuine.", "key-for-everything": "The key lies in the general key ring, so its owner can sign for every source.", "key-unreadable": "The file with the key is missing or damaged.",
+  "not-encrypted": "Others on the way can see what is fetched. The signature still protects the content.", "not-used": "Remove it if you do not need it. A forgotten address can be bought by somebody else.", "trusted": "Changed packages would be installed without a question.",
+  "key-expired": "Its updates are refused until there is a new key.", "key-revoked": "The owner says that the key is no longer safe.", "other-system": "Its packages may not fit this server.", "old": "Its list has not changed for a long time."
+ },
+ "key": {
+  "label": "Public key", "hint": "The whole text from the page of the publisher, with its first and last line", "empty": "Paste the key first.", "read": "Read the key", "file": "Choose a file", "which": "Which key signs the packages?",
+  "nobody": "Unnamed owner", "revoked": "Withdrawn", "expired": "Expired", "created": "Made on {date}.", "ends": "{known, select, true {Valid until {date}.} other {Has no end.}}",
+  "same": "The publisher shows the same fingerprint", "sameHint": "Compare it on the page of the publisher, not in a guide by somebody else.",
+  "first": "Read the key first.", "bad": "This key is no longer valid.", "compare": "Compare the fingerprint first."
+ },
+ "mirror": {
+  "go": "Use an own mirror", "title": "Use an own mirror", "body": "The mirror takes the place of the chosen sources and has to carry the same signatures.", "name": "Mirror of {name}",
+  "addressHint": "Inside your own network http:// works as well.", "instead": "Takes the place of", "choose": "Choose at least one source.",
+  "ask": "Use {name} as the mirror?", "askBody": "Updates come from there from now on. The sources it replaces can be put back."
+ },
+ "auto": {
+  "title": "Automatic security updates", "body": "The mechanism of the system installs them, also when NOVA does not run. NOVA shows what it does and reports failures.",
+  "on": "Switch on", "off": "Switch off", "isOn": "On", "isOff": "Off", "isPaused": "Installed, but switched off in its settings",
+  "sources": "See under Updates which source does not answer.",
+  "mechanism": "Mechanism", "which": "Installs", "what": { "security": "Only security updates", "all": "All updates", "custom": "What its settings name" },
+  "next": "Next run", "noNext": "Not planned", "last": "Last run", "noLast": "Not yet", "changed": "Changed then", "nothing": "Nothing",
+  "restart": "Restart of the server", "restarts": "By itself when needed{known, select, true { at {at}} other {}}", "neverRestarts": "Never by itself", "skips": "Left out",
+  "advice": "Nothing is left out. An update of a database or of the container engine interrupts your applications for a moment. You can leave them out in the settings file.",
+  "terminal": "Change what and when", "command": "Commands for its settings",
+  "terminalBody": {
+   "apt": "NOVA cannot change these settings in this version. Use a terminal:",
+   "dnf": "NOVA cannot switch this on or off on this system in this version. Use a terminal. In the file, set apply_updates to yes, and upgrade_type to security:"
+  }
+ }
+}

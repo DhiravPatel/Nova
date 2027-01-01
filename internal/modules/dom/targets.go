@@ -318,6 +318,8 @@ func (m *Module) see(a *around, t Target) Seen {
 		m.mu.RUnlock()
 	case redirect:
 		s.Label, s.State = t.To, answers
+	case door:
+		s.Label, s.State = "NOVA itself", answers
 	case release, closed, last:
 		m.seeRelease(a, t, &s, listens)
 	}

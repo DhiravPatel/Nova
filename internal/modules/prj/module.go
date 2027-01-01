@@ -194,6 +194,7 @@ func Register(k *core.Kernel) error {
 	k.Provide("prj.labels", Labels{m})
 	k.Provide("prj.folders", folders{m})
 	k.Provide("prj.where", Where{m})
+	k.Provide("logs.programs", logs.Origin(forLogs{m}))
 	k.Locate("project", func(_ context.Context, _ *core.Person, o core.Object) ([]core.Object, bool) {
 		p := m.get(o.ID)
 		if p == nil {

@@ -21,6 +21,7 @@ import (
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/helper/log/logapi"
 	"github.com/nova-desktop/nova/internal/modules/alr"
+	"github.com/nova-desktop/nova/internal/modules/aud"
 	"github.com/nova-desktop/nova/internal/modules/dsk"
 	"github.com/nova-desktop/nova/internal/modules/iam"
 	logs "github.com/nova-desktop/nova/internal/modules/log"
@@ -33,6 +34,7 @@ type Module struct {
 	k       *core.Kernel
 	readers accounts.Reader
 	cloud   func() bool
+	use     func() map[string]Need // by identity; of running ones
 
 	mu      sync.Mutex
 	engines map[string]*engine
@@ -41,6 +43,16 @@ type Module struct {
 	acts    map[string]string // what is being done now -> job
 	plans   map[string]plan   // container -> wanted stop
 	rules   stored
+	own     map[string]string      // container -> project, if NOVA made it
+	health  map[string]Rule        // engine/name -> what happens without health
+	again   map[string][]time.Time // engine/name -> restarts because of it
+	curing  map[string]bool        // engine/name that is being restarted now
+	fate    map[string]core.Data   // container -> what its removal decided
+	doors   map[string]door        // shells that may be opened once
+
+	looking  sync.Mutex           // one look at the registries at a time
+	counting map[string]bool      // engines whose volumes are being measured
+	counted  map[string]time.Time // when that began last
 }
 
 const (
@@ -52,18 +64,32 @@ var steps = []string{`
 CREATE TABLE ctr_engine (kind TEXT PRIMARY KEY, use TEXT NOT NULL CHECK (use IN ('full','view')), at TEXT NOT NULL, person TEXT NOT NULL) STRICT;
 CREATE TABLE ctr_policy (one INTEGER PRIMARY KEY CHECK (one = 1), policy TEXT NOT NULL, at TEXT NOT NULL, person TEXT NOT NULL) STRICT;
 CREATE TABLE ctr_exception (container TEXT PRIMARY KEY, name TEXT NOT NULL, mark TEXT NOT NULL, reason TEXT NOT NULL, findings TEXT NOT NULL, at TEXT NOT NULL, person TEXT NOT NULL) STRICT;
-`}
+`, `
+CREATE TABLE ctr_own (container TEXT PRIMARY KEY, project TEXT NOT NULL, at TEXT NOT NULL) STRICT;
+CREATE TABLE ctr_kept (id TEXT PRIMARY KEY, state TEXT NOT NULL CHECK (state IN ('trying','kept')), engine TEXT NOT NULL, name TEXT NOT NULL, now_id TEXT NOT NULL, old_id TEXT NOT NULL, old_name TEXT NOT NULL,
+  policy TEXT NOT NULL, mark TEXT NOT NULL, runs INTEGER NOT NULL, diffs TEXT NOT NULL, until TEXT NOT NULL, at TEXT NOT NULL, person TEXT NOT NULL) STRICT;
+CREATE INDEX ctr_kept_now ON ctr_kept(now_id);
+CREATE TABLE ctr_removed (id TEXT PRIMARY KEY, engine TEXT NOT NULL, name TEXT NOT NULL, project TEXT NOT NULL, plan TEXT NOT NULL, removed TEXT NOT NULL, kept TEXT NOT NULL, at TEXT NOT NULL, person TEXT NOT NULL) STRICT;
+CREATE TABLE ctr_rule (engine TEXT NOT NULL, name TEXT NOT NULL, action TEXT NOT NULL CHECK (action IN ('tell','restart','limited')), times INTEGER NOT NULL, minutes INTEGER NOT NULL, pending TEXT NOT NULL, at TEXT NOT NULL, person TEXT NOT NULL, PRIMARY KEY (engine, name)) STRICT;
+CREATE TABLE ctr_limit (container TEXT PRIMARY KEY, engine TEXT NOT NULL, before TEXT NOT NULL, after TEXT NOT NULL, at TEXT NOT NULL, person TEXT NOT NULL) STRICT;
+`, stackSteps + registrySteps + imageSteps}
 
 var volatileSteps = []string{`
 CREATE TABLE ctr_history (n INTEGER PRIMARY KEY, engine TEXT NOT NULL, container TEXT NOT NULL, name TEXT NOT NULL, project TEXT NOT NULL, service TEXT NOT NULL, at TEXT NOT NULL, before TEXT NOT NULL, state TEXT NOT NULL, reason TEXT NOT NULL, code INTEGER NOT NULL, person TEXT NOT NULL) STRICT;
 CREATE INDEX ctr_history_container ON ctr_history(container, n);
 CREATE INDEX ctr_history_at ON ctr_history(at);
+`, `
+CREATE TABLE ctr_need (container TEXT NOT NULL, at INTEGER NOT NULL, cpu REAL NOT NULL, top REAL NOT NULL, memory INTEGER NOT NULL, PRIMARY KEY (container, at)) STRICT, WITHOUT ROWID;
 `}
 
 // Register adds the module to Core.
-func Register(k *core.Kernel) error {
-	m := &Module{k: k, readers: accounts.Here(), cloud: sync.OnceValue(rented), engines: map[string]*engine{}, subs: map[chan struct{}]struct{}{}, acts: map[string]string{}, plans: map[string]plan{}}
-	return m.register()
+func Register(k *core.Kernel) error { return fresh(k).register() }
+
+func fresh(k *core.Kernel) *Module {
+	m := &Module{k: k, readers: accounts.Here(), cloud: sync.OnceValue(rented), engines: map[string]*engine{}, subs: map[chan struct{}]struct{}{}, acts: map[string]string{}, plans: map[string]plan{},
+		own: map[string]string{}, health: map[string]Rule{}, again: map[string][]time.Time{}, curing: map[string]bool{}, fate: map[string]core.Data{}, doors: map[string]door{}, counting: map[string]bool{}, counted: map[string]time.Time{}}
+	m.use = m.measured
+	return m
 }
 
 func (m *Module) register() error {
@@ -76,6 +102,8 @@ func (m *Module) register() error {
 	}
 	k.EventsNeed("CTR", "containers.read")
 	k.Provide("ctr", m)
+	k.Provide("logs.containers", logs.Origin(forLogs{m}))
+	k.Provide("history.container", aud.Knower(m.forHistory))
 	k.Locate("container", m.locate)
 	k.Lists("container", func(context.Context) (out []core.Object) {
 		m.every(func(r *Row) { out = append(out, m.place(r)) })
@@ -83,6 +111,9 @@ func (m *Module) register() error {
 	})
 	k.Provide("ctr.labels", mon.Labeller(m))
 	k.OnStart(m.start)
+	if f, ok := core.Use[finder](k, "ins.found"); ok {
+		f.OnChange(m.remark)
+	}
 
 	read := func(name, feature string) core.Action {
 		return core.Action{Name: name, Feature: feature, Permission: "containers.read", Risk: core.View, Fresh: core.No}
@@ -109,6 +140,14 @@ func (m *Module) register() error {
 	core.Handle(k, core.Action{Name: "containers.reveal", Feature: "CTR-06", Permission: "secrets.reveal", Risk: core.View, Fresh: core.Yes, Sensitive: true}, m.reveal)
 	core.Stream(k, core.Action{Name: "containers.logs", Feature: "CTR-07"}, m.logs)
 
+	m.registerMaking(read)
+	m.registerStacks(read)
+	m.registerRegistries()
+	m.registerImages(read)
+	m.registerVolumes(read)
+	m.registerNetworks(read)
+	m.registerClean()
+
 	core.Handle(k, read("containers.guard", "CTR-27"), m.guard)
 	core.Handle(k, core.Action{Name: "containers.guard.set", Feature: "CTR-27"}, m.setGuard)
 	core.Handle(k, core.Action{Name: "containers.guard.allow", Feature: "CTR-27"}, m.allow)
@@ -119,6 +158,9 @@ func (m *Module) register() error {
 
 func (m *Module) start(ctx context.Context) error {
 	if err := m.loadRules(ctx); err != nil {
+		return err
+	}
+	if err := m.loadMade(ctx); err != nil {
 		return err
 	}
 	rows, err := m.k.DB().QueryContext(ctx, `SELECT kind,use FROM ctr_engine`)
@@ -145,6 +187,8 @@ func (m *Module) start(ctx context.Context) error {
 	if x, ok := core.Use[*mon.Module](m.k, "mon"); ok {
 		x.AddFindings(m.troubles)
 	}
+	m.startMaking()
+	m.startImages()
 	m.k.Every(24*time.Hour, func(ctx context.Context) {
 		_, _ = m.k.Volatile.Exec(ctx, `DELETE FROM ctr_history WHERE at < ?`, core.FormatTime(time.Now().Add(-90*24*time.Hour)))
 	})

@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { useT } from '@/i18n';
 import { can, format, useAction, useRun, useWish } from '@/sdk';
 import { Badge, Button, IconButton, JobProgress, Notice, Page, Section, Table, Time, Toolbar, View } from '@/ui';
+import { SupportSection } from './Support.tsx';
 import type { Installed, Offer, Runtimes } from './types.ts';
+import { Unused } from './Unused.tsx';
 
 /** The languages in the person's own folder, side by side. */
 export function RuntimesPage({ back }: { back: () => void }) {
@@ -12,7 +14,7 @@ export function RuntimesPage({ back }: { back: () => void }) {
   const install = useRun<{ lang: string; version: string }>('runtimes.install', list.retry);
   const refresh = useAction('runtimes.refresh', { done: () => t('runtimes.fresh'), onDone: list.retry });
   const remove = useAction<{ lang: string; version: string }, { freed: number }>('runtimes.remove', {
-    invalidate: 'runtimes.list', done: (o, i) => t('runtimes.removed', { version: i.version, size: format.bytes(o.freed) }),
+    invalidate: ['runtimes.list', 'runtimes.unused'], done: (o, i) => t('runtimes.removed', { version: i.version, size: format.bytes(o.freed) }),
     ask: (i) => ({ title: t('runtimes.ask', { version: i.version }), body: t('runtimes.askBody'), verb: t('runtimes.remove'), keep: t('runtimes.keep') }),
   });
   const clear = useAction<Record<string, never>, { freed: number }>('runtimes.store.clear', { invalidate: 'runtimes.list', done: (o) => t('runtimes.cleared', { size: format.bytes(o.freed) }) });
@@ -40,6 +42,8 @@ export function RuntimesPage({ back }: { back: () => void }) {
                   ]} />
               )}
             </Section>
+            <SupportSection />
+            <Unused />
             {may && l.languages.map((x) => (
               <Section key={x.id} title={x.name} description={t('runtimes.from', { source: x.source })}>
                 <Offers offers={x.offers} busy={install.busy} onInstall={(o) => install.go({ lang: o.lang, version: o.version })} />

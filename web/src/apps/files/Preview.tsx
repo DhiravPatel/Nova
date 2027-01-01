@@ -1,4 +1,4 @@
-import { Download, Eye, FileText, Pencil, X } from 'lucide-react';
+import { Download, Eye, FileText, Info, PackageOpen, Pencil, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { can, downloadUrl, format, useStream, useWish, wish, toFault, type NovaFault } from '@/sdk';
@@ -6,13 +6,13 @@ import { Badge, Button, Checkbox, Code, CodeBlock, Empty, FaultNotice, IconButto
 import { Facts } from './dialogs.tsx';
 import { display, isFolder } from './names.ts';
 import type { Preview as Shape } from './types.ts';
-import { has, name, type Work } from './work.tsx';
+import { has, name, type Task, type Work } from './work.tsx';
 
 const FIRST = 2_000_000;
 const encodings = ['utf-8', 'utf-16le', 'utf-16be', 'windows-1252', 'iso-8859-1'];
 
 /** One file at a glance. Only text and pictures are drawn; everything else is described. */
-export function Preview({ path, work, onClose }: { path: string; work: Work; onClose: () => void }) {
+export function Preview({ path, work, open, onClose }: { path: string; work: Work; open: (t: Task) => void; onClose: () => void }) {
   const t = useT('fil');
   const [encoding, setEncoding] = useState('');
   const input = { path, limit: FIRST, ...(encoding ? { encoding } : {}) };
@@ -25,17 +25,18 @@ export function Preview({ path, work, onClose }: { path: string; work: Work; onC
       <Toolbar label={t('preview.label', { name: name(path) })}>
         <h2 className="min-w-0 flex-1 truncate font-semibold" title={display(path)}>{name(path)}</h2>
         {f?.is === 'text' && has('editor') && <IconButton icon={Pencil} label={t('do.edit')} onClick={() => work.edit(path)} />}
+        <IconButton icon={Info} label={t('do.facts')} onClick={() => open({ is: 'facts', paths: [path] })} />
         <IconButton icon={Download} label={t('do.download')} onClick={() => work.fetch([path])} />
         <IconButton icon={X} label={t('preview.close')} onClick={onClose} />
       </Toolbar>
       <div className="min-h-0 flex-1">
-        <View state={state} skeleton="text">{(p) => <Content key={path + p.is} p={p} path={path} encoding={encoding} setEncoding={setEncoding} work={work} />}</View>
+        <View state={state} skeleton="text">{(p) => <Content key={path + p.is} p={p} path={path} encoding={encoding} setEncoding={setEncoding} work={work} ask={open} />}</View>
       </div>
     </section>
   );
 }
 
-function Content({ p, path, encoding, setEncoding, work }: { p: Shape; path: string; encoding: string; setEncoding: (e: string) => void; work: Work }) {
+function Content({ p, path, encoding, setEncoding, work, ask }: { p: Shape; path: string; encoding: string; setEncoding: (e: string) => void; work: Work; ask: (t: Task) => void }) {
   const t = useT('fil');
   const [broken, setBroken] = useState(false);
   const [open, setOpen] = useState<Shape | null>(null);
@@ -84,9 +85,10 @@ function Content({ p, path, encoding, setEncoding, work }: { p: Shape; path: str
       return (
         <div>
           <p className="px-(--pad) py-2 text-soft">{t(p.more ? 'preview.archiveMore' : 'preview.archive', { count: p.items?.length ?? 0, type: p.type })}</p>
+          {can('files.write') && <div className="px-(--pad) pb-2"><Button icon={PackageOpen} onClick={() => ask({ is: 'extract', path })}>{t('do.extract')}</Button></div>}
           <List label={t('preview.archiveList')} items={p.items ?? []} itemKey={(i) => i.name} render={(i) => (
             <span className="flex items-center justify-between gap-3"><span className="min-w-0 [overflow-wrap:anywhere]">{display(i.name)}</span>
-              {i.unsafe ? <Badge tone="warning">{t('preview.unsafe')}</Badge> : !i.folder && <span className="text-soft tabular-nums">{format.bytes(i.size)}</span>}</span>
+              {i.unsafe ? <Badge tone="warning">{t('preview.unsafe')}</Badge> : <span className="flex items-center gap-2">{!i.folder && <span className="text-soft tabular-nums">{format.bytes(i.size)}</span>}{can('files.write') && <IconButton small plain icon={PackageOpen} label={t('unpack.this', { name: display(i.name) })} onClick={() => ask({ is: 'extract', path, only: [i.name] })} />}</span>}</span>
           )} />
           {facts}
         </div>

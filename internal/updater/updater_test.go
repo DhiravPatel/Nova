@@ -220,6 +220,15 @@ type fake struct {
 	crashes            int
 	away               atomic.Bool
 	log                []string
+	counts             map[string]Counts
+}
+
+func (f *fake) Count(_ context.Context, records string) (Counts, error) {
+	c, ok := f.counts[filepath.Base(records)]
+	if !ok {
+		c = f.counts["then"]
+	}
+	return c, nil
 }
 
 func (f *fake) act(name string) {

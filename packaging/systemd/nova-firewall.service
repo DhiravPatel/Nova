@@ -1,0 +1,30 @@
+# Loads NOVA's own table of the firewall, before the network begins. It sleeps
+# until a person has decided something about a door. The same unit loads the
+# table after a change and when the safety timer takes a change back.
+[Unit]
+Description=NOVA: the doors that people have opened and closed
+ConditionPathExists=/var/lib/nova/helper/firewall/rules.nft
+DefaultDependencies=no
+After=local-fs.target nova-safety-boot.service nftables.service
+# The start of nftables.service empties the kernel's tables.
+PartOf=nftables.service
+Before=network-pre.target shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Ends of doors are written in this time.
+Environment=TZ=UTC
+ExecStart=/usr/sbin/nft -f /var/lib/nova/helper/firewall/rules.nft
+TimeoutStartSec=30
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=no
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_DAC_READ_SEARCH
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=sysinit.target

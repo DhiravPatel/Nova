@@ -18,7 +18,7 @@ func TestNoDevelopmentSignIn(t *testing.T) {
 	b.Refused(t, "NOT-FOUND", "iam.dev-sign-in", nil)
 	b.Refused(t, "NOT-FOUND", "iam.dev-confirm", ConfirmOptionsIn{"tst.destroy"})
 	for _, a := range x.Actions() {
-		if strings.Contains(a.Name, "dev") {
+		if strings.Contains(a.Name, ".dev-") {
 			t.Fatalf("%s exists", a.Name)
 		}
 	}

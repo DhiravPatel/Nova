@@ -6,12 +6,17 @@ export default defineApp({
   component: lazy(() => import('./App')),
   opens: {
     alert: (o) => ({ tab: 'alerts', alert: o.id }),
-    'alert-rule': () => ({ tab: 'rules' }),
+    'alert-rule': (o) => ({ tab: 'rules', rule: o.id }),
+    'alert-group': () => ({ tab: 'alerts' }),
+    'alert-window': (o) => ({ tab: 'quiet', window: o.id }),
+    'sign-of-life': () => ({ tab: 'life' }),
     'alert-channels': () => ({ tab: 'channels' }),
     channel: (o) => ({ tab: 'channels', channel: o.id }),
   },
   commands: [
     { id: 'rules', title: 'app.command.rules', keywords: 'app.command.rulesWords', params: { tab: 'rules' } },
+    { id: 'quiet', title: 'app.command.quiet', keywords: 'app.command.quietWords', params: { tab: 'quiet', add: true }, permission: 'alerts.manage' },
+    { id: 'life', title: 'app.command.life', keywords: 'app.command.lifeWords', params: { tab: 'life' }, permission: 'alerts.manage' },
     { id: 'channel', title: 'app.command.channel', keywords: 'app.command.channelWords', params: { tab: 'channels', add: true }, permission: 'alerts.channels' },
   ],
 });

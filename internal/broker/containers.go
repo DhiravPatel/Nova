@@ -2,6 +2,7 @@ package broker
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -47,7 +48,7 @@ type body struct {
 		Tty                                           bool
 		Env                                           []string
 		Labels                                        map[string]string
-		Healthcheck                                   *struct{ Test []string }
+		Healthcheck                                   *healthcheck
 		ExposedPorts                                  map[string]struct{}
 	}
 	HostConfig struct {
@@ -133,6 +134,9 @@ const (
 	composeService = "com.docker.compose.service"
 )
 
+// ownerOf is the project by Compose's name, or by the mark that NOVA sets.
+func ownerOf(l map[string]string) string { return cmp.Or(l[composeProject], l[api.LabelProject]) }
+
 // scene holds what the guard has to look up, read at most once.
 type scene struct {
 	networks, volumes, containers func() map[string]guard.Group
@@ -160,7 +164,7 @@ func (e *engine) scene(ctx context.Context, r api.Rules) *scene {
 				return out
 			}
 			for _, t := range l {
-				g := guard.Group{Known: true, Driver: t.Driver, Options: t.Options, Project: t.Labels[composeProject]}
+				g := guard.Group{Known: true, Driver: t.Driver, Options: t.Options, Project: r.Same(ownerOf(t.Labels))}
 				for _, n := range append(t.Names, t.ID, t.Id, t.Name) {
 					if n = strings.TrimPrefix(n, "/"); n != "" {
 						out[n] = g
@@ -187,8 +191,8 @@ func (s *scene) judge(b body, raw json.RawMessage) []guard.Finding {
 	if err != nil {
 		set = nil // the guard refuses what it cannot read
 	}
-	project := b.Config.Labels[composeProject]
-	return guard.Check(set, guard.Facts{Policy: s.rules.Policy, Existing: true, Podman: s.podman, Project: project, Folder: s.rules.Folders[project],
+	project := ownerOf(b.Config.Labels)
+	return guard.Check(set, guard.Facts{Policy: s.rules.Policy, Existing: true, Podman: s.podman, Project: s.rules.Same(project), Folder: s.rules.Folders[project],
 		Production: s.rules.Production, Cloud: s.rules.Cloud, Resolve: filepath.EvalSymlinks,
 		Network:   func(n string) guard.Group { return s.networks()[n] },
 		Volume:    func(n string) guard.Group { return s.volumes()[n] },
@@ -227,6 +231,7 @@ func (s *scene) row(kind string, b body, raw json.RawMessage, hide *redact.Redac
 		Status: b.State.Status, ExitCode: b.State.ExitCode, OOM: b.State.OOMKilled, Error: hide.Text(b.State.Error), Restarts: b.RestartCount, Restart: b.HostConfig.RestartPolicy.Name,
 		CreatedAt: moment(b.Created), StartedAt: moment(b.State.StartedAt), FinishedAt: moment(b.State.FinishedAt),
 		LogDriver: b.HostConfig.LogConfig.Type, MemoryLimit: b.HostConfig.Memory, StopTimeout: 10, Ports: []api.Port{}}
+	x.CPULimit = limitsOf(raw).CPUs
 	if x.Image == "" {
 		x.Image = b.Image
 	}
@@ -234,7 +239,10 @@ func (s *scene) row(kind string, b body, raw json.RawMessage, hide *redact.Redac
 		x.StopTimeout = *b.Config.StopTimeout
 	}
 	if h := b.State.Health; h != nil && h.Status != "none" {
-		x.Health = h.Status
+		x.Health, x.CheckKind = h.Status, checkKind(b.Config.Healthcheck)
+		if h.Status == "unhealthy" {
+			x.Failing = h.FailingStreak
+		}
 	}
 	x.LogLimited = x.LogDriver != "json-file" || b.HostConfig.LogConfig.Config["max-size"] != ""
 	for _, d := range strings.Split(l["com.docker.compose.depends_on"], ",") {

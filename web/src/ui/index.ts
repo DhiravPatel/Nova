@@ -1,9 +1,9 @@
 /** The only building blocks of NOVA. See web/README.md. */
 export type { Tone } from './base.ts';
-export { Button, CopyButton, IconButton, LinkButton, type ButtonProps, type IconButtonProps } from './button.tsx';
+export { Button, CopyButton, IconButton, LineButton, LinkButton, type ButtonProps, type IconButtonProps } from './button.tsx';
 export { ContextMenu, Dialog, Menu, Popover, Tooltip, type DialogProps, type MenuItem } from './layers.tsx';
 export { Checkbox, Choice, Combobox, Field, FileButton, Form, NumberInput, PasswordInput, SearchInput, Segmented, Select, Switch, TextArea, TextInput, type Option, type TextInputProps } from './forms.tsx';
-export { Breadcrumbs, Card, Page, Section, Split, Tabs, Toolbar, useSize, type Tab } from './frame.tsx';
+export { Breadcrumbs, Card, Page, Section, Split, Tabs, Toolbar, useSize, type Tab, type TabDrag } from './frame.tsx';
 export { DialogView, Disclosure, Empty, FaultNotice, JobProgress, Meter, Notice, Progress, Skeleton, streamState, View, type Act, type ViewProps, type ViewState } from './states.tsx';
 export { List, PlainTable, Table, type Column, type Sort, type TableProps } from './table.tsx';
 export { DataGrid, type GridColumn, type GridPlace, type GridProps } from './grid.tsx';

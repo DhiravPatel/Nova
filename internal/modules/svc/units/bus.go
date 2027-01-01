@@ -220,6 +220,7 @@ func (b *Bus) at(ctx context.Context, p dbus.ObjectPath) (*Unit, error) {
 		RequiredBy: get[[]string](m, "RequiredBy"), BoundBy: get[[]string](m, "BoundBy"), ConsistsOf: get[[]string](m, "ConsistsOf"), RequisiteOf: get[[]string](m, "RequisiteOf"),
 		Requires: get[[]string](m, "Requires"), Wants: get[[]string](m, "Wants"), BindsTo: get[[]string](m, "BindsTo"),
 		Conflicts: get[[]string](m, "Conflicts"), ConflictedBy: get[[]string](m, "ConflictedBy"),
+		WantedBy: get[[]string](m, "WantedBy"), DropIns: get[[]string](m, "DropInPaths"), Stale: get[bool](m, "NeedDaemonReload"),
 		PropagatesStopTo: get[[]string](m, "PropagatesStopTo"), PropagatesReloadTo: get[[]string](m, "PropagatesReloadTo")}
 	for _, k := range []string{"SuccessAction", "FailureAction", "StartLimitAction"} {
 		if v := get[string](m, k); v != "" && v != "none" {
@@ -238,6 +239,7 @@ func (b *Bus) at(ctx context.Context, p dbus.ObjectPath) (*Unit, error) {
 	u.Type, u.Main, u.Result, u.Restarts = get[string](m, "Type"), get[uint32](m, "MainPID"), get[string](m, "Result"), get[uint32](m, "NRestarts")
 	u.Account, u.Group, u.BusName = get[string](m, "User"), get[string](m, "ControlGroup"), get[string](m, "BusName")
 	u.ExitCode, u.ExitSignal = int(get[int32](m, "ExecMainStatus")), get[int32](m, "ExecMainCode") >= 2
+	u.Began = moment(get[uint64](m, "ExecMainStartTimestamp"))
 	u.Ended, u.Limit = moment(get[uint64](m, "ExecMainExitTimestamp")), u.Result == "start-limit-hit"
 	if v := get[uint64](m, "MemoryCurrent"); v != 1<<64-1 {
 		u.Memory = v

@@ -4,13 +4,19 @@
 package sto
 
 import (
+	"context"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
+	"sync"
+	"time"
 
 	"golang.org/x/sys/unix"
 
 	"github.com/nova-desktop/nova/internal/fault"
+	"github.com/nova-desktop/nova/internal/helper/outside"
+	"github.com/nova-desktop/nova/internal/modules/svc/units"
 	"github.com/nova-desktop/nova/internal/ops"
 	"github.com/nova-desktop/nova/internal/paths"
 	"github.com/nova-desktop/nova/internal/worker/safefs"
@@ -28,20 +34,44 @@ const (
 type helper struct {
 	dir  safefs.Name
 	root bool
+	mu   sync.Mutex // one change of disks at a time
+	log  *slog.Logger
+	// run calls a program of the system with root rights; in is its input.
+	run    func(ctx context.Context, limit time.Duration, in string, argv ...string) (string, error)
+	reload func(context.Context) error // systemd reads the table of mounts again
+	tune   func(eager string) error    // vm.swappiness
+	loops  bool                        // tests use loop devices, which are never offered otherwise
 }
+
+var devicesOps = []string{stoapi.OpDevices, stoapi.OpFormat, stoapi.OpMount, stoapi.OpUnmount, stoapi.OpGrow, stoapi.OpSwap}
 
 // Register adds the operations.
 func Register(r *ops.Registry) {
-	helper{dir: safefs.Name(paths.FromEnv().State), root: os.Getuid() == 0}.register(r)
+	h := &helper{dir: safefs.Name(paths.FromEnv().State), root: os.Getuid() == 0, log: slog.Default(),
+		run: func(ctx context.Context, limit time.Duration, in string, argv ...string) (string, error) {
+			return outside.Run(ctx, limit, outside.As{In: in}, argv...)
+		},
+		reload: func(ctx context.Context) error {
+			b, err := units.OpenRoot(ctx)
+			if err != nil {
+				return err
+			}
+			defer b.Close()
+			return b.Reload(ctx)
+		},
+		tune: func(v string) error { return os.WriteFile("/proc/sys/vm/swappiness", []byte(v), 0o644) },
+	}
+	h.register(r)
 }
 
-func (h helper) register(r *ops.Registry) {
+func (h *helper) register(r *ops.Registry) {
 	ops.Handle(r, "sto.disks", h.disks)
 	ops.Handle(r, "sto.reserve-release", h.release)
 	ops.Handle(r, "sto.reserve-build", h.build)
+	h.registerDevices(r)
 }
 
-func (h helper) disks(*ops.Call, struct{}) (*stoapi.Facts, error) {
+func (h *helper) disks(*ops.Call, struct{}) (*stoapi.Facts, error) {
 	l, err := disks.List()
 	if err != nil {
 		return nil, err
@@ -50,9 +80,9 @@ func (h helper) disks(*ops.Call, struct{}) (*stoapi.Facts, error) {
 	return &stoapi.Facts{Disks: l, Unmounted: disks.Unmounted(), Deleted: disks.Deleted(), Reserve: r}, nil
 }
 
-func (h helper) open() (*safefs.Dir, error) { return safefs.Open(h.dir) }
+func (h *helper) open() (*safefs.Dir, error) { return safefs.Open(h.dir) }
 
-func (h helper) state() (r stoapi.Reserve, err error) {
+func (h *helper) state() (r stoapi.Reserve, err error) {
 	d, err := h.open()
 	if err != nil {
 		return r, err
@@ -71,7 +101,7 @@ func (h helper) state() (r stoapi.Reserve, err error) {
 }
 
 // release deletes the reserve. This works on a full disk, too.
-func (h helper) release(*ops.Call, struct{}) (r stoapi.Reserve, err error) {
+func (h *helper) release(*ops.Call, struct{}) (r stoapi.Reserve, err error) {
 	d, err := h.open()
 	if err != nil {
 		return r, err
@@ -87,7 +117,7 @@ func (h helper) release(*ops.Call, struct{}) (r stoapi.Reserve, err error) {
 }
 
 // build makes the reserve, but only when there is plenty of room.
-func (h helper) build(c *ops.Call, _ struct{}) (r stoapi.Reserve, err error) {
+func (h *helper) build(c *ops.Call, _ struct{}) (r stoapi.Reserve, err error) {
 	if !h.root {
 		return r, fault.Unsupported("The emergency reserve")
 	}
@@ -129,7 +159,7 @@ func (h helper) build(c *ops.Call, _ struct{}) (r stoapi.Reserve, err error) {
 
 // fill really takes the space. Where the file system cannot promise it, the
 // content is written, with bytes that are not compressed to nothing.
-func fill(c *ops.Call, f *os.File, size int64) error {
+func fill(c context.Context, f *os.File, size int64) error {
 	if err := safefs.Reserve(f, size); err != nil {
 		return err
 	}

@@ -30,6 +30,17 @@ type Config struct {
 	Env    []string `json:"env"`
 	Lines  int      `json:"lines"`
 	KeepMs int64    `json:"keepMs"`
+	// Start is typed at the first prompt.
+	Start string `json:"start,omitempty"`
+	// Tag comes back with the result of Start.
+	Tag string `json:"tag,omitempty"`
+	// Past is where commands are remembered; nil: they are not.
+	Past *Past `json:"past,omitempty"`
+}
+
+type Past struct {
+	Dir string `json:"dir"`
+	Key []byte `json:"key"`
 }
 
 const (
@@ -65,6 +76,9 @@ type viewer struct {
 	fresh    bool
 	queue    []item
 	inputAt  bool // the client has to be told
+	fit      string
+	record   bool
+	taken    bool // another view took over; this one is told and closed
 }
 
 type keeper struct {
@@ -90,6 +104,7 @@ type keeper struct {
 	reason   string
 	l        net.Listener
 	kick     chan struct{}
+	heed     heed
 }
 
 // Run is the whole life of a keeper. It reads its Config from in and answers
@@ -127,6 +142,7 @@ func start(c Config) (*keeper, error) {
 	k.info.Cols, k.info.Rows = clamp(c.Cols, c.Rows)
 	k.lastOut = now
 	k.log = NewLog(c.Dir, c.Lines)
+	k.heed.begin(k, c)
 	if err := k.listen(); err != nil {
 		return nil, err
 	}
@@ -136,7 +152,7 @@ func start(c Config) (*keeper, error) {
 		k.l.Close()
 		return nil, err
 	}
-	k.tty, k.cmd = tty, cmd
+	k.tty, k.cmd = loose(tty), cmd
 	k.info.Pid = cmd.Process.Pid
 	k.info.Program = filepath.Base(c.Shell)
 	_ = k.save() // a full disk is no reason not to have a shell
@@ -171,6 +187,7 @@ func (k *keeper) run(ctx context.Context, hup <-chan os.Signal) error {
 	go k.accept(k.l)
 	go k.typist()
 	go k.minder()
+	go k.heed.remember()
 	go func() { // the worker cannot reach the socket
 		for range hup {
 			k.poke()
@@ -252,6 +269,8 @@ func (k *keeper) finish() {
 		more = k.log.Rest()
 	}
 	k.log.Close()
+	k.ringAtEnd()
+	close(k.heed.past)
 	k.over = true
 	_ = k.save()
 	k.changed()
@@ -296,6 +315,7 @@ func (k *keeper) reader() {
 			}
 			k.log.Append(buf[:n])
 			woke := now.Sub(k.lastOut) > quiet
+			k.listenTo(buf[:n], now)
 			k.lastOut, k.info.ActiveAt, k.rested = now, now.UTC(), false
 			k.mu.Unlock()
 			k.cond.Broadcast()
@@ -316,7 +336,7 @@ func (k *keeper) held() bool {
 	now := time.Now()
 	k.holding = false
 	for v := range k.viewers {
-		if v.visible && k.log.End()-v.ack > holdAt && now.Sub(v.moved) < holdFor {
+		if (v.visible || v.record) && k.log.End()-v.ack > holdAt && now.Sub(v.moved) < holdFor {
 			k.holding = true
 			time.AfterFunc(holdFor-now.Sub(v.moved)+10*time.Millisecond, k.cond.Broadcast)
 			return true
@@ -344,6 +364,10 @@ func (k *keeper) nextFor(v *viewer, buf []byte) ([]byte, error) {
 	defer k.mu.Unlock()
 	for {
 		if _, here := k.viewers[v]; !here {
+			if v.taken {
+				v.taken = false
+				return message(Message{Taken: true}), nil
+			}
 			return nil, nil
 		}
 		if v.inputAt {
@@ -410,7 +434,7 @@ func message(m Message) []byte {
 
 // changed tells everybody about the present state, in order with the output.
 func (k *keeper) changed() {
-	k.info.Viewers = len(k.viewers)
+	k.info.Viewers = k.people()
 	b := message(Message{Info: &k.info})
 	at := k.log.End()
 	for v := range k.viewers {
@@ -436,14 +460,14 @@ func (k *keeper) changed() {
 func (k *keeper) typist() {
 	for {
 		k.mu.Lock()
-		for len(k.input) == 0 && !k.over {
+		n := k.passes()
+		for ; n == 0 && !k.over; n = k.passes() {
 			k.cond.Wait()
 		}
 		if k.over {
 			k.mu.Unlock()
 			return
 		}
-		n := min(len(k.input), 4<<10)
 		p := slices.Clone(k.input[:n])
 		k.mu.Unlock()
 		w, err := k.tty.Write(p)
@@ -475,9 +499,9 @@ func (k *keeper) take(v *viewer, at uint64, p []byte) {
 	} else {
 		return
 	}
-	p = p[:min(len(p), inputMax-len(k.input))]
-	k.input = append(k.input, p...)
-	c.got += uint64(len(p))
+	n := uint64(min(len(p), inputMax-len(k.input)))
+	k.input = append(k.input, k.allowed(p[:n])...)
+	c.got += n
 	k.typed = true
 	k.info.ActiveAt = time.Now().UTC()
 	k.poke()
@@ -529,7 +553,7 @@ func (k *keeper) handle(c *Conn) {
 	case "release":
 		k.mu.Lock()
 		k.look()
-		if len(k.viewers) == 0 && !k.info.Busy && !k.over {
+		if k.people() == 0 && !k.info.Busy && !k.over {
 			t := time.Now().Add(time.Duration(r.AfterMs) * time.Millisecond).UTC()
 			k.info.EndsAt = &t
 			k.changed()
@@ -541,8 +565,25 @@ func (k *keeper) handle(c *Conn) {
 		if reason == "" {
 			reason = ByPerson
 		}
-		k.end(reason, 3*time.Second)
+		switch {
+		case r.Now:
+			k.end(reason, 0)
+		case r.Polite:
+			k.end(reason, -1)
+		default:
+			k.end(reason, 3*time.Second)
+		}
 	case "info":
+	case "bell", "type", "extend":
+		k.mu.Lock()
+		k.look()
+		no := k.order(r)
+		k.mu.Unlock()
+		k.cond.Broadcast()
+		if no != "" {
+			_ = c.WriteJSON(Message{Error: no})
+			return
+		}
 	default:
 		_ = c.WriteJSON(Message{Error: "unknown request"})
 		return
@@ -592,6 +633,9 @@ func (k *keeper) attach(c *Conn, r Request) {
 		if o.client == r.Client {
 			delete(k.viewers, o)
 			o.conn.Close()
+		} else if r.Take && !r.Record && !o.record {
+			o.taken = true
+			delete(k.viewers, o)
 		}
 	}
 	cl := k.clients[r.Client]
@@ -601,21 +645,24 @@ func (k *keeper) attach(c *Conn, r Request) {
 		k.clients[r.Client] = cl
 	}
 	cl.used = now
-	v := &viewer{conn: c, client: r.Client, visible: r.Visible, moved: now, live: k.log.End()}
+	v := &viewer{conn: c, client: r.Client, visible: r.Visible && !r.Record, moved: now, live: k.log.End(), record: r.Record}
+	k.fit(v, r.Size)
 	v.size.Cols, v.size.Rows = clamp(r.Cols, r.Rows)
 	v.pos = k.log.Start()
 	reset := true
 	if r.From != nil && *r.From >= v.pos && *r.From <= v.live {
 		v.pos, reset = *r.From, false
 	}
-	v.fresh = reset
+	v.fresh = reset && !r.Record
 	v.ack = v.pos
 	k.viewers[v] = struct{}{}
-	k.info.EndsAt, k.info.Overdue = nil, false
-	k.info.ActiveAt = now.UTC()
+	if !r.Record {
+		k.info.EndsAt, k.info.Overdue = nil, false
+		k.info.ActiveAt = now.UTC()
+	}
 	k.resize()
 	k.look()
-	k.info.Viewers = len(k.viewers)
+	k.info.Viewers = k.people()
 	first := message(Message{Attached: &Attached{From: v.pos, Live: v.live, InputAt: cl.got, Reset: reset, Info: k.info}})
 	v.queue = append([]item{{body: first}}, v.queue...)
 	if reset {
@@ -623,7 +670,7 @@ func (k *keeper) attach(c *Conn, r Request) {
 			v.queue = slices.Insert(v.queue, 1, item{at: v.pos, body: append([]byte{KRaw}, p...)})
 		}
 	}
-	redraw := reset && k.log.m.alt()
+	redraw := reset && k.log.m.alt() && !r.Record
 	k.changed()
 	k.mu.Unlock()
 	k.poke()
@@ -649,7 +696,7 @@ func (k *keeper) attach(c *Conn, r Request) {
 		}
 		switch b[0] {
 		case KBytes:
-			if at, p, ok := position(b); ok {
+			if at, p, ok := position(b); ok && !v.record {
 				k.take(v, at, p)
 			}
 		case KJSON:
@@ -701,7 +748,10 @@ func (k *keeper) control(v *viewer, m Control) {
 	if m.Visible != nil {
 		v.visible = *m.Visible
 	}
-	if m.Resize != nil || m.Visible != nil {
+	if m.Size != nil {
+		k.fit(v, *m.Size)
+	}
+	if m.Resize != nil || m.Visible != nil || m.Size != nil {
 		if k.resize() {
 			k.changed()
 		}
@@ -709,12 +759,17 @@ func (k *keeper) control(v *viewer, m Control) {
 }
 
 // resize gives the terminal the largest size that fits into every visible
-// window, so that nobody sees a cut or broken screen.
+// window, so that nobody sees a cut or broken screen. A view can ask that its
+// own window decides alone, or that it changes nothing and scrolls.
 func (k *keeper) resize() bool {
 	var s Size
 	for v := range k.viewers {
-		if !v.visible {
+		if !v.visible || v.fit == FitKeep {
 			continue
+		}
+		if v.fit == FitMine {
+			s = v.size
+			break
 		}
 		if s.Cols == 0 {
 			s = v.size
@@ -731,7 +786,7 @@ func (k *keeper) resize() bool {
 
 func (k *keeper) setSize(s Size) {
 	if k.tty != nil && !k.over {
-		_ = pty.Setsize(k.tty, &pty.Winsize{Cols: uint16(s.Cols), Rows: uint16(s.Rows)})
+		_ = setSize(k.tty, s)
 	}
 }
 
@@ -762,7 +817,11 @@ func (k *keeper) look() (changed bool) {
 		return false
 	}
 	busy, name, dir := false, k.info.Program, k.info.Folder
-	if g, err := foreground(k.tty); err == nil && g > 0 {
+	if k.info.Raised != nil {
+		// Its programs belong to root in a unit of their own, behind two other
+		// terminals. Only the marks tell what happens there.
+		busy, name, dir = k.heed.seen()
+	} else if g, err := foreground(k.tty); err == nil && g > 0 {
 		if busy = g != k.info.Pid; !busy {
 			// Programs in the background count as well.
 			if c := firstChild(g); c > 0 {
@@ -773,7 +832,7 @@ func (k *keeper) look() (changed bool) {
 			name = strings.TrimPrefix(n, "-")
 		}
 	}
-	if d := processFolder(k.info.Pid); d != "" {
+	if d := processFolder(k.info.Pid); d != "" && k.info.Raised == nil {
 		dir = d
 	}
 	if busy == k.info.Busy && name == k.info.Program && dir == k.info.Folder {
@@ -816,10 +875,10 @@ func (k *keeper) minder() {
 			wait = 20 * time.Millisecond
 		case !k.rested:
 			wait = time.Second
-		case len(k.viewers) > 0 && now.Sub(k.info.ActiveAt) < restful:
+		case k.people() > 0 && now.Sub(k.info.ActiveAt) < restful:
 			wait = time.Second
 		}
-		wait = min(wait, k.duties(now))
+		wait = min(wait, k.duties(now), k.watchful(now))
 		k.mu.Unlock()
 		if freed && wait > time.Second {
 			debug.FreeOSMemory()
@@ -846,8 +905,8 @@ func (k *keeper) duties(now time.Time) time.Duration {
 		}
 		_ = k.save()
 	}
-	next := time.Minute
-	if len(k.viewers) > 0 {
+	next := k.deadline(now)
+	if k.people() > 0 || k.info.Raised != nil {
 		return next
 	}
 	if k.info.EndsAt != nil {
@@ -888,14 +947,24 @@ func (k *keeper) relisten() error {
 	return nil
 }
 
-// end hangs up, as a lost line does. What does not listen is killed.
+// end hangs up, as a lost line does. What does not listen is killed after the
+// grace, or never if it is negative.
 func (k *keeper) end(reason string, grace time.Duration) {
 	k.mu.Lock()
-	if k.over || k.reason != "" {
+	if k.over || k.reason != "" && grace != 0 {
 		k.mu.Unlock()
 		return
 	}
 	k.reason = reason
+	if k.info.Raised != nil {
+		// Nothing there listens to this account. Without its terminal the unit
+		// of the shell ends, and systemd ends everything in it.
+		tty, pid := k.tty, k.info.Pid
+		k.mu.Unlock()
+		_ = tty.Close()
+		_ = syscall.Kill(-pid, syscall.SIGHUP) // refused once sudo is root
+		return
+	}
 	pid := k.info.Pid
 	group, _ := foreground(k.tty)
 	k.mu.Unlock()
@@ -905,8 +974,23 @@ func (k *keeper) end(reason string, grace time.Duration) {
 		}
 		_ = syscall.Kill(-pid, s)
 	}
+	if grace == 0 {
+		hang(syscall.SIGKILL)
+		return
+	}
 	hang(syscall.SIGHUP)
 	hang(syscall.SIGCONT)
+	if grace < 0 {
+		time.AfterFunc(10*time.Second, func() {
+			// It went on. If it ends later, then for a reason of its own.
+			k.mu.Lock()
+			if !k.over && k.reason == reason {
+				k.reason = ""
+			}
+			k.mu.Unlock()
+		})
+		return
+	}
 	time.AfterFunc(grace, func() {
 		k.mu.Lock()
 		over := k.over

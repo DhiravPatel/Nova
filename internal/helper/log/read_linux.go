@@ -21,7 +21,7 @@ import (
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/helper/log/logapi"
 	"github.com/nova-desktop/nova/internal/logline"
-	"github.com/nova-desktop/nova/internal/logline/tail"
+	"github.com/nova-desktop/nova/internal/logline/scan"
 	"github.com/nova-desktop/nova/internal/ops"
 	"github.com/nova-desktop/nova/internal/rpc"
 )
@@ -42,7 +42,7 @@ func command(ctx context.Context, args ...string) *exec.Cmd {
 func sources(c *ops.Call) ([]logapi.Source, error) {
 	ctx, cancel := context.WithTimeout(c, 20*time.Second)
 	defer cancel()
-	out := []logapi.Source{{Kind: logapi.Kernel}}
+	out := []logapi.Source{{Kind: logapi.Kernel}, {Kind: logapi.Journal, Size: journalSize()}}
 	// All values of one field, one in each line.
 	b, err := command(ctx, "--quiet", "--no-pager", "--field=_SYSTEMD_UNIT").Output()
 	if err != nil {
@@ -83,8 +83,9 @@ func sources(c *ops.Call) ([]logapi.Source, error) {
 // open refuses every link on the way: many of these folders belong to the
 // account of the service, which could point to /etc/shadow otherwise. A second
 // name for the same file (a hard link) is refused for the same reason.
-func open(k known, name string) (*os.File, error) {
-	p := filepath.Join(k.dir, name)
+func open(k known, name string) (*os.File, error) { return openFile(filepath.Join(k.dir, name)) }
+
+func openFile(p string) (*os.File, error) {
 	fd, err := unix.Openat2(unix.AT_FDCWD, p, &unix.OpenHow{Flags: unix.O_RDONLY | unix.O_CLOEXEC | unix.O_NONBLOCK | unix.O_NOCTTY | unix.O_NOFOLLOW, Resolve: unix.RESOLVE_NO_SYMLINKS | unix.RESOLVE_NO_MAGICLINKS})
 	if err != nil {
 		return nil, &os.PathError{Op: "open", Path: p, Err: err}
@@ -99,14 +100,18 @@ func open(k known, name string) (*os.File, error) {
 
 func follow(c *ops.Call, in logapi.FollowIn, s *rpc.Stream) error {
 	send := func(b logline.Batch) error { return s.Send(b) }
-	if in.Kind == logapi.File {
-		k, name, _ := find(in.Name)
-		t, err := tail.New(c, func() (*os.File, error) { return open(k, name) }, in.Lines, in.Since, in.Limit)
+	if in.Kind == logapi.File || in.Kind == logapi.Added {
+		dir, base := located(in.Kind, in.Name)
+		zone, err := scan.ZoneBy(in.Zone)
 		if err != nil {
-			return fault.NotFound().WithDetail(err.Error())
+			return err
 		}
-		defer t.Close()
-		return ended(logline.Pump(c, t.Next, send))
+		next, stop, err := scan.Follow(c, files(dir, base, in.Age), base, scan.Place{Lines: in.Lines, Limit: in.Limit, Since: in.Since, At: in.At, Zone: zone, Named: in.Named})
+		if err != nil {
+			return gone(err)
+		}
+		defer stop()
+		return ended(logline.Pump(c, next, send))
 	}
 	ctx, cancel := context.WithCancel(c)
 	defer cancel()
@@ -142,15 +147,24 @@ func ended(err error) error {
 	return err
 }
 
-func arguments(in logapi.FollowIn) []string {
-	a := []string{"--quiet", "--no-pager", "--all", "--output=json", "--output-fields=MESSAGE,PRIORITY,SYSLOG_IDENTIFIER,_PID,_COMM"}
-	if in.Kind == logapi.Kernel {
-		a = append(a, "--dmesg", "--boot=all")
-	} else {
-		a = append(a, "--unit="+in.Name)
+var plain = []string{"--quiet", "--no-pager", "--all", "--output=json", "--output-fields=MESSAGE,PRIORITY,SYSLOG_IDENTIFIER,_PID,_COMM,_SYSTEMD_UNIT,UNIT,CONTAINER_ID"}
+
+func which(kind, name string) []string {
+	switch kind {
+	case logapi.Kernel:
+		return []string{"--dmesg", "--boot=all"}
+	case logapi.Service:
+		return []string{"--unit=" + name}
 	}
+	return nil
+}
+
+func stamp(ns int64) string { return fmt.Sprintf("@%d.%06d", ns/1e9, ns%1e9/1e3) }
+
+func arguments(in logapi.FollowIn) []string {
+	a := append(slices.Clone(plain), which(in.Kind, in.Name)...)
 	if in.Since > 0 {
-		a = append(a, fmt.Sprintf("--since=@%d.%06d", in.Since/1e9, in.Since%1e9/1e3))
+		a = append(a, "--since="+stamp(in.Since))
 	}
 	switch {
 	case in.Lines > 0:
@@ -172,10 +186,17 @@ const maxEntry = 1 << 20
 // entry reads one object. MESSAGE is a text, or a list of numbers if it is not
 // clean UTF-8.
 func entry(r *bufio.Reader) (logline.Raw, error) {
+	l, _, _, err := read(r, maxEntry, logline.MaxLine)
+	return l, err
+}
+
+// read returns also the size of the object, and whether it comes from a
+// container, whose log has a place of its own.
+func read(r *bufio.Reader, most, longest int) (l logline.Raw, size int, inside bool, err error) {
 	for {
-		b, more, err := row(r)
+		b, more, err := row(r, most)
 		if err != nil {
-			return logline.Raw{}, err
+			return logline.Raw{}, 0, false, err
 		}
 		var e struct {
 			Message json.RawMessage `json:"MESSAGE"`
@@ -185,9 +206,12 @@ func entry(r *bufio.Reader) (logline.Raw, error) {
 			Program text            `json:"SYSLOG_IDENTIFIER"`
 			Command text            `json:"_COMM"`
 			PID     text            `json:"_PID"`
+			Unit    text            `json:"_SYSTEMD_UNIT"`
+			About   text            `json:"UNIT"` // systemd speaks about a service
+			Box     text            `json:"CONTAINER_ID"`
 		}
 		if more > 0 {
-			return logline.Raw{At: time.Now().UnixNano(), Text: "", Cut: len(b) + more}, nil
+			return logline.Raw{At: time.Now().UnixNano(), Text: "", Cut: len(b) + more}, len(b) + more, false, nil
 		}
 		if json.Unmarshal(b, &e) != nil {
 			continue
@@ -196,14 +220,19 @@ func entry(r *bufio.Reader) (logline.Raw, error) {
 		if err != nil {
 			continue
 		}
-		l := logline.Raw{At: us * 1000, From: string(e.Program), Pos: e.Cursor}
+		l := logline.Raw{At: us * 1000, From: string(e.Program), Pos: e.Cursor, Unit: string(e.Unit)}
+		if e.About != "" {
+			l.Unit = string(e.About)
+		}
 		if l.From == "" {
 			l.From = string(e.Command)
 		}
 		if e.PID != "" && l.From != "" {
 			l.From += "[" + string(e.PID) + "]"
 		}
-		l.Text, l.Cut = logline.Shorten(message(e.Message))
+		if l.Text = message(e.Message); len(l.Text) > longest {
+			l.Text, l.Cut = logline.Shorten(l.Text)
+		}
 		switch p, err := strconv.Atoi(string(e.Level)); {
 		case err != nil:
 		case p <= 3:
@@ -213,7 +242,7 @@ func entry(r *bufio.Reader) (logline.Raw, error) {
 		case p == 7:
 			l.Level = logline.Debug
 		}
-		return l, nil //nolint:nilerr // what was read so far
+		return l, len(b), e.Box != "", nil //nolint:nilerr // what was read so far
 	}
 }
 
@@ -248,10 +277,10 @@ func message(raw json.RawMessage) string {
 	return ""
 }
 
-func row(r *bufio.Reader) (b []byte, more int, err error) {
+func row(r *bufio.Reader, most int) (b []byte, more int, err error) {
 	for {
 		p, err := r.ReadSlice('\n')
-		if len(b) < maxEntry {
+		if len(b) < most {
 			b = append(b, p...)
 		} else {
 			more += len(p)

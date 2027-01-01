@@ -23,8 +23,13 @@ type MeOut struct {
 	Recovery RecoveryState `json:"recovery"`
 	// Raised are the raised rights of this session (PRM-08).
 	Raised *MeRaised `json:"raised,omitempty"`
+	// Program is the access token that asks, if it is not a browser.
+	Program *core.Program `json:"program,omitempty"`
 	// EndsAt is when the last right of the person ends (PRM-06).
 	EndsAt string `json:"endsAt,omitempty"`
+	// Emergency is true while everybody was signed out and no Owner has ended
+	// it, for those who can do something about it (IAM-17).
+	Emergency bool `json:"emergency,omitempty"`
 }
 
 type MeRaised struct {
@@ -44,6 +49,9 @@ type MePerson struct {
 type MeSession struct {
 	ID             string `json:"id"`
 	ConfirmedUntil string `json:"confirmedUntil"`
+	Left
+	// Display is true for a browser that only shows things.
+	Display bool `json:"display,omitempty"`
 }
 
 type ConfirmOptionsIn struct {
@@ -74,13 +82,16 @@ const wrongChecks = 3
 var (
 	errCheck    = fault.Spec("IAM-05-E1").WithStatus(403)
 	errNoStrong = fault.Spec("IAM-05-E2").WithStatus(403)
-	errLocked   = fault.Spec("IAM-05-E3").WithStatus(401)
+	errLocked   = fault.Spec("IAM-05-E3").WithStatus(423)
 )
 
 func (m *Module) registerConfirm() {
 	signedIn := core.Action{Feature: "IAM-05", Permission: core.SignedIn, Risk: core.View, Finish: true}
+	signedIn.Programs = core.No
 	act := func(name string) core.Action { a := signedIn; a.Name = name; return a }
-	core.Handle(m.k, act("me.get"), m.me)
+	me := act("me.get")
+	me.Programs = core.Yes // it tells a program whose rights it has
+	core.Handle(m.k, me, m.me)
 	core.Handle(m.k, act("iam.confirm.options"), m.confirmOptions)
 	core.Handle(m.k, act("iam.confirm"), m.confirm)
 }
@@ -115,8 +126,23 @@ func (m *Module) me(c *core.Ctx, _ empty) (out MeOut, err error) {
 	if !last.IsZero() {
 		out.EndsAt = core.FormatTime(last)
 	}
+	if c.Session.Program {
+		out.Program = p.Program
+		return out, nil
+	}
 	if err := m.k.DB().QueryRowContext(c, `SELECT must FROM iam_session WHERE id = ?`, c.Session.ID).Scan(&out.Must); err != nil {
 		return out, err
+	}
+	if out.Session.Left, err = m.left(c); err != nil {
+		return out, err
+	}
+	out.Session.Display = c.Session.Display
+	if c.MayAll(emergency) {
+		e, err := m.running(c)
+		if err != nil {
+			return out, err
+		}
+		out.Emergency = e != nil
 	}
 	out.Recovery, err = m.recoveryState(c, p.ID)
 	return out, err
@@ -142,7 +168,7 @@ func (m *Module) ways(c *core.Ctx) (methods []string, keys []storedKey, strong b
 	}
 	var apps, anyKey, pass int
 	err = m.k.DB().QueryRowContext(c, `SELECT (SELECT count(*) FROM iam_totp WHERE person = ?1 AND active = 1),
-	  (SELECT count(*) FROM iam_passkey WHERE person = ?1 AND blocked = 0), (SELECT count(*) FROM iam_password WHERE person = ?1)`, person).Scan(&apps, &anyKey, &pass)
+	  (SELECT count(*) FROM iam_passkey WHERE person = ?1 AND blocked = 0), (SELECT count(*) FROM iam_password WHERE person = ?1 AND blocked = 0)`, person).Scan(&apps, &anyKey, &pass)
 	if err != nil {
 		return nil, nil, false, err
 	}
@@ -196,20 +222,9 @@ func (m *Module) confirm(c *core.Ctx, in ConfirmIn) (out ConfirmOut, err error) 
 	if !ok {
 		return out, fault.Invalid("action", "This action is not known.")
 	}
-	given := 0
-	for _, x := range []bool{len(in.Passkey) > 0, in.Code != "", in.Password != ""} {
-		if x {
-			given++
-		}
-	}
-	digits := tidyDigits(in.Code)
-	switch {
-	case given != 1:
-		return out, fault.Invalid("method", "Use exactly one method.")
-	case in.Code != "" && digits == "":
-		return out, fault.Invalid("code", "Enter the six digits from your app.")
-	case in.Password != "" && (utf8.RuneCountInString(in.Password) > 256 || len(in.Password) > longestIn):
-		return out, fault.Invalid("password", "Enter a password of at most 256 characters.")
+	given := proof{in.Passkey, in.Code, in.Password}
+	if err := given.check(); err != nil {
+		return out, err
 	}
 	_, _, strong, err := m.ways(c)
 	if err != nil {
@@ -225,32 +240,10 @@ func (m *Module) confirm(c *core.Ctx, in ConfirmIn) (out ConfirmOut, err error) 
 		return out, err
 	}
 	if n, _ := r.RowsAffected(); n != 1 {
-		return out, m.lock(c)
+		return out, m.lockAfterChecks(c)
 	}
-	method := ""
-	switch {
-	case digits != "":
-		method = "code"
-		ok, err = m.useApp(c, c.Person.ID, digits)
-	case in.Password != "":
-		method = weak
-		var stored string
-		if stored, err = m.passwordHash(c, c.Person.ID); err == nil {
-			ok, err = m.hash.check(c, stored, in.Password)
-		}
-	default:
-		method = "passkey"
-		var p *person
-		var verr error
-		p, _, verr = m.verifyKey(c, in.Passkey, confirmPurpose(c.Session.ID, in.Action))
-		ok = verr == nil && p.ID == c.Person.ID
-		if verr == errLate { //nolint:errorlint // the exact value
-			// Late is not wrong.
-			_, _ = m.k.Records.Exec(c, `UPDATE iam_session SET failed = max(0, failed - 1) WHERE id = ?`, c.Session.ID)
-			return out, errLate
-		}
-	}
-	if err != nil {
+	method, ok, err := m.atKeyboard(c, given, confirmPurpose(c.Session.ID, in.Action))
+	if err != nil { // late is not wrong
 		_, _ = m.k.Records.Exec(c, `UPDATE iam_session SET failed = max(0, failed - 1) WHERE id = ?`, c.Session.ID)
 		return out, err
 	}
@@ -258,11 +251,14 @@ func (m *Module) confirm(c *core.Ctx, in ConfirmIn) (out ConfirmOut, err error) 
 	if !ok {
 		_ = c.Record("refused", d)
 		var failed int
-		if err := m.k.DB().QueryRowContext(c, `SELECT failed FROM iam_session WHERE id = ?`, c.Session.ID).Scan(&failed); err != nil {
+		var open bool
+		if err := m.k.DB().QueryRowContext(c, `SELECT failed, state = 'active' FROM iam_session WHERE id = ?`, c.Session.ID).Scan(&failed, &open); err != nil {
 			return out, err
 		}
-		if failed >= wrongChecks {
-			return out, m.lock(c)
+		// Another attempt at the same moment can have locked it already, which
+		// begins a new count.
+		if failed >= wrongChecks || !open {
+			return out, m.lockAfterChecks(c)
 		}
 		return out, errCheck.With("left", wrongChecks-failed)
 	}
@@ -288,13 +284,57 @@ func (m *Module) confirm(c *core.Ctx, in ConfirmIn) (out ConfirmOut, err error) 
 	return ConfirmOut{core.FormatTime(until)}, nil
 }
 
-// lock hides the desktop after three wrong checks. The browser shows the
-// sign-in page over the open work; a sign-in continues with a new session.
-func (m *Module) lock(c *core.Ctx) error {
-	if _, err := m.k.Records.Exec(c, `UPDATE iam_session SET state = 'locked', confirmed_until = '' WHERE id = ? AND state = 'active'`, c.Session.ID); err != nil {
+// proof is one way to show that the signed-in person is at the keyboard.
+type proof struct {
+	passkey        json.RawMessage
+	code, password string
+}
+
+func (p proof) check() error {
+	given := 0
+	for _, x := range []bool{len(p.passkey) > 0, p.code != "", p.password != ""} {
+		if x {
+			given++
+		}
+	}
+	switch {
+	case given != 1:
+		return fault.Invalid("method", "Use exactly one method.")
+	case p.code != "" && tidyDigits(p.code) == "":
+		return fault.Invalid("code", "Enter the six digits from your app.")
+	case p.password != "" && (utf8.RuneCountInString(p.password) > 256 || len(p.password) > longestIn):
+		return fault.Invalid("password", "Enter a password of at most 256 characters.")
+	}
+	return nil
+}
+
+// atKeyboard compares a proof with the methods of the person of this session.
+func (m *Module) atKeyboard(c *core.Ctx, p proof, purpose string) (method string, ok bool, err error) {
+	switch {
+	case p.code != "":
+		ok, err = m.useApp(c, c.Person.ID, tidyDigits(p.code))
+		return "code", ok, err
+	case p.password != "":
+		stored, err := m.passwordHash(c, c.Person.ID)
+		if err != nil {
+			return weak, false, err
+		}
+		ok, err = m.hash.check(c, stored, p.password)
+		return weak, ok, err
+	}
+	who, _, err := m.verifyKey(c, p.passkey, purpose)
+	if err == errLate { //nolint:errorlint // the exact value
+		return "passkey", false, err
+	}
+	return "passkey", err == nil && who.ID == c.Person.ID, nil
+}
+
+// lockAfterChecks hides the desktop after three wrong checks (IAM-05-E3). Who
+// can unlock it goes on where the work stopped.
+func (m *Module) lockAfterChecks(c *core.Ctx) error {
+	if err := m.hide(c, c.Session.ID, "checks"); err != nil {
 		return err
 	}
-	m.k.EndSession(c.Session.ID)
 	_ = c.Record("refused", core.Data{"locked": true})
 	return errLocked
 }

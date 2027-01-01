@@ -26,6 +26,7 @@ type LeaveLook struct {
 	Projects    []LeaveThing  `json:"projects"`
 	Apps        []Who         `json:"apps"`
 	Plans       []Who         `json:"plans"`
+	Schedules   []Who         `json:"schedules"`
 	Secrets     []LeaveSecret `json:"secrets"`
 	Programs    []Program     `json:"programs"`
 	Account     string        `json:"account"`
@@ -146,7 +147,7 @@ func (m *Module) leaving(c *core.Ctx, in PersonIn) (out LeaveLook, err error) {
 	if err != nil {
 		return out, err
 	}
-	out = LeaveLook{Access: len(p.Access), Projects: []LeaveThing{}, Apps: []Who{}, Plans: []Who{}, Secrets: []LeaveSecret{}, Programs: []Program{}, Account: p.Account, FullControl: p.FullControl, Others: []Who{}}
+	out = LeaveLook{Access: len(p.Access), Projects: []LeaveThing{}, Apps: []Who{}, Plans: []Who{}, Schedules: []Who{}, Secrets: []LeaveSecret{}, Programs: []Program{}, Account: p.Account, FullControl: p.FullControl, Others: []Who{}}
 	if out.Sessions, err = m.iam.Sessions(c, p.ID); err != nil {
 		return out, err
 	}
@@ -163,6 +164,8 @@ func (m *Module) leaving(c *core.Ctx, in PersonIn) (out LeaveLook, err error) {
 				out.Apps = append(out.Apps, Who{o.ID, o.Name})
 			case "plan":
 				out.Plans = append(out.Plans, Who{o.ID, o.Name})
+			case "schedule":
+				out.Schedules = append(out.Schedules, Who{o.ID, o.Name})
 			}
 		}
 	}

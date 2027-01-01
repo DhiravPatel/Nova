@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 	"sync"
 	"time"
 
@@ -47,6 +48,8 @@ type JobInfo struct {
 	CanStop    bool            `json:"canStop"`
 	StopEffect string          `json:"stopEffect"` // what happens when it is stopped
 	Person     string          `json:"person"`
+	// Program is the access token that began it, if it was not a person.
+	Program string `json:"program,omitempty"`
 }
 
 type JobSpec struct {
@@ -121,6 +124,9 @@ func (js *Jobs) Start(c *Ctx, spec JobSpec, fn func(*Job) (any, error)) (JobInfo
 	}
 	info := JobInfo{ID: NewID(), Kind: spec.Kind, Title: spec.Title, Feature: c.Action.Feature, Object: spec.Object, State: "waiting",
 		StartedAt: Now(), CanStop: spec.CanStop, StopEffect: spec.StopEffect, Person: person}
+	if c.Person != nil && c.Person.Program != nil {
+		info.Program = c.Person.Program.ID
+	}
 	j := &Job{Params: params, js: js, info: info}
 	return info, js.launch(c, j, spec, fn, true)
 }
@@ -280,6 +286,9 @@ func (js *Jobs) tell(i JobInfo) {
 }
 
 func (js *Jobs) visible(c *Ctx, i JobInfo) bool {
+	if c.Person != nil && c.Person.Program != nil {
+		return i.Program == c.Person.Program.ID // a token follows what it began
+	}
 	return c.Person != nil && (i.Person == c.Person.ID || c.MayAll("audit.read"))
 }
 
@@ -404,14 +413,18 @@ type JobDetail struct {
 }
 
 func (js *Jobs) register(k *Kernel) {
-	Handle(k, Action{Name: "jobs.list", Feature: "DSK-08", Permission: SignedIn, Risk: View}, func(c *Ctx, _ struct{}) ([]JobInfo, error) {
+	Handle(k, Action{Name: "jobs.list", Feature: "DSK-08", Permission: SignedIn, Risk: View, Programs: Yes}, func(c *Ctx, _ struct{}) ([]JobInfo, error) {
 		tail, args := `WHERE person=? ORDER BY started_at DESC LIMIT 200`, []any{c.Person.ID}
 		if c.MayAll("audit.read") {
 			tail, args = `ORDER BY started_at DESC LIMIT 200`, nil
 		}
-		return js.List(c, tail, args...)
+		l, err := js.List(c, tail, args...)
+		if c.Person.Program != nil {
+			l = slices.DeleteFunc(l, func(i JobInfo) bool { return !js.visible(c, i) })
+		}
+		return l, err
 	})
-	Handle(k, Action{Name: "jobs.get", Feature: "DSK-08", Permission: SignedIn, Risk: View}, func(c *Ctx, in idIn) (d JobDetail, err error) {
+	Handle(k, Action{Name: "jobs.get", Feature: "DSK-08", Permission: SignedIn, Risk: View, Programs: Yes}, func(c *Ctx, in idIn) (d JobDetail, err error) {
 		if d.JobInfo, err = js.Get(c, in.ID); err != nil {
 			return d, err
 		}
@@ -433,7 +446,7 @@ func (js *Jobs) register(k *Kernel) {
 		}
 		return d, rows.Err()
 	})
-	Handle(k, Action{Name: "jobs.stop", Feature: "DSK-08", Permission: SignedIn, Risk: Change}, func(c *Ctx, in idIn) (struct{}, error) {
+	Handle(k, Action{Name: "jobs.stop", Feature: "DSK-08", Permission: SignedIn, Risk: Change, Programs: Yes}, func(c *Ctx, in idIn) (struct{}, error) {
 		i, err := js.Get(c, in.ID)
 		if err != nil || !js.visible(c, i) {
 			return struct{}{}, fault.NotFound()

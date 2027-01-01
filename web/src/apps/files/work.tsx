@@ -4,7 +4,7 @@ import { can, download, format, isOver, listApps, notify, notifyFault, openApp, 
 import { Code, List } from '@/ui';
 import { baseOf, display, parentOf } from './names.ts';
 import { clipboard, shared } from './state.ts';
-import type { Conflict, Deleted, Left, Measured, Transferred, Trashed } from './types.ts';
+import type { Compressed, Conflict, Deleted, Extracted, Left, Measured, RightsDone, Transferred, Trashed } from './types.ts';
 
 /** Which larger question is open. One at a time. */
 export type Task =
@@ -12,6 +12,11 @@ export type Task =
   | { is: 'rename'; folder: string; names: string[] }
   | { is: 'send'; paths: string[]; move: boolean; to?: string; conflicts?: Conflict[] }
   | { is: 'download'; paths: string[]; measured: Measured }
+  | { is: 'rights'; paths: string[] }
+  | { is: 'facts'; paths: string[] }
+  | { is: 'compress'; paths: string[] }
+  | { is: 'extract'; path: string; only?: string[] }
+  | { is: 'compare'; left: string; right: string }
   | { is: 'left'; title: string; left: Left[]; count: number };
 
 /** Jobs that this page has started and whose result it tells. */
@@ -108,6 +113,9 @@ export const programs = (m: Measured) => format.list([...new Set(m.openBy.map((p
 
 export const undo = (id: string) => wish('files.undo', { id }).then(() => undefined, notifyFault);
 
+/** Earlier permissions come back. What was raised needs raised rights again, and the identity. */
+export const rightsBack = (id: string, raised?: boolean) => wish<Job>(raised ? 'files.rights.raised.back' : 'files.rights.back', { id }).then(watch, notifyFault);
+
 /** Tells how the jobs of this page ended. */
 export function Watch({ open }: { open: (t: Task) => void }) {
   return watched.use().map((id) => <One key={id} id={id} open={open} />);
@@ -135,6 +143,36 @@ function tell(t: T, job: Job, open: (t: Task) => void) {
   }
   if (!r) return;
   const stopped = job.state === 'stopped';
+  if (job.kind === 'files.rights') {
+    const x = job.result as RightsDone;
+    return void notify({
+      tone: stopped || left ? 'warning' : 'success', key: job.id, action: show,
+      text: t(stopped ? 'rights.stopped' : 'rights.done', { count: x.changed }),
+      body: [x.keys?.length ? t('rights.keys', { count: x.keys.length }) : '', left ? t('left.count', { count: left }) : ''].filter(Boolean).join(' ') || undefined,
+      undo: x.back ? () => rightsBack(x.back!, x.raised) : undefined,
+    });
+  }
+  if (job.kind === 'files.extract') {
+    const x = job.result as Extracted;
+    return void notify({
+      tone: stopped || left || x.outsideCount || x.limited || x.damaged ? 'warning' : 'success', key: job.id,
+      text: t(stopped ? 'unpack.stopped' : 'unpack.done', { count: x.files, folder: name(x.target) }),
+      body: [x.outsideCount ? t('unpack.outside') : '', x.limited ? t('unpack.limited', { size: format.bytes(x.bytes) }) : '', x.damaged ? t('unpack.damaged') : '', left ? t('left.count', { count: left }) : ''].filter(Boolean).join(' ') || undefined,
+      action: x.outsideCount || left
+        ? { label: t('left.show'), run: () => open({ is: 'left', title: t('left.title'), left: [...(x.outside ?? []).map((path) => ({ path, code: 'FIL-12-E3', reason: t('preview.unsafe') })), ...x.left], count: x.outsideCount + left }) }
+        : { label: t('unpack.open'), run: () => openApp('files', { path: x.target }, { newWindow: true }) },
+      undo: x.undo ? () => undo(x.undo!) : undefined,
+    });
+  }
+  if (job.kind === 'files.compress') {
+    const x = job.result as Compressed;
+    return void notify({
+      tone: stopped || x.left || x.changed || x.secrets?.length ? 'warning' : 'success', key: job.id,
+      text: t(stopped ? 'pack.stopped' : 'pack.done', { name: name(x.path), count: x.files, size: format.bytes(x.size) }),
+      body: [x.left ? t('left.count', { count: x.left }) : '', x.changed ? t('pack.changed', { count: x.changed }) : '', x.secrets?.length ? t('download.secrets', { count: x.secrets.length }) : ''].filter(Boolean).join(' ') || undefined,
+      undo: x.undo ? () => undo(x.undo!) : undefined,
+    });
+  }
   if (job.kind === 'files.delete') {
     const mounts = r.mounts?.length ? t('delete.mounts', { count: r.mounts.length, names: format.list(r.mounts.map(display)) }) : '';
     notify({

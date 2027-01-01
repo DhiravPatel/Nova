@@ -56,9 +56,20 @@ func apache(s *State, l Layout, out map[string][]byte) error {
 	p.put(`RewriteRule "^%s$" - [R=200,L]`, LivePath)
 	p.put(`RewriteRule ^ - [R=404,L]`)
 	p.put(`</VirtualHost>`)
+	for _, x := range sites {
+		if x.secured && x.Port > 0 {
+			p.put(`Listen %d https`, x.Port)
+		}
+		if x.secured && x.number() && x.Port == 0 && !l.Alone {
+			p.fail("a bare address needs a port of its own beside other sites")
+		}
+	}
 	if l.Alone {
+		// A browser names no server when it opens a bare address, so then the
+		// certificate of this first host is shown.
+		first := slices.ContainsFunc(sites, func(x *site) bool { return x.secured && x.number() && x.Port == 0 })
 		for _, x := range sites {
-			if x.secured { // for unknown names
+			if x.secured && x.Port == 0 && (!first || x.number()) { // for unknown names
 				apacheHost(p, l, l.HTTPS, []string{LiveName})
 				apacheTLS(p, s, l, x)
 				p.put(`RewriteEngine On`)
@@ -98,9 +109,14 @@ func apache(s *State, l Layout, out map[string][]byte) error {
 func apacheHost(p *page, l Layout, port int, names []string) {
 	hosts := append([]string{"*:" + strconv.Itoa(port)}, l.at(p, port)...)
 	p.put(`<VirtualHost %s>`, strings.Join(hosts, " "))
-	p.put(`ServerName %s`, names[0])
+	p.put(`ServerName %s`, hostOf(names[0]))
 	for _, n := range names[1:] {
-		p.put(`ServerAlias %s`, n)
+		p.put(`ServerAlias %s`, hostOf(n))
+	}
+	for _, n := range names {
+		if strings.Contains(n, ":") { // Apache compares without brackets
+			p.put(`ServerAlias %s`, n)
+		}
 	}
 }
 
@@ -156,7 +172,7 @@ func apacheSite(p *page, s *State, l Layout, x *site) {
 			to = x.main
 		}
 		p.put(`UseCanonicalName Off`)
-		p.put(`RewriteRule ^ "https://%s%s%%{ENV:NOVA_SENT}" [R=301,NE,L]`, to, l.port())
+		p.put(`RewriteRule ^ "https://%s%s%%{ENV:NOVA_SENT}" [R=301,NE,L]`, to, l.portOf(x))
 	} else {
 		p.put(`RewriteRule ^ - [R=503,L]`)
 	}
@@ -172,7 +188,7 @@ func apacheSite(p *page, s *State, l Layout, x *site) {
 		p.put(`</VirtualHost>`)
 	}
 
-	apacheHost(p, l, l.HTTPS, x.names)
+	apacheHost(p, l, l.https(x), x.names)
 	apacheTLS(p, s, l, x)
 	if x.Notice != nil {
 		apachePage(p, html(x.Notice.Title, x.Notice.Text), x.Notice.again())
@@ -188,7 +204,14 @@ func apacheSite(p *page, s *State, l Layout, x *site) {
 	p.put(`ProxyTimeout 3600`)
 	p.put(`ProxyAddHeaders On`)
 	for _, f := range spellings(append(append([]string{UserField}, believed...), gateFields...)...) {
+		if x.door() && f == "X-Forwarded-For" {
+			continue // kept for the field below; Apache adds the visitor behind it
+		}
 		p.put(`RequestHeader unset %s early`, f)
+	}
+	if x.door() {
+		p.put(`RequestHeader unset %s early`, DoorField)
+		p.put(`RequestHeader set %s expr=%%{HTTP:X-Forwarded-For}`, DoorField)
 	}
 	p.put(`RequestHeader set X-Forwarded-Proto https`)
 	p.put(`RequestHeader set X-Real-IP expr=%%{REMOTE_ADDR}`)
@@ -387,6 +410,10 @@ func apacheRoute(p *page, l Layout, x *site, i int, r lane) {
 	switch t.Kind {
 	case Gone:
 		p.put(`RewriteRule "%s" - [G]`, r.expr())
+	case Door:
+		p.put(`RewriteCond %%{HTTP:Upgrade} "^websocket$" [NC]`)
+		p.put(`RewriteRule "%s" "unix:%s|ws://localhost%%{ENV:NOVA_SENT}" [P,NE,L]`, r.expr(), l.DoorSocket)
+		p.put(`RewriteRule "%s" "unix:%s|http://localhost%%{ENV:NOVA_SENT}" [P,NE,L]`, r.expr(), l.DoorSocket)
 	case Leads:
 		rest := ""
 		if r.to.rest {

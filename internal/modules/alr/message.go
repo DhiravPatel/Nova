@@ -2,6 +2,7 @@ package alr
 
 import (
 	"bytes"
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
@@ -10,6 +11,7 @@ import (
 	"fmt"
 	"mime"
 	"net/mail"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -30,11 +32,16 @@ type Message struct {
 	Alerts   []AlertInMail `json:"alerts"`
 	Code     string        `json:"code,omitempty"`
 	More     int           `json:"more,omitempty"` // left out because of the length
+	// Title and Note belong to messages that are about no single alert.
+	Title string `json:"title,omitempty"`
+	Note  string `json:"note,omitempty"`
+	// Link is the address at which people use NOVA, as far as it is known.
+	Link string `json:"link,omitempty"`
 }
 
 type AlertInMail struct {
 	ID       string `json:"id"`
-	What     string `json:"what"` // open, again, repeat, resolved
+	What     string `json:"what"` // open, again, repeat, taken, closed, resolved
 	Rule     string `json:"rule"`
 	Severity string `json:"severity"`
 	Title    string `json:"title"`
@@ -44,15 +51,43 @@ type AlertInMail struct {
 	Ended    string `json:"ended,omitempty"`
 	Detail   string `json:"detail,omitempty"`
 	First    string `json:"first"`
+	By       string `json:"by,omitempty"`
+	Note     string `json:"note,omitempty"`
+	Cause    string `json:"cause,omitempty"` // the alert in the same message that explains it
+	Link     string `json:"link,omitempty"`
 }
 
 const mostAlerts = 20
 
 func inMail(t told) AlertInMail {
-	return AlertInMail{ID: t.ID, What: t.what, Rule: t.Rule, Severity: t.Severity, Title: t.Title, Object: t.Object.Name, Kind: t.Object.Kind, Began: t.Began, Ended: t.Resolved, Detail: t.Detail, First: t.First}
+	return AlertInMail{ID: t.ID, What: t.what, Rule: t.Rule, Severity: t.Severity, Title: t.Title, Object: t.Object.Name, Kind: t.Object.Kind, Began: t.Began, Ended: t.Resolved, Detail: t.Detail, First: t.First, By: t.By, Cause: t.Cause, Note: noteFor(t)}
+}
+
+func noteFor(t told) string {
+	if t.what == "closed" {
+		return t.Note
+	}
+	return ""
 }
 
 func title(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
+
+// address is the address at which somebody last proved a channel. Core itself
+// does not know how people reach it. An address of the computer in front of
+// them, as with an SSH tunnel, leads nowhere on another one and is left out.
+func (m *Module) address() string { return m.meta(context.Background(), "address") }
+
+func (m *Module) rememberAddress(c *core.Ctx) {
+	u, err := url.Parse(c.Meta.Origin)
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		return
+	}
+	h := u.Hostname()
+	if a, err := netip.ParseAddr(h); h == "localhost" || strings.HasSuffix(h, ".localhost") || err == nil && a.IsLoopback() {
+		return
+	}
+	m.setMeta(c, "address", "https://"+u.Host)
+}
 
 func (msg Message) place() string {
 	if msg.Label != "" && msg.Label != "personal" {
@@ -66,11 +101,19 @@ func (msg Message) Subject() string {
 	if msg.Kind == "test" {
 		return oneLine(fmt.Sprintf("%s: test message from NOVA", msg.place()))
 	}
+	if len(msg.Alerts) == 0 {
+		return oneLine(msg.place() + ": " + msg.Title)
+	}
 	n := len(msg.Alerts) + msg.More
 	a := msg.Alerts[0]
 	s := title(a.Severity)
-	if a.What == "resolved" {
+	switch a.What {
+	case "resolved":
 		s = "Solved"
+	case "taken":
+		s = "Taken by " + a.By
+	case "closed":
+		s = "Closed"
 	}
 	t := fmt.Sprintf("[%s] %s: %s", s, msg.place(), a.Title)
 	if n > 1 {
@@ -105,13 +148,27 @@ func (msg Message) Text() string {
 		}
 		return b.String()
 	}
+	if len(msg.Alerts) == 0 {
+		fmt.Fprintf(&b, "%s\n%s\n\nServer: %s\n", oneLine(msg.Title), oneLine(msg.Note), msg.place())
+		return b.String()
+	}
 	for i, a := range msg.Alerts {
 		if i > 0 {
 			b.WriteString("\n")
 		}
+		if a.Cause != "" && a.What != "resolved" && i > 0 {
+			fmt.Fprintf(&b, "Explained by the first one: %s\n", oneLine(a.Title))
+			continue
+		}
 		switch a.What {
 		case "resolved":
 			fmt.Fprintf(&b, "Solved: %s\nIt began on %s and ended on %s.\n", oneLine(a.Title), when(a.Began), when(a.Ended))
+			continue
+		case "taken":
+			fmt.Fprintf(&b, "%s takes care of this: %s\n", a.By, oneLine(a.Title))
+			continue
+		case "closed":
+			fmt.Fprintf(&b, "Closed by a person, although it goes on: %s\nReason: %s\n", oneLine(a.Title), oneLine(a.Note))
 			continue
 		case "repeat":
 			fmt.Fprintf(&b, "%s, still open: %s\n", title(a.Severity), oneLine(a.Title))
@@ -124,6 +181,9 @@ func (msg Message) Text() string {
 			fmt.Fprintf(&b, "%s\n", oneLine(a.Detail))
 		}
 		fmt.Fprintf(&b, "Since %s. First step: %s.\n", when(a.Began), a.First)
+		if msg.Link != "" {
+			fmt.Fprintf(&b, "%s\n", msg.Link+"/#/alerts?tab=alerts&alert="+url.QueryEscape(a.ID))
+		}
 	}
 	if msg.More > 0 {
 		fmt.Fprintf(&b, "\n%d more are listed in NOVA.\n", msg.More)
@@ -192,7 +252,7 @@ func posts(kind string, conf Config, sec Secret, msg Message, id string, now tim
 		return one("https://api.telegram.org/bot"+url.PathEscape(sec.Key)+"/sendMessage", nil, map[string]any{"chat_id": conf.Target, "text": cut(text, 4000), "disable_web_page_preview": true})
 	case "ntfy":
 		p := map[string]int{Notice: 3, Warning: 4, Critical: 5}[msg.Severity]
-		if msg.Kind == "resolved" || msg.Kind == "test" {
+		if msg.Kind != "alert" {
 			p = 3
 		}
 		h := map[string]string{}
@@ -208,13 +268,15 @@ func posts(kind string, conf Config, sec Secret, msg Message, id string, now tim
 			out = append(out, l...)
 			return err
 		}
-		if msg.Kind == "test" {
+		if msg.Kind == "test" || len(msg.Alerts) == 0 {
 			return out, add(map[string]any{"event_action": "trigger", "dedup_key": "nova-test-" + id, "payload": map[string]any{"summary": cut(strings.TrimSpace(oneLine(text)), 1000), "source": msg.Server, "severity": "info"}})
 		}
 		for _, a := range msg.Alerts {
 			v := map[string]any{"event_action": "trigger", "dedup_key": "nova-" + a.ID}
-			if a.What == "resolved" {
+			if a.What == "resolved" || a.What == "closed" {
 				v["event_action"] = "resolve"
+			} else if a.What == "taken" {
+				v["event_action"] = "acknowledge"
 			} else {
 				v["payload"] = map[string]any{"summary": cut(msg.place()+": "+a.Title, 1000), "source": msg.Server, "severity": map[string]string{Notice: "info", Warning: "warning", Critical: "critical"}[a.Severity],
 					"timestamp": a.Began, "component": a.Object, "custom_details": map[string]string{"first_step": a.First, "detail": a.Detail}}

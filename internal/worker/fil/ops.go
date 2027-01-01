@@ -25,6 +25,7 @@ type Service struct {
 	uid   uint32
 	nova  []Name
 	names nameCache
+	index index
 }
 
 func New() *Service {
@@ -78,6 +79,18 @@ func (s *Service) Register(r *ops.Registry) {
 	ops.Handle(r, "fil.upload-finish", s.uploadFinish)
 	ops.Handle(r, "fil.upload-drop", s.uploadDrop)
 	ops.Stream(r, "fil.download", s.download)
+	ops.Stream(r, "fil.search", s.search)
+	ops.Handle(r, "fil.find", s.find)
+	ops.Stream(r, "fil.size", s.size)
+	ops.Stream(r, "fil.checksum", s.checksum)
+	ops.Handle(r, "fil.archive-look", s.archiveLook)
+	ops.Stream(r, "fil.compress", s.compress)
+	ops.Stream(r, "fil.extract", s.extract)
+	ops.Handle(r, "fil.owners", s.owners)
+	ops.Handle(r, "fil.rights-plan", s.rightsPlan)
+	ops.Stream(r, "fil.rights", s.rights)
+	ops.Stream(r, "fil.rights-back", s.rightsBack)
+	ops.Handle(r, "fil.exist", s.exist)
 }
 
 // nameCache knows the names of accounts and groups for a minute.

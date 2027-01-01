@@ -66,7 +66,7 @@ func parseStat(b []byte) (c cpuTimes) {
 	return c
 }
 
-type memory struct{ total, free, available, buffers, cached, reclaimable, shared, swapTotal, swapFree uint64 }
+type memory struct{ total, free, available, buffers, cached, reclaimable, shared, swapTotal, swapFree, kernel uint64 }
 
 func parseMem(b []byte) (m memory) {
 	known := false
@@ -91,6 +91,8 @@ func parseMem(b []byte) (m memory) {
 			m.reclaimable = n
 		case "Shmem:":
 			m.shared = n
+		case "SUnreclaim:", "KernelStack:", "PageTables:", "Percpu:":
+			m.kernel += n
 		case "SwapTotal:":
 			m.swapTotal = n
 		case "SwapFree:":
@@ -129,7 +131,8 @@ func parsePressure(b []byte) (some, full uint64) {
 	return some, full
 }
 
-type diskCount struct{ read, write, busy uint64 } // bytes, bytes, milliseconds
+// bytes, bytes, milliseconds; then operations, and milliseconds spent on them
+type diskCount struct{ read, write, busy, reads, writes, spent, queue uint64 }
 
 func parseDisks(b []byte, want map[string]bool, out map[string]diskCount) {
 	clear(out)
@@ -144,15 +147,23 @@ func parseDisks(b []byte, want map[string]bool, out map[string]diskCount) {
 		}
 		name := string(w)
 		var d diskCount
-		for i := 0; i < 10; i++ {
+		for i := 0; i < 11; i++ {
 			w, l = field(l)
-			switch i {
+			switch n := number(w); i {
+			case 0:
+				d.reads = n
 			case 2:
-				d.read = number(w) * 512
+				d.read = n * 512
+			case 3, 7:
+				d.spent += n
+			case 4:
+				d.writes = n
 			case 6:
-				d.write = number(w) * 512
+				d.write = n * 512
 			case 9:
-				d.busy = number(w)
+				d.busy = n
+			case 10:
+				d.queue = n
 			}
 		}
 		out[name] = d
@@ -180,6 +191,51 @@ func parseNet(b []byte, want map[string]bool) (in, out uint64) {
 		}
 	}
 	return in, out
+}
+
+// parseCards reads all cards of /proc/net/dev in the order of the file.
+func parseCards(b []byte) (out []Card) {
+	for len(b) > 0 {
+		var l []byte
+		l, b = line(b)
+		i := bytes.IndexByte(l, ':')
+		if i < 0 {
+			continue
+		}
+		c := Card{Name: string(bytes.TrimSpace(l[:i]))}
+		l = l[i+1:]
+		for n := 0; n < 9; n++ {
+			var w []byte
+			w, l = field(l)
+			switch n {
+			case 0:
+				c.In = number(w)
+			case 8:
+				c.Out = number(w)
+			}
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// parseWays finds the cards through which the way to everywhere leads, from
+// /proc/net/route and /proc/net/ipv6_route.
+func parseWays(v4, v6 []byte) map[string]bool {
+	out := map[string]bool{}
+	for l := range bytes.Lines(v4) {
+		if f := bytes.Fields(l); len(f) > 7 && string(f[1]) == "00000000" && string(f[7]) == "00000000" {
+			out[string(f[0])] = true
+		}
+	}
+	for l := range bytes.Lines(v6) {
+		f := bytes.Fields(l)
+		// The kernel keeps a refusing way at the loopback card.
+		if len(f) == 10 && string(f[1]) == "00" && string(f[3]) == "00" && string(f[9]) != "lo" {
+			out[string(f[9])] = true
+		}
+	}
+	return out
 }
 
 // parseKills finds the number of emergency stops in /proc/vmstat.

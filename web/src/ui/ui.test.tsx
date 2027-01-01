@@ -149,6 +149,25 @@ describe('Form', () => {
     await user.type(box, 'va{ArrowDown}{Enter}');
     expect(box.value).toBe('/var');
   });
+  it('shows the name of a chosen value and still lets people type', async () => {
+    await mock();
+    let now = 'p2';
+    function F() {
+      const [v, set] = useState(now);
+      now = v;
+      return <Combobox strict label="Project" value={v} onChange={set} options={[{ value: 'p1', label: 'Shop' }, { value: 'p2', label: 'Blog' }]} />;
+    }
+    renderIn(<F />);
+    const box = screen.getByRole<HTMLInputElement>('combobox');
+    expect(box.value).toBe('Blog');
+    await user.clear(box);
+    expect(box.value).toBe('');
+    await user.type(box, 'sho{ArrowDown}{Enter}');
+    expect([box.value, now]).toEqual(['Shop', 'p1']);
+    await user.clear(box);
+    await user.type(box, 'blog');
+    expect([box.value, now]).toEqual(['Blog', 'p2']);
+  });
 });
 
 describe('the other building blocks', () => {
@@ -304,4 +323,23 @@ it('a form that cannot be sent at all says why', async () => {
   await userEvent.type(screen.getByLabelText(/^Name/), '{Enter}');
   expect(screen.getByRole('button', { name: 'Download' }).getAttribute('aria-disabled')).toBe('true');
   expect(send).not.toHaveBeenCalled();
+});
+
+const still = () => {};
+it('a tree with boxes: the space bar and a click choose, and the name stays readable', async () => {
+  const seen: string[] = [];
+  renderIn(<Tree label="Hits" nodes={[{ id: 'a', label: 'line one', content: <b>line</b>, checked: true }, { id: 'b', label: 'two' }]} expanded={new Set()} onExpand={still} onCheck={(id) => seen.push(id)} />);
+  const t = screen.getByRole('tree');
+  fireEvent.keyDown(t, { key: ' ' });
+  expect(seen).toEqual(['a']);
+});
+
+it('tabs can be carried to another place', () => {
+  const drop = vi.fn();
+  renderIn(<Tabs label="Files" value="a" onChange={still} tabs={[{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }]} drag={{ kind: 'application/x-t', data: (id) => `tab ${id}`, onDrop: drop }}>text</Tabs>);
+  const data = new Map<string, string>();
+  const dataTransfer = { setData: (k: string, v: string) => data.set(k, v), getData: (k: string) => data.get(k) ?? '', get types() { return [...data.keys()]; } };
+  fireEvent.dragStart(screen.getByRole('tab', { name: 'B' }).parentElement!, { dataTransfer });
+  fireEvent.drop(screen.getByRole('tab', { name: 'A' }), { dataTransfer });
+  expect(drop).toHaveBeenCalledWith('tab b', 'a');
 });

@@ -342,6 +342,7 @@ func TestFIL01_T07_UnfittingValues(t *testing.T) {
 	b.dev.Refused("files.list", M{"path": b.d, "hidden": "maybe"}, "", "INVALID")
 	b.dev.Do("files.prefs.set", M{"kind": "usual", "view": "grid", "sort": "size", "descending": true}, "", nil)
 	b.dev.Do("files.prefs.set", M{"hidden": true}, "", nil)
+	b.dev.Do("files.prefs.set", M{"two": true}, "", nil)
 	var p struct {
 		Usual  prefs
 		Hidden bool

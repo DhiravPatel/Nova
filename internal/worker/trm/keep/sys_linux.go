@@ -30,6 +30,31 @@ func peerUID(c net.Conn) (int, error) {
 	return uid, err
 }
 
+// loose returns the same terminal as a file that can be closed while somebody
+// reads from it. The way pty opens it, closing waits for the next output, and
+// the line would never be hung up.
+func loose(f *os.File) *os.File {
+	raw, err := f.SyscallConn()
+	if err != nil {
+		return f
+	}
+	n := -1
+	_ = raw.Control(func(fd uintptr) {
+		if d, err := unix.FcntlInt(fd, unix.F_DUPFD_CLOEXEC, 3); err == nil {
+			if unix.SetNonblock(d, true) == nil {
+				n = d
+			} else {
+				_ = unix.Close(d)
+			}
+		}
+	})
+	if n < 0 {
+		return f
+	}
+	_ = f.Close()
+	return os.NewFile(uintptr(n), f.Name())
+}
+
 func processName(pid int) string {
 	b, _ := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/comm")
 	return strings.TrimSpace(string(b))

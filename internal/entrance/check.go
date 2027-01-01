@@ -63,6 +63,9 @@ func Check(s *State, r Rules) error {
 	size := 0
 	ids, names := map[string]bool{}, map[string]string{}
 	var all []*Site
+	if err := checkDoors(s, r); err != nil {
+		return err
+	}
 	for i := range s.Sites {
 		site := &s.Sites[i]
 		// Names of files are made of it, and some disks do not tell capitals apart.
@@ -96,7 +99,7 @@ func checkSite(s *Site, r Rules, names map[string]string) error {
 		return wrong("names", "An address has 1 to "+strconv.Itoa(MaxNames)+" names.")
 	}
 	for _, n := range s.Names {
-		if err := nameFits(n); err != nil {
+		if err := s.nameFits(n); err != nil {
 			return fault.New(422, "DOM-NAME", err.Error(), "Enter a name such as shop.example.com.").With("field", "names").With("name", clip(n, 253))
 		}
 		if other, ok := names[n]; ok {
@@ -216,7 +219,7 @@ func checkLane(l lane, r Rules) error {
 		}
 		return checkFolder(t.Folder, r)
 	case Leads: // was read by lanes
-	case Gone:
+	case Gone, Door: // see checkDoors
 	default:
 		return wrong("target", "A route leads to ports, a folder or another address.")
 	}

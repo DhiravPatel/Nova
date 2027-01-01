@@ -18,7 +18,8 @@ import (
 	"github.com/nova-desktop/nova/internal/worker/edt"
 )
 
-func kit(t *testing.T, dir string) *coretest.Kit {
+// master puts the key in place that the drafts are encrypted with.
+func master(t *testing.T, dir string) {
 	t.Helper()
 	p := paths.Dev(dir).MasterKey()
 	if _, err := os.Stat(p); err != nil {
@@ -28,6 +29,11 @@ func kit(t *testing.T, dir string) *coretest.Kit {
 		}
 	}
 	t.Setenv("NOVA_DEV_ROOT", dir)
+}
+
+func kit(t *testing.T, dir string) *coretest.Kit {
+	t.Helper()
+	master(t, dir)
 	k := coretest.NewIn(t, dir, Register)
 	edt.Register(k.Worker)
 	return k

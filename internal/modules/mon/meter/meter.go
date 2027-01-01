@@ -28,10 +28,12 @@ const (
 	DiskBusy  = "disk.busy"  // percent, the busiest disk
 	NetIn     = "net.in"     // bytes per second
 	NetOut    = "net.out"
+	DiskOps   = "disk.ops"  // reads and writes per second, all disks
+	DiskWait  = "disk.wait" // milliseconds that one of them took on average
 )
 
 // Fixed lists the fixed values in the order of the history.
-var Fixed = []string{CPU, CPUWait, CPUSteal, Load, MemUsed, MemCache, SwapUsed, PressCPU, PressMem, PressMemF, PressIO, PressIOF, DiskRead, DiskWrite, DiskBusy, NetIn, NetOut}
+var Fixed = []string{CPU, CPUWait, CPUSteal, Load, MemUsed, MemCache, SwapUsed, PressCPU, PressMem, PressMemF, PressIO, PressIOF, DiskRead, DiskWrite, DiskBusy, NetIn, NetOut, DiskOps, DiskWait}
 
 // Percentage tells which values cannot exceed 100.
 func Percentage(name string) bool {
@@ -79,6 +81,56 @@ type Sample struct {
 	Span   time.Duration // time to the look before; 0 for the first one
 	Values []float64     // in the order of Fixed
 	Kills  uint64        // programs stopped by the system because of memory, since Span
+	Disks  []Disk        // each one since Span; empty for the first look
+}
+
+// Disk is one device. Missing values are NaN.
+type Disk struct {
+	Name  string
+	Kind  string // hdd, ssd, nvme, virtual
+	Model string
+	Size  uint64
+	Read  float64 // bytes per second
+	Write float64
+	Reads float64 // operations per second
+	Saves float64
+	Wait  float64 // milliseconds for one operation on average
+	Queue float64 // operations that waited or ran at the same time
+	Busy  float64 // percent
+}
+
+// Memory tells where the memory is, in bytes. Used + Cache + Free is Total;
+// Kernel is a part of Used.
+type Memory struct {
+	Total     uint64 `json:"total"`
+	Available uint64 `json:"available"` // what programs can have without trouble
+	Used      uint64 `json:"used"`
+	Cache     uint64 `json:"cache"` // files kept at hand, given back at once
+	Free      uint64 `json:"free"`
+	Kernel    uint64 `json:"kernel"`
+	Shared    uint64 `json:"shared"` // memory of several programs together, a part of Used
+	SwapTotal uint64 `json:"swapTotal"`
+	SwapUsed  uint64 `json:"swapUsed"`
+}
+
+// Kinds of network cards.
+const (
+	Internet = "internet" // leads out of the house; may carry private traffic too
+	Private  = "private"  // a second network without a way to the internet
+	Inside   = "inside"   // between programs and containers of this server
+)
+
+// Card is a network card with the bytes since the start of the machine.
+type Card struct {
+	Name    string
+	Kind    string
+	In, Out uint64
+}
+
+// Hardware is how the machine describes itself. Nothing here is a secret.
+type Hardware struct {
+	Vendor  string `json:"vendor"`  // Amazon EC2, QEMU, ...
+	Product string `json:"product"` // at some providers the kind, such as t3.small
 }
 
 func (s Sample) Get(name string) float64 {
@@ -110,6 +162,10 @@ type Group struct {
 	Read   uint64
 	Write  uint64
 	Kills  uint64
+	// In and Out are the bytes on the network since the group exists. Net is
+	// false if nobody counts them.
+	In, Out uint64
+	Net     bool
 }
 
 // Source is a machine, or an invented one for tests and `nova dev`.
@@ -119,6 +175,12 @@ type Source interface {
 	Read() (Sample, error)
 	FileSystems() ([]FileSystem, error)
 	Groups() ([]Group, error)
+	Memory() (Memory, error)
+	Cards() ([]Card, error)
+	Hardware() Hardware
+	// Killed tells whether a program was stopped because of memory since the
+	// last Read. It costs next to nothing.
+	Killed() bool
 	Clock() time.Duration
 	Close()
 }

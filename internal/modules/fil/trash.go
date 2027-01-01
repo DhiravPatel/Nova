@@ -11,6 +11,7 @@ import (
 
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
+	"github.com/nova-desktop/nova/internal/rpc"
 	"github.com/nova-desktop/nova/internal/worker/fil/filapi"
 )
 
@@ -173,25 +174,40 @@ func (m *module) trash() {
 	})
 }
 
-// work runs an operation of the worker with progress inside a job. When the
-// job is stopped, the worker is told and still reports what it has done.
+// work runs an operation of the worker with progress inside a job.
 func work(j *core.Job, op string, in any, each func(filapi.Message)) error {
+	return run(j, j.Worker(), op, in, nil, func(msg filapi.Message) *filapi.Progress {
+		each(msg)
+		return msg.Progress
+	})
+}
+
+// run is work with messages of another shape and another part of NOVA. When
+// the job is stopped, the other side is told and still reports what it has
+// done. feed sends what the operation reads beside its input.
+func run[M any](j *core.Job, part core.Part, op string, in any, feed func(*rpc.Call) error, each func(M) *filapi.Progress) error {
 	ctx, cancel := context.WithCancel(context.WithoutCancel(j.Ctx))
 	defer cancel()
-	call, err := core.Open(j.With(ctx), j.Worker(), op, in)
+	call, err := core.Open(j.With(ctx), part, op, in)
 	if err != nil {
 		return err
 	}
 	defer call.Close()
 	over := make(chan struct{})
 	defer close(over)
-	go func() {
-		select {
-		case <-over:
-		case <-j.Done():
-			_ = call.Send(struct{}{})
+	if feed != nil {
+		if err := feed(call); err != nil {
+			return err
 		}
-	}()
+	} else {
+		go func() {
+			select {
+			case <-over:
+			case <-j.Done():
+				_ = call.Send(struct{}{})
+			}
+		}()
+	}
 	for {
 		f, err := call.Recv()
 		if errors.Is(err, io.EOF) {
@@ -200,27 +216,30 @@ func work(j *core.Job, op string, in any, each func(filapi.Message)) error {
 		if err != nil {
 			return err
 		}
-		var msg filapi.Message
+		var msg M
 		if f.Message == nil || json.Unmarshal(f.Message, &msg) != nil {
 			continue
 		}
-		if p := msg.Progress; p != nil {
-			if p.Now != "" && p.Step != "counting" {
-				j.Step(p.Now.Base().Display())
-			} else {
-				j.Step(stepText[p.Step])
-			}
-			if p.TotalBytes > 0 {
-				j.Progress(min(p.Bytes, p.TotalBytes), p.TotalBytes, "bytes")
-			} else {
-				j.Progress(p.Files, p.TotalFiles, "files")
-			}
+		if p := each(msg); p != nil {
+			show(j, p)
 		}
-		each(msg)
 	}
 }
 
-var stepText = map[string]string{"counting": "Counting", "copying": "Copying", "deleting": "Deleting", "checking": "Checking"}
+func show(j *core.Job, p *filapi.Progress) {
+	if p.Now != "" && p.Step != "counting" {
+		j.Step(p.Now.Base().Display())
+	} else {
+		j.Step(stepText[p.Step])
+	}
+	if p.TotalBytes > 0 {
+		j.Progress(min(p.Bytes, p.TotalBytes), p.TotalBytes, "bytes")
+	} else {
+		j.Progress(p.Files, p.TotalFiles, "files")
+	}
+}
+
+var stepText = map[string]string{"counting": "Counting", "copying": "Copying", "deleting": "Deleting", "checking": "Checking", "reading": "Reading the archive", "packing": "Compressing", "extracting": "Extracting"}
 
 func (m *module) erase(c *core.Ctx, title string, in filapi.DeleteIn) (core.JobInfo, error) {
 	return m.k.Jobs.Start(c, core.JobSpec{Kind: "files.delete", Title: title, Object: c.Target, CanStop: true,

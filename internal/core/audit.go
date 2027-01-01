@@ -3,12 +3,15 @@ package core
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nova-desktop/nova/internal/redact"
@@ -28,6 +31,9 @@ type Audit struct {
 	busy  bool // somebody is writing; others wait and are written together
 
 	open sync.Map // identities whose intention has no result yet
+
+	silent atomic.Bool  // no network addresses in new rows (AUD-06)
+	simple atomic.Int32 // 1: the file has the newest form; 2: it is an older copy
 }
 
 // auditWish is one row that waits for the disk. Its answer comes when the row
@@ -76,6 +82,21 @@ CREATE TABLE audit_anchor (
 ) STRICT;
 CREATE TRIGGER audit_anchor_no_update BEFORE UPDATE ON audit_anchor BEGIN SELECT RAISE(ABORT, 'the audit log cannot be changed'); END;
 CREATE TRIGGER audit_anchor_no_delete BEFORE DELETE ON audit_anchor BEGIN SELECT RAISE(ABORT, 'the audit log cannot be changed'); END;
+`, `
+-- The history of one thing and of one project (AUD-03).
+CREATE INDEX audit_object ON audit(object_kind, object_id, seq);
+CREATE INDEX audit_project ON audit(project, seq) WHERE project <> '';
+-- A random part of the fingerprint. It goes away together with the network
+-- address, so that nobody can find the address again by trying all of them.
+ALTER TABLE audit ADD COLUMN salt TEXT NOT NULL DEFAULT '';
+-- Ranges of rows whose network addresses were shortened; see audit_shorten.go.
+CREATE TABLE audit_shortened (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL,
+  level INTEGER NOT NULL, digest TEXT NOT NULL, seal BLOB NOT NULL
+) STRICT;
+CREATE INDEX audit_shortened_last ON audit_shortened(last);
+CREATE TRIGGER audit_shortened_no_update BEFORE UPDATE ON audit_shortened BEGIN SELECT RAISE(ABORT, 'the audit log cannot be changed'); END;
+CREATE TRIGGER audit_shortened_no_delete BEFORE DELETE ON audit_shortened BEGIN SELECT RAISE(ABORT, 'the audit log cannot be changed'); END;
 `}
 
 type AuditEntry struct {
@@ -94,12 +115,18 @@ type AuditEntry struct {
 	Detail     json.RawMessage `json:"detail"`
 	Prev       string          `json:"-"`
 	Hash       string          `json:"hash"`
+
+	salt string
 }
 
 // digest covers every field in a fixed form.
 func (e *AuditEntry) digest() string {
-	b, _ := json.Marshal([]string{e.Prev, e.ID, e.Phase, e.At, e.Person, e.PersonName, e.Session, e.IP, e.Action, e.Feature,
-		e.Risk, e.Object.Kind, e.Object.ID, e.Object.Name, e.Object.Project, string(e.Detail)})
+	l := []string{e.Prev, e.ID, e.Phase, e.At, e.Person, e.PersonName, e.Session, e.IP, e.Action, e.Feature,
+		e.Risk, e.Object.Kind, e.Object.ID, e.Object.Name, e.Object.Project, string(e.Detail)}
+	if e.salt != "" {
+		l = append(l, e.salt)
+	}
+	b, _ := json.Marshal(l)
 	h := sha256.Sum256(b)
 	return hex.EncodeToString(h[:])
 }
@@ -112,6 +139,12 @@ func (a *Audit) write(_ context.Context, e AuditEntry, detail Data) error {
 		return err
 	}
 	e.Detail, e.Object.Name = b, hide.Text(e.Object.Name)
+	if a.silent.Load() {
+		e.lessen(AddressNone)
+	}
+	if e.addressed() {
+		e.salt = rand.Text()
+	}
 	if e.Phase == "intent" {
 		a.open.Store(e.ID, true)
 	}
@@ -193,10 +226,10 @@ func (a *Audit) insert(group []*auditWish) error {
 			e.At, e.Prev = Now(), prev
 			e.Hash = e.digest()
 			prev = e.Hash
-			if _, err = tx.Exec(`INSERT INTO audit (id,phase,at,person,person_name,session,ip,action,feature,risk,object_kind,object_id,object_name,project,detail,prev,hash)
-				VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			if _, err = tx.Exec(`INSERT INTO audit (id,phase,at,person,person_name,session,ip,action,feature,risk,object_kind,object_id,object_name,project,detail,prev,hash,salt)
+				VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 				e.ID, e.Phase, e.At, e.Person, e.PersonName, e.Session, e.IP, e.Action, e.Feature, e.Risk,
-				e.Object.Kind, e.Object.ID, e.Object.Name, e.Object.Project, string(e.Detail), e.Prev, e.Hash); err != nil {
+				e.Object.Kind, e.Object.ID, e.Object.Name, e.Object.Project, string(e.Detail), e.Prev, e.Hash, e.salt); err != nil {
 				return err
 			}
 		}
@@ -263,12 +296,12 @@ func (a *Audit) Unknown(ctx context.Context, e AuditEntry) error {
 	return a.write(ctx, e, Data{"error": "AUD-01-E2"})
 }
 
-const auditColumns = `seq,id,phase,at,person,person_name,session,ip,action,feature,risk,object_kind,object_id,object_name,project,detail,prev,hash`
+const auditColumns = `seq,id,phase,at,person,person_name,session,ip,action,feature,risk,object_kind,object_id,object_name,project,detail,prev,hash,salt`
 
 func scanAudit(r *sql.Rows) (e AuditEntry, err error) {
 	var d string
 	err = r.Scan(&e.Seq, &e.ID, &e.Phase, &e.At, &e.Person, &e.PersonName, &e.Session, &e.IP, &e.Action, &e.Feature, &e.Risk,
-		&e.Object.Kind, &e.Object.ID, &e.Object.Name, &e.Object.Project, &d, &e.Prev, &e.Hash)
+		&e.Object.Kind, &e.Object.ID, &e.Object.Name, &e.Object.Project, &d, &e.Prev, &e.Hash, &e.salt)
 	e.Detail = json.RawMessage(d)
 	return e, err
 }
@@ -276,7 +309,35 @@ func scanAudit(r *sql.Rows) (e AuditEntry, err error) {
 // Query returns rows for a condition that the AUD module builds with
 // placeholders only.
 func (a *Audit) Query(ctx context.Context, tail string, args ...any) ([]AuditEntry, error) {
-	rows, err := a.s.Read().QueryContext(ctx, `SELECT `+auditColumns+` FROM audit `+tail, args...)
+	return a.query(ctx, a.s.Read(), tail, args...)
+}
+
+type rowsQuery interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	rowQuery
+}
+
+// older tells whether this is a copy from a version without shortened rows.
+func (a *Audit) older(ctx context.Context, q rowQuery) bool {
+	if a.simple.Load() == 0 {
+		var n int
+		if q.QueryRowContext(ctx, `SELECT count(*) FROM pragma_table_info('audit') WHERE name='salt'`).Scan(&n) != nil {
+			return false
+		}
+		a.simple.Store(int32(2 - min(n, 1))) //nolint:gosec // 1 or 2
+	}
+	return a.simple.Load() == 2
+}
+
+func (a *Audit) columns(ctx context.Context, q rowQuery) string {
+	if a.older(ctx, q) {
+		return strings.TrimSuffix(auditColumns, "salt") + "''"
+	}
+	return auditColumns
+}
+
+func (a *Audit) query(ctx context.Context, q rowsQuery, tail string, args ...any) ([]AuditEntry, error) {
+	rows, err := q.QueryContext(ctx, `SELECT `+a.columns(ctx, q)+` FROM audit `+tail, args...)
 	if err != nil {
 		return nil, err
 	}

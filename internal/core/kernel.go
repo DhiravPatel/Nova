@@ -40,6 +40,14 @@ type entry struct {
 	run    func(*Ctx, []byte, *rpc.Stream) (any, error)
 	object func([]byte) (Object, error)
 	input  reflect.Type
+	output reflect.Type // nil for a stream
+}
+
+// Allowance is what is left of the requests of a program (API-05).
+type Allowance struct {
+	Limit int `json:"limit"` // in a minute
+	Left  int `json:"left"`
+	Reset int `json:"reset"` // seconds until everything is free again
 }
 
 type Kernel struct {
@@ -56,6 +64,14 @@ type Kernel struct {
 	// Closed names features that a signed warning about a hole has closed for
 	// now (UPD-04). It is set before the start and may be nil.
 	Closed func(feature string) error
+	// Doors refuses addresses before anything else is looked at. Safe mode
+	// uses it (UPD-06). It is set before the start and may be nil.
+	Doors func(Meta) error
+	parts partition
+	// Programs is asked before every wish of an access token and counts it
+	// (API-05). done is called when the wish is over. It is set before the
+	// start and may be nil.
+	Programs func(c *Ctx) (done func(), a *Allowance, err error)
 
 	issuer *ticket.Issuer
 	dials  Dials
@@ -77,6 +93,7 @@ type Kernel struct {
 	lists    map[string]func(context.Context) []Object
 	works    []Work
 	reach    map[string]Reach // by action
+	retired  map[string]Ending
 
 	idem     idemCache
 	single   keyLock
@@ -91,6 +108,7 @@ type openStream struct {
 	session, person string
 	e               *entry
 	input           []byte
+	shown           bool // in the page, see LockSession
 	live            *atomic.Pointer[[]Grant]
 	who             *Person
 	cancel          context.CancelCauseFunc
@@ -139,7 +157,7 @@ func New(ctx context.Context, o Options) (*Kernel, error) {
 	k.Events = &Events{s: vol, log: o.Log, watchers: map[chan struct{}]struct{}{}}
 	k.Settings = &Settings{s: rec, defs: map[string]*SettingDef{}, vals: map[string]any{}}
 	k.Jobs = newJobs(k)
-	err = errors.Join(rec.Migrate(ctx, "audit", auditSteps), rec.Migrate(ctx, "settings", settingSteps),
+	err = errors.Join(vol.Migrate(ctx, "marks", markSteps), rec.Migrate(ctx, "audit", auditSteps), rec.Migrate(ctx, "settings", settingSteps),
 		vol.Migrate(ctx, "events", eventSteps), vol.Migrate(ctx, "jobs", jobSteps))
 	if err != nil {
 		k.Close()
@@ -177,7 +195,7 @@ func (k *Kernel) EventsSee(module string, fn func(*Person, Event) bool) { k.evSe
 // On runs fn for every matching event, one after the other. fn must cope with
 // an event that arrives twice.
 func (k *Kernel) On(pattern string, fn func(context.Context, Event)) {
-	k.Events.on(k.ctx, &k.wg, k.ready, pattern, fn)
+	k.Events.on(k.ctx, &k.wg, k.ready, pattern, k.parts.handler(fn))
 }
 
 // Emit announces an event without a person.
@@ -191,7 +209,9 @@ func (k *Kernel) EmitTo(person, name string, o Object, d Data) {
 }
 
 // OnStart runs when all modules are registered.
-func (k *Kernel) OnStart(fn func(context.Context) error) { k.onStart = append(k.onStart, fn) }
+func (k *Kernel) OnStart(fn func(context.Context) error) {
+	k.onStart = append(k.onStart, k.start(fn))
+}
 
 // waitReady holds background work back until every module has started, so that
 // no module is used while it is still being set up. False means that the
@@ -208,6 +228,7 @@ func (k *Kernel) waitReady() bool {
 // Go runs background work until the kernel ends. It begins when all modules
 // have started; a function for OnStart must not wait for it.
 func (k *Kernel) Go(fn func(context.Context)) {
+	fn = k.parts.work(fn)
 	k.wg.Go(func() {
 		defer func() {
 			if v := recover(); v != nil {
@@ -261,7 +282,7 @@ func (k *Kernel) Start() error {
 		}
 	}
 	k.Every(10*time.Minute, func(ctx context.Context) {
-		if err := errors.Join(k.Events.clean(ctx), k.Jobs.clean(ctx)); err != nil {
+		if err := errors.Join(k.Events.clean(ctx), k.Jobs.clean(ctx), k.cleanMarks(ctx)); err != nil {
 			k.Log.Warn("cleaning failed", "err", err)
 		}
 	})
@@ -309,6 +330,38 @@ func (k *Kernel) Inputs() map[string]reflect.Type {
 		out[n] = e.input
 	}
 	return out
+}
+
+// Outputs gives the form of every answer. Streams are left out.
+func (k *Kernel) Outputs() map[string]reflect.Type {
+	out := make(map[string]reflect.Type, len(k.actions))
+	for n, e := range k.actions {
+		if e.output != nil {
+			out[n] = e.output
+		}
+	}
+	return out
+}
+
+// Retire names an action that existed once, so that an old program learns what
+// took its place (API-07-E1).
+func (k *Kernel) Retire(name string, e Ending) {
+	if k.retired == nil {
+		k.retired = map[string]Ending{}
+	}
+	k.retired[name] = e
+}
+
+// Retired lists the functions that existed once.
+func (k *Kernel) Retired() map[string]Ending { return maps.Clone(k.retired) }
+
+func errRetired(e Ending) *fault.Fault {
+	f := fault.New(410, "API-07-E1", "This function ended with version "+e.Version+".", "Look at the reference of the interface.")
+	if e.Use != "" {
+		f.Message += " Use “" + e.Use + "” instead."
+		f = f.With("use", e.Use)
+	}
+	return f
 }
 
 func (k *Kernel) add(a Action, e *entry) {
@@ -365,7 +418,7 @@ func objectOf[In any](raw []byte) (Object, error) {
 
 // Handle registers a wish with one answer.
 func Handle[In, Out any](k *Kernel, a Action, fn func(*Ctx, In) (Out, error)) {
-	k.add(a, &entry{input: reflect.TypeFor[In](), object: objectOf[In], run: func(c *Ctx, raw []byte, _ *rpc.Stream) (any, error) {
+	k.add(a, &entry{input: reflect.TypeFor[In](), output: reflect.TypeFor[Out](), object: objectOf[In], run: func(c *Ctx, raw []byte, _ *rpc.Stream) (any, error) {
 		var in In
 		if err := ops.Decode(raw, &in); err != nil {
 			return nil, err
@@ -472,7 +525,7 @@ func (k *Kernel) Handler(web uint32) rpc.Handler {
 			if err != nil {
 				return nil, err
 			}
-			return Reply{Data: res, Session: c.newSession, Clear: c.clear, Device: c.device}, nil
+			return Reply{Data: res, Session: c.newSession, Clear: c.clear, Device: c.device, Allowance: c.allowance, Ends: c.Action.Ends}, nil
 		case OpStream:
 			return nil, k.DoStream(ctx, w, s)
 		}
@@ -490,8 +543,16 @@ func cutPrefix(s, p string) (string, bool) {
 // admit goes through the gates in the order of chapter 2.4.
 func (k *Kernel) admit(ctx context.Context, w *Wish, stream bool) (*entry, *Ctx, error) {
 	e := k.actions[w.Action]
+	if x, gone := k.retired[w.Action]; gone && e == nil {
+		return nil, nil, errRetired(x)
+	}
 	if e == nil || e.stream != stream || (e.Permission == Local) != w.local {
 		return nil, nil, fault.NotFound()
+	}
+	if k.Doors != nil && !w.local {
+		if err := k.Doors(w.Meta); err != nil {
+			return nil, nil, err
+		}
 	}
 	c := &Ctx{Context: ctx, K: k, Meta: w.Meta, Action: e.Action, After: w.After, token: w.Token, auditID: NewID(), begun: time.Now()}
 	if e.Permission != Public && e.Permission != Local {
@@ -500,41 +561,93 @@ func (k *Kernel) admit(ctx context.Context, w *Wish, stream bool) (*entry, *Ctx,
 			return nil, nil, err
 		}
 		c.Session, c.Person = s, p
+		if s.Locked && !e.WhenLocked {
+			return nil, nil, ErrLocked
+		}
+		if s.Display && e.Risk > View && !e.WhenLocked {
+			return nil, nil, errDisplay
+		}
+		if s.Program {
+			// Counting comes first, so that refused wishes count as well.
+			if k.Programs != nil {
+				if c.done, c.allowance, err = k.Programs(c); err != nil {
+					return nil, nil, err
+				}
+			}
+			if err := c.reaches(e); err != nil {
+				c.over()
+				return nil, nil, err
+			}
+		}
+	} else if w.Meta.Program && !e.ForPrograms() {
+		return nil, nil, errNotForPrograms(&e.Action)
 	}
-	o, err := e.object(w.Input)
+	e, c, err := k.examine(ctx, w, e, c)
+	if err != nil && c != nil {
+		c.over()
+	}
 	if err != nil {
 		return nil, nil, err
+	}
+	return e, c, nil
+}
+
+// reaches decides what a token can use at all, before its rights are looked at.
+func (c *Ctx) reaches(e *entry) error {
+	if !e.ForPrograms() {
+		return errNotForPrograms(&e.Action)
+	}
+	if e.Permission == SignedIn && e.Programs != Yes && !slices.ContainsFunc(c.Person.Limit, func(g Grant) bool { return g.Permission == SignedIn }) {
+		return fault.Forbidden(SignedIn).With("action", e.Name)
+	}
+	return nil
+}
+
+func errNotForPrograms(a *Action) *fault.Fault {
+	return fault.New(403, "NOT-FOR-PROGRAMS", "Programs cannot do this.", "Do it in the browser.").With("action", a.Name)
+}
+
+// ErrLocked is the answer to a browser whose screen is locked (IAM-07).
+var ErrLocked = fault.New(423, "LOCKED", "The screen is locked.", "Unlock it with your passkey or a code.")
+
+var errDisplay = fault.New(403, "DISPLAY", "This browser only shows things and can change nothing.", "Sign out and sign in again to work here.")
+
+// examine is the second half of admit.
+func (k *Kernel) examine(ctx context.Context, w *Wish, e *entry, c *Ctx) (*entry, *Ctx, error) {
+	o, err := e.object(w.Input)
+	if err != nil {
+		return nil, c, err
 	}
 	c.Target = o
 	if c.Person != nil {
 		d, err := k.within(ctx, c.Person, e, w.Input, c.begun)
 		if err != nil {
-			return nil, nil, err
+			return nil, c, err
 		}
 		if !d.Allowed {
 			if e.Risk > View || k.refusedLook(c) {
 				_ = k.audit(c, "refused", Data{"permission": e.Permission, "rule": d.Rule})
 			}
-			return nil, nil, k.refuse(c.Person, e, d, c.begun)
+			return nil, c, k.refuse(c.Person, e, d, c.begun)
 		}
 	}
 	if k.Closed != nil {
 		if err := k.Closed(e.Feature); err != nil {
-			return nil, nil, err
+			return nil, c, err
 		}
 	}
 	if c.Person != nil && !e.NoConfirm && e.Risk >= Disrupt && w.Confirm.Object != o.Name {
-		return nil, nil, errConfirm(&e.Action, o)
+		return nil, c, errConfirm(&e.Action, o)
 	}
 	if c.Person != nil && !e.NoConfirm && e.Risk >= Disrupt && o.Name == "" && w.Confirm.Object == "" {
 		// An action without a name for its target still needs a yes.
 		if testingMode.Load() {
 			panic("action " + e.Name + " is " + e.Risk.String() + " but its input names no object")
 		}
-		return nil, nil, errConfirm(&e.Action, o)
+		return nil, c, errConfirm(&e.Action, o)
 	}
 	if c.Person != nil && e.Fresh == Yes && !c.Session.confirmed(e.Action) {
-		return nil, nil, errIdentity(&e.Action)
+		return nil, c, errIdentity(&e.Action)
 	}
 	return e, c, nil
 }
@@ -552,6 +665,16 @@ func (k *Kernel) audit(c *Ctx, phase string, d Data) error {
 	}
 	if c.Session != nil {
 		e.Session = c.Session.ID
+	}
+	if c.Person != nil && c.Person.Program != nil {
+		// What a program does stands under its name and the one of its person.
+		if d = maps.Clone(d); d == nil {
+			d = Data{}
+		}
+		d["program"], d["programId"] = c.Person.Program.Name, c.Person.Program.ID
+		if way := c.Meta.Way(); way != "" {
+			d["way"] = way
+		}
 	}
 	if c.Person != nil {
 		// Everything that happens with raised rights stands under their reason.
@@ -651,6 +774,9 @@ type Reply struct {
 	Session *NewSession `json:"session,omitempty"`
 	Clear   bool        `json:"clear,omitempty"`
 	Device  string      `json:"device,omitempty"` // only ever sent as an HttpOnly cookie
+	// Allowance and Ends are for programs and travel in the head of an answer.
+	Allowance *Allowance `json:"allowance,omitempty"`
+	Ends      *Ending    `json:"ends,omitempty"`
 }
 
 type NewSession struct {
@@ -669,6 +795,7 @@ func (k *Kernel) do(ctx context.Context, w Wish) (any, *Ctx, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	defer c.over()
 	run := func() (any, error) {
 		base := ctx
 		if e.Risk > View || e.Finish {
@@ -702,8 +829,14 @@ func (k *Kernel) do(ctx context.Context, w Wish) (any, *Ctx, error) {
 		}
 	}
 	var res any
-	if w.Idem == "" || e.Secret || e.Risk == View || c.Session == nil {
+	if len(w.Idem) > longestMark {
+		return nil, nil, fault.Invalid("idem", "A mark has at most 200 characters.")
+	}
+	if w.Idem == "" || e.Risk == View || c.Session == nil || e.Secret && !c.Session.Program {
 		res, err = run()
+	} else if c.Session.Program {
+		// Programs ask again after hours and after a restart of NOVA.
+		res, err = k.kept(ctx, c.Session.ID, e, &w, run)
 	} else {
 		res, err = k.idem.do(c.Session.ID+"\x00"+w.Idem, w.Action, w.Input, run)
 	}
@@ -759,11 +892,12 @@ func (k *Kernel) DoStream(ctx context.Context, w Wish, s *rpc.Stream) error {
 	if err != nil {
 		return err
 	}
+	defer c.over()
 	sctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	c.Context = sctx
 	if c.Session != nil {
-		o := &openStream{session: c.Session.ID, person: c.Person.ID, e: e, input: w.Input, cancel: cancel, live: new(atomic.Pointer[[]Grant])}
+		o := &openStream{session: c.Session.ID, person: c.Person.ID, e: e, input: w.Input, shown: w.Meta.Live, cancel: cancel, live: new(atomic.Pointer[[]Grant])}
 		// From here on the grants of this person are always the present ones,
 		// wherever the action passes the person on.
 		g := c.Person.grants()
@@ -783,8 +917,10 @@ func (k *Kernel) DoStream(ctx context.Context, w Wish, s *rpc.Stream) error {
 			}
 		}()
 		// The session may have ended between the check and the entry above.
-		if _, _, err := k.IDs.Authenticate(ctx, w.Token, w.Meta); err != nil {
+		if s, _, err := k.IDs.Authenticate(ctx, w.Token, w.Meta); err != nil {
 			return err
+		} else if s.Locked && !e.WhenLocked {
+			return ErrLocked
 		}
 		if k.recheck(ctx, o); context.Cause(sctx) != nil {
 			return context.Cause(sctx)
@@ -828,6 +964,18 @@ func (k *Kernel) EndSession(session string) {
 	for o := range k.streams {
 		if o.session == session {
 			o.cancel(fault.SignedOut())
+		}
+	}
+}
+
+// LockSession ends what a session shows in its page. Terminals and jobs go on
+// at the server, and transfers of files are finished (IAM-07).
+func (k *Kernel) LockSession(session string) {
+	k.smu.Lock()
+	defer k.smu.Unlock()
+	for o := range k.streams {
+		if o.session == session && o.shown {
+			o.cancel(ErrLocked)
 		}
 	}
 }

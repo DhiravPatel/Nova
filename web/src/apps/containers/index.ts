@@ -11,6 +11,9 @@ export default defineApp({
   },
   commands: [
     { id: 'engines', title: 'app.command.engines', keywords: 'app.command.enginesWords', params: { view: 'engines' } },
+    { id: 'create', title: 'app.command.create', keywords: 'app.command.createWords', params: { view: 'create' } },
+    { id: 'install', title: 'app.command.install', keywords: 'app.command.installWords', params: { view: 'install' } },
+    { id: 'removed', title: 'app.command.removed', keywords: 'app.command.removedWords', params: { view: 'removed' } },
     { id: 'guard', title: 'app.command.guard', keywords: 'app.command.guardWords', params: { view: 'guard' } },
   ],
 });

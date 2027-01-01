@@ -210,6 +210,13 @@ func statFile(f *os.File) (Info, error) {
 	return infoOf(&s), err
 }
 
+// StatFD is about an opened descriptor of any kind.
+func StatFD(fd int) (Info, error) {
+	var s unix.Stat_t
+	err := again(func() error { return unix.Fstat(fd, &s) })
+	return infoOf(&s), err
+}
+
 // StatFile is about an opened file.
 func StatFile(f *os.File) (Info, error) { return statFile(f) }
 

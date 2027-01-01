@@ -195,4 +195,110 @@ BEGIN SELECT RAISE(ABORT, 'a Guest sees one project'); END;
 CREATE TRIGGER iam_right_guest_scope BEFORE UPDATE OF scope, except_for ON iam_right
 WHEN NEW.role = 'Guest' AND NEW.scope = 'everything' AND NEW.except_for = '[]'
 BEGIN SELECT RAISE(ABORT, 'a Guest sees one project'); END;
+`, `
+-- Access tokens for programs (IAM-12). Only a slow hash of the secret is here.
+CREATE TABLE iam_token (
+  id TEXT PRIMARY KEY CHECK (length(id) = 24),
+  person TEXT NOT NULL REFERENCES iam_identity(id),
+  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
+  hash TEXT NOT NULL,
+  rights TEXT NOT NULL CHECK (json_valid(rights)),
+  networks TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(networks)),
+  parent TEXT NOT NULL DEFAULT '',           -- the token that made it
+  days INTEGER NOT NULL CHECK (days BETWEEN 1 AND 366),
+  created_at TEXT NOT NULL, until TEXT NOT NULL CHECK (until GLOB '[0-9][0-9][0-9][0-9]-*Z'),
+  state TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active','paused','ended')),
+  paused_at TEXT NOT NULL DEFAULT '', paused_why TEXT NOT NULL DEFAULT '' CHECK (paused_why IN ('','emergency','limits')),
+  used_at TEXT NOT NULL DEFAULT '', used_ip TEXT NOT NULL DEFAULT '', used_by TEXT NOT NULL DEFAULT '',
+  ended_at TEXT NOT NULL DEFAULT '', ended_by TEXT NOT NULL DEFAULT '', ended_why TEXT NOT NULL DEFAULT '',
+  CHECK ((state = 'ended') = (hash = '')),
+  CHECK ((state = 'paused') = (paused_why <> ''))
+) STRICT;
+CREATE UNIQUE INDEX iam_token_name ON iam_token(person, name) WHERE state <> 'ended';
+CREATE TRIGGER iam_token_start BEFORE INSERT ON iam_token
+WHEN NEW.state <> 'active' OR coalesce((SELECT state FROM iam_identity WHERE id = NEW.person), '') <> 'active'
+BEGIN SELECT RAISE(ABORT, 'only an active person gets a token'); END;
+CREATE TRIGGER iam_token_life BEFORE UPDATE OF state ON iam_token
+WHEN OLD.state <> NEW.state AND (OLD.state || '>' || NEW.state) NOT IN ('active>paused','paused>active','active>ended','paused>ended')
+BEGIN SELECT RAISE(ABORT, 'this change of a token is not allowed'); END;
+-- What a token may do is never widened or made longer afterwards.
+CREATE TRIGGER iam_token_fixed BEFORE UPDATE ON iam_token
+WHEN NEW.id <> OLD.id OR NEW.person <> OLD.person OR NEW.rights <> OLD.rights OR NEW.networks <> OLD.networks OR NEW.until <> OLD.until
+  OR NEW.created_at <> OLD.created_at OR NEW.parent <> OLD.parent OR (NEW.hash <> '' AND NEW.hash <> OLD.hash)
+BEGIN SELECT RAISE(ABORT, 'a token is made or ended, never changed'); END;
+CREATE TABLE iam_token_network (
+  token TEXT NOT NULL REFERENCES iam_token(id) ON DELETE CASCADE, network TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (token, network)
+) STRICT, WITHOUT ROWID;
+-- Whoever is no longer active has no tokens either, whatever changed the state.
+CREATE TRIGGER iam_identity_ends_tokens AFTER UPDATE OF state ON iam_identity WHEN NEW.state <> 'active'
+BEGIN UPDATE iam_token SET state = 'ended', hash = '', paused_why = '', ended_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), ended_why = 'person'
+  WHERE person = NEW.id AND state <> 'ended'; END;
+`, `
+-- A locked screen can be unlocked (IAM-07), and the age of a session is
+-- measured with a clock that never jumps (IAM-08). born and active are 0 for
+-- sessions from before this step; they go by created_at and seen_at.
+CREATE TABLE iam_clock (one INTEGER PRIMARY KEY CHECK (one = 1), boot TEXT NOT NULL, up INTEGER NOT NULL, at INTEGER NOT NULL) STRICT;
+ALTER TABLE iam_session ADD COLUMN born INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE iam_session ADD COLUMN active INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE iam_session ADD COLUMN locked_why TEXT NOT NULL DEFAULT '' CHECK (locked_why IN ('','person','idle','checks'));
+ALTER TABLE iam_session ADD COLUMN display INTEGER NOT NULL DEFAULT 0 CHECK (display IN (0,1));
+ALTER TABLE iam_session ADD COLUMN mark TEXT NOT NULL DEFAULT '';   -- iam_device.id of the browser
+ALTER TABLE iam_device ADD COLUMN never_lock INTEGER NOT NULL DEFAULT 0 CHECK (never_lock IN (0,1));
+DROP TRIGGER iam_session_life;
+CREATE TRIGGER iam_session_life BEFORE UPDATE OF state ON iam_session
+WHEN OLD.state <> NEW.state AND (OLD.state || '>' || NEW.state) NOT IN ('active>locked','locked>active','active>ended','locked>ended')
+BEGIN SELECT RAISE(ABORT, 'this change of a session is not allowed'); END;
+CREATE TRIGGER iam_session_born BEFORE UPDATE OF born ON iam_session WHEN OLD.born <> NEW.born
+BEGIN SELECT RAISE(ABORT, 'a session never becomes younger'); END;
+CREATE TRIGGER iam_session_display BEFORE UPDATE OF display ON iam_session WHEN OLD.display = 1 AND NEW.display = 0
+BEGIN SELECT RAISE(ABORT, 'a display gets its rights back with a new sign-in only'); END;
+-- Raised rights end with their session. A locked screen only hides them.
+DROP TRIGGER iam_session_ends_raise;
+CREATE TRIGGER iam_session_ends_raise AFTER UPDATE OF state ON iam_session WHEN NEW.state = 'ended'
+BEGIN UPDATE iam_right SET ended_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), ended_why = 'removed' WHERE session = NEW.id AND ended_at = ''; END;
+`, `
+-- Everybody was signed out at once (IAM-17). What was paused is released one
+-- by one; paused tokens are marked in their own table.
+CREATE TABLE iam_emergency (
+  id TEXT PRIMARY KEY, reason TEXT NOT NULL CHECK (length(reason) BETWEEN 1 AND 200), person TEXT NOT NULL, by_name TEXT NOT NULL, at TEXT NOT NULL,
+  keep TEXT NOT NULL CHECK (keep IN ('session','nothing')), tokens TEXT NOT NULL CHECK (tokens IN ('pause','revoke')),
+  numbers TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(numbers)), ended_at TEXT NOT NULL DEFAULT '', ended_by TEXT NOT NULL DEFAULT ''
+) STRICT;
+CREATE UNIQUE INDEX iam_emergency_one ON iam_emergency(ended_at) WHERE ended_at = '';
+CREATE TABLE iam_paused (
+  kind TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (kind, id)
+) STRICT, WITHOUT ROWID;
+ALTER TABLE iam_token ADD COLUMN missed_at TEXT NOT NULL DEFAULT '';   -- last use while it was paused
+
+-- Notices about new devices (IAM-15). iam_place holds what was seen before.
+CREATE TABLE iam_place (
+  person TEXT NOT NULL REFERENCES iam_identity(id), browser TEXT NOT NULL, area TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (person, browser, area)
+) STRICT, WITHOUT ROWID;
+CREATE TABLE iam_news (
+  id TEXT PRIMARY KEY, person TEXT NOT NULL REFERENCES iam_identity(id), session TEXT NOT NULL, method TEXT NOT NULL, factor TEXT NOT NULL,
+  device TEXT NOT NULL, ip TEXT NOT NULL, mode TEXT NOT NULL, strong INTEGER NOT NULL CHECK (strong IN (0,1)), at TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open','mine','other')), answered_at TEXT NOT NULL DEFAULT '',
+  sent TEXT NOT NULL CHECK (sent IN ('nowhere','waiting','sent','failed')), messages TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(messages))
+) STRICT;
+CREATE INDEX iam_news_person ON iam_news(person, at);
+CREATE TRIGGER iam_news_life BEFORE UPDATE OF state ON iam_news WHEN OLD.state = 'other' AND NEW.state <> 'other'
+BEGIN SELECT RAISE(ABORT, 'somebody else stays somebody else'); END;
+-- A password that somebody else has used never counts again.
+ALTER TABLE iam_password ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0 CHECK (blocked IN (0,1));
+
+-- NOVA moves to another address (IAM-16).
+CREATE TABLE iam_move (
+  id TEXT PRIMARY KEY, host TEXT NOT NULL, origin TEXT NOT NULL, old TEXT NOT NULL CHECK (json_valid(old)), ask TEXT NOT NULL CHECK (ask IN ('now','next')),
+  state TEXT NOT NULL CHECK (state IN ('open','final','stopped')), by_name TEXT NOT NULL, at TEXT NOT NULL, ended_at TEXT NOT NULL DEFAULT '',
+  closed TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(closed)), until TEXT NOT NULL DEFAULT ''   -- old passkeys are kept until then
+) STRICT;
+CREATE UNIQUE INDEX iam_move_one ON iam_move(state) WHERE state = 'open';
+CREATE TABLE iam_move_link (
+  id TEXT PRIMARY KEY, move TEXT NOT NULL REFERENCES iam_move(id), person TEXT NOT NULL REFERENCES iam_identity(id),
+  token BLOB NOT NULL UNIQUE, by_name TEXT NOT NULL, at TEXT NOT NULL, until TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open','used','replaced'))
+) STRICT;
+CREATE UNIQUE INDEX iam_move_link_one ON iam_move_link(move, person) WHERE state = 'open';
+CREATE TRIGGER iam_move_link_once BEFORE UPDATE OF state ON iam_move_link WHEN OLD.state <> 'open'
+BEGIN SELECT RAISE(ABORT, 'a link works once'); END;
 `}

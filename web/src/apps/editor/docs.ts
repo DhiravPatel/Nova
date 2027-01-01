@@ -3,8 +3,9 @@ import type { Engine } from './engine.ts';
 import { Keeper, type Kept } from './keeper.ts';
 import { languageOf } from './lang.ts';
 import { local, type LocalDraft } from './local.ts';
+import { encode, lineOf, readRaised, type Raised, type RaisedAnswer, type RaisedWritten } from './raised.ts';
 import { tidyFor, tidyText } from './tidy.ts';
-import type { EditorPrefs, FileInfo, Form, Saved, ServerDraft } from './types.ts';
+import { baseName, type EditorPrefs, type FileInfo, type Form, type Saved, type ServerDraft } from './types.ts';
 
 export interface Conflict {
   /** changed: somebody else changed the file. draft: it changed since the draft was written. exists: the name is taken. */
@@ -33,6 +34,12 @@ export interface Doc {
   kept?: Kept;
   keptFault?: Fault;
   raw?: boolean;
+  /** FIL-13: read and saved by the Privileged Helper. Its text is never kept as a draft. */
+  raised?: Raised;
+  /** What the test before saving said. */
+  refused?: { message: string; line: number };
+  /** The service that still works with the old settings. */
+  stale?: string;
   /** Jump here as soon as the text is shown. */
   line?: number;
   col?: number;
@@ -86,9 +93,14 @@ export class Docs {
   private starting = new Set<string>();
   /** The text as it is in the file, to see whether something is unsaved. */
   private clean = new Map<string, string>();
+  /** The text that did not pass the test, so that its mark goes with the first change. */
+  private refusedText = new Map<string, string>();
   private pause = new Map<string, ReturnType<typeof setTimeout>>();
   prefs: EditorPrefs = { automaticSaving: 'off', tidy: 'project', largest: 20 << 20 };
   canWrite = true;
+  canRaise = false;
+  /** Asks for the reason before a protected file is written. Null: not now. */
+  askRaised: (path: string) => Promise<RaisedAnswer | null> = () => Promise.resolve(null);
   /** Asks once before the first tidying. Returns whether it is wanted. */
   askTidy: (path: string, lines: number) => Promise<boolean> = () => Promise.resolve(false);
   private readonly engine: Engine;
@@ -139,14 +151,55 @@ export class Docs {
       this.set(path, { state: 'fault', fault: f });
     }
   }
-  private begin(path: string, file: FileInfo, text: string, lang: string, raw: boolean) {
+  /** FIL-13: one protected file, after an identity check. `beside`: begin with an empty text if there is no such file yet. */
+  async openRaised(path: string, at: { line?: number; col?: number } = {}, beside?: Raised): Promise<string> {
+    const old = this.doc(path);
+    if (old?.raised && old.state === 'ready') {
+      this.set(path, at);
+      return path;
+    }
+    if (old?.dirty) {
+      notify({ tone: 'warning', text: this.t('raised.unsavedFirst', { name: baseName(path) }) });
+      return path;
+    }
+    if (old) await this.close(path);
+    this.list = [...this.list, { path, state: 'loading', lang: 'plaintext', form: { encoding: 'utf-8' }, base: '', dirty: false, saving: false, raised: {}, ...at }];
+    this.listeners.forEach((f) => f());
+    try {
+      const { file, text, raised } = await readRaised(path);
+      if (!this.doc(path)) return path;
+      // A link leads to another place; only the real file can be written.
+      if (file.path !== path) {
+        const there = this.doc(file.path);
+        this.list = there ? this.list.filter((d) => d.path !== path) : this.list.map((d) => (d.path === path ? { ...d, path: file.path } : d));
+        if (there) {
+          this.listeners.forEach((f) => f());
+          return file.path;
+        }
+      }
+      this.begin(file.path, file, text, languageOf(file.path, text), false, raised);
+      return file.path;
+    } catch (e) {
+      const f = toFault(e);
+      if (!this.doc(path)) return path;
+      if ((f.code === 'FIL-GONE' || f.code === 'NOT-FOUND') && beside) {
+        const lang = languageOf(path, '');
+        this.engine.create(path, '', lang, { readOnly: false });
+        this.clean.set(path, '');
+        this.set(path, { state: 'ready', form: { encoding: 'utf-8', lineEnds: 'lf' }, lang, raised: beside });
+      } else if (isCancelled(f)) await this.close(path);
+      else this.set(path, { state: 'fault', fault: f });
+      return path;
+    }
+  }
+  private begin(path: string, file: FileInfo, text: string, lang: string, raw: boolean, raised?: Raised) {
     const s = file.style;
-    this.engine.create(path, text, lang, { readOnly: this.locked(file, raw), indent: s?.indentWith || s?.indentSize ? { tabs: s.indentWith === 'tab', size: s.indentSize ?? s.tabWidth ?? 4 } : undefined });
+    this.engine.create(path, text, lang, { readOnly: this.locked(file, raw, !!raised), indent: s?.indentWith || s?.indentSize ? { tabs: s.indentWith === 'tab', size: s.indentSize ?? s.tabWidth ?? 4 } : undefined });
     this.clean.set(path, text);
-    this.set(path, { state: 'ready', file, form: formOf(file), base: file.version, lang, raw, dirty: false });
+    this.set(path, { state: 'ready', file, form: formOf(file), base: file.version, lang, raw, raised, dirty: false });
   }
   /** Characters that cannot be written back as they were are only shown. */
-  private locked = (f: FileInfo, raw: boolean) => !this.canWrite || !f.writable || raw || !f.exact;
+  private locked = (f: FileInfo, raw: boolean, raised = false) => !(raised ? this.canRaise : this.canWrite) || !f.writable || raw || !f.exact;
 
   /** A document that does not exist as a file yet. */
   async create(path: string, text: string, draft?: FoundDraft): Promise<void> {
@@ -199,12 +252,14 @@ export class Docs {
 
   // ---- typing ----
 
-  private isDirty = (d: Doc) => d.base === '' || this.engine.text(d.path) !== this.clean.get(d.path) || (!!d.file && JSON.stringify(formOf(d.form)) !== JSON.stringify(formOf(d.file)));
+  private isDirty = (d: Doc) => (d.base === '' && !d.raised) || this.engine.text(d.path) !== this.clean.get(d.path) || (!!d.file && JSON.stringify(formOf(d.form)) !== JSON.stringify(formOf(d.file)));
   private changed(path: string) {
     const d = this.doc(path);
     if (!d || d.state !== 'ready') return;
     const dirty = this.isDirty(d);
     if (dirty !== d.dirty) this.set(path, { dirty, ...(dirty ? {} : { restored: undefined }) });
+    if (d.refused && this.engine.text(path) !== this.refusedText.get(path)) this.set(path, { refused: undefined });
+    if (d.raised) return; // what stands in protected files is kept nowhere else
     const k = this.keepers.get(path);
     if (dirty) {
       if (k) k.touch();
@@ -222,7 +277,7 @@ export class Docs {
   /** Saves by itself, as far as nothing has to be decided. */
   auto(path: string): void {
     const d = this.doc(path);
-    if (d?.dirty && d.base && !d.saving && !d.conflict && !d.outside && d.file?.writable && this.canWrite) void this.save(path).catch(() => {});
+    if (d?.dirty && !d.raised && d.base && !d.saving && !d.conflict && !d.outside && d.file?.writable && this.canWrite) void this.save(path).catch(() => {});
   }
   setForm(path: string, f: Partial<Form>): void {
     const d = this.doc(path);
@@ -237,6 +292,7 @@ export class Docs {
   async save(path: string, o: { to?: string; over?: string; text?: string } = {}): Promise<string> {
     const d = this.doc(path);
     if (!d || d.state !== 'ready' || d.saving) return path;
+    if (d.raised) return this.saveRaised(path, o);
     let text = o.text ?? this.engine.text(path);
     const rule = d.file && !o.to ? tidyFor(d.file, this.prefs.tidy) : null;
     if (rule) {
@@ -277,6 +333,57 @@ export class Docs {
       throw f;
     }
   }
+  private async saveRaised(path: string, o: { over?: string; text?: string }): Promise<string> {
+    if (o.text !== undefined) this.engine.replace(path, o.text);
+    const a = await this.askRaised(path);
+    const d = this.doc(path);
+    if (!a || !d?.raised) throw new NovaFault({ code: 'CANCELLED', message: '' });
+    const text = this.engine.text(path);
+    this.set(path, { saving: true, refused: undefined });
+    try {
+      const s = await wish<RaisedWritten>('files.elevated.save', { path, version: o.over ?? d.base, content: encode(text, d.form), ...(a.unchecked ? { unchecked: true } : {}), ...(a.reason ? { reason: a.reason } : {}) },
+        { ask: { title: this.t('raised.ask', { name: baseName(path) }), body: this.t(d.raised.special ? 'raised.askSpecial' : 'raised.askBody'), verb: this.t('menu.save'), keep: this.t('raised.keep') } });
+      this.wrote(path, text, s);
+      return path;
+    } catch (e) {
+      const f = toFault(e);
+      this.set(path, { saving: false });
+      if (f.code === 'FIL-13-E1') {
+        const line = lineOf(f);
+        this.refusedText.set(path, text);
+        this.set(path, { refused: { message: f.message, line }, ...(line ? { line } : {}) });
+      } else if (f.code === 'FIL-13-E2') {
+        if (f.data?.['gone']) this.set(path, { outside: 'gone' });
+        else await this.compare(path);
+      }
+      throw f;
+    }
+  }
+  private wrote(path: string, text: string, s: RaisedWritten) {
+    const d = this.doc(path);
+    if (!d) return;
+    this.clean.set(path, text);
+    const file: FileInfo = { mode: '', owner: 'root', writable: true, sure: true, exact: true, ...d.file, path, ...d.form, size: s.size, version: s.version, modifiedAt: new Date().toISOString() };
+    const raised: Raised = { ...d.raised, checker: s.checker, special: s.special, service: s.service, package: s.package, beside: s.beside };
+    this.set(path, { saving: false, base: s.version, file, form: formOf(file), dirty: this.engine.text(path) !== text, conflict: undefined, outside: undefined, refused: undefined, raised, stale: s.same ? d.stale : s.service });
+  }
+  /** One of the kept versions becomes the file again. Typed text has been decided about before. */
+  async restoreRaised(path: string, id: string, reason: string): Promise<void> {
+    const d = this.doc(path);
+    if (!d?.raised) return;
+    const s = await wish<RaisedWritten>('files.elevated.restore', { path, id, version: d.base, ...(reason ? { reason } : {}) },
+      { ask: { title: this.t('raised.restoreAsk', { name: baseName(path) }), body: this.t('raised.askBody'), verb: this.t('raised.restore'), keep: this.t('raised.keep') } });
+    this.set(path, { stale: s.same ? d.stale : s.service });
+    const { file, text, raised } = await readRaised(path);
+    if (!this.doc(path)) return;
+    this.clean.set(path, text);
+    this.set(path, { base: file.version, file, form: formOf(file), raised, conflict: undefined, outside: undefined, refused: undefined, dirty: false });
+    this.engine.replace(path, text);
+    this.engine.setReadOnly(path, this.locked(file, false, true));
+  }
+  /** The service has its new settings, or the person does not want that now. */
+  staleDone = (path: string): void => this.set(path, { stale: undefined });
+
   /** The document has another name now. */
   private move(from: string, to: string) {
     const text = this.engine.text(from);
@@ -297,12 +404,17 @@ export class Docs {
     const d = this.doc(path);
     if (!d) return;
     try {
+      if (d.raised) {
+        const { file, text } = await readRaised(path);
+        return this.set(path, { conflict: { kind, theirs: text, mine: this.engine.text(path), file }, outside: undefined });
+      }
       const f = await wish<FileInfo>('editor.open', { path, encoding: d.form.encoding === 'utf-8' ? undefined : d.form.encoding });
       const { text, ...about } = f;
       const theirs = text ?? (await fetchText('editor.text', { path, encoding: f.encoding, version: f.version }));
       this.set(path, { conflict: { kind, theirs, mine: this.engine.text(path), file: about }, outside: undefined });
     } catch (e) {
       if (toFault(e).code === 'NOT-FOUND') this.set(path, { outside: 'gone' });
+      else if (isCancelled(e)) this.set(path, { outside: 'changed' });
       else notifyFault(e);
     }
   }
@@ -311,7 +423,7 @@ export class Docs {
     const c = this.doc(path)?.conflict;
     if (!c) return;
     if (how === 'mine') {
-      this.set(path, { base: c.file.version });
+      this.set(path, { base: c.file.version, ...(this.doc(path)?.raised ? { conflict: undefined, dirty: true } : {}) });
       return void (await this.save(path, { over: c.file.version, text }).then(() => {}, (e: unknown) => { if (!isCancelled(e)) notifyFault(e); }));
     }
     if (how === 'later') {
@@ -350,7 +462,7 @@ export class Docs {
   /** News of the server about an open file. */
   async news(n: { path: string; version?: string; gone?: boolean; writable?: boolean }): Promise<void> {
     const d = this.doc(n.path);
-    if (!d || d.state !== 'ready' || d.saving || !d.base || d.conflict) return;
+    if (!d || d.raised || d.state !== 'ready' || d.saving || !d.base || d.conflict) return;
     if (n.gone) return this.set(n.path, { outside: 'gone' });
     if (n.version === d.base) return d.outside ? this.set(n.path, { outside: undefined }) : undefined;
     if (d.dirty) return this.set(n.path, { outside: 'changed' });

@@ -56,6 +56,8 @@ type Site struct {
 	Notice *Notice `json:"notice,omitempty"`
 	// Hooks: messages of a code host at HookPath go to the gate.
 	Hooks bool `json:"hooks,omitempty"`
+	// Port for HTTPS instead of 443. Only for the address of NOVA itself.
+	Port int `json:"port,omitempty"`
 }
 
 type Notice struct {
@@ -90,6 +92,8 @@ const (
 	Folder = "folder"
 	Leads  = "redirect"
 	Gone   = "gone" // answers with 410
+	// Door leads to NOVA itself (DoorSocket); see door.go.
+	Door = "door"
 )
 
 type Target struct {

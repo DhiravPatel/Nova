@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/nova-desktop/nova/internal/catalog"
 	"github.com/nova-desktop/nova/internal/fault"
 )
 
@@ -44,8 +45,20 @@ type Person struct {
 	// count on the whole server; see rights.go.
 	Grants []Grant `json:"-"`
 
+	// Limit is set while a program acts for the person: a second list that has
+	// to allow everything as well. What the person loses, the program loses.
+	Limit []Grant `json:"-"`
+	// Program is the access token behind a wish, for the records.
+	Program *Program `json:"-"`
+
 	// live replaces Grants while a stream is open: a change arrives there.
 	live *atomic.Pointer[[]Grant]
+}
+
+// Program is an access token as the records name it. It never holds the secret.
+type Program struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // Session is one signed-in browser.
@@ -57,9 +70,21 @@ type Session struct {
 	Confirms func(Action) bool `json:"-"`
 	// Once limits the fresh check to a single action.
 	Once bool `json:"-"`
+	// Program is set if an access token takes the place of a browser. Its
+	// rights were chosen with a fresh check, which counts for all of its life
+	// (IAM-05: a script performs the same action through the API).
+	Program bool `json:"program,omitempty"`
+	// Locked sessions reach nothing but the way back (IAM-07).
+	Locked bool `json:"-"`
+	// Display sessions only show things: no action above the class View
+	// (IAM-07, a screen on a wall).
+	Display bool `json:"-"`
 }
 
 func (s *Session) confirmed(a Action) bool {
+	if s.Program {
+		return true
+	}
 	return time.Now().Before(s.ConfirmedUntil) && (s.Confirms == nil || s.Confirms(a))
 }
 
@@ -72,6 +97,14 @@ type Meta struct {
 	TLS    bool       `json:"tls"`
 	Public bool       `json:"public"`           // not a tunnel or a local address
 	Device string     `json:"device,omitempty"` // mark of a browser that signed in before
+	// Program is true if the wish carries an access token instead of a cookie.
+	Program bool `json:"program,omitempty"`
+	// Idle is true for wishes that the page sends by itself. They do not count
+	// as activity (IAM-08).
+	Idle bool `json:"idle,omitempty"`
+	// Live is true for what reaches the page through the live channel. It ends
+	// when the screen is locked; a transfer of a file goes on.
+	Live bool `json:"live,omitempty"`
 }
 
 // Identities is provided by the IAM module.
@@ -143,10 +176,36 @@ type Action struct {
 	Finish bool
 	// Secret answers are not kept for a repeated wish.
 	Secret bool
+	// Programs tells whether access tokens reach the action. Without a word the
+	// line "Through the interface for programs" of the feature decides, and
+	// what every signed-in person may do needs the right SignedIn. Yes opens it
+	// to every token.
+	Programs Tri
+	// WhenLocked lets a locked browser use the action (IAM-07).
+	WhenLocked bool
+	// Trial marks a function that may still change (API-07).
+	Trial bool
+	// Ends announces the end of a function at least a year ahead (API-07).
+	Ends *Ending
 	// Timeout of a wish; 30 seconds if empty. Streams have none.
 	Timeout time.Duration
 
 	stream bool
+}
+
+// Ending says when a function ends and what takes its place.
+type Ending struct {
+	Version string `json:"version"`         // main version in which it is gone
+	After   string `json:"after,omitempty"` // earliest day, as 2028-01-31
+	Use     string `json:"use,omitempty"`   // name of the function that replaces it
+}
+
+// ForPrograms tells whether an access token can reach the action at all.
+func (a Action) ForPrograms() bool {
+	if a.Permission == Local || a.Permission == Public && a.Programs != Yes || a.Programs == No {
+		return false
+	}
+	return a.Programs == Yes || catalog.Features[a.Feature].API == "Yes"
 }
 
 type Confirm struct {

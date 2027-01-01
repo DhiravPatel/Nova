@@ -207,6 +207,13 @@ func (m *Module) dns(ctx context.Context, l []string) (DNS, error) {
 		return out, err
 	}
 	out.Self = self
+	if numbers(l) { // nobody has to be asked where a bare address leads
+		out.Look = whole(names.Look{})
+		if len(foreign(append(slices.Clone(self.V4), self.V6...), l)) > 0 {
+			out.State, out.Problem = wrong, fault.New(409, "DOM-MOVED", "This server has another public address now.", "Choose the address of NOVA anew.")
+		}
+		return out, nil
+	}
 	type answer struct {
 		look names.Look
 		err  error

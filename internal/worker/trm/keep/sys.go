@@ -20,3 +20,18 @@ func foreground(tty *os.File) (int, error) {
 	}
 	return g, err
 }
+
+func setSize(tty *os.File, s Size) error {
+	raw, err := tty.SyscallConn()
+	if err != nil {
+		return err
+	}
+	var serr error
+	err = raw.Control(func(fd uintptr) {
+		serr = unix.IoctlSetWinsize(int(fd), unix.TIOCSWINSZ, &unix.Winsize{Col: uint16(s.Cols), Row: uint16(s.Rows)})
+	})
+	if err == nil {
+		err = serr
+	}
+	return err
+}

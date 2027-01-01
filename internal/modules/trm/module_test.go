@@ -51,7 +51,7 @@ func kitIn(t *testing.T, dir string) *coretest.Kit {
 		b, err := k.As("Developer").Try("terminal.list", struct{}{}, "")
 		if err == nil && json.Unmarshal(b, &l) == nil {
 			for _, i := range l.Shells {
-				_, _ = k.As("Developer").Try("terminal.end", EndIn{i.ID, "x"}, "x")
+				_, _ = k.As("Developer").Try("terminal.end", EndIn{ID: i.ID, Name: "x"}, "x")
 			}
 		}
 	})
@@ -134,8 +134,8 @@ func TestTRM01_T08_Rights(t *testing.T) {
 	}
 	var i keep.Info
 	k.As("Developer").Do("terminal.open", OpenIn{Shell: "/bin/sh"}, "", &i)
-	k.As("Owner").Refused("terminal.end", EndIn{i.ID, "sh"}, "sh", "NOT-FOUND")
-	k.As("Developer").Refused("terminal.end", EndIn{i.ID, "sh"}, "", "CONFIRM")
+	k.As("Owner").Refused("terminal.end", EndIn{ID: i.ID, Name: "sh"}, "sh", "NOT-FOUND")
+	k.As("Developer").Refused("terminal.end", EndIn{ID: i.ID, Name: "sh"}, "", "CONFIRM")
 }
 
 func TestTRM06_T06_UnfittingValues(t *testing.T) {

@@ -1,7 +1,7 @@
 import { defineMock, fault, type MockStream } from '@/mock';
 import type { NovaFault } from '@/sdk';
 import { baseOf, compareEntries, inside, join, parentOf } from './names.ts';
-import type { Conflict, Entry, FolderMessage, PageOf, TrashEntry } from './types.ts';
+import type { ArchiveLook, Compressed, Conflict, Entry, Extracted, Favourite, FolderMessage, Label, Marks, PageOf, Properties, Recent, RightsDone, RightsIn, RightsPlan, SearchHit, TrashEntry } from './types.ts';
 
 /** A small file system in memory. It knows the shapes of docs/api-files.md, not the rules of Linux. */
 interface Node { entry: Entry; text?: string }
@@ -105,8 +105,9 @@ export default defineMock(({ handle, stream, emit, job }) => {
   handle('files.places', () => [{ path: '/home/robin', kind: 'home', disk }, { path: '/', kind: 'root', disk }]);
   const prefs: Record<string, unknown> = { hidden: false };
   handle('files.prefs', () => prefs);
-  handle('files.prefs.set', ({ kind, hidden, ...p }) => {
+  handle('files.prefs.set', ({ kind, hidden, two, ...p }) => {
     if (hidden !== undefined) prefs.hidden = hidden;
+    else if (two !== undefined) prefs.two = two;
     else prefs[kind] = p;
   });
 
@@ -334,5 +335,189 @@ export default defineMock(({ handle, stream, emit, job }) => {
   handle('files.upload.cancel', ({ upload }) => {
     ups.delete(upload);
     job({ id: `job-${upload}`, state: 'stopped' });
+  });
+
+  // FIL-10
+  stream('files.search', (i, s) => {
+    const text = String(i.text ?? '').toLowerCase();
+    const inc = (i.include ?? []) as string[];
+    const counts: Record<string, number> = {};
+    const skipped: { path: string; why: string }[] = [];
+    const skip = (path: string, why: string) => { counts[why] = (counts[why] ?? 0) + 1; skipped.push({ path, why }); };
+    let files = 0;
+    const hits = under(i.path).flatMap(([p, n]): SearchHit[] => {
+      if (p === i.path) return [];
+      if (n.entry.locked) return skip(p, 'access'), [];
+      if (baseOf(p) === 'node_modules' && !inc.includes('dependencies')) return skip(p, 'dependencies'), [];
+      files++;
+      if (i.minSize && n.entry.size < i.minSize) return [];
+      if (i.kinds?.length && !(i.kinds as string[]).includes(n.entry.kind === 'folder' ? 'folder' : 'code')) return [];
+      const inName = baseOf(p).toLowerCase().includes(text);
+      const all = (n.text ?? '').split('\n');
+      const lines = !i.inside || !text ? [] : all.flatMap((l, k) => {
+        const at = l.toLowerCase().indexOf(text);
+        return at < 0 ? [] : [{ line: k + 1, col: at + 1, text: l, from: at, to: at + text.length, before: all[k - 1], after: all[k + 1] }];
+      });
+      if (baseOf(p) === '.env' && lines.length) return [{ path: p, kind: 'file', size: n.entry.size, modifiedAt: n.entry.modifiedAt, secret: true }];
+      return inName || lines.length ? [{ path: p, kind: n.entry.kind, size: n.entry.size, modifiedAt: n.entry.modifiedAt, inName, lines, count: lines.length }] : [];
+    });
+    s.send({ hits: hits.slice(0, 200) });
+    s.send({ state: { files, found: hits.length } });
+    const x = setTimeout(() => { s.send({ end: { files, found: hits.length, skipped, counts } }); s.end(); }, text === 'slow' ? 60_000 : 5);
+    return () => clearTimeout(x);
+  });
+
+  // FIL-14
+  handle('files.stat', ({ path }) => {
+    const e = need(path).entry;
+    return { ...e, path, real: path, used: path === '/home/robin/shop/app.log' ? 4096 : e.size, links: 1, disk, openBy: measure([path]).openBy, lists: [] } satisfies Properties;
+  });
+  stream('files.size', ({ path }, s) => {
+    const m = measure([path]);
+    s.send({ files: m.files, folders: m.folders, bytes: m.bytes, used: m.used, unread: 0, mounts: 0, done: true, at: new Date().toISOString() });
+    s.end();
+  });
+  stream('files.checksum', ({ path, kinds }, s) => {
+    const e = need(path).entry;
+    const length = { sha256: 64, sha384: 96, sha512: 128, sha1: 40, md5: 32 } as Record<string, number>;
+    s.send({ done: e.size, total: e.size, sums: Object.fromEntries((kinds as string[]).map((k) => [k, 'ab'.repeat(length[k]! / 2)])) });
+    s.end();
+  });
+
+  // FIL-11
+  const accounts = { accounts: ['robin', 'deploy', 'www-data', 'root'], groups: ['robin', 'www-data', 'docker', 'root'], myGroups: ['robin', 'www-data'] };
+  const earlier = new Map<string, { at: string; paths: string[]; old: [string, string, string, string][]; raised: boolean }>();
+  handle('files.owners', () => accounts);
+  const rightsOf = (i: RightsIn) => {
+    const l = i.inside ? i.paths.flatMap(under) : i.paths.map((p): [string, Node] => [p, need(p)]);
+    const set = (n: Node) => {
+      const b = n.entry.kind === 'folder' ? i.folder : i.file;
+      const now = parseInt(n.entry.mode, 8);
+      return b ? (now & ~parseInt(b.mask, 8)) | parseInt(b.mode, 8) : now;
+    };
+    return { l, set };
+  };
+  handle('files.rights.plan', (i: RightsIn & { account?: string }): RightsPlan => {
+    const { l, set } = rightsOf(i);
+    const first = need(i.paths[0]!).entry;
+    const m = parseInt(first.mode, 8);
+    const at = (account: string) => (account === first.owner ? 6 : accounts.myGroups.includes(first.group) && account === first.group ? 3 : 0);
+    const all = ['www-data', ...(i.account && i.account !== 'www-data' ? [i.account] : [])];
+    return {
+      files: l.filter(([, n]) => n.entry.kind !== 'folder').length, folders: l.filter(([, n]) => n.entry.kind === 'folder').length, foreign: l.filter(([, n]) => n.entry.owner !== 'robin').length,
+      everybody: l.some(([, n]) => (set(n) & 2) !== 0) && (i.file || i.folder) ? true : undefined, keys: [], myGroups: accounts.myGroups,
+      access: all.map((a) => ({ account: a, why: 'others', read: !!(m >> at(a) & 4), change: !!(m >> at(a) & 2), run: !!(m >> at(a) & 1), webServer: a === 'www-data' || undefined })),
+      advice: all.flatMap((a) => (['read', 'write'] as const).map((purpose) => ({
+        purpose, account: a, already: !!(m >> at(a) & (purpose === 'read' ? 4 : 2)) || undefined, group: a,
+        file: purpose === 'read' ? { mode: '0040', mask: '0040' } : { mode: '0060', mask: '0060' }, folder: purpose === 'read' ? { mode: '0050', mask: '0050' } : { mode: '2070', mask: '2070' },
+      }))),
+    };
+  });
+  const setRights = (raised: boolean) => (i: RightsIn) => run('files.rights', `Change permissions of “${baseOf(i.paths[0]!)}”`, { kind: 'file', id: i.paths[0]!, name: baseOf(i.paths[0]!) }, () => {
+    const { l, set } = rightsOf(i);
+    const old = l.map(([p, n]): [string, string, string, string] => [p, n.entry.mode, n.entry.owner, n.entry.group]);
+    for (const [p, n] of l) {
+      n.entry = { ...n.entry, mode: (set(n) & 0o7777).toString(8).padStart(4, '0'), owner: i.owner || n.entry.owner, group: i.group || n.entry.group };
+      tell(parentOf(p), [n.entry], []);
+    }
+    const id = `rights-${++ids}`;
+    earlier.set(id, { at: new Date().toISOString(), paths: i.paths, old, raised });
+    emit('file.permissions-changed', { kind: 'file', id: i.paths[0]! });
+    return { changed: l.length, same: 0, left: [], leftCount: 0, keys: [], back: id, raised } satisfies RightsDone;
+  });
+  handle('files.rights', (i: RightsIn) => {
+    if (rightsOf(i).l.some(([, n]) => n.entry.owner !== 'robin')) throw fault('FIL-NOT-YOURS', 'This item belongs to another account.', { status: 403 });
+    return setRights(false)(i);
+  });
+  handle('files.rights.raised', (i: RightsIn, c) => {
+    c.confirm('Disrupt', i.paths.length === 1 ? baseOf(i.paths[0]!) : baseOf(parentOf(i.paths[0]!)));
+    c.fresh();
+    return setRights(true)(i);
+  });
+  handle('files.rights.history', () => [...earlier].map(([id, e]) => ({ id, at: e.at, paths: e.paths, count: e.old.length, raised: e.raised || undefined })).reverse());
+  const restoreRights = ({ id }: { id: string }) => {
+    const e = earlier.get(id);
+    if (!e) throw fault('FIL-UNDONE', 'This was already taken back, or its time is over.', { status: 404 });
+    earlier.delete(id);
+    return run('files.rights', 'Restore permissions', { kind: 'file', id: e.paths[0]!, name: baseOf(e.paths[0]!) }, () => {
+      for (const [p, mode, owner, group] of e.old) { const n = all.get(p); if (n) { n.entry = { ...n.entry, mode, owner, group }; tell(parentOf(p), [n.entry], []); } }
+      return { changed: e.old.length, same: 0, left: [], leftCount: 0, keys: [] };
+    });
+  };
+  handle('files.rights.back', restoreRights);
+  handle('files.rights.raised.back', (i, c) => { c.fresh(); return restoreRights(i); });
+
+  // FIL-12
+  const look = (path: string): ArchiveLook => {
+    need(path);
+    const big = /bomb/.test(path);
+    return {
+      type: 'tar.gz', items: [{ name: 'site/index.html', size: 1200 }, { name: 'site/logo.svg', size: 800 }, { name: '../evil', size: 3, unsafe: true }], files: 2, folders: 1, bytes: big ? 900e9 : 2000, packed: 900, free: disk.free,
+      suspicious: big || undefined, password: /locked/.test(path) || undefined, encoding: 'utf-8', unsafe: ['../evil'], unsafeCount: 1, folder: baseOf(path).replace(/\.(tar\.)?\w+$/, ''),
+    };
+  };
+  dir('/srv/downloads');
+  put('/srv/downloads/theme.tar.gz', { size: 900 });
+  handle('files.archive.look', ({ path }) => look(path));
+  handle('files.extract', (i) => {
+    const a = look(i.path);
+    return run('files.extract', `Extract “${baseOf(i.path)}”`, { kind: 'file', id: i.path, name: baseOf(i.path) }, () => {
+      if (a.password && i.password !== 'right') throw fault('FIL-12-E2', 'This archive needs a password.');
+      const target = i.here ? i.to : join(i.to, a.folder);
+      if (!i.here) dir(target);
+      const wanted = a.items.filter((x) => !x.unsafe && (!i.only || i.only.includes(x.name)));
+      wanted.forEach((x) => put(join(target, baseOf(x.name)), { size: x.size }));
+      tell(i.to, [all.get(i.here ? join(target, baseOf(wanted[0]!.name)) : target)!.entry], []);
+      emit('archive.extracted', { kind: 'file', id: i.path });
+      return { target, new: [target], files: wanted.length, bytes: 2000, outside: i.only ? [] : ['../evil'], outsideCount: i.only ? 0 : 1, left: [], leftCount: 0, undo: back('extract', baseOf(i.path), 1, () => void take(target)) } satisfies Extracted;
+    });
+  });
+  handle('files.compress', (i) => run('files.compress', `Compress ${i.paths.length} items`, { kind: 'folder', id: i.to, name: baseOf(i.to) }, () => {
+    const path = join(i.to, i.name);
+    const m = measure(i.paths);
+    put(path, { size: Math.round(m.bytes / 3) });
+    tell(i.to, [all.get(path)!.entry], []);
+    return { path, files: m.files, bytes: m.bytes, size: Math.round(m.bytes / 3), left: 0, changed: 0, secrets: m.secrets, undo: back('compress', i.name, 1, () => void take(path)) } satisfies Compressed;
+  }));
+
+  // FIL-16
+  let favourites: Favourite[] = [{ id: 'fav-1', path: '/srv/website', name: 'website', folder: true, position: 0 }, { id: 'fav-2', path: '/srv/old', name: 'old', folder: true, gone: true, position: 1 }];
+  let recent: Recent[] = [];
+  let labels: Label[] = [{ id: 'label-1', name: 'Later', colour: 'amber', count: 1, mine: true }];
+  const on = new Map<string, Set<string>>([['label-1', new Set(['/home/robin/shop/README.md'])]]);
+  let paused = false;
+  const order = () => favourites.forEach((f, i) => { f.position = i; });
+  handle('files.marks', (): Marks => ({ favourites: favourites.map((f) => ({ ...f, gone: !all.has(f.path) || undefined })), projects: [{ id: 'p1', name: 'Shop', path: '/home/robin/shop' }], recent, paused, labels: labels.map((l) => ({ ...l, count: on.get(l.id)?.size ?? 0 })) }));
+  handle('files.favourite.add', ({ path, name, position }) => {
+    if (favourites.some((f) => f.path === path)) throw fault('FIL-FAVOURITE-TWICE', 'This is already one of your favourites.');
+    const f: Favourite = { id: `fav-${++ids}`, path, name: name ?? baseOf(path), folder: need(path).entry.kind === 'folder', position: 0 };
+    favourites.splice(position ?? favourites.length, 0, f);
+    order();
+    return f;
+  });
+  handle('files.favourite.update', ({ id, name, path, position }) => {
+    const f = favourites.find((x) => x.id === id)!;
+    Object.assign(f, name && { name }, path && { path });
+    if (position !== undefined) { favourites = favourites.filter((x) => x !== f); favourites.splice(position, 0, f); order(); }
+    return f;
+  });
+  handle('files.favourite.remove', ({ id }) => { favourites = favourites.filter((f) => f.id !== id); });
+  handle('files.recent.add', ({ path }) => { if (!paused) recent = [{ path, at: new Date().toISOString(), folder: all.get(path)?.entry.kind === 'folder' }, ...recent.filter((r) => r.path !== path)].slice(0, 100); });
+  handle('files.recent.clear', () => { recent = []; });
+  handle('files.recent.pause', (i) => { paused = i.paused; });
+  handle('files.label.save', (i) => {
+    if (labels.some((l) => l.id !== i.id && l.name.toLowerCase() === i.name.toLowerCase())) throw fault('FIL-LABEL-TAKEN', 'There is already a label with this name.');
+    const l: Label = { count: 0, ...i, id: i.id ?? `label-${++ids}`, mine: true };
+    labels = [...labels.filter((x) => x.id !== l.id), l];
+    if (!on.has(l.id)) on.set(l.id, new Set());
+    return l;
+  });
+  handle('files.label.remove', ({ id }) => { labels = labels.filter((l) => l.id !== id); on.delete(id); });
+  handle('files.label.set', (i) => { for (const p of i.paths) { if (i.on) on.get(i.label)!.add(p); else on.get(i.label)!.delete(p); } });
+  handle('files.label.items', ({ id }) => [...(on.get(id) ?? [])].map((path) => ({ path, folder: all.get(path)?.entry.kind === 'folder', gone: !all.has(path) || undefined })));
+  handle('files.labelled', ({ path }) => {
+    const out: Record<string, string[]> = {};
+    for (const [id, l] of on) for (const p of l) if (parentOf(p) === path) (out[baseOf(p)] ??= []).push(id);
+    return out;
   });
 });
