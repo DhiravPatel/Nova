@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { problems, startFeeds } from '@/testing';
+import { describe, expect, it, vi } from 'vitest';
+import { problems, setDesktop, startFeeds } from '@/testing';
 import type { MockApi } from '@/mock';
 import type { Authority, Details, TableRead } from './types.ts';
 import { changed, click, confirm, fails, lastOf, open, sent, type, user } from './domains.fixture.ts';
@@ -19,6 +19,13 @@ describe('routes', () => {
     await click('Try');
     expect(await screen.findByText('http://127.0.0.1:3000/users')).toBeTruthy();
     expect(await problems()).toEqual([]);
+  });
+  it('NET02: leads from a target that does not answer to the test of the connection', async () => {
+    const go = vi.fn(() => true);
+    setDesktop({ open: go, apps: () => [{ id: 'network' }] } as never);
+    await open({ address: 'shop', part: 'routes' });
+    await click('Find out where it fails');
+    expect(go).toHaveBeenCalledWith('network', { tab: 'test', target: '127.0.0.1:3001' }, { newWindow: true });
   });
   it('DOM02: adds a route with an example of what the target receives', async () => {
     const { s } = await open({ address: 'shop', part: 'routes' });

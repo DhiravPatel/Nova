@@ -175,7 +175,8 @@ func (m *module) find(c *core.Ctx, in ListIn, r *reader, sees func(core.Object) 
 		q.and(`a.risk=?`, in.Risk)
 	}
 	if in.Object != "" && in.Kind != "" { // through the index
-		q.and(`a.object_kind=? AND a.object_id=?`, in.Kind, in.Object)
+		// What was made by an action has its identity only in the later rows.
+		q.and(`(a.object_kind=? AND a.object_id=? OR a.object_id='') AND a.id IN (SELECT id FROM audit WHERE object_kind=? AND object_id=?)`, in.Kind, in.Object, in.Kind, in.Object)
 	} else if in.Object != "" {
 		q.and(`a.object_id=?`, in.Object)
 	} else if in.Kind != "" {
@@ -363,6 +364,9 @@ func (m *module) join(rows []core.AuditEntry) Entry {
 	if json.Unmarshal(z.Detail, &about) == nil {
 		e.Raised, _ = about.Raised.(string) // some actions note a yes or no under this name
 		e.RaisedFor, e.Program, e.ProgramID = about.RaisedFor, about.Program, about.ProgramID
+	}
+	if a.Object.ID == "" && (a.Object.Kind == "" || a.Object.Kind == z.Object.Kind) && (a.Object.Project == "" || a.Object.Project == z.Object.Project) {
+		e.Object = z.Object // it got its identity while it was made
 	}
 	e.Module, _, _ = strings.Cut(a.Feature, "-")
 	e.Title = catalog.Features[a.Feature].Title

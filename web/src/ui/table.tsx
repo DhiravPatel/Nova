@@ -2,7 +2,9 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowDown, ArrowUp, Copy, Download, Ellipsis } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { copyText, saveText } from '@/sdk/files.ts';
+import { openedMore, useHowMuch } from '@/sdk/help.ts';
 import { notify } from '@/sdk/notices.ts';
+import { useWindow } from '@/sdk/window.ts';
 import { cx, useCore } from './base.ts';
 import { Button, IconButton } from './button.tsx';
 import { Checkbox } from './forms.tsx';
@@ -23,6 +25,8 @@ export interface Column<R> {
   mono?: boolean;
   /** Left out when the table is narrower than this. */
   hideBelow?: number;
+  /** Shown in the calm view too, because it can hold a warning or a cost (HLP-07). */
+  always?: boolean;
 }
 export interface Sort {
   by: string;
@@ -66,6 +70,11 @@ const compare = (a: unknown, b: unknown) =>
   a === b ? 0 : a === null || a === undefined ? 1 : b === null || b === undefined ? -1 : typeof a === 'number' && typeof b === 'number' ? a - b : words.compare(String(a), String(b));
 const words = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const NARROW = 480;
+/** From here on, a column is one of those that the calm view leaves out. */
+const RARE = 640;
+/** Columns that tell of something wrong, of an end or of a price are never left out, whoever forgets to mark them. */
+const warns = /state|status|sever|problem|risk|fail|warn|cost|price|certificate|backup|protect|support|until|ends|expir|why|reason|limit|door|alone|interrupt/i;
+const rare = <R,>(x: Column<R>, i: number): boolean => i > 1 && (x.hideBelow ?? 0) >= RARE && !x.always && !warns.test(x.id);
 
 /** A list with columns for any number of rows. Narrow windows show it as a list. */
 export function Table<R>(props: TableProps<R>) {
@@ -121,7 +130,14 @@ export function Table<R>(props: TableProps<R>) {
     return () => clearTimeout(t);
   }, [keys, sort, scope]);
 
-  const shown = columns.filter((x, i) => i === 0 || !x.hideBelow || width === 0 || width >= x.hideBelow);
+  const { app } = useWindow();
+  const isCalm = useHowMuch() === 'calm';
+  const [all, setAll] = useState(false);
+  const offered = isCalm && !all ? columns.filter((x, i) => !rare(x, i)) : columns;
+  const fits = (x: Column<R>, i: number) => i === 0 || !x.hideBelow || width === 0 || width >= x.hideBelow;
+  const shown = offered.filter(fits);
+  // Only what would really appear is promised. A narrow list has room for everything.
+  const left = isCalm ? columns.filter((x, i) => rare(x, i) && (narrow || fits(x, i))).length : 0;
   const template = [
     selectable && '2.25rem',
     ...shown.map((x, i) => (x.width ? `minmax(0, ${x.width / 16}rem)` : `minmax(${i ? 6 : 9}rem, ${i ? 1 : 2}fr)`)),
@@ -245,7 +261,7 @@ export function Table<R>(props: TableProps<R>) {
       </span>
     );
     if (narrow) {
-      const [first, state, ...others] = columns;
+      const [first, state, ...others] = offered;
       return (
         <div key={k} {...base} ref={v.measureElement} className={cx(look, 'grid items-center gap-x-1 px-2 py-2')} style={{ transform: `translateY(${start}px)`, gridTemplateColumns: [selectable && '2.25rem', 'minmax(0,1fr)', menu && '2.5rem'].filter(Boolean).join(' ') }}>
           {check}
@@ -325,6 +341,7 @@ export function Table<R>(props: TableProps<R>) {
           </>
         ) : (
           <><span className="min-w-0 flex-1 truncate">{summary ?? c('table.count', { count: list.length })}</span>
+            {left > 0 && <Button small variant="quiet" onClick={() => { if (!all) openedMore(app, label); setAll(!all); }}>{all ? c('help.view.lessColumns') : c('help.view.moreColumns', { count: left })}</Button>}
             {fileName !== false && list.length > 0 && (
               <Menu align="end" trigger={<IconButton small plain icon={Ellipsis} label={c('table.menu')} />} items={[
                 { label: c('table.copy'), icon: Copy, run: () => copy(list) },

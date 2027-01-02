@@ -8,6 +8,7 @@ import texts from './en.json';
 import app from './index.ts';
 import backups, { backups as make } from './mock.ts';
 import type { Overview } from './types.ts';
+import { reachOf } from './work.tsx';
 
 const user = userEvent.setup();
 type Server = Awaited<ReturnType<typeof mock>>;
@@ -79,6 +80,25 @@ it('BKP04: goes on where somebody stopped, and never shows the words again', asy
   expect(await screen.findByLabelText(/^Word 1/)).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'I do not have the words, create new ones' }));
   expect(screen.getByRole('button', { name: 'Create key' })).toBeTruthy();
+});
+
+it('NET02: a target that fails leads to the test of the connection, with nothing but its address', async () => {
+  const go = vi.fn(() => true);
+  setDesktop({ open: go, apps: () => [{ id: 'network' }] } as never);
+  expect(reachOf({ kind: 's3', endpoint: 'https://key:word@s3.example.org/x', bucket: 'b', secretKey: 'y' })).toEqual({ target: 'https://s3.example.org' });
+  expect(reachOf({ kind: 'folder', folder: '/mnt' })).toEqual({});
+  const s = await mock(backups);
+  s.handle('backups.target.look', () => { throw fault('BKP-02-E1', 'The target does not answer.', { status: 502 }); });
+  await renderApp(app, { texts, params: { tab: 'places' } });
+  await user.click(await screen.findByRole('button', { name: 'Add target' }));
+  const d = await screen.findByRole('dialog', { name: 'Add target' });
+  await user.type(within(d).getByLabelText(/^Address/), 's3.example.org');
+  await user.type(within(d).getByLabelText(/^Bucket/), 'old');
+  await user.type(within(d).getByLabelText(/^Access key/), 'EXAMPLE');
+  await user.type(within(d).getByLabelText(/^Secret key/, { selector: 'input' }), 'example');
+  await user.click(within(d).getByRole('button', { name: 'Check connection' }));
+  await user.click(await within(d).findByRole('button', { name: 'Find out where it fails' }));
+  expect(go).toHaveBeenCalledWith('network', { tab: 'test', target: 'https://s3.example.org' }, { newWindow: true });
 });
 
 it('BKP02: a folder on the same disk is only an additional place', async () => {

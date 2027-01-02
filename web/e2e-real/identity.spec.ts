@@ -1,10 +1,9 @@
-import { userInfo } from 'node:os';
 import { expect, test, type Page } from '@playwright/test';
-import { device, Nova, totp } from './server.ts';
+import { device, Nova, someNova, totp, type AnyNova } from './server.ts';
 
 const password = 'river candle orbit 77 maple';
 
-async function person(page: Page, server: Nova, link: string) {
+async function person(page: Page, server: AnyNova, link: string) {
   await page.goto(`${server.url}/#claim=${link}`);
   await expect(page.getByLabel('Code from the server')).toHaveValue(link);
   expect(page.url()).not.toContain('claim=');
@@ -12,7 +11,7 @@ async function person(page: Page, server: Nova, link: string) {
   await page.getByLabel('Your name').fill('Robin Example');
   await page.getByLabel('User name').fill('robin');
   await page.getByRole('combobox').click();
-  await page.getByRole('option', { name: userInfo().username }).click();
+  await page.getByRole('option', { name: new RegExp(`^${server.account}`) }).click();
 }
 async function codes(page: Page): Promise<string[]> {
   const items = page.getByRole('list', { name: 'Recovery codes' }).getByRole('listitem');
@@ -20,7 +19,7 @@ async function codes(page: Page): Promise<string[]> {
   return items.allTextContents();
 }
 /** Opens an application by its address, as a bookmark does. */
-const open = async (page: Page, server: Nova, address: string) => {
+const open = async (page: Page, server: AnyNova, address: string) => {
   await page.goto('about:blank');
   await page.goto(`${server.url}/#/${address}`);
 };
@@ -31,7 +30,7 @@ const signOut = async (page: Page) => {
 };
 
 test.describe('INS-05 and IAM-01 with a passkey', () => {
-  const server = new Nova();
+  const server = someNova();
   test.beforeAll(() => server.start());
   test.afterAll(() => server.stop());
 
@@ -85,6 +84,8 @@ test.describe('INS-05 and IAM-01 with a passkey', () => {
     await elsewhere.getByRole('button', { name: 'Use a recovery code' }).or(elsewhere.getByLabel('Recovery code')).first().waitFor();
     await elsewhere.getByLabel('Recovery code').fill(list[1]!);
     await elsewhere.getByRole('button', { name: 'Sign in' }).click();
+    // The desktop is open in the other browser (DSK-06).
+    await elsewhere.getByRole('dialog', { name: 'Continue on this device?' }).getByRole('button', { name: 'Keep both' }).click();
     await expect(elsewhere.getByRole('button', { name: /Robin Example/ })).toBeVisible();
     await open(page, server, 'account?tab=methods&open=password');
     await page.getByRole('textbox', { name: 'New password', exact: true }).fill(`${password} two`);
@@ -102,12 +103,12 @@ test.describe('INS-05 and IAM-01 with a passkey', () => {
 
     // INS-07 and INS-12
     await open(page, server, 'welcome?tab=connection');
-    await expect(page.getByRole('region', { name: 'Command for the tunnel' })).toContainText(`ssh -N -L ${server.port}:127.0.0.1:${server.port}`);
+    await expect(page.getByRole('region', { name: 'Command for the tunnel' })).toContainText(`ssh -N -L ${server.port}:127.0.0.1:${server.inner}`);
     await page.screenshot({ path: 'test-results/connection.png' });
     await open(page, server, 'welcome?tab=doctor');
     await page.getByLabel(/^Address you tried/).fill('https://203.0.113.9');
     await page.getByRole('button', { name: 'Check connection' }).click();
-    await expect(page.getByText(`Start the SSH tunnel and open http://localhost:${server.port}.`)).toBeVisible();
+    await expect(page.getByText(`Start the SSH tunnel and open http://localhost:${server.inner}.`)).toBeVisible();
     await page.screenshot({ path: 'test-results/doctor.png' });
     // INS-14
     await open(page, server, 'welcome');
@@ -146,7 +147,7 @@ test.describe('INS-05 and IAM-01 with a passkey', () => {
 });
 
 test.describe('IAM-02 without passkeys', () => {
-  const server = new Nova();
+  const server = someNova();
   test.beforeAll(() => server.start());
   test.afterAll(() => server.stop());
 
@@ -202,6 +203,7 @@ test.describe('IAM-02 without passkeys', () => {
 });
 
 test.describe('development build', () => {
+  test.skip(!!process.env['NOVA_URL'], 'a package holds no development build');
   const server = new Nova('nova-dev');
   test.beforeAll(() => server.start());
   test.afterAll(() => server.stop());

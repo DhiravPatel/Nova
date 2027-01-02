@@ -818,6 +818,9 @@ func (j *judge) labels(s string, m map[string]string) {
 		return // the project was read from here
 	}
 	for _, k := range marks {
+		if k == marks[1] && j.Owner != "" && m[k] == j.Owner {
+			continue
+		}
 		if v := m[k]; v != "" && v != j.Project && (j.Same == nil || j.Same(v) != j.Project) {
 			j.add(ForeignNetwork, s, k+"="+v, "project-mark")
 		}

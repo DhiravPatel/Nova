@@ -215,7 +215,9 @@
  },
  "server": {
   "title": "The server itself needs a restart", "kernel": "Kernel {from} runs, and {to} is installed.", "for": "Because of: {names}", "since": "Due since {date}.",
-  "how": "NOVA cannot restart the server in this version. Choose a quiet moment and use a terminal:", "command": "Command that restarts the server"
+  "how": "NOVA cannot restart the server right now. Choose a quiet moment and use a terminal:", "ask": "Ask somebody who may restart the server.",
+  "plan": "Restart the server on {at}", "planAsk": "Restart the server on {at}?", "planBody": "Everything on it is away for a few minutes. Everybody who is signed in is told before. You can cancel this until then.", "planVerb": "Plan the restart", "planKeep": "Not now",
+  "planned": "{action, select, off {The server will be switched off on {at}.} other {The server will restart on {at}.}}", "cancel": "Cancel it", "reason": "Installed updates need a restart", "command": "Command that restarts the server"
  },
  "source": {
   "name": "Source", "state": "State", "owner": "Belongs to", "used": "In use", "fine": "In order", "off": "Removed", "silent": "Does not answer",

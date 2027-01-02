@@ -43,7 +43,7 @@ func (p *Project) chosen(parts []string) error {
 }
 
 func (m *Module) start(c *core.Ctx, in StartIn) (core.JobInfo, error) {
-	p, err := m.own(c, in.Project)
+	p, _, err := m.running(c, in.Project)
 	if err != nil {
 		return core.JobInfo{}, err
 	}
@@ -51,6 +51,9 @@ func (m *Module) start(c *core.Ctx, in StartIn) (core.JobInfo, error) {
 	case "", "development":
 	default:
 		return core.JobInfo{}, fault.Invalid("mode", "NOVA starts projects in development mode.")
+	}
+	if p.State == archived {
+		return core.JobInfo{}, resting()
 	}
 	// Continuing also makes sense for a project that has nothing to start.
 	more := c.Action.Name == "projects.continue"
@@ -62,6 +65,7 @@ func (m *Module) start(c *core.Ctx, in StartIn) (core.JobInfo, error) {
 	}
 	c.Note("parts", p.names(in.Parts))
 	return m.k.Jobs.Start(c, core.JobSpec{Kind: "projects.start", Title: "Start “" + p.Name + "”", Object: p.object(), CanStop: true, StopEffect: "What was started by this is stopped again.", Locks: []string{"project:" + p.ID}}, func(j *core.Job) (any, error) {
+		j.Ctx = as(j.Ctx, p)
 		asks, err := m.prepare(j, p.ID)
 		if err != nil {
 			return nil, about(err, p.ID)
@@ -106,6 +110,9 @@ func (m *Module) launch(c *core.Ctx, p *Project, h how) (int, error) {
 	}
 	if !p.Trusted {
 		return 0, notTrusted()
+	}
+	if p.State == archived {
+		return 0, resting()
 	}
 	if p.State == creating || p.State == incomplete {
 		return 0, fault.New(409, "PRJ-STATE", "This project is not ready yet.", "Finish its open points first.")
@@ -373,8 +380,9 @@ func (m *Module) named(c *core.Ctx, in NamedIn) (*Project, error) {
 
 func (m *Module) stop(c *core.Ctx, in NamedIn) (View, error) {
 	p, err := m.named(c, in)
+	w := c
 	if err == nil {
-		_, err = m.own(c, in.Project)
+		_, w, err = m.running(c, in.Project)
 	}
 	if err == nil {
 		err = p.chosen(in.Parts)
@@ -387,7 +395,7 @@ func (m *Module) stop(c *core.Ctx, in NamedIn) (View, error) {
 	}
 	c.Note("parts", p.names(in.Parts))
 	m.calm(c, p.ID)
-	if err := m.halt(c, p.ID, in.Parts); err != nil {
+	if err := m.halt(w, p.ID, in.Parts); err != nil {
 		return View{}, err
 	}
 	follow.Tell(c, "project.stopped", p.object(), core.Data{"parts": p.names(in.Parts), "reason": "person"})
@@ -397,7 +405,7 @@ func (m *Module) stop(c *core.Ctx, in NamedIn) (View, error) {
 func (m *Module) restart(c *core.Ctx, in NamedIn) (core.JobInfo, error) {
 	p, err := m.named(c, in)
 	if err == nil {
-		_, err = m.own(c, in.Project)
+		_, _, err = m.running(c, in.Project)
 	}
 	if err == nil {
 		err = p.chosen(in.Parts)
@@ -405,8 +413,12 @@ func (m *Module) restart(c *core.Ctx, in NamedIn) (core.JobInfo, error) {
 	if err != nil {
 		return core.JobInfo{}, err
 	}
+	if p.State == archived {
+		return core.JobInfo{}, resting()
+	}
 	c.Note("parts", p.names(in.Parts))
 	return m.k.Jobs.Start(c, core.JobSpec{Kind: "projects.start", Title: "Restart “" + p.Name + "”", Object: p.object(), CanStop: true, StopEffect: "What was started by this is stopped again.", Locks: []string{"project:" + p.ID}}, func(j *core.Job) (any, error) {
+		j.Ctx = as(j.Ctx, p)
 		j.Step("Stopping")
 		if err := m.halt(j.Ctx, p.ID, p.names(in.Parts)); err != nil {
 			return nil, err

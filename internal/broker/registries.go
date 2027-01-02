@@ -115,7 +115,7 @@ func hiderOf(values map[string]string) *redact.Redactor {
 // gets the chosen secrets, by name and only for the step that asks, and access
 // to the registries of the images it begins with. Both stay in memory.
 const (
-	askSecret = "/moby.buildkit.secrets.v1.Secrets/GetSecret"
+	askSecret = "/moby.buildkit.secrets.v1.Secrets/GetSecret" //nolint:gosec // the name of a method
 	askAccess = "/moby.filesync.v1.Auth/Credentials"
 )
 

@@ -682,7 +682,7 @@ func (r *reader) mounts(n *node) (out []Mount) {
 				_, _ = r.below(x, m.Source)
 				continue
 			default: // also above the project: the guard judges where it leads
-				m.Source = path.Join(r.in.Dir, m.Source)
+				m.Source = path.Join(r.in.Dir, r.in.Sub, m.Source)
 			}
 		case Named:
 			if m.Source != "" && !thingRule.MatchString(m.Source) {
@@ -807,7 +807,7 @@ func (r *reader) volumes(n *node) {
 			if r.in.Dir == "" {
 				_, _ = r.below(k.val, d)
 			} else {
-				x.Options["device"] = path.Join(r.in.Dir, d)
+				x.Options["device"] = path.Join(r.in.Dir, r.in.Sub, d)
 			}
 		}
 		if r.wants(func(s *Service) bool {

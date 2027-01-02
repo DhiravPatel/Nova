@@ -151,11 +151,14 @@ type Group struct {
 // Facts are looked up by the caller, because the settings do not show them.
 // Everything that is left out counts as unknown, which is never an advantage.
 type Facts struct {
-	Policy    Policy
-	Existing  bool   // the container exists; its settings come from inspect
-	Podman    bool   //
-	Project   string // the project the container belongs to, "" for none
-	Folder    string // folder of that project, decided by NOVA, "" for none
+	Policy   Policy
+	Existing bool   // the container exists; its settings come from inspect
+	Podman   bool   //
+	Project  string // the project the container belongs to, "" for none
+	Folder   string // folder of that project, decided by NOVA, "" for none
+	// Owner is the identity of NOVA's project that a stack was given to. A stack
+	// has a name of its own, so Project does not tell it.
+	Owner     string
 	ImageUser string // user that the image names
 	// Own: NOVA built the image or judged its origin when it fetched it. A bare
 	// fingerprint does not tell where an image comes from.

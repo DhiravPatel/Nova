@@ -44,6 +44,12 @@ export function registerTexts(id: string, module: string, first: unknown, rest: 
   if (!alias.has(module.toLowerCase())) alias.set(module.toLowerCase(), id);
 }
 
+/** Texts that are there from the start, for the parts of the desktop itself. */
+export function addTexts(ns: string, tree: unknown): void {
+  add(ns, tree);
+  complete.add(ns);
+}
+
 add('core', core);
 const files = import.meta.glob<{ default: unknown }>('../apps/*/en.json');
 for (const [id, a] of Object.entries(appTexts)) {

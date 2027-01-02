@@ -27,7 +27,7 @@ function draft({ headers, ...f }: Fields): Draft {
   const list = Object.fromEntries(headers.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.indexOf(':'); return i < 0 ? [l, ''] : [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }));
   return {
     ...f, name: f.name.trim(), project: f.project || undefined,
-    what: { ...f.what, vars: f.what.vars.filter((v) => v.name), command: web ? undefined : f.what.command, dir: web ? undefined : f.what.dir || undefined, request: web ? { ...f.what.request!, headers: list } : undefined, source: f.what.kind === 'snippet' || f.what.kind === 'task' ? f.what.source : undefined },
+    what: { ...f.what, vars: f.what.vars.filter((v) => v.name), command: web ? undefined : f.what.command, dir: web ? undefined : f.what.dir || undefined, request: web ? { ...f.what.request!, headers: list } : undefined, source: f.what.kind === 'snippet' || f.what.kind === 'task' || f.what.kind === 'nova' ? f.what.source : undefined },
   };
 }
 
@@ -41,7 +41,7 @@ export function Edit({ id, list }: { id: string; list: WishState<Listing> }) {
 function Editor({ list, old: latest }: { list: Listing; old?: Details }) {
   const t = useT('aut');
   const me = useMe();
-  const { setParams } = useWindow();
+  const { params, setParams } = useWindow();
   // The version that was opened: a change by others is refused when saving and does not replace what was typed.
   const [old] = useState(latest);
   const [f, setF] = useState<Fields>(() => (old ? from(old) : first(list)));
@@ -51,10 +51,19 @@ function Editor({ list, old: latest }: { list: Listing; old?: Details }) {
   const what = (x: Partial<Draft['what']>) => setF((a) => ({ ...a, what: { ...a.what, ...x } }));
   const limits = (x: Partial<Draft['limits']>) => setF((a) => ({ ...a, limits: { ...a.limits, ...x } }));
   const projects = useWish<{ projects: { id: string; name: string }[] }>('projects.list');
-  const sources = useWish<Sources>('automation.sources', { ...(f.project && { project: f.project }) }, { keep: true });
-  const back = () => setParams({ edit: undefined });
+  const sent = params.snippet && typeof params.project === 'string' ? params.project : undefined;
+  const at = sent ?? f.project;
+  const sources = useWish<Sources>('automation.sources', { ...(at && { project: at }) }, { keep: true });
+  const back = () => setParams({ edit: undefined, snippet: undefined, project: undefined });
+  // A snippet sends itself here with all its values (RBK-01).
+  const wanted = old ? undefined : sources.data?.snippets.find((o) => o.id === params.snippet);
+  useEffect(() => {
+    if (!wanted) return;
+    setF((a) => ({ ...a, project: sent ?? a.project, name: a.name || wanted.name, what: { ...a.what, kind: 'snippet', source: wanted.id, command: wanted.command ?? '', dir: wanted.dir ?? a.what.dir } }));
+    setParams({ snippet: undefined, project: undefined }, { replace: true });
+  }, [wanted, sent, setParams]);
   const save = useAction<Draft & { seen?: string }, Schedule>('automation.save', {
-    faults: 'inline', done: (s) => t(old ? 'form.changed' : 'form.saved', { name: s.name }), invalidate: ['automation.list', 'automation.get'], onDone: (s) => setParams({ edit: undefined, schedule: s.id }),
+    faults: 'inline', done: (s) => t(old ? 'form.changed' : 'form.saved', { name: s.name }), invalidate: ['automation.list', 'automation.get'], onDone: (s) => setParams({ edit: undefined, snippet: undefined, schedule: s.id }),
     undo: (s) => (old ? { action: 'automation.save', input: { ...draft(from(old)), id: old.id } } : { action: 'automation.remove', input: { id: s.id, name: s.name } }),
   });
   useUnsaved(dirty && !save.busy ? { name: f.name || t('form.new') } : null);
@@ -68,6 +77,7 @@ function Editor({ list, old: latest }: { list: Listing; old?: Details }) {
   ];
   const offers = f.what.kind === 'snippet' ? sources.data?.snippets : sources.data?.tasks;
   const web = f.what.kind === 'request';
+  const own = f.what.kind === 'nova'; // only its module changes what it does
   const choose = (kind: Draft['what']['kind']) => {
     what({ kind, source: undefined });
     // Reading an address twice does no harm; of a command nobody knows.
@@ -79,8 +89,9 @@ function Editor({ list, old: latest }: { list: Listing; old?: Details }) {
       <div className="mx-auto max-w-prose">
         <Form submit={t('form.save')} busy={save.busy} fault={save.fault} onCancel={back} onSubmit={() => save.run({ ...draft(f), ...(old && { seen: old.changed }) })}>
           <Field label={t('form.name')} hint={t('form.nameHint')} error={wrong('name')} required><TextInput value={f.name} onChange={(name) => put({ name })} /></Field>
-          <Field label={t('form.kind')}><Segmented label={t('form.kind')} value={f.what.kind} onChange={choose} options={kinds} /></Field>
-          {!list.commands && <p className="text-soft">{t('form.noCommands')}</p>}
+          {own && <Notice title={f.what.command}>{t('form.own')}</Notice>}
+          {!own && <Field label={t('form.kind')}><Segmented label={t('form.kind')} value={f.what.kind} onChange={choose} options={kinds} /></Field>}
+          {!own && !list.commands && <p className="text-soft">{t('form.noCommands')}</p>}
           {(f.what.kind === 'snippet' || f.what.kind === 'task') && (
             <Field label={t('form.source')} error={wrong('source')} required><Select value={f.what.source ?? ''} onChange={(v) => { const o = offers?.find((x) => x.id === v); what({ source: v, command: o?.command ?? f.what.command, dir: o?.dir ?? f.what.dir }); }} options={(offers ?? []).map((o) => ({ value: o.id, label: o.name }))} /></Field>
           )}
@@ -89,10 +100,10 @@ function Editor({ list, old: latest }: { list: Listing; old?: Details }) {
               <Field label={t('form.method')}><Select value={f.what.request!.method} onChange={(method) => { what({ request: { ...f.what.request!, method } }); if (method === 'POST' || method === 'PATCH') limits({ repeatable: false, retries: 0 }); }} options={['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => ({ value: m, label: m }))} /></Field>
               <Field label={t('form.url')} hint={t('form.urlHint')} error={wrong('url')} required><TextInput mono inputMode="url" value={f.what.request!.url} onChange={(url) => what({ request: { ...f.what.request!, url } })} /></Field>
             </>
-          ) : <Field label={t('form.command')} hint={t('form.commandHint')} error={wrong('command')} required><TextArea mono rows={3} value={f.what.command ?? ''} onChange={(command) => what({ command, ...(f.what.source && { kind: 'command', source: undefined }) })} /></Field>}
-          {projects.data && projects.data.projects.length > 0 && <Field label={t('form.project')} error={wrong('project')}><Select value={f.project ?? ''} onChange={(v) => { put({ project: v || undefined }); what({ env: v ? (f.what.env ?? 'development') : undefined }); }} options={[{ value: '', label: t('form.noProject') }, ...projects.data.projects.map((p) => ({ value: p.id, label: p.name }))]} /></Field>}
+          ) : !own && <Field label={t('form.command')} hint={t('form.commandHint')} error={wrong('command')} required><TextArea mono rows={3} value={f.what.command ?? ''} onChange={(command) => what({ command, ...(f.what.source && { kind: 'command', source: undefined }) })} /></Field>}
+          {!own && projects.data && projects.data.projects.length > 0 && <Field label={t('form.project')} error={wrong('project')}><Select value={f.project ?? ''} onChange={(v) => { put({ project: v || undefined }); what({ env: v ? (f.what.env ?? 'development') : undefined }); }} options={[{ value: '', label: t('form.noProject') }, ...projects.data.projects.map((p) => ({ value: p.id, label: p.name }))]} /></Field>}
           {f.project && <Field label={t('form.env')} hint={t('form.envHint')}><Segmented label={t('form.env')} value={f.what.env ?? 'development'} onChange={(env) => what({ env })} options={['development', 'test', 'production'].map((e) => ({ value: e, label: t(`env.${e}` as 'env.test') }))} /></Field>}
-          {!web && <Field label={t('form.dir')} hint={t('form.dirHint')} error={wrong('dir')}><TextInput mono value={f.what.dir ?? ''} onChange={(dir) => what({ dir })} /></Field>}
+          {!web && !own && <Field label={t('form.dir')} hint={t('form.dirHint')} error={wrong('dir')}><TextInput mono value={f.what.dir ?? ''} onChange={(dir) => what({ dir })} /></Field>}
 
           <Field label={t('form.time')} hint={t('form.timeHint')} error={wrong('when') ?? (times.fault ? `${times.fault.message} ${times.fault.next}` : undefined)} required><TextInput value={f.when} onChange={(when) => put({ when })} /></Field>
           <Field label={t('form.zone')} error={wrong('zone')} required><Combobox strict value={f.zone} onChange={(zone) => put({ zone })} options={zones()} /></Field>
@@ -108,17 +119,17 @@ function Editor({ list, old: latest }: { list: Listing; old?: Details }) {
               <Field label={t('form.missed')}><Choice label={t('form.missed')} value={f.missed} onChange={(missed) => put({ missed })} options={(['never', 'once', 'all'] as const).map((v) => ({ value: v, label: t(`missed.${v}`) }))} /></Field>
               <Field label={t('form.priority')} hint={t('form.priorityHint')}><Segmented label={t('form.priority')} value={f.limits.priority} onChange={(priority) => limits({ priority })} options={(['low', 'normal', 'high'] as const).map((v) => ({ value: v, label: t(`priority.${v}`) }))} /></Field>
               <Field label={t('form.spread')} hint={t('form.spreadHint')} error={wrong('spread')}><NumberInput value={f.spread / 60} onChange={(v) => put({ spread: Math.round((v ?? 0) * 60) })} min={0} max={360} unit={t('form.unit.minutes')} /></Field>
-              <Field label={t('form.must')} hint={t('form.wordHint')} error={wrong('must')}><TextInput value={f.limits.must ?? ''} onChange={(must) => limits({ must })} /></Field>
-              <Field label={t('form.mustNot')} error={wrong('mustNot')}><TextInput value={f.limits.mustNot ?? ''} onChange={(mustNot) => limits({ mustNot })} /></Field>
+              {!own && <Field label={t('form.must')} hint={t('form.wordHint')} error={wrong('must')}><TextInput value={f.limits.must ?? ''} onChange={(must) => limits({ must })} /></Field>}
+              {!own && <Field label={t('form.mustNot')} error={wrong('mustNot')}><TextInput value={f.limits.mustNot ?? ''} onChange={(mustNot) => limits({ mustNot })} /></Field>}
               <Field label={t('form.keepDays')} error={wrong('keepDays')}><NumberInput value={f.limits.keepDays} onChange={(v) => limits({ keepDays: v ?? 0 })} min={1} max={730} unit={t('form.unit.days')} /></Field>
               <Field label={t('form.keepMb')} error={wrong('keepMb')}><NumberInput value={f.limits.keepMb} onChange={(v) => limits({ keepMb: v ?? 0 })} min={1} max={5000} unit={t('form.unit.mb')} /></Field>
-              {web && <Field label={t('form.headers')} hint={t('form.headersHint')} error={wrong('headers')}><TextArea mono rows={3} value={f.headers} onChange={(headers) => put({ headers })} /></Field>}
+              {web && <Field label={t('form.headers')} hint={t('form.headersHint', { example: '${TOKEN}' })} error={wrong('headers')}><TextArea mono rows={3} value={f.headers} onChange={(headers) => put({ headers })} /></Field>}
               {web && !['GET', 'HEAD'].includes(f.what.request!.method) && <Field label={t('form.body')} error={wrong('body')}><TextArea mono rows={3} value={f.what.request!.body ?? ''} onChange={(body) => what({ request: { ...f.what.request!, body } })} /></Field>}
-              <Variables list={f.what.vars} onChange={(vars) => what({ vars })} error={wrong('vars')} />
+              {!own && <Variables list={f.what.vars} onChange={(vars) => what({ vars })} error={wrong('vars')} />}
             </div>
           </Disclosure>
-          {changesWork ? <Notice tone="warning">{t('form.newOwner', { owner: old.ownerName })}</Notice> : (!old || old.mine) && <p className="text-soft">{t('form.as', { account: me.person.account })}</p>}
-          <Try of={draft(f)} disabled={!f.name.trim() || (web ? !f.what.request!.url : !f.what.command?.trim())} />
+          {changesWork ? <Notice tone="warning">{t('form.newOwner', { owner: old.ownerName })}</Notice> : !own && (!old || old.mine) && <p className="text-soft">{t('form.as', { account: me.person.account })}</p>}
+          {!own && <Try of={draft(f)} disabled={!f.name.trim() || (web ? !f.what.request!.url : !f.what.command?.trim())} />}
         </Form>
       </div>
     </Page>

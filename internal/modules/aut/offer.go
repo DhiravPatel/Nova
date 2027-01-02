@@ -53,6 +53,9 @@ func (m *Module) RunAs(c *core.Ctx, o Order) (worker.State, error) {
 	if c.Person == nil || c.Person.Account == "" {
 		return none, fault.New(409, "NO-ACCOUNT", "Your identity is not linked to a Linux account yet.", "Ask an administrator to link one.")
 	}
+	if o.What.Kind == Nova {
+		return none, elsewhere()
+	}
 	if o.When == "" {
 		o.When, o.Zone, o.Missed = "@daily", "UTC", missedNever
 	}

@@ -121,6 +121,7 @@ it('AUT02: explains old jobs, takes one over and gives it back', async () => {
   expect(await screen.findByText('This line has an unusual form.')).toBeTruthy();
   expect(screen.getByText('The account tom does not exist any more')).toBeTruthy();
   expect(screen.getByText('Output is thrown away')).toBeTruthy();
+  expect(screen.getByText('Adopted with shop-api')).toBeTruthy(); // INS-13
   expect(await problems()).toEqual([]);
   await user.click(screen.getByRole('button', { name: 'Take over' }));
   const d = await screen.findByRole('dialog', { name: 'Take over this job?' });
@@ -138,4 +139,13 @@ it('shows a viewer everything and no way to change it', async () => {
   expect(screen.queryByRole('tab', { name: 'Old tables' })).toBeNull();
   act(() => server.emit('run.finished', { kind: 'schedule', id: 'clean', name: 'Clean up uploads' }, {}));
   expect(screen.getByText('Clean up uploads')).toBeTruthy();
+});
+
+it('CTR24 T12: of work that NOVA does itself only the times can be changed', async () => {
+  const { server } = await start({ edit: 'images' });
+  expect(await screen.findByText('Clean up Docker: images, if unused and older than 7 days')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Try it now' })).toBeNull();
+  expect(screen.queryByText('What it runs')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Save schedule' }));
+  await waitFor(() => expect(sent(server, 'automation.save')).toMatchObject({ id: 'images', what: { kind: 'nova', source: 'containers.clean', input: '{"engine":"docker"}' } }));
 });

@@ -327,12 +327,17 @@ export class MockSocket implements SocketLike {
       onIn: (f) => inn.push(f),
       onBytes: (f) => bin.push(f),
     };
+    // What the browser sends before the handler runs waits for it, as on the server.
+    const early: unknown[] = [];
+    inn.push((d) => void early.push(d));
     const entry: { stream: MockStream; clean?: () => void; in: typeof inn; bin: typeof bin } = { stream, in: inn, bin };
     this.subs.set(m.id, entry);
     // Messages come after the subscription is known, as on a real connection.
     setTimeout(() => {
       if (!this.subs.has(m.id)) return;
+      inn.length = 0;
       entry.clean = fn(m.input, stream) ?? undefined;
+      for (const d of early) inn.forEach((f) => f(d));
     }, 0);
   }
 }

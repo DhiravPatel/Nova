@@ -13,6 +13,8 @@ export interface NoticeSpec {
   /** Notices with the same key replace each other. */
   key?: string;
   detail?: string;
+  /** What was done; in learning mode the command behind it is shown (HLP-01). */
+  behind?: { action: string; input: unknown };
   /** 0: stays until it is closed. */
   forMs?: number;
 }

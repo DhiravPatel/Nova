@@ -49,4 +49,12 @@ describe('texts', () => {
     }
     expect(missing).toEqual([]);
   });
+  // Dock and search show these before an application is loaded, when only its "app" part is there (vite.texts.ts).
+  it.each(places.slice(1))('%s: name and commands stand in the "app" part', (_, files, texts) => {
+    const have = new Set(flat(texts).map(([k]) => k));
+    const code = files.filter((f) => f.endsWith('/index.ts')).map((f) => readFileSync(f, 'utf8')).join('\n');
+    const used = [...code.matchAll(/\b(?:title|keywords): '([^']+)'/g)].map((m) => m[1]!);
+    expect(used).toContain('app.title');
+    expect(used.filter((k) => !k.startsWith('app.') || !have.has(k))).toEqual([]);
+  });
 });

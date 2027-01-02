@@ -43,6 +43,8 @@ export interface Change {
   old?: Value;
   new?: Value;
   reason?: string;
+  /** Changed together with others. */
+  batch?: string;
 }
 export interface History {
   changes: Change[];

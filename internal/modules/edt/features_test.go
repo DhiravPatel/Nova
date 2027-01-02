@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -181,16 +182,16 @@ func TestEDT06_T04_WhoIsAskedFirst(t *testing.T) {
 }
 
 // fakeTasks answers as the worker does.
-func fakeTasks(k *coretest.Kit, list []tasks.Task, news ...tasks.News) (started *tasks.StartIn, stopped *bool) {
-	started, stopped = new(tasks.StartIn), new(bool)
+func fakeTasks(k *coretest.Kit, list []tasks.Task, news ...tasks.News) (started *atomic.Pointer[tasks.StartIn], stopped *atomic.Bool) {
+	started, stopped = new(atomic.Pointer[tasks.StartIn]), new(atomic.Bool)
 	ops.Handle(k.Worker, "task.find", func(*ops.Call, tasks.DirIn) (tasks.FindOut, error) { return tasks.FindOut{Tasks: list}, nil })
 	ops.Handle(k.Worker, "task.states", func(*ops.Call, tasks.ProjectIn) ([]tasks.State, error) { return []tasks.State{}, nil })
 	ops.Handle(k.Worker, "task.start", func(_ *ops.Call, in tasks.StartIn) (tasks.State, error) {
-		*started = in
+		started.Store(&in)
 		return tasks.State{Phase: "running"}, nil
 	})
 	ops.Handle(k.Worker, "task.stop", func(*ops.Call, tasks.Ref) (tasks.State, error) {
-		*stopped = true
+		stopped.Store(true)
 		return tasks.State{Phase: "ended", Reason: "stop"}, nil
 	})
 	ops.Stream(k.Worker, "task.follow", func(c *ops.Call, _ tasks.FollowIn, s *rpc.Stream) error {
@@ -230,8 +231,8 @@ func TestEDT18_TasksAsJobs(t *testing.T) {
 			var j core.JobInfo
 			dev.Do("editor.task.start", in, "", &j)
 			j = k.WaitJob(j.ID)
-			if string(j.State) != c.state || st.Command != "npm run test" || st.Sub != "api" || st.Dir != w.dir {
-				t.Fatalf("%+v %+v", j, st)
+			if s := st.Load(); string(j.State) != c.state || s == nil || s.Command != "npm run test" || s.Sub != "api" || s.Dir != w.dir {
+				t.Fatalf("%+v %+v", j, s)
 			}
 			if c.error != "" && (j.Error == nil || j.Error.Code != c.error || j.Error.Message != `The task "test" failed after 12 seconds.` || !strings.Contains(j.Error.Next, "a.ts, line 7")) {
 				t.Fatalf("%+v", j.Error)
@@ -253,7 +254,7 @@ func TestEDT18_StopEndsTheTask(t *testing.T) {
 	var j core.JobInfo
 	dev.Do("editor.task.start", M{"project": "shop", "task": "0123456789ab"}, "", &j)
 	dev.Do("jobs.stop", M{"id": j.ID}, "", nil)
-	if k.WaitJob(j.ID); !*stopped {
+	if k.WaitJob(j.ID); !stopped.Load() {
 		t.Fatal("the task goes on without anybody who knows it")
 	}
 }
@@ -278,8 +279,9 @@ func TestEDT18_OwnTasks(t *testing.T) {
 	dev.Do("editor.task.save", M{"project": "shop", "task": id, "name": "Seed it", "command": "./seed.sh"}, "", &out)
 	var j core.JobInfo
 	dev.Do("editor.task.start", M{"project": "shop", "task": id}, "", &j)
-	if k.WaitJob(j.ID); st.Command != "./seed.sh" || st.Name != "Seed it" {
-		t.Fatalf("%+v", st)
+	k.WaitJob(j.ID)
+	if s := st.Load(); s == nil || s.Command != "./seed.sh" || s.Name != "Seed it" {
+		t.Fatalf("%+v", s)
 	}
 	dev.Do("editor.task.remove", M{"project": "shop", "task": id}, "", &out)
 	if len(out.Tasks) != 0 {
@@ -314,9 +316,13 @@ type service struct {
 
 func (x *service) play(k *coretest.Kit) {
 	ops.Handle(k.Helper, protapi.OpRead, func(_ *ops.Call, in protapi.ReadIn) (*protapi.File, error) {
+		x.Lock()
+		defer x.Unlock()
 		return &protapi.File{Path: in.Path, Version: x.version, Content: []byte("server {\n  listen 80;\n  server_name shop.example.org www.shop.example.org _;\n}\n"), About: x.about}, nil
 	})
 	ops.Handle(k.Helper, protapi.OpRestore, func(_ *ops.Call, in protapi.RestoreIn) (*protapi.Written, error) {
+		x.Lock()
+		defer x.Unlock()
 		x.restored = in
 		return &protapi.Written{Path: in.Path, Version: "v1", Kept: "k2"}, nil
 	})
@@ -330,6 +336,8 @@ func (x *service) play(k *coretest.Kit) {
 		return M{}, nil
 	})
 	ops.Handle(k.Worker, "edit.health", func(_ *ops.Call, in edt.HealthIn) (edt.Health, error) {
+		x.Lock()
+		defer x.Unlock()
 		x.hosts = in.Hosts
 		h := x.looks[0]
 		if len(x.looks) > 1 {
@@ -368,6 +376,8 @@ func TestEDT12_T03_TakeOverAndWatch(t *testing.T) {
 		// One bad look may be the change itself.
 		x := &service{looks: []edt.Health{good, bad, good}}
 		_, j, e := run(t, x)
+		x.Lock()
+		defer x.Unlock()
 		if j.State != "succeeded" || x.reloads != 1 || x.restored.Path != "" || e.Data["result"] != "taken" {
 			t.Fatalf("%+v %+v", j, x)
 		}
@@ -378,6 +388,8 @@ func TestEDT12_T03_TakeOverAndWatch(t *testing.T) {
 	t.Run("harm", func(t *testing.T) {
 		x := &service{looks: []edt.Health{good, bad}}
 		_, j, e := run(t, x)
+		x.Lock()
+		defer x.Unlock()
 		if j.Error == nil || j.Error.Code != "EDT-12-E2" || x.reloads != 2 || e.Data["result"] != "returned" {
 			t.Fatalf("%+v %+v", j, x)
 		}
@@ -398,7 +410,9 @@ func TestEDT12_T03_TakeOverAndWatch(t *testing.T) {
 			"changed": {func() { x.version, x.about = "v9", protapi.About{Service: "nginx.service"} }, M{}, "EDT-CONFIG-CHANGED"},
 			"hostile": {func() {}, M{"service": "nginx.service; id"}, "INVALID"},
 		} {
+			x.Lock()
 			c.change()
+			x.Unlock()
 			y := M{}
 			for k, v := range in {
 				y[k] = v
@@ -406,11 +420,13 @@ func TestEDT12_T03_TakeOverAndWatch(t *testing.T) {
 			for k, v := range c.in {
 				y[k] = v
 			}
-			_, err := admin.Try("editor.config.take", y, strings.TrimSuffix(y["service"].(string), ".service"))
+			_, err := admin.Confirmed().Try("editor.config.take", y, strings.TrimSuffix(y["service"].(string), ".service"))
 			if code(err) != c.code {
 				t.Errorf("%s: %v", name, err)
 			}
+			x.Lock()
 			x.version, x.about = "v2", protapi.About{Service: "nginx.service"}
+			x.Unlock()
 		}
 	})
 }
@@ -437,6 +453,7 @@ func TestEDT15_Style(t *testing.T) {
 	if out.Mine["keys"] != "modal" || out.Here["tabSize"] != 8.0 || out.Root != w.dir {
 		t.Fatalf("%+v", out)
 	}
+	out = StyleOut{}
 	dev.Do("editor.style.save", M{"values": M{"fontSize": nil}}, "", &out) // T07
 	if _, still := out.Mine["fontSize"]; still || len(out.Here) != 0 {
 		t.Fatalf("%+v", out)

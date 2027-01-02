@@ -2,6 +2,7 @@ import { tr } from '@/i18n';
 import { localFault, toFault } from './fault.ts';
 import { live, type RequestOptions } from './live.ts';
 import { askConfirm, askIdentity, type Ask } from './questions.ts';
+import { remember } from './recent.ts';
 import { uuid } from './store.ts';
 
 export interface WishOptions extends Omit<RequestOptions, 'confirm'> {
@@ -25,7 +26,9 @@ export async function wish<Out = unknown>(action: string, input: unknown = {}, o
   for (;;) {
     const period = live.period;
     try {
-      return (await live.request(action, input, { ...rest, confirm, idem: mark })) as Out;
+      const out = (await live.request(action, input, { ...rest, confirm, idem: mark })) as Out;
+      if (!opts.reading && interactive) remember(action, input);
+      return out;
     } catch (e) {
       const f = toFault(e);
       if (f.code === 'SIGNED-OUT' && period === live.period) live.onSignedOut();
@@ -34,7 +37,7 @@ export async function wish<Out = unknown>(action: string, input: unknown = {}, o
       if (f.code === 'CONFIRM') {
         const object = String(f.data?.['object'] ?? '');
         const text = words ?? { title: tr('core', 'confirm.title', { object }), body: tr('core', 'confirm.body'), verb: tr('core', 'confirm.verb'), keep: tr('core', 'confirm.keep') };
-        if ((await askConfirm(f, text, f.data?.['typed'] ? object : undefined)) !== 'yes') throw localFault('cancelled');
+        if ((await askConfirm(f, { behind: { action, input }, ...text }, f.data?.['typed'] ? object : undefined)) !== 'yes') throw localFault('cancelled');
         confirm = { object };
       } else if (!(await askIdentity(String(f.data?.['action'] ?? action), words?.title))) {
         throw localFault('cancelled');

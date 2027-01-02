@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
+import { fault } from '@/mock';
 import { mock, onlyPermissions, problems, renderApp, setDesktop, startFeeds } from '@/testing';
 import texts from './en.json';
 import app from './index.ts';
@@ -159,10 +160,33 @@ it('PKG-06 restarts what can be restarted alone, and names an open shell', async
   await waitFor(() => expect(sent(server, 'packages.renew')?.confirm).toEqual({ object: 'cron, nginx' }));
 });
 
-it('PKG-06-E1 tells how the server itself is restarted', async () => {
-  await show({ tab: 'restarts' }, {}, ({ handle }) => handle('packages.restarts', () => ({ list: [], server: true, kernel: '6.8.0-45', installed: '6.8.0-48', for: ['linux-image'] })));
+const due = { list: [], server: true, kernel: '6.8.0-45', installed: '6.8.0-48', for: ['linux-image'] };
+it('PKG-06-E1 offers to plan the restart of the server, and to cancel it', async () => {
+  let plan: object | undefined;
+  const server = await show({ tab: 'restarts' }, {}, ({ handle }) => {
+    handle('packages.restarts', () => due);
+    handle('server.power.look', () => ({ server: 'nova-1', window: '2030-01-02T03:00:00Z', plan }));
+    handle('server.power.set', (_, c) => { c.confirm('Critical', 'nova-1'); return (plan = { at: '2030-01-02T03:00:00Z', state: 'planned', action: 'restart' }); });
+    handle('server.power.cancel', () => (plan = { at: '2030-01-02T03:00:00Z', state: 'canceled', action: 'restart' }));
+  });
   expect(await screen.findByText('Kernel 6.8.0-45 runs, and 6.8.0-48 is installed.')).toBeTruthy();
-  expect(screen.getByText('sudo systemctl reboot')).toBeTruthy();
+  await click(/^Restart the server on/);
+  const d = await screen.findByRole('alertdialog').catch(() => screen.findByRole('dialog'));
+  await user.type(within(d).getByRole('textbox'), 'nova-1');
+  await user.click(within(d).getByRole('button', { name: 'Plan the restart' }));
+  expect(await screen.findByText(/^The server will restart on/)).toBeTruthy();
+  expect(sent(server, 'server.power.set')).toMatchObject({ confirm: { object: 'nova-1' }, input: { server: 'nova-1', action: 'restart', when: 'window', wait: true } });
+  expect(await problems()).toEqual([]);
+  await click('Cancel it');
+  expect(await screen.findByRole('button', { name: /^Restart the server on/ })).toBeTruthy();
+});
+
+it('PKG-06-E1 names the command when NOVA cannot restart the server', async () => {
+  await show({ tab: 'restarts' }, {}, ({ handle }) => {
+    handle('packages.restarts', () => due);
+    handle('server.power.look', () => { throw fault('UNAVAILABLE', 'Not now.'); });
+  });
+  expect(await screen.findByText('sudo systemctl reboot')).toBeTruthy();
 });
 
 it('PKG-08 adds a source only after the fingerprint was compared', async () => {

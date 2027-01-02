@@ -333,7 +333,7 @@ func (e *Examiner) pass(p Packet) Tri {
 	if before == No || p.markOdd && before == Unknown {
 		return before
 	}
-	then := Yes
+	var then Tri
 	if e.local(p.Dst) {
 		then = w.hook("input", &p)
 	} else {

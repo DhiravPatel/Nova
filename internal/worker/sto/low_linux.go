@@ -140,3 +140,9 @@ func hold(in stoapi.HoldIn) error {
 	}
 	return nil
 }
+
+// readsNoted tells whether this disk keeps the time when a file was read.
+func readsNoted(fd int) bool {
+	var s unix.Statfs_t
+	return unix.Fstatfs(fd, &s) == nil && s.Flags&unix.ST_NOATIME == 0
+}

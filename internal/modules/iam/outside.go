@@ -3,7 +3,9 @@ package iam
 import (
 	"context"
 	"net/netip"
+	"time"
 
+	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
 )
 
@@ -64,4 +66,48 @@ func (m *Module) Guess(ctx context.Context, what string, ip netip.Addr, stored, 
 		m.block(ctx, w.net, v.targets, v.failures)
 	}
 	return false, v.failures, nil
+}
+
+// SessionBegan is when a session was opened. Who changes a door of the server
+// proves with a session that began afterwards that the way still exists
+// (CLD-03).
+func (m *Module) SessionBegan(ctx context.Context, id string) (time.Time, error) {
+	var at string
+	if err := m.k.DB().QueryRowContext(ctx, `SELECT created_at FROM iam_session WHERE id = ?`, id).Scan(&at); err != nil {
+		return time.Time{}, err
+	}
+	return core.ParseTime(at), nil
+}
+
+// SignIn is a session of NOVA as the page about all sign-ins shows it
+// (SEC-07). It has nothing that could open the session.
+type SignIn struct {
+	Ref    string `json:"-"` // the number of the session, which opens nothing
+	Person string `json:"person"`
+	Name   string `json:"name"`
+	Method string `json:"method"`
+	Device string `json:"device"`
+	From   string `json:"from"`
+	Tunnel bool   `json:"tunnel"`
+	At     string `json:"at"`
+	Ended  string `json:"ended,omitempty"`
+}
+
+// SignIns lists the sessions that began after a time, newest first.
+func (m *Module) SignIns(ctx context.Context, since time.Time, limit int) ([]SignIn, error) {
+	rows, err := m.k.DB().QueryContext(ctx, `SELECT s.id, s.person, coalesce(i.name, ''), s.method, s.device, s.ip, s.mode = 'tunnel', s.created_at, s.ended_at
+		FROM iam_session s LEFT JOIN iam_identity i ON i.id = s.person WHERE s.created_at >= ? ORDER BY s.created_at DESC LIMIT ?`, core.FormatTime(since), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []SignIn{}
+	for rows.Next() {
+		var s SignIn
+		if err := rows.Scan(&s.Ref, &s.Person, &s.Name, &s.Method, &s.Device, &s.From, &s.Tunnel, &s.At, &s.Ended); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
 }

@@ -20,6 +20,7 @@ export default defineMock(({ handle, emit, job }) => {
       concerned: true, why: 'This server is affected, because it runs version 0.1.0.', closed: true, lifted: false, message: 'Previews are closed for safety.',
     }],
   };
+  handle('api.uses.list', () => [{ token: 'tb', name: 'Build system', person: 'Robin Example', action: 'services.start-again', state: 'ending', ends: { version: '2', after: '2028-01-31' }, count: 12, firstAt: at(-30), lastAt: at(-1) }]);
   handle('upd.status', () => s);
   handle('upd.check', () => (s = { ...s, checkedAt: at(0) }));
   handle('upd.upload-list', ({ content }) => {

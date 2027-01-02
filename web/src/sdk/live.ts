@@ -52,6 +52,8 @@ export interface RequestOptions {
 }
 
 export interface StreamHandlers {
+  /** Only follows something: when Core stops, it is asked for again after the last number, as after a break. */
+  follow?: boolean;
   onMessage?(data: unknown, seq: number | null): void;
   onBinary?(bytes: Uint8Array): void;
   /** Too much was missed. Ask for a fresh state. */
@@ -94,7 +96,7 @@ interface Sub {
 }
 
 const OPEN = 1;
-export const TIMES = { ping: 2000, pingHidden: 20_000, dead: 4500, opening: 5000, slow: 500, recover: 10_000, limitedRetry: 30_000, wish: 60_000 };
+export const TIMES = { ping: 2000, pingHidden: 20_000, dead: 4500, opening: 5000, slow: 500, recover: 10_000, limitedRetry: 30_000, coreAway: 2000, wish: 60_000 };
 
 export class Live {
   readonly state = store<Connection>({ phase: 'idle', delayMs: null, lastAt: 0, lostAt: null, retryAt: null });
@@ -324,6 +326,11 @@ export class Live {
       case 'end':
         if (!sub) return;
         this.byId.delete(sub.id);
+        if (sub.h.follow && m.error?.code === 'PART-UNAVAILABLE' && m.error.data?.['part'] === 'core') {
+          sub.sent = false;
+          setTimeout(() => this.subs.has(sub) && sub.wanted && this.open(sub), TIMES.coreAway);
+          return;
+        }
         this.subs.delete(sub);
         sub.wanted = sub.sent = false;
         if (m.error?.code === 'SIGNED-OUT') this.onSignedOut();

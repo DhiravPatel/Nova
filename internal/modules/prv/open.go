@@ -153,6 +153,9 @@ type permit struct {
 	inodes  []uint64
 	kind    string
 	silent  bool
+	uid     uint32
+	program string
+	own     bool
 }
 
 // permitted looks at the port as it is now and decides for this person.
@@ -186,6 +189,7 @@ func (m *Module) permitted(c *core.Ctx, port int) (out permit, err error) {
 		}
 		if a, ok := ports.Local(e.Addresses, e.Only6); ok && (hit == nil || a.Is4()) {
 			hit, out.address, out.kind = &l.Entries[i], a.String(), ports.KindOf(e.Program, port).ID
+			out.uid, out.program, out.own = e.UID, e.Program, e.UID == l.UID
 		}
 	}
 	slices.Sort(out.inodes)

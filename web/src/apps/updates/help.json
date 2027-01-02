@@ -1,0 +1,36 @@
+{
+  "intro": "Keep NOVA itself up to date and healthy.",
+  "parts": [
+    {
+      "at": "tab.versions",
+      "text": "Which version runs, and whether a newer one exists."
+    },
+    {
+      "at": "tab.health",
+      "text": "Whether each part of NOVA works."
+    },
+    {
+      "at": "back.title",
+      "text": "Versions to which you can return."
+    },
+    {
+      "at": "holes.title",
+      "text": "Security holes of NOVA, and whether they concern you."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Check for a new version",
+      "to": "do:updates/check"
+    },
+    {
+      "text": "See whether NOVA is healthy",
+      "to": "do:updates/health"
+    },
+    {
+      "text": "Read how to go back",
+      "to": "article:updates"
+    }
+  ],
+  "article": "updates"
+}

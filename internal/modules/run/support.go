@@ -307,7 +307,7 @@ func suggest(c stored, u UsedLine, offers []run.Offer, now time.Time) *Next {
 func calendarWarning(checked string) *fault.Fault {
 	t, err := time.Parse(time.DateOnly, checked)
 	if err != nil {
-		return nil
+		return nil //nolint:nilerr // without languages there is no day; every other calendar was checked (cal.Check)
 	}
 	n := int(time.Since(t).Hours() / 24)
 	if n <= calendarDays {

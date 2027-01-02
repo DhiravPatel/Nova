@@ -40,6 +40,13 @@ type UseOf struct {
 	PeakMemory float64 `json:"peakMemory"`
 	PeakCPU    float64 `json:"peakCpu"` // percent of a core
 	PeakAt     string  `json:"peakAt,omitempty"`
+	// Disk is the space of the folder of the project, as it was counted at
+	// DiskAt; DiskMore is what came on since the beginning of the period.
+	// DiskPart: some folders could not be read.
+	Disk     Maybe  `json:"disk,omitzero"`
+	DiskMore Maybe  `json:"diskMore,omitzero"`
+	DiskAt   string `json:"diskAt,omitempty"`
+	DiskPart bool   `json:"diskPart,omitempty"`
 }
 
 // Loose is a unit that belongs to no project, or was assigned by hand.
@@ -287,11 +294,31 @@ func (m *Module) use(c *core.Ctx, in useIn) (useOut, error) {
 	for _, b := range bags {
 		all.add(b.amounts)
 	}
+	room, err := m.spaces(c, from)
+	if err != nil {
+		return out, err
+	}
+	// A project that did nothing takes space all the same; one that is gone
+	// takes none.
+	plots, _ := m.plots()
+	there := map[string]bool{}
+	for _, p := range plots {
+		there[p.ID] = true
+		if _, ok := room[p.ID]; ok && bags["project:"+p.ID] == nil {
+			bags["project:"+p.ID] = &bag{kind: "project", id: p.ID, name: p.Name}
+		}
+	}
 	may := func(id string) bool { return c.MayIn("projects.read", id) }
 	whole := c.MayAll("metrics.read")
 	merged := map[string]*UseOf{}
 	for key, b := range bags {
-		u := UseOf{Kind: b.kind, ID: b.id, Name: b.name, CPU: b.CPU, Read: b.Read, Write: b.Write, In: b.In, Out: b.Out, CPUTrend: unknownValue, MemoryTrend: unknownValue}
+		u := UseOf{Kind: b.kind, ID: b.id, Name: b.name, CPU: b.CPU, Read: b.Read, Write: b.Write, In: b.In, Out: b.Out, CPUTrend: unknownValue, MemoryTrend: unknownValue, Disk: unknownValue, DiskMore: unknownValue}
+		if x, ok := room[b.id]; ok && b.kind == "project" && there[b.id] {
+			u.Disk, u.DiskAt, u.DiskPart = Maybe(x.bytes), x.at, x.unread > 0
+			if x.was >= 0 {
+				u.DiskMore = Maybe(x.bytes - x.was)
+			}
+		}
 		if secs > 0 {
 			u.Memory = b.Mem / secs
 		}
@@ -332,8 +359,14 @@ func (m *Module) use(c *core.Ctx, in useIn) (useOut, error) {
 		}
 		o := merged["others"]
 		if o == nil {
-			o = &UseOf{Kind: "others", CPUTrend: unknownValue, MemoryTrend: unknownValue}
+			o = &UseOf{Kind: "others", CPUTrend: unknownValue, MemoryTrend: unknownValue, Disk: unknownValue, DiskMore: unknownValue}
 			merged["others"] = o
+		}
+		if !u.Disk.IsZero() {
+			if o.Disk.IsZero() {
+				o.Disk = 0
+			}
+			o.Disk, o.DiskPart = o.Disk+u.Disk, o.DiskPart || u.DiskPart
 		}
 		o.CPU, o.Memory, o.Read, o.Write, o.In, o.Out = o.CPU+u.CPU, o.Memory+u.Memory, o.Read+u.Read, o.Write+u.Write, o.In+u.In, o.Out+u.Out
 	}

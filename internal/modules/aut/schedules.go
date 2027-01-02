@@ -202,6 +202,13 @@ func stale() *fault.Fault {
 }
 
 func (m *Module) save(c *core.Ctx, in SaveIn) (View, error) {
+	if in.What.Kind == Nova && in.ID == "" {
+		return View{}, elsewhere()
+	}
+	return m.keepDraft(c, in)
+}
+
+func (m *Module) keepDraft(c *core.Ctx, in SaveIn) (View, error) {
 	var none View
 	d := in.Draft
 	if err := d.check(); err != nil {
@@ -221,6 +228,9 @@ func (m *Module) save(c *core.Ctx, in SaveIn) (View, error) {
 		}
 		if in.Seen != "" && in.Seen != old.Changed {
 			return none, stale()
+		}
+		if (d.What.Kind == Nova || old.What.Kind == Nova) && !old.same(&d) {
+			return none, elsewhere()
 		}
 		change = "changed"
 		s.Created, s.Origin, s.Paused, s.Why = old.Created, old.Origin, old.Paused, old.Why
@@ -302,6 +312,12 @@ func (m *Module) allowed(c *core.Ctx, s *Schedule) error {
 		return fault.Forbidden(manage)
 	}
 	if s.Owner != c.Person.ID {
+		return nil
+	}
+	if own, ok := m.own(&s.What); ok {
+		if !own.May(c.Person, s.What.Input) {
+			return fault.New(403, "NO-PERMISSION", "Your role does not allow this.", "Ask an administrator for the right.")
+		}
 		return nil
 	}
 	if c.Person.Account == "" {

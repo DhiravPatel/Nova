@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useT } from '@/i18n';
 import { useAction, wish, toFault, type Fault } from '@/sdk';
 import { display } from '@/shared/names';
+import { TestConnection } from '@/shared/network';
 import { Button, Code, CopyButton, Disclosure, Field, FaultNotice, Form, Notice, NumberInput, Page, PasswordInput, Section, Segmented, Select, Switch, TextArea, TextInput, Toolbar } from '@/ui';
 import { LabelField, mayAdmit, ProjectField } from './Overview.tsx';
 import type { Connection, ConnectIn, Kind, Label, Overview, Taken, Tested } from './types.ts';
@@ -117,7 +118,7 @@ export function ConnectPage({ o }: { o: Overview }) {
               {o.projects.length > 0 && <ProjectField o={o} value={project} onChange={setProject} />}
             </>
           )}
-          {fresh && <Result r={fresh} label={label} busy={test.busy}
+          {fresh && <Result r={fresh} label={label} busy={test.busy} reach={through ? { target: tunnel.host, port: tunnel.port } : { target: from?.host ?? host, port: from?.port ?? port }}
             onHostKey={(hostKey) => { setTunnel({ ...tunnel, hostKey }); void test.run(input({ hostKey })); }}
             onCertificate={(ca) => { setCa(ca); setTls('verify'); void test.run(input({ ca, tls: 'verify' })); }}
             onAnyway={() => save.run({ ...input(), anyway: true })} />}
@@ -129,7 +130,7 @@ export function ConnectPage({ o }: { o: Overview }) {
 
 const icons = { ok: Check, failed: CircleX, skipped: CircleDashed };
 /** The way to the database, one step after another. The first that fails is explained. */
-export function Result({ r, label, busy, onHostKey, onCertificate, onAnyway }: { r: Tested; label: Label; busy: boolean; onHostKey: (key: string) => void; onCertificate: (pem: string) => void; onAnyway: () => void }) {
+export function Result({ r, label, busy, reach, onHostKey, onCertificate, onAnyway }: { r: Tested; label: Label; busy: boolean; /** What the server itself connects to. */ reach?: { target: string; port: number | null }; onHostKey: (key: string) => void; onCertificate: (pem: string) => void; onAnyway: () => void }) {
   const t = useT('dbs');
   const failed = r.steps.find((s) => s.state === 'failed');
   const askHost = !!r.hostKey && failed?.name === 'via';
@@ -164,7 +165,7 @@ export function Result({ r, label, busy, onHostKey, onCertificate, onAnyway }: {
         <div className="flex flex-col gap-2">
           <FaultNotice fault={r.failure} />
           {failed && <p className="text-soft">{t(`test.why.${failed.name}`)}</p>}
-          <div><Button variant="quiet" onClick={onAnyway}>{t('connect.anyway')}</Button></div>
+          <div className="flex flex-wrap gap-2"><Button variant="quiet" onClick={onAnyway}>{t('connect.anyway')}</Button>{reach && <TestConnection small={false} {...reach} />}</div>
         </div>
       ) : (
         <div className="flex flex-col gap-3">

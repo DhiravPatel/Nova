@@ -595,8 +595,8 @@ func TestALR03_T03_RetriesWithGrowingPauses(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 	b.run(90 * time.Minute)
-	if d := list(bad.ID); d[0].State != "failed" || d[0].Attempts != 6 {
-		t.Fatalf("%+v", d[0])
+	if d := list(bad.ID); !slices.ContainsFunc(d, func(d delivery) bool { return d.State == "waiting" && d.Attempts == 6 }) {
+		t.Fatalf("%+v", d) // a night without a network costs no alert
 	}
 	// The failing channel is itself an alert (ALR-R5) on the others.
 	if !slices.ContainsFunc(b.overview().Open, func(a *Alert) bool { return a.Rule == channelBad && a.Object.ID == bad.ID }) {

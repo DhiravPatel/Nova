@@ -169,6 +169,28 @@ func (m *Module) Prints(ctx context.Context) (redact.Prints, error) {
 	return *p, nil
 }
 
+// PrintsOf are fingerprints of the present values of one project, for finding
+// them in its commits (GIT-12). The values of others are never compared, so
+// that nobody learns something about them by trying.
+func (m *Module) PrintsOf(ctx context.Context, project string) (redact.Prints, error) {
+	p := redact.NewPrints()
+	if project == "" {
+		return *p, nil
+	}
+	l, err := m.query(ctx, `WHERE s.project=?`, project)
+	if err != nil {
+		return *p, err
+	}
+	for _, s := range l {
+		v, err := m.value(ctx, s.ID, s.Version)
+		if err != nil {
+			return *p, err
+		}
+		p.Add("stored-secret", v)
+	}
+	return *p, nil
+}
+
 // Keep stores access data of another module, for example of a target for
 // backups. It belongs to the whole server and appears in the list, where only
 // administrators see it. An empty id creates a new one.
@@ -219,4 +241,35 @@ func (m *Module) Kept(ctx context.Context, id string) (string, error) {
 // Drop removes what Keep has stored.
 func (m *Module) Drop(ctx context.Context, id string) error {
 	return m.k.Tx(ctx, func(tx *sql.Tx) error { return drop(tx, id) })
+}
+
+// Shown is a secret whose value somebody could know.
+type Shown struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Env  string `json:"env"`
+	// Seen: the value was shown to them. Otherwise programs of the project,
+	// which they could start, receive it.
+	Seen bool `json:"seen"`
+}
+
+// ShownTo lists what a person could know of the secrets of a project since a
+// moment, for the end of a visit (COL-07). Names only, never values.
+func (m *Module) ShownTo(ctx context.Context, project, person, since string, programs bool) ([]Shown, error) {
+	rows, err := m.k.DB().QueryContext(ctx, `SELECT s.id, s.name, s.env, EXISTS(SELECT 1 FROM scr_seen v WHERE v.secret=s.id AND v.person=? AND v.at>=?) FROM scr_secrets s WHERE s.project=? ORDER BY s.name, s.env`, person, since, project)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Shown{}
+	for rows.Next() {
+		var x Shown
+		if err := rows.Scan(&x.ID, &x.Name, &x.Env, &x.Seen); err != nil {
+			return nil, err
+		}
+		if x.Seen || programs {
+			out = append(out, x)
+		}
+	}
+	return out, rows.Err()
 }

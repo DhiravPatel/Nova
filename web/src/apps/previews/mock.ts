@@ -1,5 +1,5 @@
 import { defineMock, fault } from '@/mock';
-import type { Border, Holder, Open, Port, Separation } from './types.ts';
+import type { Border, Exposed, Holder, Open, Port, PreviewName, Separation, Shared, SharedWith } from './types.ts';
 
 const ago = (s: number) => new Date(Date.now() - s * 1000).toISOString();
 const door = (port: number, x: Partial<Port>): Port => ({
@@ -17,6 +17,47 @@ export default defineMock(({ handle, stream, server }) => {
     door(9000, { program: undefined, hidden: true, own: false, account: undefined, id: undefined, kind: { id: 'program', class: 'other' }, closed: 'foreign' }),
     door(8443, { program: 'nova', own: false, account: 'nova-web', unit: { id: 'nova', kind: 'nova', name: 'nova-web.service' }, kind: { id: 'program', class: 'other' }, closed: 'nova' }),
   ];
+  const marks = new Map<number, Exposed['expected']>();
+  const world: Exposed[] = [
+    { ...door(6379, { program: 'redis-server', kind: { id: 'redis', class: 'database' }, own: false, account: 'redis', addresses: ['0.0.0.0'], reach: 'public', unit: { id: 'service:redis.service', kind: 'service', name: 'redis.service' } }), state: 'open', delicate: true, since: ago(600) },
+    { ...door(3001, { program: 'docker-proxy', kind: { id: 'grafana', class: 'web' }, own: false, account: 'root', addresses: ['0.0.0.0'], reach: 'public', around: true }), state: 'unsure', delicate: true, since: ago(60) },
+  ];
+  let closes: { on: boolean; by?: string; at?: string } = { on: false };
+  handle('security.consent.give', (_, ask) => { ask.confirm('Critical', 'new ports'); ask.fresh(); return (closes = { on: true, by: 'Robin Example', at: ago(0) }); });
+  handle('security.consent.withdraw', () => (closes = { on: false }));
+  handle('ports.exposed', () => ({ closes, ports: world.map((p) => ({ ...p, expected: marks.get(p.port) })), warn: 'databases-and-tools', at: ago(2), judged: true, notice: { message: "The server's firewall is open, but the cloud firewall is unknown.", next: 'Link the cloud account, or test from outside.' } }));
+  handle('ports.expected.set', ({ port, on, reason }) => { if (on) marks.set(port, { reason, by: 'Robin Example', at: ago(0) }); else marks.delete(port); });
+  let name: PreviewName = { name: 'preview.example.com', state: 'on', ready: true, by: 'Robin Example', at: ago(86400) };
+  handle('previews.name.get', () => ({ ...name }));
+  handle('previews.name.set', ({ name: n }, ask) => {
+    ask.confirm('Critical', 'previews');
+    ask.fresh();
+    if (n === 'nova.example.com') throw fault('INVALID', 'Choose a name beside the one of NOVA, not above or below it.', { status: 400 });
+    name = n ? { name: n, state: 'checking', ready: false, by: 'Robin Example', at: ago(0) } : { name: '', ready: false };
+    return name;
+  });
+  let shares: Shared[] = [
+    { id: 's1', port: 3000, kind: 'node', project: shop, audience: 'link', may: 'use', password: true, by: 'Robin Example', mine: true, at: ago(3600), until: ago(-10800), visits: 7, most: 25, turned: 2, now: [], guests: 2, silent: false },
+    { id: 's0', port: 8000, kind: 'python', audience: 'members', may: 'look', password: false, by: 'Robin Example', mine: true, at: ago(90000), until: ago(80000), visits: 1, most: 25, turned: 0, now: [], guests: 0, silent: false, ended: ago(80000), why: 'time' },
+  ];
+  const others: SharedWith[] = [{ id: 'm1', port: 5173, kind: 'vite', by: 'Kim Example', may: 'use', until: ago(-7200) }];
+  handle('previews.share.look', () => ({ name, peek: { page: true, signIn: false, debug: true, database: 'postgres' }, silent: false, longest: 1440, usual: 240, left: 18, visitors: 25 }));
+  handle('previews.share', ({ port, audience, minutes, may, password }, ask) => {
+    ask.confirm('Critical', String(port));
+    ask.fresh();
+    const s: Shared = { id: `s${Date.now()}`, port, kind: 'node', audience, may, password: !!password, by: 'Robin Example', mine: true, at: ago(0), until: ago(-minutes * 60), visits: 0, most: 25, turned: 0, now: [], guests: 0, silent: false };
+    shares = [s, ...shares];
+    return { share: s, link: audience === 'link' ? `https://${name.name}/.nova-share/s#${'k'.repeat(43)}` : undefined };
+  });
+  handle('previews.shares', () => ({ shares }));
+  handle('previews.shared', () => ({ shares: others }));
+  handle('previews.share.pass', () => ({ address: `https://${name.name}/.nova-share/m/once` }));
+  handle('previews.share.end', ({ id }) => { shares = shares.map((s) => (s.id === id ? { ...s, ended: ago(0), why: 'hand' } : s)); });
+  handle('previews.share.extend', ({ id, port, minutes }, ask) => {
+    ask.confirm('Disrupt', String(port));
+    shares = shares.map((s) => (s.id === id ? { ...s, until: ago(-minutes * 60) } : s));
+    return shares.find((s) => s.id === id);
+  });
   const watchers = new Set<() => void>();
   stream('ports.watch', (input: { show?: string }, s) => {
     const send = () => {

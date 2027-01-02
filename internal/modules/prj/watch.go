@@ -116,7 +116,7 @@ func (m *Module) settle(ctx context.Context, id string) {
 	m.mu.RLock()
 	busy := m.starting[id] != nil
 	m.mu.RUnlock()
-	if p == nil || busy || p.State == creating || p.State == incomplete {
+	if p == nil || busy || p.State == creating || p.State == incomplete || p.State == archived {
 		return
 	}
 	wanted, good, live, failed := 0, 0, 0, (*prj.State)(nil)

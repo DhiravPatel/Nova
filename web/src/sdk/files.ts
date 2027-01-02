@@ -62,7 +62,7 @@ export function download(action: string, input: unknown): void {
 }
 
 /** Saves text that is already in the browser, for example a table. */
-export function saveText(name: string, text: string, type = 'text/plain'): void {
+export function saveText(name: string, text: string | Blob, type = 'text/plain'): void {
   const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
   const a = document.createElement('a');
   a.href = url;

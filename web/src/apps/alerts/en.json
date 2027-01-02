@@ -42,8 +42,8 @@
   },
   "own": {
     "add": "Write own rule", "condition": "When", "value": "Value", "event": "Event", "over": "More than usual", "match": "Only with this word", "matchHint": "Optional. It is looked for in the name of the thing and in the description.",
-    "when": { "above": "Above a limit", "below": "Below a limit", "unusual": "Unusual for this hour", "missing": "No value arrives", "event": "Something happens" },
-    "whenHint": { "above": "Such as more than 80 percent.", "below": "Such as less than 1 GB of free space.", "unusual": "Compared with the same hour in former weeks.", "missing": "Such as a container that is gone.", "event": "Such as a release that went live." },
+    "when": { "above": "Above a limit", "below": "Below a limit", "unusual": "Unusual for this hour", "missing": "No value arrives", "event": "Something happens", "log": "Entries in the logs" },
+    "whenHint": { "above": "Such as more than 80 percent.", "below": "Such as less than 1 GB of free space.", "unusual": "Compared with the same hour in former weeks.", "missing": "Such as a container that is gone.", "event": "Such as a release that went live.", "log": "Such as five times “connection refused” within ten minutes." },
     "for": "For at least", "forHint": "Short peaks then cause no alert.", "atOnce": "At once", "megabytes": "MB", "megabytesSecond": "MB a second", "unit": { "percent": "percent", "ms": "ms" },
     "severity": { "notice": "Worth knowing, such as a release at night.", "warning": "Somebody should look at it today.", "critical": "Somebody has to act now, also at night." },
     "missing": "Also tell me when there is no value", "missingHint": "For things that always have to run. Otherwise silence means nothing.",
@@ -52,7 +52,9 @@
     "past": "The last 30 days", "looking": "Looking at the past.", "would": "It would have spoken {count, plural, one {once} other {# times}} since {since}.", "wouldNot": "It would not have spoken since {since}.", "together": "Together {time}.", "now": "The value is {value} now.",
     "gaps": "This value exists only sometimes. Decide below whether its absence means trouble.", "better": "With {value} it would have spoken about once a week.", "useBetter": "Use {value}", "anyway": "Save anyway",
     "test": "Send test", "tested": "A test of this rule is on its way to its recipients.", "older": "Show earlier forms", "remove": "Remove rule", "removed": "{name} was removed.", "versions": "Earlier forms of {name}", "version": "Form {number}, {time}, by {name}", "wasRemoved": "Removed", "restore": "Bring back form {number}", "restored": "{name} has its earlier form again.",
-    "say": { "above": "{title} above {limit} {time}", "below": "{title} below {limit} {time}", "unusual": "{title} {limit} above the usual {time}", "missing": "{title}: no value {time}", "event": "{title}" }, "during": "for {time}"
+    "say": { "above": "{title} above {limit} {time}", "below": "{title} below {limit} {time}", "unusual": "{title} {limit} above the usual {time}", "missing": "{title}: no value {time}", "event": "{title}", "log": "{count, plural, one {An entry fits} other {# entries fit}} “{text}” within {time}" }, "during": "for {time}",
+    "entries": "Number of entries", "entriesHint": "So many have to fit within the time.", "within": "Within", "text": "Look for", "textHint": "Words, \"exact words\", -without, field:value or /a pattern/, as in the search of the logs.", "level": "Level",
+    "levels": {"all": "All levels", "warnings": "Warnings and errors", "errors": "Only errors"}, "logs": "In these logs", "wholeProject": "Everything of {name}", "journal": "Whole journal", "kernel": "Linux kernel", "noSearch": "Choose at least one log, and words or a level.", "noValue": "Choose a value to see its past."
   },
   "floods": {
     "open": "Combine alerts", "title": "Combine alerts", "hint": "One trouble should be one message, not hundreds.", "by": "Combine by",

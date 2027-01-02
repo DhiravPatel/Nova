@@ -84,6 +84,9 @@ export interface Desktop {
   app(id: string): AppDef | undefined;
   apps(): AppDef[];
   pin(what: { app: string } | { object: ObjectRef }): void;
+  /** The present combination of a command of the desktop, '' if it has none. */
+  keys?(command: string): string;
+  workspace?(project: { id: string; name: string; path?: string }): Promise<void>;
 }
 let desktop: Desktop = { open: () => false, app: () => undefined, apps: () => [], pin() {} };
 export const setDesktop = (d: Desktop): void => {
@@ -107,6 +110,12 @@ export function openObject(o: ObjectRef, opts?: OpenOptions): boolean {
 }
 /** Puts a project or folder into the dock. */
 export const pinObject = (o: ObjectRef): void => desktop.pin({ object: o });
+
+/** Opens the workspace of a project, or makes one from its standard workspace (DSK-05). */
+export const openWorkspace = (project: { id: string; name: string; path?: string }): Promise<void> => desktop.workspace?.(project) ?? Promise.resolve();
+
+/** The keys that run a command of the desktop now, for texts that name them. */
+export const keysFor = (command: string): string => desktop.keys?.(command) ?? '';
 
 export type { Me };
 export const currentMe = (): Me | null => me.get();

@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nova-desktop/nova/internal/catalog"
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/modules/dsk"
@@ -114,6 +113,9 @@ func stepsFor(rule string, own *Own, o core.Object) []Step {
 		return []Step{place("plan", "Look at the plan", "backups", "backups.read", p{"plan": o.ID}), do("run", "Make a new copy", "backups.run", "The disk is busier while it runs.", p{"plan": o.ID})}
 	case release:
 		return []Step{place("app", "See the first error", "releases", "apps.read", p{"app": o.ID}), changes}
+	case nearLimit:
+		l := []Step{place("limits", "See its use over the week and raise the limit", "containers", "containers.read", p{"container": o.ID, "tab": "limits"}), log()}
+		return append(append(l, restart()...), changes)
 	case attack:
 		return []Step{place("blocks", "See who is blocked", "account", "access.policy", p{"tab": "blocks"}), place("rules", "Make the sign-in stricter", "settings", "server.settings", p{"group": "server.IAM"})}
 	case oddSignIn:
@@ -138,6 +140,19 @@ func stepsFor(rule string, own *Own, o core.Object) []Step {
 		return []Step{place("channel", "See the reason and send a test message", "alerts", "alerts.channels", p{"tab": "channels", "channel": o.ID})}
 	}
 	if own != nil {
+		if own.Condition == onLog {
+			at := p{"find": true, "last": max(3600, 2*own.ForSeconds), "level": "all"}
+			if own.Search != nil {
+				at["sources"], at["text"] = own.Search.Sources, own.Search.Text
+				switch strings.Join(slices.Sorted(slices.Values(own.Search.Levels)), ",") {
+				case "error":
+					at["level"] = "errors"
+				case "error,warning":
+					at["level"] = "warnings"
+				}
+			}
+			return []Step{place("entries", "Look at the entries", "logs", "logs.read", at), changes}
+		}
 		if own.Condition == onEvent {
 			return []Step{changes}
 		}
@@ -421,7 +436,7 @@ func (m *Module) course(c *core.Ctx, d *detail, own *Own) {
 	case cpuBusy:
 		name = meter.CPU
 	default:
-		if own != nil && own.Condition != onEvent {
+		if own != nil && own.Condition != onEvent && own.Condition != onLog {
 			name = own.Value
 		}
 	}
@@ -486,12 +501,18 @@ func (s Step) Needs() string { return s.need }
 // what they name exists.
 func EveryStep() map[string][]Step {
 	out := map[string][]Step{}
-	for _, x := range catalog.AlertRules {
-		r := x.ID
+	ids := catalogIDs()
+	for _, r := range rules { // a few are not in the catalogue
+		if !slices.Contains(ids, r.ID) {
+			ids = append(ids, r.ID)
+		}
+	}
+	for _, r := range ids {
 		for _, kind := range []string{"", "service", "container"} {
 			out[r] = append(out[r], stepsFor(r, nil, core.Object{Kind: kind, ID: "x", Name: "x", Project: "x"})...)
 		}
 	}
 	out["own"] = append(stepsFor("own-x", &Own{Condition: above}, core.Object{}), stepsFor("own-x", &Own{Condition: onEvent}, core.Object{})...)
+	out["own"] = append(out["own"], stepsFor("own-x", &Own{Condition: onLog}, core.Object{})...)
 	return out
 }

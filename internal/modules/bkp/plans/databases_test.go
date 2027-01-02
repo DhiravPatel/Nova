@@ -169,3 +169,54 @@ func TestBKP03_DatabasesOfServers(t *testing.T) {
 		t.Errorf("%d made for %s", len(s.made), p.Project)
 	}
 }
+
+// DBS, APP and CTR each copy their own, and one thing can be copied alone.
+func TestCTR18_OneVolumeAlone(t *testing.T) {
+	s := &servers{content: "rows", made: map[string]string{}}
+	v := &volumes{}
+	b := start(t, nil, prjtest.Options{Also: []func(*core.Kernel) error{func(k *core.Kernel) error {
+		k.Provide("bkp.databases", plans.Databases(s))
+		k.Provide("bkp.volumes", plans.Databases(v))
+		return nil
+	}}})
+	b.target("Alpha")
+	b.key()
+	m, _ := core.Use[*plans.Module](b.Kernel, "backups")
+	c := b.System(t.Context(), "volumes.backup", "CTR-18")
+	if _, err := m.RunOne(c, "volume-docker/none"); err == nil {
+		t.Error("it does not exist")
+	}
+	job, err := m.RunOne(c, "volume-docker/files")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := b.WaitJob(job.ID); j.State != "succeeded" {
+		t.Fatalf("%+v", j)
+	}
+	l, err := m.DatabaseCopies(t.Context(), "volume-docker/files")
+	if err != nil || len(l) != 1 {
+		t.Fatal(l, err)
+	}
+	if l, _ := m.DatabaseCopies(t.Context(), "db-loose"); len(l) != 0 {
+		t.Error("more was copied than one volume")
+	}
+	o, err := m.OpenDatabase(t.Context(), l[0].Copy, "volume-docker/files")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer o.Close()
+	var w bytes.Buffer
+	if err := o.Read(t.Context(), &w); err != nil || w.String() != "an archive" || o.Info.Kind != "volume" {
+		t.Error(w.String(), o.Info, err)
+	}
+}
+
+type volumes struct{ servers }
+
+func (v *volumes) All(context.Context) []plans.Database {
+	return []plans.Database{{ID: "volume-docker/files", Name: "files", Bytes: -1}}
+}
+func (v *volumes) Dump(_ *core.Ctx, _ string, to io.Writer) (plans.DatabaseInfo, error) {
+	_, err := io.WriteString(to, "an archive")
+	return plans.DatabaseInfo{Kind: "volume", Version: "1"}, err
+}

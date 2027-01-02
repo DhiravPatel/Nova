@@ -5,11 +5,13 @@ import { claimed, job, on, ssh, url, wish } from './real.ts';
 /**
  * Domains on an installed package, with an internet of its own: test/linux/outside/outside.sh gives the server a public
  * address, name servers and a certificate authority, so nothing here reaches a real one. It expects a server nobody has
- * claimed and the account "robin". NOVA_WEB chooses: "nginx caddy" are installed by NOVA, "present:nginx" is there before.
+ * claimed and the account "robin". NOVA_WEB chooses: "caddy" is installed by NOVA (on Ubuntu it offers nothing
+ * else), "present:nginx" is there before. Each needs a server of its own, because the trial ends with removing NOVA.
  */
-const kinds = (process.env['NOVA_WEB'] ?? 'nginx').split(' ');
+const kinds = (process.env['NOVA_WEB'] ?? 'caddy').split(' ');
 const self = '44.55.66.77';
-const web = 18443;
+/** Not 18443: the tunnel to NOVA itself is there. */
+const web = 19443;
 
 interface Fault { code: string; message: string; detail?: string }
 interface Certificate { id: string; state: string; start: string; end: string; own: boolean; next?: string; names: string[]; former?: { id: string }; problem?: Fault }
@@ -51,7 +53,7 @@ test.beforeAll(() => {
   on('sudo systemctl stop trial-blue trial-green 2>/dev/null; true');
   start('blue', 7101);
   start('green', 7102);
-  tunnel = spawn(ssh[0]!, [...ssh.slice(1, -1), '-S', 'none', '-N', '-L', `${web}:${self}:443`, ssh.at(-1)!], { stdio: 'ignore' });
+  tunnel = spawn(ssh[0]!, [...ssh.slice(1, -1), '-S', 'none', '-o', 'ExitOnForwardFailure=yes', '-N', '-L', `${web}:${self}:443`, ssh.at(-1)!], { stdio: 'ignore' });
 });
 test.afterAll(() => { tunnel?.kill(); });
 
@@ -178,6 +180,44 @@ server {
       expect(visit(`https://${name}/old`).body).toMatch(/^blue \/old /);
       await expect(set([{ ...plain(root), target: at(7999) }])).rejects.toThrow(/DOM-02-E1/);
       expect(visit(`https://${name}/`).body).toMatch(/^blue /);
+    });
+
+    await test.step('a file with secrets is closed at its path, and the paths beside it stay (SEC-10)', async () => {
+      const key = ['AKIA', 'Q3EGRZ7N', 'K2LMXW5T'].join(''); // put together here, so that no search stops at this file
+      const folder = '/var/www/trial';
+      on('sudo sh -c "cat > /tmp/trial.sh; sh /tmp/trial.sh; rm /tmp/trial.sh"', `mkdir -p ${folder}/more; cd ${folder}; echo 'the folder' > index.html
+echo "INSERT INTO people VALUES ('${key}');" > shop.sql; echo "const key = '${key}';" > page.js
+for f in shop.sql.txt shop.sqlx page.js.map page.jsx more/shop.sql.html; do echo "beside $f" > $f; done; chmod -R a+rX .`);
+      interface Find { id: string; path: string; who: string; state: string; blocked?: string; blocks?: boolean; other?: boolean }
+      const finds = async () => (await wish<{ finds: Find[] }>(page, 'security.secrets.get', {})).finds;
+      const { address } = await wish<{ address: Address }>(page, 'domains.get', { id });
+      const root = { strip: false, weight: 1, more: [], id: address.routes[0]!.id, path: '/' };
+      await wish(page, 'domains.routes.set', { id, name, routes: [{ ...root, target: { kind: 'folder', folder } }] }, name);
+      expect(visit(`https://${name}/shop.sql`).body).toContain(key);
+      const beside = () => ['/shop.sql.txt', '/shop.sqlx', '/page.js.map', '/page.jsx', '/more/shop.sql.html'].map((p) => visit(`https://${name}${p}`)).map((g) => `${g.code} ${g.body}`);
+      const as = ['shop.sql.txt', 'shop.sqlx', 'page.js.map', 'page.jsx', 'more/shop.sql.html'].map((f) => `200 beside ${f}`);
+      expect(beside()).toEqual(as);
+
+      // A copy of a database belongs to nobody's page: it is closed at once. A script may be one: a person decides.
+      await job(page, 'security.secrets.scan', { where: ['web'] });
+      const found = await finds();
+      expect(found.find((f) => f.path === `${folder}/shop.sql`), JSON.stringify(found)).toMatchObject({ who: 'internet', other: true, blocked: name });
+      const script = found.find((f) => f.path === `${folder}/page.js`)!;
+      expect(script, JSON.stringify(found)).toMatchObject({ who: 'internet', blocks: true });
+      expect(script.blocked).toBeFalsy();
+      await wish(page, 'security.secrets.block', { id: script.id });
+      for (const p of ['/shop.sql', '/shop.sql?x=1', '/page.js']) expect(visit(`https://${name}${p}`).code, p).toBe(410);
+      for (const p of ['/%73hop.sql', '//shop.sql', '/./shop.sql', '/more/../shop.sql', '/shop.sql/', '/more/%2e%2e/page.js']) {
+        expect(visit(`https://${name}${p}`, '--path-as-is').body, p).not.toContain(key);
+      }
+      expect(visit(`https://${name}/`).body).toBe('the folder');
+      expect(beside()).toEqual(as);
+
+      await wish(page, 'security.secrets.unblock', { id: script.id });
+      expect(visit(`https://${name}/page.js`).code).toBe(200);
+      expect(visit(`https://${name}/shop.sql`).code).toBe(410);
+      await wish(page, 'domains.routes.set', { id, name, routes: [{ ...root, target: at(7101) }] }, name);
+      on(`sudo rm -rf ${folder}`);
     });
 
     await test.step('protection', async () => {

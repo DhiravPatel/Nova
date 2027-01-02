@@ -193,6 +193,7 @@ function useActions(t: T) {
     const project = u?.projectName && u.projectName !== unitName(t, u) ? t('end.project', { name: u.projectName }) : '';
     about.current = [
       u && t('end.belongs', { unit: unitName(t, u) }), project, t('end.age', { account: p.account, age: format.duration(Date.now() - Date.parse(p.started)) }),
+      p.connections && ['ask', 'force'].includes(how) && t('end.connections', { count: p.connections }),
       u && ['service', 'personal', 'container'].includes(u.kind) && how !== 'pause' && t('end.again'),
     ].filter(Boolean).join(' ');
     return (how === 'ask' || how === 'force' || how === 'pause' ? end : set).run({ id: p.id, start: p.start, name: p.name, how, children });
@@ -267,6 +268,7 @@ function Details({ id, data, act, onClose }: { id: string; data: Data; act: Retu
           { label: t('details.parent'), value: parent ? <Button small variant="quiet" onClick={() => setParams({ program: `${parent.id}-${parent.start}` })}>{parent.name}</Button> : String(p.parent) },
           { label: t('details.started'), value: <Time at={p.started} as="dateTime" /> },
           { label: t('details.threads'), value: format.number(p.threads) },
+          ...(p.file ? [{ label: t('details.connections'), value: format.number(p.connections ?? 0) }] : []),
           { label: t('details.priority'), value: p.nice === 0 ? t('details.usual') : t(p.nice > 0 ? 'details.lower' : 'details.higher', { nice: p.nice }) },
           { label: t('details.file'), value: p.file ? <Code>{p.file}</Code> : t('details.noFile') },
           { label: t('details.line'), value: <Code>{p.line}</Code>, copy: p.line },

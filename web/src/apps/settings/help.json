@@ -1,0 +1,40 @@
+{
+  "intro": "Change how NOVA looks and behaves.",
+  "parts": [
+    {
+      "at": "search",
+      "text": "Finds a setting by your own words."
+    },
+    {
+      "at": "you",
+      "text": "Counts only for you."
+    },
+    {
+      "at": "server",
+      "text": "Counts for everybody on this server."
+    },
+    {
+      "at": "groups.modules",
+      "text": "Switches parts off that this server does not need."
+    },
+    {
+      "at": "groups.history",
+      "text": "What was changed. Each change can be put back."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Get a dark desktop",
+      "to": "do:settings/look"
+    },
+    {
+      "text": "Undo a change",
+      "to": "do:settings/history"
+    },
+    {
+      "text": "Save memory",
+      "to": "do:settings/memory"
+    }
+  ],
+  "article": "settings"
+}

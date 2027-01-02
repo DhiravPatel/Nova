@@ -80,7 +80,7 @@ func newWorld(t testing.TB) *world {
 		w.m.checks.again = 0
 		return err
 	})
-	w.Reaches(map[string]core.Reach{"mon.use": {Mode: core.ReachItself}, "mon.changes": {Mode: core.ReachItself}, "mon.checks": {Mode: core.ReachItself}, "mon.check.save": {Mode: core.ReachItself}, "mon.check.get": {Mode: core.ReachAt, At: []string{"check:id"}},
+	w.Reaches(map[string]core.Reach{"mon.use": {Mode: core.ReachItself}, "mon.space.count": {Mode: core.ReachItself}, "mon.changes": {Mode: core.ReachItself}, "mon.checks": {Mode: core.ReachItself}, "mon.check.save": {Mode: core.ReachItself}, "mon.check.get": {Mode: core.ReachAt, At: []string{"check:id"}},
 		"mon.check.remove": {Mode: core.ReachAt, At: []string{"check:id"}}})
 	t.Cleanup(func() { w.m.store.Close() })
 	return w

@@ -638,5 +638,14 @@ func (t Task) Key() string {
 	return strings.Trim(string(b), "[]")
 }
 
+// KeyOf is the key of one line of a table, as the search would give it. Nothing
+// for a line that the search does not take.
+func KeyOf(file, line string, system bool) string {
+	if l := parse(file, []byte(line), system); len(l) == 1 {
+		return l[0].Key()
+	}
+	return ""
+}
+
 // Place names the line for people.
 func (t Task) Place() string { return t.File + ":" + strconv.Itoa(t.Line) }

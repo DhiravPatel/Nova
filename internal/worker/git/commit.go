@@ -67,7 +67,9 @@ type RecordIn struct {
 	Large   bool     `json:"large,omitempty"`  // large files are intended
 	Marks   []string `json:"marks,omitempty"`  // findings that were marked as harmless
 	Strict  string   `json:"strict,omitempty"` // warn, known, all
-	Path    []string `json:"path,omitempty"`   // of the runtimes, for the project's own checks
+	// Prints recognise values of the secret store.
+	Prints []redact.Prints `json:"prints,omitempty"`
+	Path   []string        `json:"path,omitempty"` // of the runtimes, for the project's own checks
 }
 
 // Finding is a likely secret. The value itself is never returned.
@@ -77,6 +79,11 @@ type Finding struct {
 	Kind string      `json:"kind"`
 	Mark string      `json:"mark"`
 	Sure bool        `json:"sure"` // a known form and not only a suspicious name
+	// Where it was found in the history.
+	Commit string    `json:"commit,omitempty"`
+	At     time.Time `json:"at,omitzero"`
+	Sent   bool      `json:"sent,omitempty"`
+	Now    bool      `json:"now,omitempty"` // still there in the present state
 }
 
 type Recorded struct {
@@ -97,6 +104,8 @@ type draft struct {
 	m    *Module
 	r    *Repo
 	file string
+	// prints of stored values, which search looks for as well
+	prints []redact.Prints
 }
 
 func (m *Module) draft(ctx context.Context, r *Repo) (*draft, error) {
@@ -109,7 +118,7 @@ func (m *Module) draft(ctx context.Context, r *Repo) (*draft, error) {
 	}
 	var b [6]byte
 	_, _ = rand.Read(b[:])
-	d := &draft{m, r, filepath.Join(filepath.Dir(real), "nova-index-"+hex.EncodeToString(b[:]))}
+	d := &draft{m: m, r: r, file: filepath.Join(filepath.Dir(real), "nova-index-"+hex.EncodeToString(b[:]))}
 	if f, err := os.Open(real); err == nil {
 		w, err := os.OpenFile(d.file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if err == nil {
@@ -323,36 +332,58 @@ func (d *draft) search(ctx context.Context) (found []Finding, files int, err err
 	if a.cut {
 		return found, 0, fault.New(413, "GIT-MUCH", "This is too much for a single commit to be searched for secrets.", "Record it in several steps.")
 	}
-	at, line, oldLeft, newLeft := -1, 0, 0, 0
-	red := redact.New(nil)
-	st := red.Stream()
+	w := &added{red: redact.New(nil, d.prints...), line: func(at, line int, text, kind string) {
+		if at >= 0 && at < len(names) && len(found) < 200 {
+			found = append(found, Finding{Path: names[at], Line: line, Kind: kind, Mark: mark(string(names[at]), text), Sure: !loose[kind]})
+		}
+	}}
 	for l := range bytes.Lines(a.out) {
-		if oldLeft > 0 || newLeft > 0 {
-			switch l[0] {
-			case '-':
-				oldLeft--
-			case '+':
-				newLeft--
-				text := strings.TrimRight(string(l[1:]), "\r\n")
-				if _, kinds := st.Line(text); len(kinds) > 0 && at >= 0 && at < len(names) && len(found) < 200 {
-					k := sharpest(red, text, kinds)
-					found = append(found, Finding{names[at], line, k, mark(string(names[at]), text), !loose[k]})
-				}
-				line++
-			}
-			continue
-		}
-		if bytes.HasPrefix(l, []byte("diff --git ")) {
-			at++
-			st = red.Stream()
-			continue
-		}
-		if m := sizesRule.FindSubmatch(l); m != nil {
-			oldLeft, newLeft = count(m[1]), count(m[3])
-			line, _ = strconv.Atoi(string(m[2]))
-		}
+		w.next(l)
 	}
 	return found, len(names), nil
+}
+
+// added reads a difference without context and looks at every new line. Lines
+// of the content are counted, so that none of them is taken for a heading.
+type added struct {
+	red              *redact.Redactor
+	line             func(file, line int, text, kind string)
+	head             func(l []byte) // everything that is no content
+	st               *redact.Stream
+	at, no           int
+	oldLeft, newLeft int
+	begun            bool
+}
+
+func (w *added) next(l []byte) {
+	if !w.begun {
+		w.begun, w.at, w.st = true, -1, w.red.Stream()
+	}
+	if w.oldLeft > 0 || w.newLeft > 0 {
+		switch l[0] {
+		case '-':
+			w.oldLeft--
+		case '+':
+			w.newLeft--
+			text := strings.TrimRight(string(l[1:]), "\r\n")
+			if _, kinds := w.st.Line(text); len(kinds) > 0 {
+				w.line(w.at, w.no, text, sharpest(w.red, text, kinds))
+			}
+			w.no++
+		}
+		return
+	}
+	if bytes.HasPrefix(l, []byte("diff --git ")) {
+		w.at++
+		w.st = w.red.Stream()
+	} else if m := sizesRule.FindSubmatch(l); m != nil {
+		w.oldLeft, w.newLeft = count(m[1]), count(m[3])
+		w.no, _ = strconv.Atoi(string(m[2]))
+		return
+	}
+	if w.head != nil {
+		w.head(l)
+	}
 }
 
 // sharpest prefers the known form of a value over the name in front of it: a
@@ -407,7 +438,7 @@ func (m *Module) Record(ctx context.Context, r *Repo, in RecordIn) (Recorded, er
 	}
 	out.Before = s.Head
 	if s.Doing != "" && s.Doing != "merge" {
-		return out, fault.New(409, "GIT-UNFINISHED", "Another step was begun in this repository and is not finished.", "Finish or cancel it in a terminal.").With("doing", s.Doing)
+		return out, fault.New(409, "GIT-UNFINISHED", "Another step was begun in this repository and is not finished.", "Finish or cancel it first.").With("doing", s.Doing)
 	}
 	if in.Amend {
 		if s.Head == "" {
@@ -452,6 +483,7 @@ func (m *Module) Record(ctx context.Context, r *Repo, in RecordIn) (Recorded, er
 		return out, err
 	}
 	defer d.drop()
+	d.prints = in.Prints
 	if err := d.take(ctx, in.Files); err != nil {
 		return out, err
 	}
@@ -463,24 +495,9 @@ func (m *Module) Record(ctx context.Context, r *Repo, in RecordIn) (Recorded, er
 	if files == 0 && !in.Amend && s.Doing == "" {
 		return out, fault.New(409, "GIT-NOTHING", "Nothing is chosen that has changed.", "Choose at least one file.")
 	}
-	stop := []Finding{}
-	for _, f := range found {
-		switch {
-		case slices.Contains(in.Marks, f.Mark):
-		case in.Strict == "all", in.Strict != "warn" && f.Sure:
-			stop = append(stop, f)
-		default:
-			out.Warnings = append(out.Warnings, f)
-		}
-	}
-	if len(stop) > 0 {
-		f := fault.Spec("GIT-04-E1").With("findings", stop)
-		if stop[0].Kind == "secret-file" {
-			f.Message = "“" + stop[0].Path.Display() + "” usually holds secrets."
-		} else {
-			f.Message = fmt.Sprintf("Line %d of “%s” looks like a secret (%s).", stop[0].Line, stop[0].Path.Display(), stop[0].Kind)
-		}
-		return out, f
+	var stop error
+	if out.Warnings, stop = judge(found, in.Strict, in.Marks, "GIT-04-E1"); stop != nil {
+		return out, stop
 	}
 	if in.Amend {
 		if _, err := m.point(ctx, r, Point{Why: "amend"}, nil); err != nil {
@@ -529,6 +546,10 @@ func marked(file string) bool {
 		return false
 	}
 	b, _ := os.ReadFile(file)
+	return markedText(b)
+}
+
+func markedText(b []byte) bool {
 	return bytes.HasPrefix(b, []byte("<<<<<<< ")) || bytes.Contains(b, []byte("\n<<<<<<< "))
 }
 
@@ -564,12 +585,18 @@ func (m *Module) TakeBack(ctx context.Context, r *Repo, commit string) (Commit, 
 
 // Point is a hidden copy that can be brought back.
 type Point struct {
-	ID     string        `json:"id"`
-	At     time.Time     `json:"at"`
-	Why    string        `json:"why"` // discard, receive, amend, take-back, restore
+	ID string    `json:"id"`
+	At time.Time `json:"at"`
+	// Why: discard, receive, amend, take-back, restore, switch, combine, cancel,
+	// undo and bring go back to a state or to files; branch and aside bring back
+	// something that was removed.
+	Why    string        `json:"why"`
 	Branch string        `json:"branch"`
 	Head   string        `json:"head"`
 	Paths  []safefs.Name `json:"paths"` // of discarded files
+	// Commit is what a removed branch or entry led to, Name its other name.
+	Commit string `json:"commit,omitempty"`
+	Name   string `json:"name,omitempty"`
 }
 
 const points = "refs/nova/safety/"
@@ -583,7 +610,9 @@ func (m *Module) point(ctx context.Context, r *Repo, p Point, d *draft) (string,
 	_, _ = rand.Read(b[:])
 	p.ID, p.At = fmt.Sprintf("%010d-%s", time.Now().Unix(), hex.EncodeToString(b[:])), time.Now().UTC()
 	p.Head = m.line(ctx, r, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
-	p.Branch = m.line(ctx, r, "symbolic-ref", "--quiet", "--short", "HEAD")
+	if p.Why != "branch" {
+		p.Branch = m.line(ctx, r, "symbolic-ref", "--quiet", "--short", "HEAD")
+	}
 	if p.Paths == nil {
 		p.Paths = []safefs.Name{}
 	}
@@ -602,6 +631,9 @@ func (m *Module) point(ctx context.Context, r *Repo, p Point, d *draft) (string,
 	args := []string{"commit-tree", tree}
 	if p.Head != "" {
 		args = append(args, "-p", p.Head)
+	}
+	if p.Commit != "" && p.Commit != p.Head {
+		args = append(args, "-p", p.Commit) // nothing it leads to is cleaned away
 	}
 	text, _ := json.Marshal(p)
 	who, _ := Author{"NOVA", "nova@localhost.invalid"}.env()
@@ -778,6 +810,27 @@ func (m *Module) Restore(ctx context.Context, r *Repo, id string) (Discarded, er
 		return out, fault.New(404, "GIT-NO-POINT", "This safety point does not exist any more.", "They are kept for a limited time.")
 	}
 	p := all[i]
+	if p.Commit != "" && !commitRule.MatchString(p.Commit) {
+		return out, fault.Spec("GIT-03-E1")
+	}
+	switch p.Why {
+	case "branch":
+		return out, m.branchBack(ctx, r, p)
+	case "aside":
+		return out, m.asideBack(ctx, r, p)
+	case "switch": // nothing was lost; only the branch is another one
+		if p.Branch == "" || p.Branch == m.current(ctx, r) {
+			return out, nil
+		}
+		x, err := m.Switch(ctx, r, SwitchIn{Branch: p.Branch, Changes: "aside", Author: Author{"NOVA", "nova@localhost.invalid"}})
+		out.Point = x.Point
+		return out, err
+	}
+	if s, err := m.Status(ctx, r); err != nil {
+		return out, err
+	} else if s.Doing != "" {
+		return out, unfinished(s.Doing)
+	}
 	if len(p.Paths) == 0 {
 		if p.Head == "" || p.Branch != m.line(ctx, r, "symbolic-ref", "--quiet", "--short", "HEAD") {
 			return out, fault.New(409, "GIT-OTHER-BRANCH", "This safety point belongs to the branch “"+p.Branch+"”.", "Change to this branch first.")

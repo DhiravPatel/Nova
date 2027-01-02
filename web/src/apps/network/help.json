@@ -1,0 +1,38 @@
+{
+  "intro": "Find out where a connection breaks.",
+  "parts": [
+    {
+      "at": "tab.addresses",
+      "text": "Under which addresses this server can be reached."
+    },
+    {
+      "at": "tab.test",
+      "text": "Tests each link of a connection by itself."
+    },
+    {
+      "at": "tab.talks",
+      "text": "Which program talks with whom now."
+    }
+  ],
+  "words": [
+    {
+      "word": "Port",
+      "text": "A numbered door of a server. Each program that can be reached has its own."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Test a connection",
+      "to": "do:network/test"
+    },
+    {
+      "text": "See the public address",
+      "to": "do:network/addresses"
+    },
+    {
+      "text": "See who is connected",
+      "to": "do:network/talks"
+    }
+  ],
+  "article": "network"
+}

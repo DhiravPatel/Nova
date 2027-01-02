@@ -1,0 +1,70 @@
+{
+ "id": "beszel",
+ "name": "Beszel",
+ "purpose": "for seeing how several servers are doing",
+ "words": [
+  "monitoring",
+  "servers",
+  "load",
+  "memory",
+  "charts"
+ ],
+ "icon": "chart",
+ "licence": "MIT",
+ "home": "https://beszel.dev",
+ "source": "https://github.com/henrygd/beszel",
+ "people": 231,
+ "arch": [
+  "amd64",
+  "arm64",
+  "arm"
+ ],
+ "web": {
+  "service": "web",
+  "port": 8090
+ },
+ "account": {
+  "kind": "setup",
+  "text": "The first visitor makes the account of the administrator."
+ },
+ "secrets": [],
+ "versions": [
+  {
+   "version": "0.22.0",
+   "date": "2026-12-29",
+   "small": false,
+   "changes": [
+    {
+     "text": "Limits for network traffic are counted in decimal units now, so warnings come at about 5 percent less traffic.",
+     "attention": true
+    },
+    {
+     "text": "Containers can be grouped by their Compose project."
+    },
+    {
+     "text": "Systems can have tags."
+    },
+    {
+     "text": "New warnings for restarts and for waiting updates of packages."
+    }
+   ],
+   "file": "0.22.0.yaml"
+  },
+  {
+   "version": "0.21.2",
+   "date": "2026-11-12",
+   "small": false,
+   "changes": [],
+   "file": "0.21.2.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "0.22.0",
+  "arch": "arm64",
+  "rest": 12,
+  "most": 12,
+  "seconds": 6,
+  "space": 49
+ }
+}

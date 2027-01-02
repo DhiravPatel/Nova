@@ -113,12 +113,12 @@ export function CopyButton({ text, label, small = true }: { text: string | (() =
 }
 
 /** A whole line of a list that can be pressed, and dragged if it stands for files. Its content names it, unless `label` does. */
-export function LineButton({ label, title, current, inset = 0, children, ...on }: {
-  label?: string; title?: string; current?: boolean; inset?: 0 | 1; children: ReactNode;
+export function LineButton({ label, title, current, expanded, inset = 0, children, ...on }: {
+  label?: string; title?: string; current?: boolean; expanded?: boolean; inset?: 0 | 1; children: ReactNode;
   onClick: () => void; onAuxClick?: (e: MouseEvent) => void; onDragStart?: (e: DragEvent) => void;
 }) {
   return (
-    <button type="button" aria-label={label} title={title} aria-current={current || undefined} draggable={!!on.onDragStart} data-inset-focus="" {...on}
+    <button type="button" aria-label={label} title={title} aria-current={current || undefined} aria-expanded={expanded} draggable={!!on.onDragStart} data-inset-focus="" {...on}
       className={cx('flex min-h-8 w-full min-w-0 items-center gap-2 rounded-sm text-start hover:bg-hover', inset ? 'pl-7' : 'px-2')}>{children}</button>
   );
 }

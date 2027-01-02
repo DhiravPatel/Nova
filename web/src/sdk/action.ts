@@ -71,6 +71,7 @@ export function useAction<In = Record<string, never>, Out = unknown>(action: str
       notify({
         tone: 'success',
         text,
+        behind: { action, input },
         undo: back
           ? async () => {
               try {

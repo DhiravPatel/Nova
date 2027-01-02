@@ -79,7 +79,7 @@ type world struct {
 }
 
 func own(family, table string) bool {
-	return family == "inet" && (table == fw.OwnTable || table == fw.BlockTable)
+	return family == "inet" && (table == fw.OwnTable || table == fw.BlockTable || table == secapi.IdentityTable)
 }
 
 // all are the rules as they are, foreign the same without NOVA's own table.
@@ -96,7 +96,7 @@ func (h *helper) rules(ctx context.Context) (*fw.Rules, error) {
 	}
 	// Tables that belong to iptables: nft shows only parts of them.
 	type key struct{ family, table string }
-	done := map[key]bool{{"inet", fw.BlockTable}: true}
+	done := map[key]bool{{"inet", fw.BlockTable}: true, {"inet", secapi.IdentityTable}: true}
 	for _, f := range []struct{ family, name, names string }{{"ip", "iptables", "/proc/net/ip_tables_names"}, {"ip6", "ip6tables", "/proc/net/ip6_tables_names"}} {
 		p := h.program("/usr/sbin/"+f.name+"-save", "/sbin/"+f.name+"-save")
 		if p == "" {

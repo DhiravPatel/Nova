@@ -181,7 +181,6 @@ func (m *marks) paths(s string) string {
 }
 
 func (m *marks) ip(x string) string {
-	tail := x
 	for _, try := range []string{x, strings.TrimRight(x, ":."), ""} {
 		if try == "" {
 			break
@@ -192,11 +191,10 @@ func (m *marks) ip(x string) string {
 			port = try[strings.LastIndexByte(try, ':'):]
 		}
 		if a, err := netip.ParseAddr(host); err == nil {
-			tail = x[len(try):]
 			if a.IsLoopback() || a.IsUnspecified() {
 				return x
 			}
-			return m.mark("address", a.String()) + port + tail
+			return m.mark("address", a.String()) + port + x[len(try):]
 		}
 	}
 	return x

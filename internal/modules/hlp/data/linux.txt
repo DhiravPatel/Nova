@@ -1,0 +1,119 @@
+# command | what it is for | example | other words for it
+ls | shows what is in a folder | ls -la | dir list files
+cd | goes into a folder | cd /srv/shop | change directory
+pwd | says in which folder you are | pwd | where am i current folder
+cp | copies files | cp -a old new | copy duplicate
+mv | moves or renames files | mv old new | move rename
+rm | deletes files at once, without a trash | rm file | delete remove erase
+mkdir | makes a folder | mkdir -p a/b | new folder
+rmdir | removes an empty folder | rmdir old | remove folder
+touch | makes an empty file, or sets its time to now | touch file | create file
+cat | shows a whole file | cat file | read show print
+less | shows a file page by page; q ends it | less file | pager read scroll
+head | shows the beginning of a file | head -n 20 file | first lines
+tail | shows the end of a file; -f waits for more | tail -f file | last lines follow
+grep | finds lines with a text | grep -rn "text" folder | search find in files
+find | finds files by name, age or size | find . -name "*.log" | search files
+ln | makes a link to a file | ln -s target link | symlink shortcut
+chmod | sets who may read, change and run a file | chmod 640 file | permissions rights
+chown | gives a file to another account; needs root | sudo chown anna: file | owner
+stat | shows owner, rights and times of a file | stat file | details properties
+file | says what kind of content a file has | file picture | type
+du | shows how much space folders take | du -sh * | size folder usage
+df | shows how much space the disks have | df -h | free space disk full
+tar | packs and unpacks archives | tar -xzf archive.tar.gz | archive unpack extract compress
+zip | makes a zip archive | zip -r out.zip folder | archive compress
+unzip | unpacks a zip archive | unzip in.zip | extract
+gzip | makes one file smaller | gzip file | compress
+nano | a simple editor in the terminal; Ctrl+X ends it | nano file | edit text
+vi | an editor; Esc and then :q! leaves without saving | vi file | vim exit quit edit
+wc | counts lines, words and bytes | wc -l file | count lines
+sort | sorts lines | sort file | order
+uniq | joins equal lines that follow each other | sort file \| uniq -c | duplicates count
+cut | takes columns out of lines | cut -d: -f1 /etc/passwd | columns
+awk | works with the columns of lines | awk '{print $1}' file | columns text
+sed | changes text in lines | sed 's/old/new/' file | replace substitute
+diff | shows how two files differ | diff -u old new | compare difference
+xargs | gives lines to a command as its names | find . -name "*.tmp" \| xargs rm | arguments
+ps | shows the running programs | ps aux | processes tasks
+top | shows programs and load, again and again; q ends it | top | task manager cpu htop
+kill | asks a program to end | kill 1234 | stop end process terminate
+pkill | ends programs by their name; look first with pgrep | pkill -f name | stop by name
+nice | starts a program with a lower priority | nice -n 10 command | priority
+free | shows the memory | free -h | memory ram swap
+uptime | says how long the server runs, and its load | uptime | load
+uname | shows kernel and processor | uname -a | version architecture
+hostnamectl | shows or sets the name of the server | hostnamectl | hostname rename
+timedatectl | shows time, zone and whether the clock is checked | timedatectl | timezone clock
+whoami | says which account you use | whoami | user me
+id | shows your groups | id | groups user
+groups | shows the groups of an account | groups anna | membership
+sudo | runs one command as root | sudo systemctl restart nginx | root administrator
+su | changes to another account | su - anna | switch user
+passwd | changes a password | passwd | password
+useradd | makes an account; adduser asks for more | sudo useradd -m anna | new user
+usermod | changes an account | sudo usermod -aG group anna | add to group
+last | shows the last sign-ins | last -n 20 | logins who
+who | shows who is signed in on a terminal | who | sessions
+systemctl | controls services | systemctl status nginx | service start stop restart
+journalctl | shows the log of services | journalctl -u nginx -n 50 | log logs service
+dmesg | shows messages of the kernel | sudo dmesg -T | kernel hardware
+crontab | shows or changes your schedule | crontab -l | cron schedule timer
+at | runs a command once at a time | echo command \| at 03:00 | later once
+ssh | opens a shell on another computer | ssh anna@server | remote connect login
+ssh-keygen | makes a pair of keys | ssh-keygen -t ed25519 | key
+ssh-copy-id | puts your public key on a server | ssh-copy-id anna@server | key add
+scp | copies files to another computer | scp file anna@server:/tmp/ | upload copy remote
+rsync | copies only what has changed | rsync -a --progress folder/ server:folder/ | sync backup mirror
+curl | fetches an address, good for tests | curl -I https://example.org | http request download
+wget | downloads a file | wget https://example.org/file | download
+ping | asks whether a computer answers | ping -c 4 example.org | reachable
+dig | asks the DNS for a name | dig +short example.org | dns lookup nslookup
+ss | shows who listens on which port | ss -tlnp | ports netstat listen
+ip | shows addresses and routes | ip address | ifconfig network card
+traceroute | shows the way through the network | traceroute example.org | route hops
+nc | tries one port | nc -zv server 5432 | port test telnet
+ufw | a simple firewall | sudo ufw status | firewall port open
+nft | shows the rules of the firewall in the kernel | sudo nft list ruleset | firewall iptables
+apt | installs and updates software on Debian and Ubuntu | sudo apt install git | install package update
+dnf | installs and updates software on Fedora and its relatives | sudo dnf install git | yum install package
+dpkg | shows single packages | dpkg -l | installed packages
+mount | shows or connects disks | mount | disk drive
+umount | takes a disk out | sudo umount /mnt | disk drive eject
+lsblk | shows disks and partitions | lsblk -f | disks partitions
+blkid | shows the marks of file systems | sudo blkid | uuid
+lsof | shows which program uses a file | sudo lsof +D /srv | open files busy
+docker ps | shows running containers; -a shows all | docker ps -a | containers list
+docker logs | shows the output of a container | docker logs --tail 50 name | container log
+docker exec | runs a command in a container | docker exec -it name sh | shell container
+docker compose up | starts a stack | docker compose up -d | stack start
+docker compose down | ends a stack and removes its containers | docker compose down | stack stop
+docker system df | shows the space that the engine uses | docker system df | docker disk
+git status | shows what has changed | git status | changes
+git log | shows the history | git log --oneline | history commits
+git diff | shows the changed lines | git diff | changes
+git pull | fetches and adds the changes of others | git pull | receive update
+git push | sends your commits | git push | send upload
+git stash | puts changes aside | git stash | aside temporary
+psql | opens a PostgreSQL database | psql -h 127.0.0.1 -U shop shop | postgres sql
+mysql | opens a MySQL or MariaDB database | mysql -h 127.0.0.1 -u shop -p shop | mariadb sql
+redis-cli | talks to Redis | redis-cli ping | redis
+sqlite3 | opens a SQLite file | sqlite3 data.db | sqlite sql
+npm | installs packages of Node and runs scripts | npm ci | node javascript
+pip | installs packages of Python | pip install -r requirements.txt | python
+openssl | works with certificates | openssl x509 -in cert.pem -noout -dates | certificate expiry
+base64 | writes bytes as text | base64 file | encode
+sha256sum | calculates a checksum | sha256sum file | hash verify
+date | shows the time | date -u | time
+history | shows earlier commands of the shell | history | commands
+alias | gives a command a short name | alias ll='ls -la' | shortcut
+export | sets a variable for programs started here | export NAME=value | environment variable
+env | shows the variables | env | environment variables
+echo | writes text | echo "$NAME" | print
+man | explains a command; q ends it | man tar | manual help
+which | says where a program lies | which node | path program
+tmux | keeps shells open after you leave | tmux new -s work | screen keep session
+watch | repeats a command | watch -n 2 df -h | repeat
+tee | writes output to a file and to the screen | command \| tee out.txt | save output
+reboot | restarts the server at once | sudo reboot | restart
+shutdown | switches off or restarts at a time | sudo shutdown -r +5 | power off

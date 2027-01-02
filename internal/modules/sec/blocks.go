@@ -161,6 +161,11 @@ func (m *Module) refusedSignIn(_ context.Context, e core.Event) {
 	if err != nil {
 		return
 	}
+	m.mu.Lock()
+	if m.refused[a.String()] > 0 || len(m.refused) < 5000 {
+		m.refused[a.String()]++
+	}
+	m.mu.Unlock()
 	n, ok := origin(a)
 	if !ok {
 		return

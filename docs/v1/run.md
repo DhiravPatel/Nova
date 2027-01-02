@@ -2,6 +2,14 @@
 
 The pages are in the app Projects: *Languages* (`{runtimes: true}`) and the tab *Languages and packages* of a project. Reasons for the decisions: `docs/decisions/runtimes.md`.
 
+## State
+| Feature | State | Missing |
+|---|---|---|
+| RUN-04 Python environments | complete | – |
+| RUN-05 End of support | complete | the transition in a container is only suggested in words |
+| RUN-06 Unused versions | complete | STO does not list them in its clean-up yet |
+| RUN-08 Weaknesses | complete | upgrades on a branch for npm and pip only |
+
 ## What ships with NOVA, and what needs the internet
 | Data | Ships with NOVA | How old | New data |
 |---|---|---|---|

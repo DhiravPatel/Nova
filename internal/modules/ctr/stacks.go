@@ -49,6 +49,9 @@ type StackSpec struct {
 	Env   string         `json:"env,omitempty"`
 	Title string         `json:"title,omitempty"`
 	Files []compose.File `json:"files"`
+	// Folder is where the files lie below that of the project. Paths in them
+	// begin there.
+	Folder string `json:"folder,omitempty"`
 	// Profiles are the optional parts of the files that run too.
 	Profiles []string `json:"profiles,omitempty"`
 	// Values are for the variables of the files. Secrets are kept encrypted,
@@ -80,6 +83,8 @@ type StackHow struct {
 	Mark   string `json:"mark,omitempty"`
 	// From applies an earlier version again, with its images.
 	From int `json:"from,omitempty"`
+	// Write puts the files into the project after they were carried out.
+	Write bool `json:"write,omitempty"`
 }
 
 type StackIn struct {
@@ -102,6 +107,10 @@ type StackResult struct {
 	ID      string         `json:"id"`
 	Version int            `json:"version"`
 	Parts   []api.PartDone `json:"parts"`
+	// Written are the files that were written into the project, and Repository
+	// tells that they wait for a commit there (CTR-22).
+	Written    []string `json:"written"`
+	Repository bool     `json:"repository,omitempty"`
 }
 
 type stackRow struct {
@@ -124,6 +133,7 @@ func (m *Module) registerStacks(read func(name, feature string) core.Action) {
 	core.Handle(k, read("stacks.list", "CTR-21"), m.stackList)
 	core.Handle(k, look("stacks.get", "CTR-22"), m.stackGet)
 	core.Handle(k, look("stacks.check", "CTR-21"), m.stackCheck)
+	core.Handle(k, look("stacks.files", "CTR-21"), m.stackFiles)
 	core.Handle(k, core.Action{Name: "stacks.apply", Feature: "CTR-21", Secret: true}, func(c *core.Ctx, in StackIn) (core.JobInfo, error) { return m.stackStart(c, in, false) })
 	// Full control over the server, seen and confirmed by an administrator.
 	core.Handle(k, core.Action{Name: "stacks.apply.risky", Feature: "CTR-21", Permission: "engine.manage", Risk: core.Critical, Fresh: core.Yes, Secret: true}, func(c *core.Ctx, in StackIn) (core.JobInfo, error) { return m.stackStart(c, in, true) })
@@ -234,7 +244,8 @@ type StackView struct {
 	Version int    `json:"version"`
 	At      string `json:"at,omitempty"`
 	By      string `json:"by,omitempty"`
-	// Folder and Files are where another program found them.
+	// Folder and Files are where another program found them. For a stack of
+	// NOVA, Folder lies below that of the project.
 	Folder   string   `json:"folder,omitempty"`
 	Files    []string `json:"files"`
 	Services []string `json:"services"`
@@ -309,7 +320,7 @@ func (m *Module) stackList(c *core.Ctx, _ struct{}) (stacksOut, error) {
 }
 
 func (v *StackView) take(r *stackRow) {
-	v.Engine, v.Name, v.Title, v.Project, v.Owner, v.Version, v.At, v.By = r.Engine, r.Name, r.Title, r.Project, r.Owner, r.Version, r.At, r.Person
+	v.Engine, v.Name, v.Title, v.Project, v.Owner, v.Version, v.At, v.By, v.Folder = r.Engine, r.Name, r.Title, r.Project, r.Owner, r.Version, r.At, r.Person, r.Folder
 }
 
 type StackRef struct {
@@ -413,6 +424,9 @@ func (m *Module) understand(c *core.Ctx, spec StackSpec, how StackHow) (w *stack
 	if spec.Project != "" && m.projectNames()[spec.Project] == "" {
 		return nil, fault.NotFound()
 	}
+	if spec.Folder, err = subfolder(spec.Folder); err != nil {
+		return nil, err
+	}
 	w = &stackWish{spec: spec}
 	if w.row, err = m.stackRow(c, spec.Engine, spec.Name); err != nil {
 		return nil, err
@@ -447,6 +461,11 @@ func (m *Module) understand(c *core.Ctx, spec StackSpec, how StackHow) (w *stack
 	if len(w.spec.Files) == 0 || len(w.spec.Files) > compose.MaxFiles {
 		return nil, fault.Invalid("files", "A stack has 1 to 10 files.")
 	}
+	for i, f := range w.spec.Files {
+		if !fileName.MatchString(f.Name) || slices.ContainsFunc(w.spec.Files[:i], func(x compose.File) bool { return x.Name == f.Name }) {
+			return nil, fault.Invalid("files", "Each file needs a name of its own, such as compose.yaml.")
+		}
+	}
 	for k, v := range spec.Values {
 		w.plain[k] = v
 		delete(w.hoard.Secrets, k)
@@ -456,6 +475,10 @@ func (m *Module) understand(c *core.Ctx, spec StackSpec, how StackHow) (w *stack
 		delete(w.plain, k)
 	}
 	in := compose.Input{Name: spec.Name, Files: w.spec.Files, Profiles: w.spec.Profiles, Values: map[string]string{}, Secrets: map[string]bool{}, Private: true}
+	home, atHome := m.homeOf(spec.Project)
+	if atHome {
+		in.Dir, in.Sub = string(home.Dir), spec.Folder
+	}
 	if err := m.projectValues(c, spec, &in); err != nil {
 		return nil, err
 	}
@@ -467,6 +490,12 @@ func (m *Module) understand(c *core.Ctx, spec StackSpec, how StackHow) (w *stack
 		in.Values[k], in.Secrets[k] = v, true
 	}
 	w.read = compose.Read(in)
+	if atHome && len(w.read.Beside) > 0 {
+		if err := m.readBeside(c, home, &in, w.read.Beside); err != nil {
+			return nil, err
+		}
+		w.read = compose.Read(in)
+	}
 	return w, nil
 }
 
@@ -521,7 +550,10 @@ func (m *Module) stackCheck(c *core.Ctx, in StackIn) (out StackChecked, err erro
 	}
 	out = StackChecked{Name: w.spec.Name, Issues: w.read.Issues, Variables: w.read.Variables, Profiles: w.read.Profiles, Services: w.read.Services, Print: compose.Fingerprint(w.spec.Files)}
 	if w.fault() != nil {
-		return out, nil // the issues say it
+		return out, nil //nolint:nilerr // the issues say it
+	}
+	if _, _, err := m.toBuild(c, w); err != nil {
+		return out, err
 	}
 	p, err := core.Call[api.StackPlan](c, c.Broker(), api.OpStackPlan, m.order(c, w, in.StackHow, false))
 	if err != nil {
@@ -578,14 +610,14 @@ func (m *Module) stackReady(c *core.Ctx, w *stackWish, how StackHow, critical bo
 		f.Next = "Compare both versions, and apply yours again."
 		return f
 	}
+	if _, _, err := m.toBuild(c, w); err != nil {
+		return err
+	}
 	p, err := core.Call[api.StackPlan](c, c.Broker(), api.OpStackPlan, m.order(c, w, how, critical))
 	if err != nil {
 		return err
 	}
 	for _, x := range p.Parts {
-		if x.Build {
-			return fault.Unsupported("Building the image of “"+x.Service+"” together with the stack").With("service", x.Service)
-		}
 		if x.ByHand && !how.ByHand {
 			f := fault.Spec("CTR-22-E2").With("service", x.Service).With("plan", p)
 			f.Message = "“" + x.Service + "” was changed by hand and differs from the file."
@@ -619,6 +651,9 @@ func (m *Module) stackRun(j *core.Job, spec StackSpec, how StackHow, critical bo
 	if err := w.fault(); err != nil {
 		return out, err
 	}
+	if err := m.buildParts(j, w); err != nil {
+		return out, err
+	}
 	order := m.order(c, w, how, critical)
 	if order.Logins, err = m.loginsFor(c, spec.Project, w.read.Stack); err != nil {
 		return out, err
@@ -650,7 +685,7 @@ func (m *Module) stackRun(j *core.Job, spec StackSpec, how StackHow, critical bo
 		j.Step(n.Service + ": " + n.Step)
 		j.Logf("%s: %s", n.Service, n.Step)
 	}
-	out.Parts = done.Parts
+	out.Parts, out.Written = done.Parts, []string{}
 	if out.ID, out.Version, err = m.stackKeep(c, w, done); err != nil {
 		return out, err
 	}
@@ -662,6 +697,18 @@ func (m *Module) stackRun(j *core.Job, spec StackSpec, how StackHow, critical bo
 			}
 		} else if bad == "" || p.Code != "" && states[bad] == "waiting" {
 			bad = p.Service
+		}
+	}
+	if how.Write {
+		if out.Written, err = m.writeFiles(c, w.spec); err != nil {
+			// The stack runs as it was wished, and its text is kept.
+			m.k.Log.Info("the files of a stack were not written into its project", "stack", spec.Name, "err", fault.From(err).Code)
+			j.Logf("The files were not written into the project: %s", fault.From(err).Message)
+		}
+		if p, ok := m.homeOf(spec.Project); ok && len(out.Written) > 0 {
+			_, err := m.commitOf(c, p)
+			out.Repository = err == nil
+			c.Note("written", out.Written)
 		}
 	}
 	c.Note("version", out.Version)
@@ -724,8 +771,8 @@ func (m *Module) stackKeep(c *core.Ctx, w *stackWish, done *api.StackDone) (id s
 		profiles = []string{}
 	}
 	return id, n, m.k.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.Exec(`INSERT INTO ctr_stack VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET env=excluded.env,title=excluded.title,secret=excluded.secret,version=excluded.version,seals=excluded.seals,at=excluded.at,person=excluded.person`,
-			id, w.spec.Engine, w.spec.Name, w.spec.Project, w.spec.Env, w.spec.Title, w.spec.Owner, "", secret, n, text(seals), core.Now(), who); err != nil {
+		if _, err := tx.Exec(`INSERT INTO ctr_stack VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET env=excluded.env,title=excluded.title,folder=excluded.folder,secret=excluded.secret,version=excluded.version,seals=excluded.seals,at=excluded.at,person=excluded.person`,
+			id, w.spec.Engine, w.spec.Name, w.spec.Project, w.spec.Env, w.spec.Title, w.spec.Owner, w.spec.Folder, secret, n, text(seals), core.Now(), who); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(`INSERT INTO ctr_stack_version VALUES (?,?,?,?,?,?,?,?,?,?)`, id, n, text(w.spec.Files), text(profiles), text(w.plain), compose.Fingerprint(w.spec.Files), text(images), text(result), core.Now(), who); err != nil {

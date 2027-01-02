@@ -152,7 +152,7 @@
     "notThere": "It does not exist on the other side.", "is": { "left": "Only on the left", "right": "Only on the right", "differs": "Differs" }
   },
   "side": {
-    "label": "Places", "favourites": "Favourites", "projects": "Projects", "labels": "Labels", "recent": "Recent", "noFavourites": "Drag folders here to keep them close.", "noRecent": "Nothing was opened yet.",
+    "label": "Places", "favourites": "Favourites", "projects": "Projects", "labels": "Labels", "recent": "Recent", "volumes": "Volumes of containers", "noVolumes": "There are no volumes.", "noEngine": "No container engine is connected.", "noFavourites": "Drag folders here to keep them close.", "noRecent": "Nothing was opened yet.",
     "drop": "Drop here to add it to your favourites.", "gone": "This folder is gone.", "goneFile": "This item is gone.", "menu": "Actions for {name}", "pin": "Pin to the dock", "rename": "Change the name here",
     "renameNote": "Only the name in this list changes, not the folder.", "repoint": "Point to another place", "was": "It pointed to {path}.", "use": "Use {name}", "up": "Move up", "down": "Move down", "first": "It is already the first.",
     "last": "It is already the last.", "remove": "Remove from favourites", "added": "{count, plural, one {{name} is in your favourites.} other {# items are in your favourites.}}", "removed": "{name} is no longer a favourite.",

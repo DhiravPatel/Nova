@@ -1,5 +1,5 @@
 import { defineMock, fault } from '@/mock';
-import type { Check, Entry, LogState, Result } from './types.ts';
+import type { Check, Chosen, Entry, Filter, LogState, Result, RulesState } from './types.ts';
 
 const minute = 60_000;
 const at = (min: number) => new Date(Date.now() - min * minute).toISOString();
@@ -41,6 +41,26 @@ export default defineMock(({ handle, job, emit }) => {
   });
   handle('audit.choices', () => ({ people: [{ id: 'p1', name: 'Robin Example' }, { id: 'p2', name: 'Sam Miller' }], modules: ['CTR', 'EDT', 'FIL', 'GDN', 'IAM', 'SET'] }));
   handle('audit.state', () => state);
+  handle('audit.mine', () => ({ entries: all.filter((e) => e.person === 'p1').slice(0, 20), next: 0 }));
+  handle('audit.history', (i) => ({
+    entries: all.filter((e) => e.object.id === i.id).slice(0, 4), names: ['old-photos', 'photos'], next: 0, since: at(60 * 24 * 30), notice: { code: 'AUD-03-E1', message: 'Its creation lies before NOVA was installed.' },
+    events: [{ at: at(20), name: 'file.changed', text: 'The content was changed', elsewhere: true }],
+  }));
+  let filters: Filter[] = [{ id: 'f1', name: 'Refused this week', shared: true, mine: false, by: 'Sam Miller', at: at(900), chosen: { result: 'refused' } }];
+  handle('audit.filters', () => ({ filters, share: true }));
+  handle('audit.filters.save', (i) => {
+    const f: Filter = { id: `f${filters.length + 1}`, name: String(i.name), shared: i.shared === true, mine: true, at: at(0), chosen: i.chosen as Chosen };
+    filters = [...filters, f];
+    return f;
+  });
+  handle('audit.filters.remove', ({ id }) => { filters = filters.filter((f) => f.id !== id); return {}; });
+  let rules: RulesState = { keepDays: 365, addresses: 'shortened', minDays: 30, maxDays: 3650, perDay: 400, bytes: 700, free: 40_000_000_000, entries: 920, firstAt: at(60 * 24 * 364), gone: 1204 };
+  handle('audit.rules', () => rules);
+  handle('audit.rules.set', (i) => {
+    rules = { ...rules, keepDays: Number(i.keepDays), addresses: i.addresses as RulesState['addresses'] };
+    return rules;
+  });
+  handle('audit.about', () => ({ rule: rules, person: 'p1', name: 'Robin Example', at: at(0), actions: 240, about: 3, firstAt: at(60 * 24 * 90), lastAt: at(3), sessions: 12, addresses: [{ ip: '203.0.113.0/24', count: 40, lastAt: at(60) }] }));
   handle('audit.check', () => {
     const id = `check-${Date.now()}`;
     setTimeout(() => {

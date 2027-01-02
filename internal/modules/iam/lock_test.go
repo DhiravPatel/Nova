@@ -257,7 +257,7 @@ func TestIAM08_E1_E2(t *testing.T) {
 	x.pass(4 * time.Minute)
 	b.Refused(t, "SIGNED-OUT", "me.get", nil)
 
-	x, b, _ = ready(t)
+	_, b, _ = ready(t)
 	in = LimitsIn{Limits: l.Now}
 	in.Tunnel.Absolute = 91 * 24
 	if f := b.Refused(t, "IAM-08-E2", "iam.limits.set", in); f.Data["field"] != "tunnel" {
@@ -328,4 +328,20 @@ func TestIAM08_T04_AClockThatNeverJumps(t *testing.T) {
 	if x.m.steady() < at {
 		t.Fatal("the clock went back")
 	}
+}
+
+// On encrypted ways the cookie is called "__Host-…". A session from before the
+// update stays with its old cookie until it ends. A new one is never taken from
+// it, because another name of the same domain could have planted it.
+func TestIAM07_OldCookieOnlyForSessionsFromBefore(t *testing.T) {
+	x, b, _ := ready(t)
+	b.Do(t, "me.get", nil, nil)
+	b.Meta.OldCookie = true
+	b.Refused(t, "SIGNED-OUT", "me.get", nil)
+	// As the update leaves the sessions that it finds.
+	if _, err := x.m.k.Records.Exec(t.Context(), `UPDATE iam_session SET prefixed = 0`); err != nil {
+		t.Fatal(err)
+	}
+	b.Do(t, "me.get", nil, nil)
+	b.Do(t, "iam.sessions.list", nil, nil)
 }

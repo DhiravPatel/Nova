@@ -73,15 +73,15 @@ func TestRUN03_TrustFirst(t *testing.T) {
 	}
 	b.As("Operator").Refused("projects.dependencies.install", in, "", "NO-PERMISSION")
 
-	var got wrun.DepsIn
+	var asked kept[wrun.DepsIn]
 	b.Deps(func(_ context.Context, in wrun.DepsIn, send func(wrun.DepsMsg) error) error {
-		got = in
+		asked.set(in)
 		return send(wrun.DepsMsg{Out: &wrun.DepsOut{Manager: "npm", Changed: 7, Ran: []string{}, Asks: []wrun.Script{{Package: "esbuild", Commands: []string{}}}, Weaknesses: []wrun.Weakness{}}})
 	})
 	j := b.Job(b.Dev, "projects.dependencies.install", in, "")
 	var o wrun.DepsOut
 	_ = json.Unmarshal(j.Result, &o)
-	if j.State != "succeeded" || o.Changed != 7 || got.Runtime != "24.1.0" || got.Scripts != "ask" || got.Plan != "" {
+	if got := asked.get(); j.State != "succeeded" || o.Changed != 7 || got.Runtime != "24.1.0" || got.Scripts != "ask" || got.Plan != "" {
 		t.Errorf("%+v %+v %+v", j.Error, o, got)
 	}
 	// The result can be read again later.

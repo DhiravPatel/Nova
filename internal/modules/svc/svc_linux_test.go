@@ -14,6 +14,7 @@ import (
 
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/core/coretest"
+	"github.com/nova-desktop/nova/internal/helper/alone"
 	"github.com/nova-desktop/nova/internal/helper/safety"
 	helper "github.com/nova-desktop/nova/internal/helper/svc"
 	"github.com/nova-desktop/nova/internal/modules/alr"
@@ -21,7 +22,7 @@ import (
 	workerprv "github.com/nova-desktop/nova/internal/worker/prv"
 )
 
-// Core and the helper with a real systemd, and only services of these tests:
+// Core and the helper with a real systemd in a container of its own:
 // tools/vm testroot ./internal/modules/svc
 
 const (
@@ -39,7 +40,7 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	alive, declared = 3*time.Second, time.Second
-	os.Exit(m.Run())
+	os.Exit(alone.Main(m))
 }
 
 func sh(args ...string) string {
@@ -60,9 +61,7 @@ type bench struct {
 
 func begin(t *testing.T, files map[string]string) *bench {
 	t.Helper()
-	if os.Getuid() != 0 {
-		t.Skip("needs root")
-	}
+	alone.NeedsSystem(t)
 	clean := func() {
 		for _, x := range []string{"*.timer", "*.socket", "*.service"} {
 			l, _ := filepath.Glob(dir + mark + x)

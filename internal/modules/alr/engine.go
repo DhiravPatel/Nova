@@ -85,6 +85,10 @@ type Alert struct {
 	Reminded string `json:"reminded,omitempty"`
 	Held     bool   `json:"held,omitempty"` // a quiet time holds it back
 
+	// Untold is the first and the last thing that the channels have not learned
+	// yet. It is stored, so that a restart within these seconds loses nothing.
+	Untold []string `json:"untold,omitempty"`
+
 	Told       string `json:"-"`
 	postponedA float64
 	saved      time.Time
@@ -305,12 +309,41 @@ func (m *Module) measured(ctx context.Context, unknown map[string]bool) (list []
 			list = append(list, c)
 		}
 	}
+	if l, ok := x.(limited); ok {
+		r := ruleByID(nearLimit)
+		near, known := l.Limited(m.limits(r).threshold - r.Margin)
+		if !known {
+			unknown[nearLimit] = true
+		}
+		for _, n := range near {
+			if known && over(nearLimit, n.Object, n.Percent) {
+				list = append(list, Condition{Rule: nearLimit, Object: n.Object, Value: n.Percent, Detail: fmt.Sprintf("It uses %s of %s. At the limit the system stops a program in it.", size(n.Used), size(n.Limit))})
+			}
+		}
+	}
+	if u, ok := x.(interface{ Undecided() []string }); ok {
+		for _, r := range u.Undecided() {
+			unknown[r] = true
+		}
+	}
 	if t, ok := x.(interface{ Troubles() []mon.Trouble }); ok {
 		for _, t := range t.Troubles() {
 			list = append(list, Condition{Rule: t.Rule, Object: t.Object, Value: t.Value, Detail: t.Detail, Since: t.Since})
 		}
 	}
 	return list
+}
+
+// limited knows how close containers are to their limits.
+type limited interface {
+	Limited(from float64) ([]mon.Near, bool)
+}
+
+func size(n uint64) string {
+	if n >= 1<<30 {
+		return fmt.Sprintf("%.1f GB", float64(n)/(1<<30))
+	}
+	return fmt.Sprintf("%d MB", (n+1<<19)>>20)
 }
 
 var forecastDays = [3]time.Duration{7, 14, 30}
@@ -625,6 +658,10 @@ func deskSeverity(s string) string {
 // travel in one message.
 func (m *Module) tell(ctx context.Context, a *Alert, what string) {
 	a.Told = core.FormatTime(m.now())
+	a.Untold = []string{what, what}
+	if i := slices.IndexFunc(m.group, func(t told) bool { return t.ID == a.ID }); i >= 0 {
+		a.Untold[0] = m.group[i].what
+	}
 	m.save(ctx, a)
 	t := told{*a, what}
 	if len(m.group) == 0 {

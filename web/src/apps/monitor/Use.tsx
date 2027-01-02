@@ -1,7 +1,8 @@
+import { FolderSearch } from 'lucide-react';
 import { useState } from 'react';
 import { useT, type T } from '@/i18n';
-import { can, format, useAction, useWindow, useWish } from '@/sdk';
-import { Button, Checkbox, Dialog, Disclosure, Form, Notice, Page, Section, Select, Table, Toolbar, View } from '@/ui';
+import { can, format, invalidate, useAction, useRun, useWindow, useWish } from '@/sdk';
+import { Button, Checkbox, Dialog, Disclosure, FaultNotice, Form, JobProgress, Notice, Page, Section, Select, Table, Toolbar, View } from '@/ui';
 import { binary, shareName, type Loose, type UseOf, type UseOut } from './types.ts';
 
 const periods = ['day', 'week', 'month', 'year'] as const;
@@ -18,11 +19,14 @@ export function Use() {
   const shared = params.shared === 'divide' ? 'divide' : 'separate';
   const [edit, setEdit] = useState<Loose | null>(null);
   const out = useWish<UseOut>('mon.use', { period, shared }, { everyMs: 60_000, keep: true });
+  const count = useRun<Record<string, never>, unknown>('mon.space.count', () => invalidate('mon.use'));
   return (
     <Page toolbar={
       <Toolbar label={t('tab.use')}>
         <Select small label={t('history.period')} value={period} onChange={(v) => setParams({ use: v })} options={periods.map((v) => ({ value: v, label: t(`use.period.${v}`) }))} />
         <Select small label={t('use.shared')} value={shared} onChange={(v) => setParams({ shared: v })} options={[{ value: 'separate', label: t('use.separate') }, { value: 'divide', label: t('use.divide'), hint: t('use.divideHint') }]} />
+        <Toolbar.Space />
+        <Button small icon={FolderSearch} busy={count.busy} onClick={() => count.go({})}>{t('use.count')}</Button>
       </Toolbar>}>
       <View state={out} isEmpty={(u) => u.list.length === 0} empty={{ title: t('use.empty'), body: t('use.emptyBody') }}>
         {(u) => (
@@ -35,6 +39,7 @@ export function Use() {
                   { id: 'cpu', header: t('use.cpu'), value: (x) => x.cpu, cell: (x) => hours(x.cpu), align: 'end', width: 120 },
                   { id: 'cpuShare', header: t('use.cpuShare'), value: (x) => x.cpuShare ?? null, cell: (x) => format.percent((x.cpuShare ?? NaN) / 100, 1), align: 'end', width: 100, hideBelow: 560 },
                   { id: 'memory', header: t('use.memory'), value: (x) => x.memory, cell: (x) => binary(x.memory), align: 'end', width: 110 },
+                  { id: 'disk', header: t('use.disk'), value: (x) => x.disk ?? null, cell: (x) => <Space of={x} />, align: 'end', width: 150, hideBelow: 480 },
                   { id: 'trend', header: t('use.trend'), value: (x) => [trend(t, x.cpuTrend), trend(t, x.memoryTrend)].map((v, i) => v && t(i ? 'use.trendMemory' : 'use.trendCpu', { value: v })).filter(Boolean).join(', ') || t('use.same'), width: 200, hideBelow: 1040 },
                   { id: 'read', header: t('graph.read'), value: (x) => x.read, cell: (x) => format.bytes(x.read), align: 'end', width: 90, hideBelow: 760 },
                   { id: 'write', header: t('graph.write'), value: (x) => x.write, cell: (x) => format.bytes(x.write), align: 'end', width: 90, hideBelow: 760 },
@@ -44,6 +49,8 @@ export function Use() {
                 ]} />
             </div>
             <div className="flex flex-col gap-4 p-(--pad)">
+              {count.job && <JobProgress job={count.job} />}
+              {count.fault && <FaultNotice fault={count.fault} />}
               <p className="text-small text-soft">{t('use.saved')}</p>
               {u.notice && <Notice title={u.notice.message}>{u.loose.length > 0 ? t('use.byHand') : u.notice.next}</Notice>}
               {u.loose.length > 0 && (
@@ -67,6 +74,15 @@ export function Use() {
       {edit && <Assign key={edit.unit} of={edit} onClose={() => setEdit(null)} />}
     </Page>
   );
+}
+
+/** The space of the folder, and what came on since the period began. */
+function Space({ of: x }: { of: UseOf }) {
+  const t = useT('mon');
+  if (x.disk === undefined) return <>–</>;
+  const more = x.diskMore ?? 0;
+  const title = [x.diskAt && t('use.diskAt', { time: format.dateTime(x.diskAt) }), x.diskPart && t('use.diskPart')].filter(Boolean).join(' ');
+  return <span title={title || undefined}>{binary(x.disk)}{Math.abs(more) >= 2 ** 20 && <span className="text-soft"> · {t(more > 0 ? 'use.diskMore' : 'use.diskLess', { size: binary(Math.abs(more)) })}</span>}</span>;
 }
 
 function Assign({ of, onClose }: { of: Loose; onClose: () => void }) {

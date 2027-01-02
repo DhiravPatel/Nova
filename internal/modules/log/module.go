@@ -34,6 +34,7 @@ type Module struct {
 
 	hmu   sync.Mutex
 	hunts map[string]*hunt // searches that run
+	pasts map[string]pastTimes
 	slots chan struct{}
 
 	collecting sync.Mutex
@@ -68,7 +69,7 @@ CREATE TABLE log_flood (key TEXT PRIMARY KEY, at TEXT NOT NULL) STRICT;
 
 // Register adds the module to Core.
 func Register(k *core.Kernel) error {
-	m := &Module{k: k, told: map[string]time.Time{}, hunts: map[string]*hunt{}, slots: make(chan struct{}, atOnce)}
+	m := &Module{k: k, told: map[string]time.Time{}, hunts: map[string]*hunt{}, pasts: map[string]pastTimes{}, slots: make(chan struct{}, atOnce)}
 	m.hide.Store(redact.New(nil))
 	if err := k.Migrate("LOG", steps); err != nil {
 		return err

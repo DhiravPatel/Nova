@@ -1,0 +1,104 @@
+{
+  "app": { "title": "App store", "command": { "install": "Install an application", "installWords": "store, docker, compose, self-hosted, catalogue", "installed": "Show installed applications", "installedWords": "store, update, remove, version" } },
+  "tab": { "store": "Store", "installed": "Installed" },
+  "search": "Search by what you need", "fits": "Fits here", "find": "Search installed applications", "back": "Back", "look": "Show {name}", "yes": "Yes", "unknown": "Not measured", "private": "Private", "busy": "Something is being done with it at the moment.", "leave": "You can close this. The work goes on, and the jobs show how far it is.",
+  "open": "Open {name}", "attention": "To do", "here": "Already installed:",
+  "store": {
+    "first": "Choose what you want to achieve, not what it is called.", "empty": "Nothing found. Any Compose file can be used as well.", "emptyBody": "Containers takes a Compose file from anywhere.", "noneFits": "Nothing of this fits the server as it is now.",
+    "hidden": "{count, plural, one {# more does not fit this server.} other {# more do not fit this server.}}", "show": "Show them with the reasons", "other": "Not in the list?", "compose": "Use a Compose file"
+  },
+  "why": { "processor": "It does not exist for the processor of this server.", "memory": "It needs {need} of memory, and {have} are free.", "space": "It needs {need} on the disk, and {have} are free.", "rights": "It wants rights that the store does not give." },
+  "mark": { "ended": "No longer maintained", "here": "Installed", "unfit": "Does not fit here", "newer": "Version {version} is there", "first": "First account is missing" },
+  "card": { "version": "{version} of {date}", "memory": "{size} of memory", "limit": "at most {size} of memory", "of": "{title} {version}", "project": "Project {name}" },
+  "compare": { "what": "What", "title": "Compare", "pick": "Compare", "do": "Compare {count}", "more": "Choose two or three applications." },
+  "col": {
+    "purpose": "Purpose", "memory": "Memory", "space": "Disk", "parts": "Parts", "account": "First account", "upkeep": "Maintained", "licence": "Licence", "fits": "Fits here", "look": "More", "data": "Data", "https": "Address", "arch": "Processors", "version": "Version", "checked": "Tried", "pages": "Pages"
+  },
+  "licence": { "free": "It may be used for work, too." },
+  "kept": { "ended": "Nobody maintains this any more", "endedBody": "Holes are no longer closed. Choose another one for anything new.", "people": "{count, plural, =0 {Last version on {date}} one {Last version on {date}. One person has worked on it.} other {Last version on {date}. # people have worked on it.}}" },
+  "memory": { "tried": "{rest} at rest, {most} at most when it was tried", "limit": "At most {size}. What it really uses was not measured." },
+  "account": { "generated": "NOVA makes the password.", "setup": "The first visitor makes the account.", "open": "It has no sign-in." },
+  "needs": "What it needs", "who": "Where it comes from", "history": "What is new", "home": "Its page", "source": "Its source",
+  "space": { "images": "{size} for the programs, and what you put in" },
+  "data": {
+    "volumes": "In volumes of the container engine: {list}", "none": "It keeps no data.",
+    "keep": "Keep the data for {count} days", "keepHint": "The application can come back with them until {date}. Then NOVA removes them.", "export": "Save the data as a file, then remove them", "exportHint": "Nothing is removed before the file is saved.", "delete": "Remove the data at once", "deleteHint": "They cannot be brought back. Backups stay."
+  },
+  "https": "It works only under an encrypted address (HTTPS).",
+  "checked": "Version {version} on {date}, on a server with {arch}. It answered after {count, plural, one {# second} other {# seconds}}.",
+  "unchecked": "Nobody has tried this version for the store yet.",
+  "foreign": "NOVA has tried that it starts and keeps its data in its own place. NOVA has not checked the whole program.",
+  "wants": {
+    "title": "This application wants {list}", "body": "The store does not give such rights. An administrator can decide in Containers, where the risk is named.", "no": "It wants rights that the store does not give.",
+    "engine": "full access to the container engine", "server": "rights over the whole server", "files": "folders of the server", "devices": "devices of the server", "network": "the network of the server"
+  },
+  "list": {
+    "title": "This list", "about": "{count, plural, one {# application} other {# applications}}, as of {date}.", "nova": "It came with NOVA.", "fetched": "It was loaded from the page of NOVA.", "file": "It was brought in from a file.",
+    "update": "Refresh the list", "import": "Bring in a list", "signed": "NOVA takes only lists with its own signature, and never an older one.", "done": "The list is from {date} and has {count, plural, one {# application} other {# applications}}."
+  },
+  "install": {
+    "do": "Install {name}", "title": "Install {name}", "ask": "Install {name}?", "askBody": "{count, plural, one {One container is} other {# containers are}} made, with an own network. Programs of others run on your server from then on.", "keep": "Do not install", "anyway": "Install it anyway",
+    "tight": "It will be tight", "name": "Name", "nameHint": "For example team-wiki. The same application can be there twice under different names.", "nameRule": "Use small letters, digits and dashes, and begin with a letter. Names with nova at the beginning are not free.",
+    "project": "Project", "projectHint": "Its address, secrets and backups are kept together there.", "newProject": "New project",
+    "reach": "Who can reach it", "private": "Only through NOVA", "privateHint": "Nobody reaches it from outside. You can change this at any time.", "address": "Everybody under an address", "addressHint": "NOVA connects the address when the application is ready.", "addressLater": "NOVA notes the address. It is connected after you have made the first account, so that nobody else can be first.",
+    "addressName": "Address", "addressExample": "For example notes.example.org", "addressRule": "Enter a name such as notes.example.org, without https.",
+    "data": "Its data lie in volumes of its own. Updates and removing the program do not touch them.", "password": "NOVA makes the passwords and keeps them in Secrets.", "setup": "You make the first account yourself after the installation.", "open": "It has no sign-in. Whoever reaches its page can use it.", "failed": "If something fails, everything that was made is removed again."
+  },
+  "first": {
+    "title": "{name} is ready", "ready": "It is installed and has answered.", "close": "Close", "user": "Name:", "password": "Show the password in Secrets",
+    "noAddress": "The address was not connected", "noAddressBody": "The application runs privately. Its page here connects an address again.",
+    "setupTitle": "The first account is missing", "setupBody": "Open the application and make your account. Until then it stays private, because the first visitor becomes its administrator.", "setupDone": "My account is made",
+    "openTitle": "It has no sign-in", "openBody": "With an address, everybody who knows it can use the application. You can protect the address in Domains.", "openDone": "I have understood this", "noted": "Noted. An address can be connected now."
+  },
+  "backup": { "none": "No backup holds these data", "noneBody": "Plan one, so that nothing is lost with the disk.", "plan": "Plan a backup" },
+  "state": { "installing": "Is being installed", "ready": "Works", "unready": "Is not ready", "updating": "Is being changed", "removing": "Is being removed", "kept": "Removed", "down": "A part does not work" },
+  "part": { "running": "Running", "stopped": "Stopped", "unhealthy": "Does not answer" },
+  "installed": { "empty": "Nothing installed from the store yet.", "look": "Look at the store", "by": "installed by {name} on {date}" },
+  "in": "Getting in", "parts": "Its parts", "partsOpen": "Show in Containers",
+  "gone": "It is no longer in the list", "goneBody": "It goes on running as it is. NOVA does not hear of new versions of it.",
+  "address": {
+    "title": "Address", "public": "Everybody can reach it at {host}.", "none": "Only people who are signed in to NOVA can open it.", "connect": "Connect an address", "private": "Make it private", "open": "Show in Domains", "first": "Make the first account before.",
+    "ask": "Release the address {host}?", "askBody": "Nobody reaches the application from outside any more. It starts again if it has to know its address.", "leave": "Keep the address", "isPrivate": "{name} is private now.",
+    "askPublic": "Open {name} to everybody at {host}?", "askPublicBody": "It starts again if it has to know its address. Everybody can see its sign-in page.", "stay": "Stay private", "done": "It can be reached at {host}."
+  },
+  "versions": "Versions",
+  "follow": {
+    "label": "New versions", "tell": "Tell me, and wait", "small": "Install small versions at night", "window": "Install every version at night", "done": "This counts from the next version on.",
+    "tellHint": "NOVA shows what is new. You decide.", "smallHint": "Between 3 and 5 o’clock. Large versions, and those where you have to do something, wait for you.", "windowHint": "Between 3 and 5 o’clock. Versions where you have to do something wait for you."
+  },
+  "update": {
+    "to": "Update to {version}", "title": "Update {name}", "from": "From version {from} to {to}.", "there": "Version {version} is there.", "none": "This is the newest version of the list.",
+    "itself": "This application also brings new versions of its own. Its page shows them. Do not use both ways at once.", "skipped": "Not offered again, because they did not work here or you went back: {list}", "failed": "This version did not work here before.", "noText": "The list does not say what is new.",
+    "stands": "The application stands still while its data are copied and the new version starts.", "copyBefore": "{count, plural, one {A copy of the data ({size}) is made before, and is kept for one day.} other {A copy of the data ({size}) is made before, and is kept for # days.}}", "reversed": "If the new version does not work, NOVA brings the former one back with its data.",
+    "edited": "Your changes of the file are carried over.", "file": "The file that will be used", "ask": "Update {name} to {version}?", "askBody": "It stands still for a moment. People who use it may lose what they have not saved.", "leave": "Leave it as it is", "done": "Updated from {from} to {to}.", "copy": "The way back is open until {date}."
+  },
+  "conflict": { "title": "Your changes and the new version differ", "body": "Decide for each place. You can also change the whole file below.", "place": "Place {n}, line {line}", "mine": "Yours", "theirs": "New version", "nothing": "(no line)", "which": "What counts at place {n}", "takeMine": "Take mine", "takeTheirs": "Take the new one", "open": "Decide for each place first." },
+  "before": {
+    "title": "Former states", "update": "Version {version}, before the update of {date}", "back": "Bring it back", "restore": "Version {version}, before the copy of {date} was brought back", "until": "kept until {date}",
+    "ask": "Bring {name} back to {date}?", "askBody": "Version {version} runs again with the data of that moment. The present state is kept for 7 days, so this can be undone.", "leave": "Stay with the present one", "done": "Version {version} runs again."
+  },
+  "copies": {
+    "title": "Backups", "body": "Copies of the whole application from your backup plans.", "empty": "No backup has this application yet.", "version": "version {version}", "tested": "Tested", "back": "Bring these data back",
+    "ask": "Bring the data of {name} back from {date}?", "askBody": "The present data are replaced, and kept for 7 days. The application stands still meanwhile.", "leave": "Keep the present data", "done": "The data are back. The former ones are kept for 7 days."
+  },
+  "file": {
+    "title": "Compose file", "titleOf": "File of {name}", "images": "These images are used, each with its fingerprint:", "open": "Change the file", "edited": "You have changed its file. Updates keep your changes.", "about": "Your changes stay with later updates. What the store does not allow is refused.",
+    "secrets": "Passwords are not in here. Names in curly brackets are filled in by NOVA.", "own": "What NOVA adds", "base": "The file without your changes", "apply": "Apply the file", "same": "Nothing is changed.", "ask": "Apply this file to {name}?", "askBody": "Parts that change start again. If they do not work, the former file counts again.", "leave": "Leave it as it is", "done": "The file counts now."
+  },
+  "unready": { "again": "Try again", "drop": "Remove everything of it", "ask": "Remove everything of {name}?", "askBody": "Its containers, its data, its passwords and its own project are removed.", "leave": "Leave it" },
+  "save": {
+    "do": "Save the data as a file", "ask": "Save the data of {name}?", "askBody": "The file holds everything that the application keeps. Guard it well. The application stands still for a moment.", "leave": "Do not save", "first": "Save the data first.", "own": "For other programs:", "there": "The data were saved as a file within the last day.", "look": "Is it saved?"
+  },
+  "remove": {
+    "title": "Remove", "about": "You see every part before anything goes, and decide about the data.", "do": "Remove {name}", "done": "{name} is removed", "goes": "This is removed", "programs": "Containers", "last": "Last visit", "lastUnknown": "Not known", "copies": "{count, plural, one {One state from before a change} other {# states from before changes}}",
+    "secret": "Password", "secretBody": "The first password in Secrets", "projectToo": "{name} goes too. Nothing else is in it.", "projectStays": "{name} stays.", "data": "The data", "dataBody": "{size} in {list}",
+    "keepAddress": "Keep the address for something else", "keepSecrets": "Keep the first password in Secrets", "anyway": "Remove it all the same. I have looked after the others.", "decide": "Something else uses its database.",
+    "ask": "Remove {name}?", "ask_keep": "{count, plural, one {The program goes now. Its data are kept for one day.} other {The program goes now. Its data are kept for # days.}}", "ask_export": "The program and its data are removed. You have the file.", "ask_delete": "The program and its data are removed at once. Nothing but a backup brings them back.", "ask_none": "The program is removed. It keeps no data.", "leave": "Keep it"
+  },
+  "result": { "gone": "Removed: {list}.", "stayed": "This stayed:", "program": "the program", "data": "its data", "secret": "its password", "secrets": "its passwords", "address": "its address", "project": "its project", "until": "NOVA removes it on {date}." },
+  "what": { "data": "Data", "address": "Address", "secret": "Password", "project": "Project", "folder": "Folder" },
+  "stays": { "wish": "you wanted this.", "shared": "something else is in it.", "failed": "it could not be removed. You can remove it yourself." },
+  "kept_": {
+    "title": "Data of removed applications", "body": "They can come back with their application.", "until": "kept until {date}", "back": "Install again with these data", "drop": "Remove the data", "ask": "Remove the kept data of {name}?", "askBody": "They cannot be brought back. Backups stay.", "leave": "Keep them", "gone": "The data of {name} are removed.", "isBack": "{name} is back with its data."
+  }
+}

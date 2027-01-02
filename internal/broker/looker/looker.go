@@ -35,6 +35,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/nova-desktop/nova/internal/modules/net/chain"
 )
 
 // Role is the word after "nova".
@@ -72,6 +74,8 @@ type In struct {
 	Most    int64  `json:"most,omitempty"`
 	Port    int    `json:"port,omitempty"`
 	Count   int    `json:"count,omitempty"`
+	// Test is the question of way (NET-02).
+	Test *chain.In `json:"test,omitempty"`
 }
 
 type Out struct {
@@ -80,15 +84,16 @@ type Out struct {
 	Error  string `json:"error,omitempty"`
 	Detail string `json:"detail,omitempty"`
 
-	Entry   *Entry  `json:"entry,omitempty"`
-	Entries []Entry `json:"entries,omitempty"`
-	Total   int     `json:"total,omitempty"`
-	Version string  `json:"version,omitempty"`
-	Undo    string  `json:"undo,omitempty"`
-	Seen    []Seen  `json:"seen,omitempty"`
-	Steps   []Step  `json:"steps,omitempty"`
-	Files   int64   `json:"files,omitempty"`
-	Bytes   int64   `json:"bytes,omitempty"`
+	Entry   *Entry     `json:"entry,omitempty"`
+	Entries []Entry    `json:"entries,omitempty"`
+	Total   int        `json:"total,omitempty"`
+	Version string     `json:"version,omitempty"`
+	Undo    string     `json:"undo,omitempty"`
+	Seen    []Seen     `json:"seen,omitempty"`
+	Steps   []Step     `json:"steps,omitempty"`
+	Way     *chain.Out `json:"way,omitempty"`
+	Files   int64      `json:"files,omitempty"`
+	Bytes   int64      `json:"bytes,omitempty"`
 }
 
 // Seen is what a volume holds, as far as its files tell.
@@ -147,7 +152,7 @@ func Run(ctx context.Context, op string, in io.Reader, out io.Writer) error {
 	if op == "keep" {
 		return keep(ctx)
 	}
-	if f, err := os.Create(used); err == nil { // the container lives on
+	if f, err := os.Create(used); err == nil { //nolint:gosec // the container lives on; its /tmp is its own
 		f.Close()
 	}
 	r := bufio.NewReaderSize(in, 64<<10)
@@ -179,8 +184,14 @@ func Run(ctx context.Context, op string, in io.Reader, out io.Writer) error {
 			}
 		case "copy":
 			o, err = copyAll(ctx, "/from", "/v")
+		case "pack":
+			return pack(ctx, "/v", out)
+		case "unpack":
+			o, err = unpack(ctx, "/v", r)
 		case "reach":
 			o.Steps = Reach(ctx, x.To, x.Port)
+		case "way":
+			o = way(ctx, x.Test)
 		default:
 			err = &failure{code: "path"}
 		}
@@ -535,30 +546,7 @@ func See(root string) Seen {
 	}
 	defer r.Close()
 	files := r.FS()
-	begin := time.Now()
-	_ = fs.WalkDir(files, ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || p == "." {
-			return nil
-		}
-		if s.Files++; s.Files >= tries || time.Since(begin) > 20*time.Second {
-			s.Sure = false
-			return fs.SkipAll
-		}
-		depth := strings.Count(p, "/")
-		if depth == 0 && len(s.Names) < 12 {
-			s.Names = append(s.Names, d.Name())
-		}
-		if !d.IsDir() {
-			if st, err := d.Info(); err == nil && st.ModTime().After(s.At) {
-				s.At = st.ModTime().UTC()
-			}
-			if x := path.Ext(p); s.Kind == "" && depth < 4 && (x == ".sqlite" || x == ".sqlite3" || x == ".db") && sqlite(r, p) {
-				s.Kind = "sqlite"
-			}
-		}
-		return nil
-	})
-	s.Empty = s.Files == 0
+	s.count(files, func(p string) bool { return sqlite(r, p) })
 	// PostgreSQL 18 keeps its files in a folder below.
 	for _, at := range []string{".", "data", "pgdata", "18/docker", "19/docker", "20/docker"} {
 		for _, x := range signs {
@@ -573,6 +561,41 @@ func See(root string) Seen {
 		}
 	}
 	return s
+}
+
+// count goes through the files. What cannot be read is never taken for empty:
+// an empty volume may be removed without asking for its data.
+func (s *Seen) count(files fs.FS, lite func(p string) bool) {
+	begin := time.Now()
+	_ = fs.WalkDir(files, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if p == "." || !errors.Is(err, fs.ErrNotExist) { // others may be gone meanwhile
+				s.Sure = false
+			}
+			return nil //nolint:nilerr // the rest is still counted, and Sure tells it
+		}
+		if p == "." {
+			return nil
+		}
+		if s.Files++; s.Files >= tries || time.Since(begin) > 20*time.Second {
+			s.Sure = false
+			return fs.SkipAll
+		}
+		depth := strings.Count(p, "/")
+		if depth == 0 && len(s.Names) < 12 {
+			s.Names = append(s.Names, d.Name())
+		}
+		if !d.IsDir() {
+			if st, err := d.Info(); err == nil && st.ModTime().After(s.At) {
+				s.At = st.ModTime().UTC()
+			}
+			if x := path.Ext(p); s.Kind == "" && depth < 4 && (x == ".sqlite" || x == ".sqlite3" || x == ".db") && lite(p) {
+				s.Kind = "sqlite"
+			}
+		}
+		return nil
+	})
+	s.Empty = s.Files == 0 && s.Sure
 }
 
 func sqlite(r *os.Root, p string) bool {

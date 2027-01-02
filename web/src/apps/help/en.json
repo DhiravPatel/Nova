@@ -1,0 +1,215 @@
+{
+  "app": {
+    "title": "Help",
+    "command": {
+      "search": "Search the help",
+      "searchWords": "manual, documentation, how to, question, instructions, guide",
+      "error": "Look up an error",
+      "errorWords": "message, number, code, what does it mean, problem",
+      "commands": "Show the commands behind my clicks",
+      "commandsWords": "learn, terminal, shell, command line, script",
+      "report": "Report a problem or an idea",
+      "reportWords": "bug, feature, feedback, support, contact, security hole",
+      "news": "What is new",
+      "newsWords": "changes, update, release notes, changelog, version"
+    }
+  },
+  "tab": {
+    "search": "Search",
+    "error": "Errors",
+    "commands": "Commands",
+    "report": "Report",
+    "news": "New"
+  },
+  "noKeys": "(no shortcut is set)",
+  "search": {
+    "label": "What do you want to know?",
+    "answer": "Answer",
+    "from": "From “{title}”",
+    "results": "Results",
+    "close": "Close words:",
+    "other": "Try other words, or a part of the word.",
+    "gap": "Report this gap",
+    "gapHint": "You see the report first. Nothing is sent by itself.",
+    "example": "Example:",
+    "kind": {
+      "article": "Article",
+      "setting": "Setting",
+      "command": "Command of Linux",
+      "error": "Error"
+    }
+  },
+  "contents": {
+    "english": "The articles exist only in English. They belong to this version and need no internet.",
+    "here": "For {app}",
+    "guides": "Guides",
+    "windows": "Windows"
+  },
+  "article": {
+    "back": "Back to the search",
+    "hidden": "This value is hidden in the calm view.",
+    "hiddenBody": "Some of what the article describes is left out on your screen.",
+    "once": "Show it this once",
+    "open": "Open this window"
+  },
+  "error": {
+    "look": "Look up",
+    "text": "Number or message",
+    "hint": "Paste it as it is. Names, paths and numbers in it are left out of the search.",
+    "cause": "Cause",
+    "effect": "Effect",
+    "solution": "Solution",
+    "open": "Open the place to solve it",
+    "openObject": "Open {name}",
+    "report": "Report it",
+    "more": "Help of {program}",
+    "outside": "Its own help is on the internet and opens in your browser.",
+    "before": "It happened here before",
+    "worked": "It worked again:",
+    "helped": "This was done in between:",
+    "others": "{count, plural, one {# other meaning} other {# other meanings}}",
+    "cleaned": "What was searched for"
+  },
+  "commands": {
+    "learning": "Learning mode",
+    "learningHint": "Always shows the command behind a click, in questions and after changes.",
+    "on": "Commands are always shown now.",
+    "off": "Commands are shown on request now.",
+    "none": "No command yet",
+    "noneBody": "Change something in a window, and the command behind it appears here. The list is forgotten when you leave or reload the page.",
+    "less": "A secret or a long text was left out."
+  },
+  "news": {
+    "about": "After an update, at most three points that concern you appear once.",
+    "setting": "Change this",
+    "none": "Nothing new is noted for version {version}.",
+    "noneBody": "After an update, the changes stand here.",
+    "version": "Version {version}",
+    "show": "Show it",
+    "kind": {
+      "removed": "Removed",
+      "changed": "Works differently",
+      "security": "Security",
+      "new": "New",
+      "fixed": "Fixed"
+    }
+  },
+  "report": {
+    "name": "The report",
+    "about": "You see the whole report before you do anything with it. NOVA sends nothing.",
+    "kind": "What is it?",
+    "kinds": {
+      "problem": "Problem",
+      "idea": "Idea",
+      "question": "Question",
+      "hole": "Security hole"
+    },
+    "holeHint": "Takes a separate way that is not public.",
+    "ask": {
+      "problem": {
+        "did": "What did you do?",
+        "expected": "What did you expect?",
+        "happened": "What happened?"
+      },
+      "idea": {
+        "did": "What do you want to do?",
+        "expected": "What should NOVA offer?",
+        "happened": "What do you do today instead?"
+      },
+      "question": {
+        "did": "What do you want to do?",
+        "expected": "What did you try?",
+        "happened": "What is not clear?"
+      }
+    },
+    "part": "Part of NOVA",
+    "noPart": "None, or not known",
+    "code": "Error number",
+    "codeHint": "If there was one, for example FIL-08-E1.",
+    "read": "Read the report",
+    "empty": "Answer at least one question.",
+    "gap": "I looked for “{text}” in the help.",
+    "gapTried": "The search found nothing.",
+    "look": "The whole report",
+    "lookBody": "Read it before you pass it on. Names, addresses and secrets that NOVA knows were replaced, but not everything can be recognised.",
+    "hidden": "{count, plural, one {# place was replaced by a mark.} other {# places were replaced by marks.}}",
+    "nothingHidden": "Nothing had to be replaced.",
+    "factsHead": "Facts for support",
+    "noPlace": "This version does not name a public place for reports yet. Store the report as a file and give it to whoever helps you.",
+    "offline": "There is no connection to the internet.",
+    "factsByHand": "The attached facts are too long for the address of a page. Store the file, and add it there by hand.",
+    "same": "Look for the same report",
+    "open": "Open it at the project",
+    "ownBrowser": "Both open a page of the project in your browser. You send the report there yourself.",
+    "store": "Store as a file",
+    "stored": "The report was stored as a file.",
+    "storedNext": "It can be sent from another computer.",
+    "back": "Change the answers",
+    "discard": "Discard"
+  },
+  "hole": {
+    "title": "This does not belong in public",
+    "because": "“{word}” points to a security hole. Others could use it before it is closed.",
+    "body": "Others could use the hole before it is closed.",
+    "mail": "Confidential address",
+    "key": "Fingerprint of its key",
+    "noPlace": "This version does not name a confidential address yet. Store the report and keep it to yourself until the file SECURITY.md of the project names one."
+  },
+  "facts": {
+    "choose": "Facts for support",
+    "attach": "Attach",
+    "attached": "{name} is attached",
+    "read": "It stands at the end of the report above. Read it there.",
+    "take": "Take it out",
+    "none": "No facts for support are stored.",
+    "collect": "Collect them in Updates"
+  },
+  "picture": {
+    "choose": "Choose a picture",
+    "stays": "It stays in this browser and is not sent to the server.",
+    "title": "Picture",
+    "label": "Picture. Arrow keys move a frame, Shift changes its size, Enter covers what is inside.",
+    "hint": "Draw over what nobody should see. It is painted black in the saved file.",
+    "cover": "Cover this part",
+    "covered": "The part is covered.",
+    "undo": "Take the last cover away",
+    "save": "Save the picture",
+    "remove": "Remove the picture",
+    "bad": "This file cannot be read as a picture."
+  },
+  "part": {
+    "IAM": "Your account",
+    "ALR": "Alerts",
+    "AUD": "Audit log",
+    "AUT": "Automation",
+    "BKP": "Backups",
+    "CLD": "Cloud",
+    "CTR": "Containers",
+    "DBS": "Databases",
+    "STO": "Disks",
+    "DOM": "Domains",
+    "EDT": "Editor",
+    "FIL": "Files",
+    "GIT": "Git",
+    "API": "Interface",
+    "LOG": "Logs",
+    "MON": "System Monitor",
+    "NET": "Network",
+    "PKG": "Packages",
+    "PRM": "People",
+    "PRV": "Previews",
+    "PRJ": "Projects",
+    "DEP": "Deployment Center",
+    "SCR": "Secrets",
+    "SEC": "Security",
+    "SVC": "Services",
+    "SET": "Settings",
+    "RBK": "Snippets",
+    "APP": "App store",
+    "TRM": "Terminal",
+    "COL": "Together",
+    "UPD": "Updates",
+    "INS": "Getting started",
+    "HLP": "Help"
+  }
+}

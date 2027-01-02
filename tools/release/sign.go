@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nova-desktop/nova/internal/modules/app/shelf"
 	"github.com/nova-desktop/nova/internal/updater"
 	"github.com/nova-desktop/nova/internal/worker/run/cal"
 )
@@ -71,9 +72,9 @@ func keygen(args []string) error {
 // checksum of every package from the folder with the packages.
 func sign(args []string) error {
 	f := flag.NewFlagSet("sign", flag.ExitOnError)
-	kind := f.String("kind", "", "versions, notices or calendar")
+	kind := f.String("kind", "", "versions, notices, calendar or store")
 	key := f.String("key", "", "file with the secret key")
-	in := f.String("in", "", "draft")
+	in := f.String("in", "", "draft; for the store, the folder with list.json and entries")
 	out := f.String("out", "", "signed list")
 	dir := f.String("packages", "", "folder with the packages named in the draft")
 	days := f.Int("days", 30, "days until the list expires")
@@ -89,9 +90,11 @@ func sign(args []string) error {
 	if err != nil || len(seed) != ed25519.SeedSize {
 		return errors.New("this is no secret key")
 	}
-	draft, err := os.ReadFile(*in)
-	if err != nil {
-		return err
+	var draft []byte
+	if *kind != "store" {
+		if draft, err = os.ReadFile(*in); err != nil {
+			return err
+		}
 	}
 	now := time.Now().UTC().Truncate(time.Second)
 	head := func(h *updater.Head) {
@@ -132,8 +135,17 @@ func sign(args []string) error {
 			return err
 		}
 		payload, err = json.Marshal(c)
+	case "store": // of the App store, with the key of the notices
+		k = updater.KindStore
+		l, err := shelf.Read(os.DirFS(*in)) // checks it too
+		if err != nil {
+			return err
+		}
+		if payload, err = json.Marshal(l); err != nil {
+			return err
+		}
 	default:
-		return errors.New("-kind is versions, notices or calendar")
+		return errors.New("-kind is versions, notices, calendar or store")
 	}
 	if err != nil {
 		return err

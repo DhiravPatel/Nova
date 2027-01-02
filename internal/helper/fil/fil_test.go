@@ -147,6 +147,36 @@ func TestFIL13_T01_T09_KeepsAndRestores(t *testing.T) {
 	}
 }
 
+// Without a way back that lasts nothing is changed.
+func TestFIL13_T01_TheWayBackIsOnTheDisk(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root may read every folder")
+	}
+	h, d := testing1(t)
+	p := put(t, d+"/a.conf", "old\n")
+	c := call(t)
+	f, err := h.read(c, protapi.ReadIn{Path: p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Files can be made in this folder, but it cannot be opened to write it to the disk.
+	kept := h.folder(p)
+	if err := os.Mkdir(kept, 0o300); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(kept, 0o700) })
+	if _, err := h.write(c, protapi.WriteIn{Path: p, Version: f.Version, Content: []byte("new\n"), Keep: 5}); err == nil {
+		t.Error("changed although the version before may be lost")
+	}
+	if b, _ := os.ReadFile(p); string(b) != "old\n" {
+		t.Errorf("%q", b)
+	}
+	_ = os.Chmod(kept, 0o700)
+	if l := ids(kept); len(l) != 0 {
+		t.Errorf("a version stayed of a change that never was: %v", l)
+	}
+}
+
 func TestFIL13_T10_DifferenceHidesSecrets(t *testing.T) {
 	d := difference("/etc/app.conf", []byte("a\npassword = hunter2hunter2\nc\n"), []byte("a\npassword = correct-horse-battery\nc\nd\n"))
 	if strings.Contains(d, "hunter2") || strings.Contains(d, "horse") || !strings.Contains(d, "+4 d") || !strings.Contains(d, "-2 ") {

@@ -16,6 +16,7 @@ export interface Token {
   id: string; name: string; rights: (TokenRight & { allows: string; held: boolean })[]; networks: string[]; days: number; createdAt: string; until: string;
   state: 'active' | 'paused'; pausedFor?: string; usedAt?: string; usedFrom?: string; usedBy?: string; unused: boolean; madeBy?: string;
 }
+export interface CompanionAsk { code: string; device: string; ip: string; agent: string; here: boolean; days: number }
 export interface TokenMade { token: Token; secret: string }
 export interface TokenChoices {
   rights: { permission: string; allows: string; risk: string; scopes: string[] }[];

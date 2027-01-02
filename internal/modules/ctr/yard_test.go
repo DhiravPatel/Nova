@@ -202,8 +202,12 @@ func (y *yard) register(r *ops.Registry) {
 		return api.FilesOut{Out: looker.Out{Entries: []looker.Entry{{Name: "a.txt", Kind: "file"}}}}, nil
 	})
 	ops.Stream(r, api.OpVolumeRead, func(_ *ops.Call, in api.FilesIn, st *rpc.Stream) error {
-		_ = st.Send(looker.Out{Entry: &looker.Entry{Name: "a.txt", Size: 5}})
-		_, err := st.Write([]byte("hello"))
+		_ = st.Send(looker.Out{Entry: &looker.Entry{Name: "a.txt", Size: 5}, Version: "v1"})
+		text := "hello"
+		if strings.HasSuffix(in.Path, ".bin") {
+			text = "a\x00b\xffc"
+		}
+		_, err := st.Write([]byte(text))
 		return err
 	})
 	ops.Handle(r, api.OpVolumeClosed, func(*ops.Call, api.VolumeIn) (struct{}, error) { return struct{}{}, nil })

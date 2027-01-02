@@ -191,11 +191,13 @@
     "memory": "The memory may be too small for two versions at once.", "disk": "The disk is nearly full.", "trusted": "The project is not trusted yet.",
     "easy-check": "The check succeeds for every address, so it proves little.", "foreign-check": "The check depends on another service.", "mail": "This environment could send real mail.",
     "container-address": "These variables lead to “localhost”. Inside a container that is the container itself, so it cannot reach a database or service of this server there.",
+    "server": "The server itself has critical open points. The app Security names them.",
     "ok": {
       "health": "A proof of health is set up.", "address": "An address leads here.", "variables": "All variables have a value.", "secrets": "No secret is stored openly.",
       "database": "The database is copied before its steps.", "backup": "The project has a backup.", "alert": "You are told when something fails.", "tested": "A release has worked before.",
       "memory": "There is enough memory for two versions at once.", "disk": "There is enough room on the disk.", "trusted": "The project is trusted.",
-      "easy-check": "The check can tell a good answer from a bad one.", "foreign-check": "The check depends only on this application.", "mail": "No real mail is sent from here."
+      "easy-check": "The check can tell a good answer from a bad one.", "foreign-check": "The check depends only on this application.", "mail": "No real mail is sent from here.",
+      "server": "The server has no critical open points."
     }
   },
   "first": {

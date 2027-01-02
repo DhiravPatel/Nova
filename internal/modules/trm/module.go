@@ -60,6 +60,8 @@ type module struct {
 	raising sync.Mutex // one elevated shell for each person
 	results []func(context.Context, Result)
 	last    map[string]string // tag of the last result of each shell
+	// views are the open streams of elevated shells.
+	views map[*view]struct{}
 }
 
 // ---- inputs and answers ----------------------------------------------------
@@ -144,7 +146,7 @@ func Register(k *core.Kernel) error {
 	if err != nil {
 		return err
 	}
-	m := &module{k: k, watched: map[string]bool{}, last: map[string]string{}}
+	m := &module{k: k, watched: map[string]bool{}, last: map[string]string{}, views: map[*view]struct{}{}}
 	k.OnStart(m.resume)
 
 	core.Handle(k, core.Action{Name: "terminal.choices", Feature: "TRM-01", Risk: core.View}, m.choices)
@@ -319,14 +321,23 @@ func (m *module) end(c *core.Ctx, in EndIn) (keep.Info, error) {
 
 func (m *module) attach(c *core.Ctx, in trm.AttachIn, s *rpc.Stream) error {
 	in.Record = false
-	if err := m.mayTouch(c, in.ID); err != nil {
+	o, moved, err := m.view(c, in.ID)
+	if err != nil {
 		return err
 	}
-	call, err := core.Open(c, c.Worker(), "term.attach", in)
+	defer o.over()
+	// A shell on another machine is a right of its own.
+	if i, err := core.Call[keep.Info](c, c.Worker(), "term.info", trm.IDIn{ID: in.ID}); err == nil && i.Remote != "" && !c.While("terminal.ssh", core.Object{Kind: core.OwnThing}) {
+		return fault.New(403, "TRM-10-RIGHTS", "You may no longer use shells on other machines.", "Ask an administrator.")
+	}
+	call, err := core.Open(o.c, o.c.Worker(), "term.attach", in)
 	if err != nil {
 		return err
 	}
 	err = core.Pipe(call, s)
+	if moved() {
+		err = elsewhere()
+	}
 	// The browser has gone or the shell has ended. Both is news.
 	after := m.k.System(context.WithoutCancel(c), c.Action.Name, c.Action.Feature)
 	after.Person = c.Person

@@ -138,8 +138,9 @@ func (s *Service) empty(ctx context.Context, kind string, at Name, dev uint64, i
 	return g
 }
 
-// search finds all gains on the disk of a mount, the largest first.
-func (s *Service) search(ctx context.Context, mount Name) ([]*found, error) {
+// search finds all gains on the disk of a mount, the largest first. logs that
+// lie in a folder of apart are handed to it instead; nil hands over nothing.
+func (s *Service) search(ctx context.Context, mount Name, apart func(at Name, size int64) bool) ([]*found, error) {
 	if err := mount.CheckPath(); err != nil {
 		return nil, err
 	}
@@ -166,6 +167,9 @@ func (s *Service) search(ctx context.Context, mount Name) ([]*found, error) {
 		put(s.empty(ctx, "trash", t, dev, "files", "info"))
 	}
 	for _, c := range caches {
+		if apart != nil && apart(s.home.Join(c), 0) {
+			continue
+		}
 		put(s.empty(ctx, "cache", s.home.Join(c), dev))
 	}
 	seen := map[string]bool{}
@@ -182,6 +186,9 @@ func (s *Service) search(ctx context.Context, mount Name) ([]*found, error) {
 					return
 				}
 				seen[i.Ident()] = true
+				if apart != nil && apart(r.Join(rel), i.Used) {
+					return
+				}
 				if isOldLog(n) {
 					if i.Links == 1 && time.Since(i.Modified) > oldLog {
 						olds = append(olds, rel)
@@ -314,7 +321,7 @@ func (s *Service) shortenLog(root, rel Name, st safefs.Info) *found {
 }
 
 func (s *Service) gains(c *ops.Call, in stoapi.GainsIn) ([]stoapi.Gain, error) {
-	l, err := s.search(c, in.Mount)
+	l, err := s.search(c, in.Mount, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -330,14 +337,19 @@ func (s *Service) clean(c *ops.Call, in stoapi.CleanIn) (*stoapi.Cleaned, error)
 	if len(in.IDs) == 0 || len(in.IDs) > offered {
 		return nil, fault.Invalid("ids", "Choose at least one of the offered steps.")
 	}
-	l, err := s.search(c, in.Mount)
+	l, err := s.search(c, in.Mount, nil)
 	if err != nil {
 		return nil, err
 	}
+	return s.carry(c, l, in.IDs)
+}
+
+// carry does what was chosen from a list that was made just now.
+func (s *Service) carry(c context.Context, l []*found, ids []string) (*stoapi.Cleaned, error) {
 	out := &stoapi.Cleaned{Done: []stoapi.Gain{}}
 	guard := safefs.NewGuard(s.home)
 	for _, g := range l {
-		if !slices.Contains(in.IDs, g.ID) {
+		if !slices.Contains(ids, g.ID) {
 			continue
 		}
 		before := out.Freed

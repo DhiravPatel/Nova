@@ -443,7 +443,7 @@ func (x *checks) took(ctx context.Context, r *running, q Check, began time.Time,
 	switch {
 	case !out.OK && was != checkDown:
 		_, err = x.m.k.Volatile.Exec(ctx, `INSERT OR IGNORE INTO mon_check_fail VALUES (?,?,'',?,?)`, q.ID, core.FormatTime(began), out.Reason, out.Status)
-		x.m.k.Emit("check.failed", o, core.Data{"address": q.Target, "reason": out.Reason, "to": out.Reason, "status": out.Status, "durationMs": now.Sub(began).Milliseconds()})
+		x.m.k.Emit("check.failed", o, core.Data{"address": open(q.Target), "reason": out.Reason, "to": out.Reason, "status": out.Status, "durationMs": now.Sub(began).Milliseconds()})
 	case out.OK && was == checkDown:
 		_, err = x.m.k.Volatile.Exec(ctx, `UPDATE mon_check_fail SET ended=? WHERE id=? AND began=?`, core.FormatTime(now), q.ID, core.FormatTime(from))
 	}
@@ -563,7 +563,7 @@ func (x *checks) examine(c *core.Ctx, in *Check) error {
 		return err
 	}
 	if in.Name == "" {
-		in.Name = in.Target
+		in.Name = open(in.Target)
 		if in.Kind == ask.Port {
 			in.Name += ":" + strconv.Itoa(in.Port)
 		}
@@ -582,6 +582,15 @@ func (x *checks) examine(c *core.Ctx, in *Check) error {
 		return fault.Forbidden(innerRight)
 	}
 	return nil
+}
+
+// open is the part of an address that may stand in messages and lists. What
+// follows a question mark is often a key.
+func open(target string) string {
+	if i := strings.IndexAny(target, "?#"); i >= 0 {
+		return target[:i]
+	}
+	return target
 }
 
 func (x *checks) room(except string) error {

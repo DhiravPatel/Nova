@@ -13,6 +13,7 @@ export default defineMock(({ handle, stream, emit, job, server }) => {
   const all = new Map<string, Schedule>([
     schedule('report', 'Nightly report', { project: 'shop', projectName: 'shop', what: { kind: 'command', command: './report.sh "$DAY"', vars: [{ name: 'DAY', value: 'yesterday', ask: true }], env: 'production' } }),
     schedule('clean', 'Clean up uploads', { words: 'Every 15 minutes', when: '*/15 * * * *', ownerName: 'Kim', owner: 'kim', account: 'kim', mine: false }),
+    schedule('images', 'Clean up Docker', { what: { kind: 'nova', command: 'Clean up Docker: images, if unused and older than 7 days', source: 'containers.clean', input: '{"engine":"docker"}', vars: [] } }),
     schedule('refresh', 'Refresh prices', { what: { kind: 'request', request: { method: 'GET', url: 'https://shop.example.org/refresh' }, vars: [] }, paused: true, next: undefined, usualMs: 0 }),
     schedule('old', 'Count visitors', { ownerName: 'Lee', owner: 'lee', account: 'lee', mine: false, held: 'owner', says: 'It did not run, because the person whom it belongs to has no access any more.', next: undefined }),
   ].map((s) => [s.id, s]));
@@ -102,7 +103,7 @@ export default defineMock(({ handle, stream, emit, job, server }) => {
       { line: 4, text: '0 3 * * * /home/dana/bin/count.sh >/dev/null 2>&1', when: '0 3 * * *', words: 'Every day at 03:00', next: ago(-9000), account: 'dana', command: '/home/dana/bin/count.sh >/dev/null 2>&1', silent: true, ran: ago(32_400), ranCount: 6, adopt: true },
       { line: 5, text: '99 * * * * broken', silent: false, ranCount: 0, adopt: false, odd: { code: 'AUT-02-E1', message: 'This line has an unusual form.', next: 'It is shown as it is.', status: 409 } },
     ] },
-    { kind: 'system', path: '/etc/cron.d/reports', jobs: [{ line: 1, text: '0 6 * * 1 tom /opt/reports/run', when: '0 6 * * 1', words: 'Every Monday at 06:00', next: ago(-90_000), account: 'tom', command: '/opt/reports/run', silent: false, ranCount: 0, adopt: false, left: 'gone' }] },
+    { kind: 'system', path: '/etc/cron.d/reports', jobs: [{ line: 1, text: '0 6 * * 1 tom /opt/reports/run', when: '0 6 * * 1', words: 'Every Monday at 06:00', next: ago(-90_000), account: 'tom', command: '/opt/reports/run', silent: false, ranCount: 0, adopt: false, left: 'gone', found: true, project: 'shop', projectName: 'shop-api' }] },
   ] };
   handle('automation.tables', () => tables);
   handle('automation.adopt', ({ line, name, collect }) => {

@@ -729,7 +729,10 @@ func (b *broker) runOnce(ctx context.Context, e *engine, t *task, n *teller, lim
 		}
 		if x.State.Status == "exited" || x.State.Status == "dead" {
 			switch {
-			case x.State.OOMKilled:
+			// The engine misses a lack of memory when everything ends at the
+			// same moment. 137 says that the program was killed from outside,
+			// and the limits of time go another way.
+			case x.State.OOMKilled, x.State.ExitCode == 137:
 				reason = "memory"
 			case x.State.ExitCode != 0:
 				reason = "exit"

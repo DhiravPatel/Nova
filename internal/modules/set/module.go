@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sync"
+	"sync/atomic"
 
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/modules/dsk"
@@ -35,6 +36,11 @@ type module struct {
 	lowMu  sync.Mutex
 	isLow  bool
 	system func() (id, version string)
+
+	switched  atomic.Pointer[map[string]string] // what is not on (SET-06)
+	switching sync.Mutex
+	programs  func() map[string]uint64
+	zone      string // of the system
 }
 
 // Register adds the module to Core.
@@ -44,15 +50,19 @@ func Register(k *core.Kernel) error {
 }
 
 func register(k *core.Kernel) (*module, error) {
-	m := &module{k: k, memory: memory, system: distribution}
+	m := &module{k: k, memory: memory, system: distribution, programs: programMemory, zone: systemZone()}
 	m.total, _ = m.memory()
 	err := errors.Join(
-		k.Migrate("SET", []string{`CREATE TABLE set_fact (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`}),
+		k.Migrate("SET", []string{`CREATE TABLE set_fact (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`, `
+CREATE TABLE set_copy (id TEXT PRIMARY KEY, person TEXT NOT NULL, at TEXT NOT NULL, by_person TEXT NOT NULL, count INTEGER NOT NULL, vals TEXT NOT NULL) STRICT;
+CREATE INDEX set_copy_person ON set_copy(person, at);
+`}),
+		m.regionSettings(),
 		k.Setting(core.SettingDef{Key: keyLow, Kind: core.Choice, Default: "automatic", Options: []string{"automatic", "on", "off"}}),
 		k.Setting(core.SettingDef{Key: keyUsage, Kind: core.Choice, Default: usageNothing, Options: []string{usageNothing, usageFacts}}),
 	)
 	if err == nil {
-		err = m.loadMark(context.Background())
+		err = errors.Join(m.loadMark(context.Background()), m.loadSwitches(context.Background()))
 	}
 	if err != nil {
 		return nil, err
@@ -65,12 +75,16 @@ func register(k *core.Kernel) (*module, error) {
 	m.registerMark()
 	m.registerMemory()
 	m.registerUsage()
+	m.registerBack()
+	m.registerSwitches()
+	m.registerRegion()
 	k.OnStart(func(ctx context.Context) error {
 		if s, ok := core.Use[*dsk.Search](k, "search"); ok {
 			s.Add(dsk.Finder{Name: "SET", Kinds: []string{"setting"}, Permission: core.SignedIn, Find: m.find})
 		}
 		m.total, _ = m.memory()
 		m.apply(ctx)
+		m.pause(m.states())
 		return nil
 	})
 	return m, nil
@@ -86,6 +100,9 @@ func (m *module) changed(ctx context.Context, c core.SettingChange) {
 		}
 	}
 	o := core.Object{Kind: "setting", ID: c.Key, Name: d.Name}
+	if c.Batch != "" {
+		data["batch"] = c.Batch
+	}
 	if c.Person != "" {
 		m.k.EmitTo(c.Person, "setting.changed", o, data)
 	} else {

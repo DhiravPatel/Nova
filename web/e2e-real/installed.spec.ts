@@ -62,11 +62,14 @@ test('from a fresh server to a page of one\'s own', async ({ browser }) => {
     const dialog = page.getByRole('dialog', { name: 'Create a project' });
     await dialog.getByLabel('Name').fill('my-page');
     await dialog.getByRole('button', { name: 'Create project' }).click();
-    const made = page.getByRole('button', { name: 'Open project' }).last();
-    await expect(page.getByText('Running', { exact: true }).first().or(made)).toBeVisible({ timeout: 90_000 });
-    await shot(page, 'project');
+    // Creating it starts it as well. The page says so as soon as it answers.
+    const made = page.getByRole('dialog', { name: 'Create “my-page”' });
+    await expect(made.getByText(/^It runs on port 3\d{3}\.$/)).toBeVisible({ timeout: 90_000 });
+    expect(on('ss -Hltn')).toMatch(/127\.0\.0\.1:3\d{3}\s/);
+    await made.getByRole('button', { name: 'Open project' }).click();
+    await expect(page.getByText('Running', { exact: true }).first()).toBeVisible();
     expect(me('ls ~/projects/my-page')).toContain('index.html');
-    expect(on('curl -s localhost:3000 || true; ss -Hltn')).toMatch(/127\.0\.0\.1:3\d{3}\s/);
+    await shot(page, 'project');
   });
 
   if (!resume) await context.storageState({ path: kept });

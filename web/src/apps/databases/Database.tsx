@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { useT } from '@/i18n';
 import { can, format, useWindow } from '@/sdk';
 import { display } from '@/shared/names';
+import { TestConnection } from '@/shared/network';
 import { Badge, FaultNotice, IconButton, Menu, Notice, Tabs, Time } from '@/ui';
 import { Accounts } from './Accounts.tsx';
 import { Activities } from './Activity.tsx';
@@ -46,7 +47,7 @@ export function DatabasePage({ c, o, phone, file, back }: { c: Connection; o: Ov
         {server && (can('databases.connect') || restores) && <span className="ml-auto"><Menu align="end" trigger={<IconButton plain icon={MoreHorizontal} label={t('home.more')} />} items={[...(restores ? [{ label: t('restore.from'), icon: DatabaseBackup, run: () => go({ db: c.id, tab: 'copies' }) }] : []), ...(can('databases.connect') ? [{ label: t('connect.edit'), run: () => go({ connect: true, edit: c.id }) }] : [])]} /></span>}
       </header>
       <div className="flex flex-col gap-2 px-(--pad) py-2 empty:hidden">
-        {c.state === 'failing' && c.failure && <FaultNotice fault={c.failure} />}
+        {c.state === 'failing' && c.failure && <div className="flex flex-col items-start gap-2"><FaultNotice fault={c.failure} />{c.via === 'network' && <TestConnection target={c.tunnel?.host ?? c.host} port={c.tunnel?.port ?? c.port} />}</div>}
         {c.stage && <Notice tone="warning" title={t('stage.title', { kind: kindName(t, c.kind), version: c.version })}>{t('stage.body')}</Notice>}
         {!c.stage && c.support === 'ended' && <Notice tone="warning">{t('support.endedBody')}</Notice>}
         {c.restored && <Notice>{t('restore.markedBody')}</Notice>}

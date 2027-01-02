@@ -810,13 +810,8 @@ func (m *Module) checkPlan(c *core.Ctx, p *Plan, all []*Plan) error {
 		}
 	}
 	if d, ok := m.databases(); ok {
-		// Without any answer nothing is known, and a plan must not lose what it
-		// copies because of that.
-		if l := d.All(c); len(l) > 0 {
-			p.Databases = slices.DeleteFunc(slices.Clone(p.Databases), func(id string) bool {
-				return !slices.ContainsFunc(l, func(x Database) bool { return x.ID == id })
-			})
-		}
+		l := d.All(c)
+		p.Databases = slices.DeleteFunc(slices.Clone(p.Databases), func(id string) bool { return gone(l, id) })
 	}
 	if p.Databases == nil {
 		p.Databases = []string{}

@@ -166,6 +166,25 @@ it('ALR02: an own rule shows its past, warns when it speaks too often, and can b
   await waitFor(() => expect(s.log.find((l) => l.action === 'alerts.own.restore')?.input).toEqual({ id: 'own-1', version: 1 }));
 });
 
+it('ALR02 T11: a search of the Log Center becomes a rule', async () => {
+  const s = await start();
+  await renderApp(app, { texts, params: { tab: 'rules', rule: 'new', search: { sources: ['service:nginx.service'], text: 'refused', levels: ['error'] } } });
+  const d = await screen.findByRole('dialog', { name: 'Write own rule' });
+  expect(await within(d).findByText(/It would have spoken 7 times since/)).toBeTruthy();
+  expect((await within(d).findByRole('checkbox', { name: 'nginx.service' })).getAttribute('aria-checked')).toBe('true');
+  expect(within(d).getByLabelText(/^Look for/)).toHaveProperty('value', 'refused');
+  expect(await problems()).toEqual([]);
+  await user.click(within(d).getByRole('checkbox', { name: 'Everything of Shop' }));
+  await user.clear(within(d).getByRole('spinbutton'));
+  await user.type(within(d).getByRole('spinbutton'), '5');
+  await user.type(within(d).getByLabelText(/^Rule/, { selector: 'input[type=text]' }), 'Refused');
+  await user.type(within(d).getByLabelText(/^First step/), 'Look at the shop');
+  await user.click(within(d).getByRole('button', { name: 'Save rule' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(s.log.findLast((l) => l.action === 'alerts.own.save')!.input).toMatchObject({ condition: 'log', threshold: 5, forSeconds: 300, search: { sources: ['service:nginx.service', 'project:shop'], text: 'refused', levels: ['error'] } });
+  expect(await screen.findByText(/5 entries fit “refused” within 5 min/)).toBeTruthy();
+});
+
 it('ALR08: combines alerts and names rules that nobody listens to', async () => {
   const s = await start();
   await renderApp(app, { texts, params: { tab: 'rules' } });

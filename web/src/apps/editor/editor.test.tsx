@@ -17,11 +17,11 @@ vi.mock('./engine.ts', () => ({
     let now: string | null = null;
     const draw = () => { const d = now ? docs.get(now) : undefined; area.value = d?.text ?? ''; area.readOnly = d?.readOnly ?? true; };
     const e: Engine = {
-      sides: true, onChange() {}, onCursor() {}, mount: (el) => el.append(area), create(k, text, _, o) { docs.set(k, { text, readOnly: o.readOnly }); draw(); }, has: (k) => docs.has(k), show(k) { now = k; draw(); }, text: (k) => docs.get(k)?.text ?? '',
-      replace(k, text) { docs.get(k)!.text = text; draw(); e.onChange(k); }, setReadOnly(k, on) { docs.get(k)!.readOnly = on; draw(); }, setLanguage() {}, drop: (k) => void docs.delete(k), goTo: vi.fn(), selection: () => '', insert() {}, run() {}, focus: () => area.focus(), look() {}, recolour() {},
+      sides: true, helper: null, onChange() {}, onCursor() {}, onPane() {}, onScroll() {}, onWanted() {}, onEdits() {}, unmount() {}, use() {}, mount: (el) => el.append(area), create(k, text, _, o) { docs.set(k, { text, readOnly: o.readOnly }); draw(); }, has: (k) => docs.has(k), show(k) { now = k; draw(); }, text: (k) => docs.get(k)?.text ?? '',
+      replace(k, text) { docs.get(k)!.text = text; draw(); e.onEdits(k, null); e.onChange(k); }, edit() {}, setIndent() {}, marks() {}, spot: () => null, top: () => 1, scrollTo() {}, setReadOnly(k, on) { docs.get(k)!.readOnly = on; draw(); }, setLanguage() {}, drop: (k) => void docs.delete(k), goTo: vi.fn(), selection: () => '', insert() {}, run() {}, focus: () => area.focus(), look() {}, recolour() {},
       compare(el, o) { el.textContent = o.theirs; return { mine: () => o.mine, dispose() { el.textContent = ''; } }; }, dispose() {},
     };
-    area.addEventListener('input', () => { if (!now) return; docs.get(now)!.text = area.value; e.onChange(now); });
+    area.addEventListener('input', () => { if (!now) return; docs.get(now)!.text = area.value; e.onEdits(now, null); e.onChange(now); });
     return Promise.resolve(e);
   },
 }));
@@ -46,7 +46,7 @@ it('EDT-01: shows the tree, opens a file from it and saves with Control and S', 
 
 it('EDT-01-E1: a file that is not text is not drawn as letters', async () => {
   await mock(editorMock);
-  await renderApp(app, { texts, params: { path: '/srv/shop/logo.png' } });
+  await renderApp(app, { texts, params: { path: '/srv/shop/data.bin' } });
   expect(await screen.findByText('This file is not text.')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Show raw view' }));
   await waitFor(async () => expect((await area()).readOnly).toBe(true));

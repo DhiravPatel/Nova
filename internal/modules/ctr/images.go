@@ -412,8 +412,9 @@ type ImageBuildIn struct {
 	// Anyway: files that look like secrets may get into the image.
 	Anyway bool `json:"anyway,omitempty"`
 	// MemoryMB and Minutes are limits; 0 lets NOVA choose.
-	MemoryMB int `json:"memoryMB,omitempty"`
-	Minutes  int `json:"minutes,omitempty"`
+	MemoryMB int               `json:"memoryMB,omitempty"`
+	Minutes  int               `json:"minutes,omitempty"`
+	args     map[string]string // of a Compose file
 }
 
 func (i ImageBuildIn) Object() core.Object {
@@ -549,7 +550,7 @@ func (m *Module) build(j *core.Job, in ImageBuildIn, p prj.ReleasePlace, secrets
 	if err != nil {
 		return out, err
 	}
-	wish := api.BuildIn{Engine: in.Engine, Name: in.Name, Dir: in.Dir, File: in.File, Target: in.Target, Secrets: secrets, Logins: logins, Fresh: in.Fresh, Anyway: in.Anyway,
+	wish := api.BuildIn{Engine: in.Engine, Name: in.Name, Dir: in.Dir, File: in.File, Target: in.Target, Args: in.args, Secrets: secrets, Logins: logins, Fresh: in.Fresh, Anyway: in.Anyway,
 		MemoryMB: cmp.Or(in.MemoryMB, m.halfMemory()), LimitSec: cmp.Or(in.Minutes, 30) * 60, Size: n,
 		Labels: map[string]string{api.LabelProject: in.Project, "org.opencontainers.image.revision": in.Commit}}
 	call, err := core.Open(j.Ctx, j.Broker(), api.OpImageMake, wish)

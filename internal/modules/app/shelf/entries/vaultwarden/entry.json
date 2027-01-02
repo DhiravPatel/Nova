@@ -1,0 +1,59 @@
+{
+ "id": "vaultwarden",
+ "name": "Vaultwarden",
+ "purpose": "for passwords that a family or a team keeps together",
+ "words": [
+  "passwords",
+  "password manager",
+  "safe",
+  "bitwarden",
+  "logins"
+ ],
+ "icon": "key",
+ "licence": "AGPL-3.0",
+ "home": "https://github.com/dani-garcia/vaultwarden",
+ "source": "https://github.com/dani-garcia/vaultwarden",
+ "people": 225,
+ "arch": [
+  "amd64",
+  "arm64",
+  "arm"
+ ],
+ "web": {
+  "service": "web",
+  "port": 80
+ },
+ "account": {
+  "kind": "generated",
+  "user": "",
+  "secret": "ADMIN_TOKEN",
+  "text": "The page for administrators asks only for this password. Invite yourself there, then make your account with the same address.",
+  "path": "/admin"
+ },
+ "secrets": [
+  {
+   "name": "ADMIN_TOKEN",
+   "length": 48
+  }
+ ],
+ "https": true,
+ "export": "In each account under “Tools”, “Export vault”. Every person does this for their own.",
+ "versions": [
+  {
+   "version": "1.38.0",
+   "date": "2026-12-20",
+   "small": false,
+   "changes": [],
+   "file": "1.38.0.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "1.38.0",
+  "arch": "arm64",
+  "rest": 14,
+  "most": 14,
+  "seconds": 6,
+  "space": 349
+ }
+}

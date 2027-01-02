@@ -2,7 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
+import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import type { BrowserContext, CDPSession, Page } from '@playwright/test';
 
@@ -22,6 +22,9 @@ export class Nova {
   private p?: ChildProcess;
   log = '';
   port = 0;
+  /** The port that NOVA itself knows; a tunnel may end elsewhere. */
+  get inner() { return this.port; }
+  readonly account = userInfo().username;
   constructor(private name = 'nova') {}
   get url() {
     return `http://localhost:${this.port}`;
@@ -63,6 +66,41 @@ export class Nova {
     rmSync(this.root, { recursive: true, force: true });
   }
 }
+
+/**
+ * The installed NOVA behind NOVA_URL and NOVA_SSH, which has to be one that can be thrown away. A trial that begins
+ * with a claimed one installs the package again, from the file NOVA_DEB on the server.
+ */
+class Installed {
+  readonly url = process.env['NOVA_URL']!;
+  readonly port = Number(new URL(this.url).port);
+  readonly inner = 8443;
+  readonly account = 'robin';
+  private readonly ssh = process.env['NOVA_SSH']!.split(' ').filter(Boolean);
+  private on(cmd: string) {
+    return execFileSync(this.ssh[0]!, [...this.ssh.slice(1), cmd], { encoding: 'utf8', timeout: 120_000, input: '' });
+  }
+  private claimed = () => fetch(`${this.url}/api/v1/hello`).then(async (r) => (r.ok ? ((await r.json()) as { claimed: boolean }).claimed : undefined), () => undefined);
+  async start() {
+    if (await this.claimed()) this.on(`sudo sh -c 'nova remove --yes --data delete && dpkg -i ${process.env['NOVA_DEB'] ?? '/tmp/nvt-0.1.0.deb'}'`);
+    for (const end = Date.now() + 60_000; (await this.claimed()) !== false; await new Promise((r) => setTimeout(r, 300))) {
+      if (Date.now() > end) throw new Error('there is no unclaimed NOVA on the server');
+    }
+  }
+  console(...args: string[]): string {
+    return this.on(['sudo', 'nova', ...args.map((a) => `'${a.replaceAll("'", `'\\''`)}'`)].join(' '));
+  }
+  code(...args: string[]): string {
+    const out = this.console(...args);
+    const m = /#claim=([\w-]+)/.exec(out);
+    if (!m) throw new Error(`no code in:\n${out}`);
+    return m[1]!;
+  }
+  async stop() { /* it stays for whoever wants to look at it */ }
+}
+export type AnyNova = Nova | Installed;
+/** The installed NOVA if one is named, otherwise one of its own on this computer. */
+export const someNova = (): AnyNova => (process.env['NOVA_URL'] && process.env['NOVA_SSH'] ? new Installed() : new Nova());
 
 /** A device with passkeys that always says yes. */
 export async function device(context: BrowserContext, page: Page): Promise<{ cdp: CDPSession; id: string }> {

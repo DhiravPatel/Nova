@@ -42,6 +42,7 @@ func Register(r *ops.Registry) {
 	})
 	ops.Handle(r, "prv.release", release)
 	registerPersonal(r)
+	registerPeek(r)
 }
 
 func holds(l []ports.Entry, in Release) bool {

@@ -99,31 +99,6 @@ export function SaveAs({ path: old, onSave, onClose }: { path: string; onSave: (
   );
 }
 
-const PICKED = '\0';
-/** Jumps to a file of the project. "app.ts:12" goes to a line. */
-export function QuickOpen({ root, onOpen, onClose }: { root: string; onOpen: (path: string, line?: number) => void; onClose: () => void }) {
-  const t = useT('edt');
-  const [text, setText] = useState('');
-  const files = useWish<{ files: string[]; partial?: boolean; left: number }>('editor.files', { path: root }, { keep: true });
-  const [, name, line] = /^(.*?)(?::(\d+))?$/.exec(text)!;
-  const list = useMemo(() => {
-    const words = (name ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-    const score = (f: string) => (baseName(f).toLowerCase().startsWith(words[0] ?? '') ? 0 : baseName(f).toLowerCase().includes(words[0] ?? '') ? 1 : 2);
-    return (files.data?.files ?? []).filter((f) => words.every((w) => f.toLowerCase().includes(w))).map((f) => [score(f), f.length, f] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 100).map((x) => x[2]);
-  }, [files.data, name]);
-  const go = (f: string | undefined) => f && onOpen(join(root, f), line ? Number(line) : undefined);
-  return (
-    <Dialog open onClose={onClose} title={t('quick.title')}>
-      <Form submit={t('quick.verb')} onCancel={onClose} onSubmit={() => go(list[0])}>
-        <Field label={t('quick.name')} required check={() => (text && files.data && !list.length ? t('quick.none') : null)}
-          hint={files.data ? [t('quick.hint'), files.data.left ? t('quick.left', { count: files.data.left }) : '', files.data.partial ? t('quick.partial') : ''].filter(Boolean).join(' ') : t('quick.reading')}>
-          <Combobox mono autoFocus value={text} onChange={(v) => (v.endsWith(PICKED) ? go(v.slice(0, -1)) : setText(v))} options={list.map((f) => ({ value: f + PICKED, label: shown(f) }))} />
-        </Field>
-      </Form>
-    </Dialog>
-  );
-}
-
 export function DraftList({ person, opened, onOpen, onClose }: { person: string; opened: string[]; onOpen: (d: FoundDraft) => void; onClose: () => void }) {
   const t = useT('edt');
   const [list, setList] = useState<FoundDraft[] | undefined>();
@@ -154,7 +129,7 @@ export function DraftList({ person, opened, onOpen, onClose }: { person: string;
   );
 }
 
-export function EditorSettings({ prefs, onPrefs, reader, onReader, onClose }: { prefs?: EditorPrefs; onPrefs: (p: EditorPrefs) => void; reader: boolean; onReader: (v: boolean) => void; onClose: () => void }) {
+export function EditorSettings({ prefs, onPrefs, reader, onReader, formats, onFormats, onClose }: { /** Undefined if no project is open. */ formats?: boolean; onFormats: (v: boolean) => void; prefs?: EditorPrefs; onPrefs: (p: EditorPrefs) => void; reader: boolean; onReader: (v: boolean) => void; onClose: () => void }) {
   const t = useT('edt');
   const set = useAction<Partial<EditorPrefs>, EditorPrefs>('editor.setPrefs', { onDone: onPrefs });
   return (
@@ -168,6 +143,7 @@ export function EditorSettings({ prefs, onPrefs, reader, onReader, onClose }: { 
             <Select value={prefs.tidy} onChange={(v) => void set.run({ tidy: v })} options={(['project', 'on', 'off'] as const).map((v) => ({ value: v, label: t(`settings.tidy-${v}`) }))} />
           </Field>
         </>}
+        {formats !== undefined && <Switch checked={formats} onChange={onFormats} label={t('format.onSave')} hint={t('format.onSaveHint')} />}
         <Switch checked={reader} onChange={onReader} label={t('settings.reader')} hint={t('settings.readerHint')} />
       </div>
     </Dialog>

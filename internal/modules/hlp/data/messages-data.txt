@@ -1,0 +1,128 @@
+@postgresql
+! This one statement had no effect. In a transaction everything since its beginning is undone.
+FATAL: password authentication failed for user "*" || 28P01 | The password is wrong, or it belongs to another server. | No connection was made. | Check the stored password. With a container, the password of the first start counts. | databases
+FATAL: no pg_hba.conf entry for host "*", user "*", database "*" || 28000 | The server does not accept this account from this address. | No connection was made. | Add a line to pg_hba.conf, or use a tunnel. | databases
+FATAL: Peer authentication failed for user "*" | On the same server, the account of Linux has to have the same name. | No connection was made. | Connect over 127.0.0.1 with a password, or as that account. | databases
+FATAL: role "*" does not exist | There is no account with this name in the database. | No connection was made. | Make the account, or check the name. | databases
+FATAL: database "*" does not exist || 3D000 | There is no database with this name on this server. | No connection was made. | Check the name. | databases
+FATAL: sorry, too many clients already || 53300 || remaining connection slots are reserved for * | All places for connections are in use. | New connections fail, existing ones go on. | Find programs that keep connections open, and use a pool. | databases
+FATAL: the database system is starting up || 57P03 | The database starts or repairs itself after a hard stop. | It is ready soon. | Wait. After a crash this can take minutes. | databases
+FATAL: the database system is shutting down || 57P01 || terminating connection due to administrator command | The database was stopped or the connection was ended on purpose. | Open transactions are undone. | Connect again. | databases
+duplicate key value violates unique constraint "*" || 23505 | A row with this value already exists. | - | Use another value, or change the existing row. | databases
+insert or update on table "*" violates foreign key constraint "*" || violates foreign key constraint || 23503 | The row points at another one that does not exist, or others still point at it. | - | Add the missing row first, or remove the dependent ones. | databases
+null value in column "*" violates not-null constraint || 23502 | A value that must exist is missing. | - | Give a value, or a standard value to the column. | databases
+new row for relation "*" violates check constraint "*" || 23514 | The value breaks a rule of the table. | - | Look at the rule in the structure of the table. | databases
+conflicting key value violates exclusion constraint "*" || 23P01 | The row overlaps with an existing one. | - | Choose another range. | databases
+relation "*" does not exist || 42P01 | There is no table with this name, or it lies in another schema. | - | Check spelling and schema. Names with capitals need quotation marks. | databases
+column "*" does not exist || 42703 | The table has no column with this name. | - | Text belongs in single quotation marks, names in double ones. | databases
+function * does not exist || 42883 | There is no function with this name for these kinds of values. | - | Check the kinds of the values, or install the extension. | databases
+syntax error at or near "*" || 42601 | The statement is written wrongly. The mistake is mostly directly before the named word. | - | Look at commas, brackets and quotation marks. | databases
+permission denied for table * || permission denied for schema * || permission denied for relation * || 42501 | The account has no right to this. | - | Give it the right, or use another account. | databases
+relation "*" already exists || 42P07 | A table with this name exists. | - | Use IF NOT EXISTS, or another name. | databases
+column "*" of relation "*" already exists || 42701 | The column exists already. | - | Often a migration ran twice. | databases
+column reference "*" is ambiguous || 42702 | Several tables have a column with this name. | - | Write the table before the name. | databases
+must appear in the GROUP BY clause or be used in an aggregate function || 42803 | The column has many values for each group. | - | Add it to GROUP BY, or use MIN, MAX or COUNT. | databases
+value too long for type character varying(*) || 22001 | The text is longer than the column allows. | - | Shorten it, or change the column. | databases
+invalid input syntax for type * || 22P02 | The text does not fit the kind of the column. | - | Check the value, for example an empty text for a number. | databases
+numeric field overflow || 22003 || integer out of range | The number is too large for the column. | - | Use bigint or numeric. | databases
+division by zero || 22012 | Something was divided by zero. | - | Use NULLIF for the divisor. | databases
+date/time field value out of range: "*" || 22008 || invalid input syntax for type timestamp || 22007 | The date does not exist or is written in another order. | - | Write it as year-month-day. | databases
+deadlock detected || 40P01 | Two transactions waited for each other. The database ended one of them. | The ended one is undone, the other goes on. | Repeat it. Change rows always in the same order. | databases
+could not serialize access due to concurrent update || 40001 | Somebody else changed the same rows. | The transaction is undone. | Repeat it. | databases
+canceling statement due to lock timeout || 55P03 || could not obtain lock on row in relation "*" | Somebody else holds what the statement needs. | - | See who blocks it. | databases
+canceling statement due to statement timeout || 57014 || canceling statement due to user request | The statement ran longer than allowed, or somebody stopped it. | - | Look at its plan. Perhaps an index is missing. | databases
+current transaction is aborted, commands ignored until end of transaction block || 25P02 | An earlier statement in this transaction failed. | Nothing of the transaction will stay. | End it with ROLLBACK, and repair the first failure. | databases
+cannot execute * in a read-only transaction || 25006 | The connection may only read, or the server is a copy. | - | Use the main server, or a connection that may write. | databases
+could not extend file "*": No space left on device || 53100 | The disk of the database is full. | The database can no longer write and may stop. | Free space at once. Never delete files in its folder. | disks
+out of shared memory || 53200 | Too many locks, or too little memory for the database. | - | Raise max_locks_per_transaction, or do less at once. | databases
+invalid page in block * of relation * || XX001 | Data on the disk is damaged. | Rows may be lost. | Make a copy of the whole folder before anything else. | backups
+could not access file "*": No such file or directory || extension "*" is not available || 0A000 | The extension is not installed on the server. | - | Install its package for the version of your database. | databases
+type "*" does not exist || 42704 | An extension or an own type is missing. | - | Create it first. | databases
+there is no unique or exclusion constraint matching the ON CONFLICT specification || 42P10 | ON CONFLICT names columns without a unique index. | - | Add the index, or name other columns. | databases
+cannot drop * because other objects depend on it || 2BP01 | Views or other tables still need it. | Nothing was removed. | Remove these first. CASCADE removes them as well. | databases
+database "*" is being accessed by other users || 55006 | Somebody is still connected. | Nothing was changed. | End the other connections first. | databases
+could not connect to server: * || connection to server at "*", port * failed: * | The database does not run, or it does not listen for you. | No connection was made. | Look at its service and at the address. | services
+server closed the connection unexpectedly | The database crashed, was restarted, or a firewall ended the silence. | The open transaction is undone. | Look at the log of the database. | logs
+database files are incompatible with server || The data directory was initialized by PostgreSQL version *, which is not compatible with this version * | The data was made by another main version. | The database does not start. The data is unharmed. | Go back to the old version, and move the data with a dump. | databases
+data directory "*" has wrong ownership || data directory "*" has invalid permissions | The folder belongs to another account or is open for others. | The database does not start. | Give it back to the account of the database with the rights 700. | files
+database is not accepting commands to avoid wraparound data loss * || 54000 | The old rows were not cleaned up for a very long time. | The database no longer writes, so that nothing is lost. | Run VACUUM in this database. | databases
+checkpoints are occurring too frequently (* seconds apart) | Very much is written in a short time. | The database is slower than needed. | Raise max_wal_size. | databases
+FATAL: lock file "postmaster.pid" already exists | The database already runs, or it was cut off. | It does not start a second time. | Look whether it runs. Remove the file only if nothing runs. | services
+password must not be empty || Database is uninitialized and superuser password is not specified | The image needs a password for its first start. | The container does not start. | Set POSTGRES_PASSWORD. | containers
+
+@mysql
+! This one statement had no effect.
+ERROR 1045 (28000): Access denied for user '*'@'*' || 1045 | The password is wrong, or this account may not come from this address. | No connection was made. | Check the password. Account and address belong together here. | databases
+ERROR 1044 (42000): Access denied for user '*'@'*' to database '*' || 1044 | The account has no right to this database. | - | Give it the right. | databases
+ERROR 1049 (42000): Unknown database '*' || 1049 | There is no database with this name. | No connection was made. | Check the name. | databases
+ERROR 1040 (HY000): Too many connections || 1040 | All places for connections are in use. | New connections fail. | Find programs that keep connections open. | databases
+ERROR 2002 (HY000): Can't connect to local MySQL server through socket '*' || 2002 | The database does not run, or its socket lies elsewhere. | No connection was made. | Look at its service, or use 127.0.0.1. | services
+ERROR 2003 (HY000): Can't connect to MySQL server on '*' || 2003 | Nobody answers at this address and port. | No connection was made. | Check service, address and firewall. | network
+MySQL server has gone away || 2006 | The connection was idle for too long, or a packet was too large. | The open transaction is undone. | Connect again, or raise max_allowed_packet. | databases
+Lost connection to MySQL server during query || 2013 | The server ended the connection in the middle. | The result is unknown. | Look at the log of the database. | logs
+Duplicate entry '*' for key '*' || 1062 | A row with this value already exists. | - | Use another value, or change the existing row. | databases
+Cannot add or update a child row: a foreign key constraint fails * || 1452 | The row points at one that does not exist. | - | Add the other row first. | databases
+Cannot delete or update a parent row: a foreign key constraint fails * || 1451 | Other rows still point at this one. | - | Remove or change these first. | databases
+Table '*' doesn't exist || 1146 | There is no table with this name here. | - | Check the name. Capitals count on Linux. | databases
+Unknown column '*' in '*' || 1054 | The table has no column with this name. | - | Check the spelling. Text needs quotation marks. | databases
+You have an error in your SQL syntax; * || 1064 | The statement is written wrongly directly before the shown place. | - | Look at commas and reserved words. | databases
+Deadlock found when trying to get lock; try restarting transaction || 1213 | Two transactions waited for each other. | This one is undone. | Repeat it. | databases
+Lock wait timeout exceeded; try restarting transaction || 1205 | Somebody else holds the rows for too long. | The statement is undone. | See who blocks it. | databases
+Data too long for column '*' at row * || 1406 | The text is longer than the column allows. | - | Shorten it, or change the column. | databases
+Incorrect string value: '*' for column '*' || 1366 | The column cannot hold these characters, often emojis. | - | Change it to utf8mb4. | databases
+Column '*' cannot be null || 1048 | A value that must exist is missing. | - | Give a value. | databases
+Field '*' doesn't have a default value || 1364 | The column needs a value and has no standard. | - | Give a value, or set a standard. | databases
+Unknown storage engine '*' || 1286 | The table uses a kind of storage that is switched off. | - | Use InnoDB. | databases
+Table '*' already exists || 1050 | A table with this name exists. | - | Use IF NOT EXISTS, or another name. | databases
+Duplicate column name '*' || 1060 | The column exists already. | - | Often a migration ran twice. | databases
+Specified key was too long; max key length is * bytes || 1071 | The index covers too many characters. | - | Index only the beginning of the text. | databases
+Row size too large || 1118 | One row has more than the kind of storage allows. | - | Use TEXT for long columns. | databases
+Table '*' is marked as crashed and should be repaired || 145 | The table was damaged by a hard stop. | It cannot be read. | Make a copy, then repair it with REPAIR TABLE. | databases
+The MySQL server is running with the --read-only option so it cannot execute this statement || 1290 | The server is a copy or was set to reading. | - | Use the main server. | databases
+Expression #* of SELECT list is not in GROUP BY clause || 1055 | The column has many values for each group. | - | Add it to GROUP BY. | databases
+Authentication plugin 'caching_sha2_password' cannot be loaded || 2059 | The program is older than the way of signing in. | No connection was made. | Update the program. | databases
+[ERROR] InnoDB: Unable to lock ./ibdata1, error: 11 | The database already runs with the same folder. | It does not start a second time. | End the other one. | services
+[ERROR] InnoDB: * the size of the redo log || InnoDB: Database was not shutdown normally! | The database was cut off and now repairs itself. | It is ready after that. | Wait. | databases
+Got a packet bigger than 'max_allowed_packet' bytes || 1153 | The statement is larger than allowed. | - | Raise max_allowed_packet. | databases
+Can't create/write to file '*' (Errcode: 28 "No space left on device") | The disk is full. | The database cannot write. | Free space at once. | disks
+
+@sqlite
+! This one statement had no effect.
+database is locked || SQLITE_BUSY | Another program is writing at this moment. | - | Try again. Keep transactions short, and use the mode WAL. | databases
+database disk image is malformed || SQLITE_CORRUPT | The file is damaged, often because it was copied while it was open. | Some rows may be lost. | Keep the file, and rescue what can be read into a new one. | databases
+attempt to write a readonly database || SQLITE_READONLY | The program may not write the file or its folder. | - | Check the rights of the file and of its folder. | files
+unable to open database file || SQLITE_CANTOPEN | The folder does not exist or may not be entered. | - | Check the path and the rights of the folder. | files
+file is not a database || SQLITE_NOTADB | The file is something else, or it is encrypted. | - | Check the path. | files
+UNIQUE constraint failed: * | A row with this value already exists. | - | Use another value. | databases
+FOREIGN KEY constraint failed | The row points at one that does not exist, or others point at it. | - | Add or remove the other rows first. | databases
+NOT NULL constraint failed: * | A value that must exist is missing. | - | Give a value. | databases
+no such table: * | The table does not exist, or the program opened a new, empty file. | - | Check the path of the file, and run the migrations. | databases
+no such column: * | The table has no column with this name. | - | Run the migrations, or check the spelling. | databases
+disk I/O error || SQLITE_IOERR | The disk failed, or a network drive does not lock properly. | The transaction is undone. | Look at the disk. Do not put the file on a network drive. | disks
+database or disk is full || SQLITE_FULL | The disk is full. | The transaction is undone. | Free space. | disks
+
+@redis
+! The command had no effect.
+NOAUTH Authentication required | The server wants a password. | - | Give the password in the connection. | databases
+WRONGPASS invalid username-password pair or user is disabled. | The password is wrong. | - | Check it. | databases
+NOPERM this user has no permissions to run the '*' command | The account may not use this command. | - | Change its rules, or use another account. | databases
+DENIED Redis is running in protected mode * | The server accepts only its own computer, because it has no password. | No connection was made. | Set a password. Never open it to the internet without one. | security
+OOM command not allowed when used memory > 'maxmemory' | The memory for the data is used up. | Nothing new is stored, reading works. | Raise maxmemory, or let old keys go with maxmemory-policy. | databases
+MISCONF Redis is configured to save RDB snapshots, but it's currently unable to persist to disk * | The last saving failed, mostly because of a full disk. | Nothing new is accepted, so that nothing is lost. | Free space and look at the log. | disks
+WRONGTYPE Operation against a key holding the wrong kind of value | The key holds another kind of data. | - | Look at its kind first. | databases
+READONLY You can't write against a read only replica. | This server is a copy. | - | Write to the main server. | databases
+LOADING Redis is loading the dataset in memory | The server started a moment ago. | It is ready soon. | Wait. | databases
+ERR max number of clients reached | Too many connections are open. | New ones are refused. | Find programs that open one for each request. | databases
+BUSY Redis is busy running a script. * | A script runs for too long. | Everything else waits. | Wait, or stop it with SCRIPT KILL. | databases
+NOSCRIPT No matching script. Please use EVAL. | The server was restarted and has forgotten the script. | - | Good programs send it again by themselves. | databases
+MOVED * || CROSSSLOT Keys in request don't hash to the same slot | The data is spread over several servers. | - | Use a program that knows clusters. | databases
+Can't save in background: fork: Cannot allocate memory | There is no memory for a copy while saving. | Nothing was saved. | Set vm.overcommit_memory to 1, or add memory. | monitor
+
+@mongodb
+! The command had no effect.
+E11000 duplicate key error collection: * | A document with this value already exists. | - | Use another value. | databases
+MongoServerError: Authentication failed. || code: 18 | The password or the database for the sign-in is wrong. | No connection was made. | Check authSource as well. | databases
+MongoServerSelectionError: connect ECONNREFUSED * || MongoNetworkError: * | The database does not run or cannot be reached. | No connection was made. | Look at its service and address. | services
+not authorized on * to execute command * | The account has no right to this. | - | Give it a role for this database. | databases
+WiredTiger error: * No space left on device | The disk is full. | The database stops. | Free space. | disks
+MongoDB 5.0+ requires a CPU with AVX support | The processor is too old for this version. | The database does not start. | Use version 4.4. | containers

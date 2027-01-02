@@ -6,7 +6,7 @@ Four secrets decide what servers accept. **None of them is ever in the repositor
 |---|---|---|
 | Package key (GPG) | the package source for apt and dnf | person A, separate device |
 | Versions key (Ed25519) | the list of versions with checksums | person A, separate device |
-| Notices key (Ed25519) | warnings about holes | person B, separate device |
+| Notices key (Ed25519) | warnings about holes, the calendar of the languages, the list of the App store | person B, separate device |
 | Recovery copies | all of the above | sealed, two places |
 
 Two people, so that a problem with one key does not silence the other. A warning can close functions but installs nothing.
@@ -34,6 +34,7 @@ sha256sum /media/keys/*.pub /media/keys/packages.asc
 
 ## A release
 
+0. Keep the description of the interface for programs and commit it: `go run ./tools/release interface -version X.Y.Z -keep`. It refuses if something broke since the release before (API-07). The workflow stops at a tag without it.
 1. Push the tag `vX.Y.Z`. Two machines build it independently; the workflow stops if the results differ.
 2. A person approves the environment `release`. The workflow makes a **draft** with packages, checksums, list of parts (SBOM) and proof of origin. It has no key.
 3. On the separate device: build once more with the same `SOURCE_DATE_EPOCH` (time of the commit) and compare with `SHA256SUMS`.
@@ -42,6 +43,12 @@ sha256sum /media/keys/*.pub /media/keys/packages.asc
 ```sh
 tools/release/repo.sh packages source stable KEY-ID
 go run ./tools/release sign -kind versions -key versions.key -in versions.draft.json -packages packages -out source/lists/versions.json
+```
+
+   If applications of the App store have new versions, sign their list too. It lies at `lists/store.json`. Raise `serial` and `day` in `list.json` first; servers refuse a smaller one. Every application in it has to be tried before (see `docs/v1/app.md`):
+
+```sh
+go run ./tools/release sign -kind store -key notices.key -in internal/modules/app/shelf -out source/lists/store.json
 ```
 
 5. Upload the packages first and the lists last. Begin with a small `share` (percent of servers) and raise it after a day without trouble. A critical correction is not held back by `share`.

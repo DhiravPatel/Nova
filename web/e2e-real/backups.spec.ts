@@ -7,6 +7,7 @@ import { claimed, job, on, ssh, url, wish } from './real.ts';
  * nobody has claimed, the account "robin", and the targets that NOVA_TARGETS names as JSON: [{"name","place"}].
  *   NOVA_URL=http://localhost:8443 NOVA_SSH='ssh -F config host' NOVA_TARGETS='[…]' npx playwright test -c playwright.real.config.ts backups
  */
+const phase = process.env['NOVA_LOST'] === '1' ? 'lost' : process.env['NOVA_START'] === '1' ? 'start' : 'first'; // each claims a fresh server
 const places = JSON.parse(process.env['NOVA_TARGETS'] ?? '[]') as { name: string; place: Record<string, unknown> }[];
 /** A script as the person whose account NOVA uses, in their home; encoded, so that no shell on the way changes it. */
 const me = (script: string) => on(`echo ${Buffer.from(`cd\n${script}`).toString('base64')} | base64 -d | sudo -u robin -H sh -e`);
@@ -19,7 +20,7 @@ interface Overview { targets: { id: string; name: string; look: { deletes: boole
 
 test.use({ actionTimeout: 20_000 });
 test('copies leave the server and come back', async ({ browser }) => {
-  test.skip(!url || !ssh.length || !places.length, 'needs an installed server and targets');
+  test.skip(!url || !ssh.length || !places.length || phase !== 'first', 'needs an installed server and targets');
   test.setTimeout(400_000);
   const page = await claimed(browser);
 
@@ -90,7 +91,7 @@ c.executemany("insert into orders(x) values(?)", [("y" * 100,)] * 20000); c.comm
  * ~/nvtest-words. Run it after installing anew: NOVA_LOST=1 … playwright test … backups
  */
 test('a lost server comes back from a target and twelve words', async ({ browser }) => {
-  test.skip(!url || process.env['NOVA_LOST'] !== '1', 'needs a server installed anew');
+  test.skip(!url || phase !== 'lost', 'needs a server installed anew');
   test.setTimeout(240_000);
   const text = on('cat ~/nvtest-words');
   const page = await claimed(browser);
@@ -119,7 +120,7 @@ test('a lost server comes back from a target and twelve words', async ({ browser
 
 /** The three steps of the interface, as a person takes them. Run it after installing anew: NOVA_START=1 … */
 test('from nothing to a tested plan in the window', async ({ browser }) => {
-  test.skip(!url || process.env['NOVA_START'] !== '1', 'needs a server installed anew');
+  test.skip(!url || phase !== 'start', 'needs a server installed anew');
   test.setTimeout(180_000);
   const page = await claimed(browser);
   const home = me('printf %s "$HOME"');

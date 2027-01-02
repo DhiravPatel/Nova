@@ -472,7 +472,6 @@ func TestPKG06_T04_Kernels(t *testing.T) {
 type stage struct {
 	busyFor int
 	gone    []string
-	quietAt bool
 	calls   [][]string
 	err     error
 	onCall  func()

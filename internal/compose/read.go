@@ -30,6 +30,8 @@ type Input struct {
 	Secrets map[string]bool
 	// Dir is the folder of the project, "" for a stack without files beside it.
 	Dir string
+	// Sub is the folder of the files below Dir. Paths in them begin there.
+	Sub string
 	// Beside holds the files that the last Result asked for, by their path
 	// below Dir.
 	Beside map[string]string
@@ -553,7 +555,7 @@ func (r *reader) below(n *node, p string) (string, bool) {
 		return "", false
 	}
 	if !path.IsAbs(p) {
-		p = path.Join(r.in.Dir, p)
+		p = path.Join(r.in.Dir, r.in.Sub, p)
 	}
 	rel, in := strings.CutPrefix(path.Clean(p), strings.TrimSuffix(path.Clean(r.in.Dir), "/")+"/")
 	if !in && path.Clean(p) == path.Clean(r.in.Dir) {

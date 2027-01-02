@@ -12,6 +12,7 @@ import (
 	"github.com/nova-desktop/nova/internal/broker/looker"
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
+	"github.com/nova-desktop/nova/internal/modules/aut"
 	"github.com/nova-desktop/nova/internal/modules/prj"
 	"github.com/nova-desktop/nova/internal/ops"
 	"github.com/nova-desktop/nova/internal/release"
@@ -86,7 +87,7 @@ func TestCTR14_T01_ListAndRemove(t *testing.T) {
 }
 
 // project is the folder of p1 for builds.
-type project struct{ settings }
+type project struct{}
 
 func (project) Find(_ *core.Ctx, id string) (p prj.ReleasePlace, err error) {
 	if id != "p1" {
@@ -469,6 +470,14 @@ func TestCTR19_T01_LookInside(t *testing.T) {
 			t.Errorf("%q was done", do)
 		}
 	}
+	var text VolumeText
+	dev.Do("volumes.files.text", VolumePath{v, "/sub/a.txt"}, "", &text)
+	if text.Text != "hello" || text.Version != "v1" || !strings.Contains(audit(k, "volumes.files.text", "done"), "/sub/a.txt") {
+		t.Errorf("%+v", text)
+	}
+	dev.Refused("volumes.files.text", VolumePath{v, "/image.bin"}, "", "CTR-NOT-TEXT")
+	k.As("Operator").Refused("volumes.files.text", VolumePath{v, "/a.txt"}, "", "NO-PERMISSION")
+	of(k, "Developer", "p2").Refused("volumes.files.text", VolumePath{v, "/a.txt"}, "", "NOT-FOUND")
 	s := dev.Stream("volumes.files.read", VolumePath{v, "/sub/a.txt"})
 	f, err := s.Recv()
 	if err != nil || !strings.Contains(string(f.Message), `"name":"a.txt","size":5`) {
@@ -570,5 +579,36 @@ func TestCTR24_T01_CleanUp(t *testing.T) {
 	}
 	if _, err := of(k, "Developer", "p1").Try("clean.look", CleanLookIn{api.Docker, 7}, ""); err == nil {
 		t.Error("the whole server with a right in one project")
+	}
+}
+
+// Only what can be made again goes without a person.
+func TestCTR24_T12_CleansBySchedule(t *testing.T) {
+	k, _, y := yardOf(t, aut.Register)
+	y.put("a", "old", wish("old"))
+	y.spare = []api.Spare{{Kind: api.CleanContainers, ID: id("a"), Name: "old", Why: "stopped"}, {Kind: api.CleanImages, ID: sum(1), Name: "nginx:1", Size: 50, Why: "no-container"},
+		{Kind: api.CleanImages, ID: sum(2), Name: "nova/a1", Why: "no-container", Keep: "release"}, {Kind: api.CleanImages, ID: sum(3), Name: "mine:1", Why: "no-container"}, {Kind: api.CleanVolumes, ID: "data", Name: "data", Why: "no-container"}}
+	o := k.As("Owner").Confirmed()
+	o.Do("clean.keep", KeepIn{api.Docker, api.Choice{Kind: api.CleanImages, ID: sum(3), Name: "mine:1"}, true}, "", nil)
+	in := CleanScheduleIn{CleanPlan{Engine: api.Docker, Days: 7, Images: true, Networks: true}, "0 3 * * 0", "UTC"}
+	o.Refused("clean.schedule", in, "", "CONFIRM")
+	k.As("Operator").Confirmed().Refused("clean.schedule", in, "Docker", "NO-PERMISSION")
+	o.Refused("clean.schedule", CleanScheduleIn{CleanPlan{Engine: api.Docker, Days: 7}, "0 3 * * 0", "UTC"}, "Docker", "INVALID")
+	o.Refused("clean.schedule", CleanScheduleIn{CleanPlan{Engine: api.Docker, Days: 0, Images: true}, "0 3 * * 0", "UTC"}, "Docker", "INVALID")
+	var v aut.View
+	o.Do("clean.schedule", in, "Docker", &v)
+	if v.ID == "" || v.What.Command != "Clean up Docker: images, networks, if unused and older than 7 days" {
+		t.Fatalf("%+v", v)
+	}
+	var s aut.StartOut
+	o.Do("automation.run", aut.StartIn{ID: v.ID, Name: v.Name, As: "real"}, v.Name, &s)
+	good(t, k.WaitJob(s.Job.ID))
+	y.mu.Lock()
+	defer y.mu.Unlock()
+	if len(y.cleans) != 1 || len(y.cleans[0].Items) != 1 || y.cleans[0].Items[0].Name != "nginx:1" || y.cleans[0].Store {
+		t.Fatalf("%+v", y.cleans)
+	}
+	if a := audit(k, "clean.run", "done"); !strings.Contains(a, "nginx:1") || !strings.Contains(a, "scheduled") {
+		t.Error(a)
 	}
 }

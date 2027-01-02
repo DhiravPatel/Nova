@@ -44,8 +44,11 @@ type Options struct {
 // Gate serves all previews.
 type Gate struct {
 	core rpc.Dialer
-	log  *slog.Logger
-	key  []byte // for marks; new at every start
+	// shared: the visitors come through the web server of this server, over an
+	// encrypted connection, and have a link instead of a desktop (share.go).
+	shared bool
+	log    *slog.Logger
+	key    []byte // for marks; new at every start
 
 	mu    sync.Mutex
 	live  map[string]*live
@@ -145,7 +148,7 @@ func (g *Gate) check(ctx context.Context, l *live, host string) (Pass, error) {
 		return l.pass, nil
 	}
 	// A browser that leaves must not spoil the answer for the others.
-	p, err := ask[Pass](context.WithoutCancel(ctx), g, OpCheck, CheckIn{l.token, host})
+	p, err := ask[Pass](context.WithoutCancel(ctx), g, g.op(), CheckIn{l.token, host})
 	if err != nil {
 		var f *fault.Fault
 		if errors.As(err, &f) && f.Status < 500 {
@@ -253,8 +256,8 @@ func localName(host string) bool {
 
 // foreign tells whether a request was caused by a page of another origin.
 // Pages may be opened from elsewhere, everything else may not.
-func foreign(r *http.Request) bool {
-	own := "http://" + r.Host
+func (g *Gate) foreign(r *http.Request) bool {
+	own := g.scheme() + "://" + r.Host
 	o := r.Header.Get("Origin")
 	if r.Header.Get("Upgrade") != "" {
 		return o != own // a live connection is not protected by the browser
@@ -270,6 +273,10 @@ func foreign(r *http.Request) bool {
 
 func (g *Gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	r.Host = strings.ToLower(r.Host)
+	if g.shared {
+		g.serveShare(w, r)
+		return
+	}
 	switch {
 	case !localName(r.Host):
 		// A foreign name that points here (DNS rebinding).
@@ -314,10 +321,15 @@ func (g *Gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.page(w, r, 403, p, "desktop")
 		return
 	}
-	if foreign(r) {
+	if g.foreign(r) {
 		g.page(w, r, 403, p, "foreign")
 		return
 	}
+	g.through(w, r, l, p)
+}
+
+// through passes a permitted request on to the application.
+func (g *Gate) through(w http.ResponseWriter, r *http.Request, l *live, p Pass) {
 	if u := r.Header.Get("Upgrade"); u != "" && !strings.EqualFold(u, "websocket") {
 		r.Header.Del("Upgrade")
 		r.Header.Del("Connection")
@@ -359,7 +371,7 @@ func cookies(r *http.Request) (desktop bool, tokens []string) {
 			if len(tokens) < 4 {
 				tokens = append(tokens, value)
 			}
-		case "nova_session":
+		case "nova_session": // also with the prefix "__Host-"
 			desktop = desktop || value != ""
 		}
 	}

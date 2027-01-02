@@ -11,6 +11,7 @@ import (
 
 	"github.com/nova-desktop/nova/internal/accounts"
 	"github.com/nova-desktop/nova/internal/diag"
+	"github.com/nova-desktop/nova/internal/helper/alone"
 	"github.com/nova-desktop/nova/internal/paths"
 )
 
@@ -30,6 +31,7 @@ func machine(t *testing.T) func(args ...string) {
 }
 
 func TestPRM02_T02_RealAccounts(t *testing.T) {
+	alone.Run(t) // accounts and rules of sudo only in a copy of /etc
 	run := machine(t)
 	rules := "/etc/sudoers.d/nviam"
 	for _, a := range []string{"nviam-plain", "nviam-free", "nviam-group", "nviam-bot"} {

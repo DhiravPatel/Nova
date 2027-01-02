@@ -5,7 +5,7 @@ export type Waits = 'overlap' | 'room' | 'load' | 'retry';
 export interface Variable { name: string; value: string; ask?: boolean }
 export interface WebRequest { method: string; url: string; headers?: Record<string, string>; body?: string }
 export interface What {
-  kind: 'command' | 'request' | 'snippet' | 'task';
+  kind: 'command' | 'request' | 'snippet' | 'task' | 'nova';
   command?: string;
   input?: string;
   shell?: string;
@@ -106,6 +106,8 @@ export interface Run {
 export interface Runs { runs: Run[]; more: boolean }
 export interface Preview { when: string; words: string; times: string[]; start: boolean; close: { name: string; at: string; usualMs: number }[] }
 export interface OldJob {
+  /** Adopted under "What I found" (INS-13), alone or with a project. The system still runs it. */
+  found?: boolean; project?: string; projectName?: string;
   line: number;
   text: string;
   when?: string;

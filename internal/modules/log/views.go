@@ -302,6 +302,8 @@ func (m *Module) viewSave(c *core.Ctx, in ViewSaveIn) (*SavedView, error) {
 	if id == "" {
 		id = core.NewID()
 	}
+	// A new one gets its identity here, and its history begins with this entry.
+	c.Target = core.Object{Kind: "log-view", ID: id, Name: in.Name, Project: in.Project}
 	c.Note("view", in.Name)
 	c.Note("project", m.projectName(in.Project))
 	if err := m.storeView(c, id, old == nil, in.ViewSpec, in.Project, in.Home); err != nil {
@@ -407,6 +409,7 @@ func (m *Module) changeable(c *core.Ctx, id string, removed bool) (*SavedView, e
 	if !v.CanChange {
 		return nil, fault.New(403, "LOG-VIEW-OTHER", "This view belongs to somebody else.", "Save it under another name.")
 	}
+	c.Target = core.Object{Kind: "log-view", ID: v.ID, Name: v.Name, Project: v.Project} // for its history
 	return v, nil
 }
 

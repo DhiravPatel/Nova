@@ -1,10 +1,16 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/nova-desktop/nova/internal/install"
+	"github.com/nova-desktop/nova/internal/modules/app/shelf"
+	"github.com/nova-desktop/nova/internal/updater"
 )
 
 // root moves to the folder of the project, where the tool is run.
@@ -59,13 +65,23 @@ func TestAccountsAndUnitsMatchTheManifest(t *testing.T) {
 	if n != strings.Count(m, `"purpose"`)-strings.Count(m, `"port"`) {
 		t.Error("the manifest names accounts that are not created")
 	}
+	var lists install.Manifest
+	if err := json.Unmarshal(b, &lists); err != nil {
+		t.Fatal(err)
+	}
 	units, _ := filepath.Glob("packaging/systemd/*")
 	stop, _ := os.ReadFile("packaging/scripts/stop.sh")
 	for _, u := range units {
 		b, _ := os.ReadFile(u)
 		name := filepath.Base(u)
-		if on := strings.Contains(string(b), "[Install]"); on != strings.Contains(m, `"`+name+`"`) {
-			t.Errorf("%s: switched on by itself: %v, but the manifest differs", name, on)
+		// A unit that can be switched on is either switched on by the
+		// installation or by a choice of a person, and the manifest says which.
+		always, chosen := slices.Contains(lists.Units, name), slices.Contains(lists.Chosen, name)
+		if always && chosen {
+			t.Errorf("%s is switched on by the installation and by a choice", name)
+		}
+		if on := strings.Contains(string(b), "[Install]"); on != (always || chosen) {
+			t.Errorf("%s: can be switched on: %v, but the manifest differs", name, on)
 		} else if on && !strings.Contains(string(stop), name) {
 			t.Errorf("%s is not switched off by the removal", name)
 		}
@@ -108,5 +124,27 @@ func TestDevelopmentBuildIsRefused(t *testing.T) {
 	}
 	if err := build(`"fine"`, "-tags", "novadev"); err == nil {
 		t.Fatal("the tag was not seen")
+	}
+}
+
+// The list of the App store is signed as a server accepts it.
+func TestAPP01_StoreListIsSigned(t *testing.T) {
+	dir := t.TempDir()
+	if err := keygen([]string{"-out", dir}); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "store.json")
+	if err := sign([]string{"-kind", "store", "-key", filepath.Join(dir, "notices.key"), "-in", "../../internal/modules/app/shelf", "-out", out}); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(out)
+	pub, _ := os.ReadFile(filepath.Join(dir, "notices.pub"))
+	key, err := updater.ParseKey(string(pub))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var l shelf.List
+	if err := updater.OpenStore(raw, key, &l); err != nil || l.Check() != nil || len(l.Entries) == 0 {
+		t.Fatalf("%v %v %d", err, l.Check(), len(l.Entries))
 	}
 }

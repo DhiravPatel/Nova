@@ -440,3 +440,10 @@ func (m *Module) follow(c *core.Ctx, works []work, to *core.Person) ([]core.Gran
 	}
 	return out, nil
 }
+
+// HoldsLock tells whether an account is closed because its person was
+// suspended or removed. The Security Center does not open it then (SEC-12).
+func (m *Module) HoldsLock(ctx context.Context, account string) (held bool, err error) {
+	err = m.k.DB().QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM prm_lock WHERE account = ?)`, account).Scan(&held)
+	return held, err
+}

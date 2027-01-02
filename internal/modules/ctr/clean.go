@@ -9,6 +9,7 @@ import (
 	"github.com/nova-desktop/nova/internal/broker/api"
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
+	"github.com/nova-desktop/nova/internal/modules/aut"
 )
 
 // Cleaning up (CTR-24). Nothing goes that was not named; the broker looks at
@@ -18,6 +19,9 @@ func (m *Module) registerClean() {
 	k := m.k
 	core.Handle(k, core.Action{Name: "clean.look", Feature: "CTR-24", Risk: core.View, Fresh: core.No, Timeout: time.Minute}, m.cleanLook)
 	core.Handle(k, core.Action{Name: "clean.run", Feature: "CTR-24", Timeout: time.Minute}, m.cleanRun)
+	// It asks for the same as clean.run: later it happens without a question.
+	core.Handle(k, core.Action{Name: "clean.schedule", Feature: "CTR-24"}, m.cleanSchedule)
+	k.Provide("aut.own."+cleanWork, aut.Own(cleaner{m}))
 	core.Handle(k, core.Action{Name: "clean.keep", Feature: "CTR-24", Risk: core.Change, Fresh: core.No}, m.cleanKeep)
 }
 
@@ -137,7 +141,15 @@ func (m *Module) cleanRun(c *core.Ctx, in CleanIn) (job core.JobInfo, err error)
 	if c.Person != nil {
 		by = c.Person.Name
 	}
-	return m.job(c, core.JobSpec{Kind: "clean.run", Title: "Clean up " + engineName(in.Engine), Object: in.Object(), CanStop: true, StopEffect: "What was removed already is gone. The rest stays.", Locks: []string{"clean:" + in.Engine}}, func(j *core.Job, note core.Data) (any, error) {
+	return m.job(c, cleanSpec(in), m.cleaning(in, by))
+}
+
+func cleanSpec(in CleanIn) core.JobSpec {
+	return core.JobSpec{Kind: "clean.run", Title: "Clean up " + engineName(in.Engine), Object: in.Object(), CanStop: true, StopEffect: "What was removed already is gone. The rest stays.", Locks: []string{"clean:" + in.Engine}}
+}
+
+func (m *Module) cleaning(in CleanIn, by string) func(j *core.Job, note core.Data) (any, error) {
+	return func(j *core.Job, note core.Data) (any, error) {
 		// Settings of containers are kept for 30 days, as with any removal.
 		plans := map[string]api.Plan{}
 		for _, x := range in.Items {
@@ -179,7 +191,7 @@ func (m *Module) cleanRun(c *core.Ctx, in CleanIn) (job core.JobInfo, err error)
 		j.EmitFor("engine.cleaned", in.Object(), core.Data{"kinds": kinds, "counts": counts, "freed": out.Freed})
 		m.recount(in.Engine)
 		return out, nil
-	})
+	}
 }
 
 func (m *Module) cleaned(c *core.Ctx, engine string, l []api.Spare, plans map[string]api.Plan, by string) error {

@@ -19,6 +19,9 @@ type Repo struct {
 	Dir     string
 	Trusted bool
 	off     [][2]string // settings of the repository that are switched off
+	// git holds the state of this working copy, common what all copies of the
+	// repository share. They differ only in a second working copy (branch.go).
+	git, common string
 }
 
 // Ref names a repository; Trusted is decided by Core.
@@ -74,19 +77,31 @@ func (m *Module) open(ctx context.Context, in Ref) (*Repo, error) {
 		return nil, fault.Invalid("dir", "This is not a path.")
 	}
 	r := &Repo{Dir: string(in.Dir), Trusted: in.Trusted}
-	st, err := os.Lstat(filepath.Join(r.Dir, ".git"))
+	r.git = filepath.Join(r.Dir, ".git")
+	r.common = r.git
+	st, err := os.Lstat(r.git)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, fault.New(404, "GIT-NO-REPOSITORY", "This folder is not under version control.", "You can start with a first commit.")
 	case err != nil:
 		return nil, safefs.Fault(err, in.Dir)
-	case r.Trusted:
+	case r.Trusted && st.IsDir():
 		return r, nil
 	case !st.IsDir():
-		// A link or a file sends git to another place.
-		return nil, suspicious([]string{".git"})
+		// A link or a file sends git to another place. A second working copy is
+		// the one case that proves itself: both sides name each other.
+		if own, main, ok := copyOf(r.Dir); ok {
+			r.git, r.common = own, main
+		} else if !r.Trusted {
+			return nil, suspicious([]string{".git"})
+		} else if g := m.line(ctx, r, "rev-parse", "--absolute-git-dir"); g != "" {
+			r.git, r.common = g, g
+		}
+		if r.Trusted {
+			return r, nil
+		}
 	}
-	bad, off, err := m.settings(ctx, filepath.Join(r.Dir, ".git"), false)
+	bad, off, err := m.settings(ctx, r.common, false)
 	if err != nil {
 		return nil, err
 	}
@@ -95,6 +110,30 @@ func (m *Module) open(ctx context.Context, in Ref) (*Repo, error) {
 	}
 	r.off = off
 	return r, nil
+}
+
+// copyOf finds the repository of a second working copy. Its .git is a file
+// with a path; the folder at that path has to name this copy as well.
+func copyOf(dir string) (own, main string, ok bool) {
+	small := func(p string) string {
+		st, err := os.Lstat(p)
+		if err != nil || !st.Mode().IsRegular() || st.Size() > 8192 {
+			return ""
+		}
+		b, _ := os.ReadFile(p)
+		return strings.TrimSpace(string(b))
+	}
+	own, found := strings.CutPrefix(small(filepath.Join(dir, ".git")), "gitdir: ")
+	if !found || !filepath.IsAbs(own) || filepath.Clean(own) != own || filepath.Base(filepath.Dir(own)) != "worktrees" {
+		return "", "", false
+	}
+	main = filepath.Dir(filepath.Dir(own))
+	if st, err := os.Lstat(main); err != nil || !st.IsDir() || filepath.Base(main) != ".git" {
+		return "", "", false
+	}
+	here, err := os.Lstat(filepath.Join(dir, ".git"))
+	there, err2 := os.Lstat(small(filepath.Join(own, "gitdir")))
+	return own, main, err == nil && err2 == nil && os.SameFile(here, there)
 }
 
 // settings judges the settings in the folder of a repository. inner: it belongs

@@ -848,6 +848,10 @@ func TestDEP11_OneCommand(t *testing.T) {
 	if n, err := streams(t, c, release.OpImageOnce, in, nil); err != nil || n.last().Reason != "memory" {
 		t.Errorf("%+v %v", n.ends, err)
 	}
+	y.exit = `"Status":"exited","ExitCode":137` // the engine missed it
+	if n, err := streams(t, c, release.OpImageOnce, in, nil); err != nil || n.last().Reason != "memory" {
+		t.Errorf("%+v %v", n.ends, err)
+	}
 	y.exit, in.Limit = `"Status":"running"`, time.Second
 	if n, err := streams(t, c, release.OpImageOnce, in, nil); err != nil || n.last().Reason != "time" || len(y.things) != 0 {
 		t.Errorf("%+v %v", n.ends, err)

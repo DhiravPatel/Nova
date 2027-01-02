@@ -42,3 +42,6 @@ It needs a service and address ranges in the area of an account. The closed list
 
 ## Podman needs iptables
 Podman calls it for its networks but only recommends the package. Without it the engine runs and no container starts. This was seen in a trial on Ubuntu 24.04.
+
+## Podman is installed from version 5
+The broker only looks at an older one (CTR-01-E2), so installing it would leave an engine that NOVA cannot use. Ubuntu 24.04 brings 4.9: there only Docker is offered. Debian 13 brings 5.4.

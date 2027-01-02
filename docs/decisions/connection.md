@@ -37,3 +37,9 @@ firewall rule, name or list could lock everybody out. At the same time each new 
 - Through the tunnel, NOVA sees no address of the person. It compares the list with the computers that are connected by SSH now;
   if it knows none, it cannot warn.
 - Whether an address is reserved at Amazon, Google or Microsoft cannot be seen without the link to the provider, so the person says so.
+
+## The session cookie carries `__Host-`
+
+On every encrypted way the cookie is called `__Host-nova_session` (and `__Host-nova_device`). A browser accepts such a name only from exactly this address, with `Secure` and for the whole address, so another name of the same domain can neither plant nor replace a session. On `http://localhost` through the tunnel the names stay without it, because the prefix demands `Secure`.
+
+An update signs nobody out: a session from before keeps its old cookie until it ends. The Front Door marks it (`Meta.OldCookie`), and the records know which sessions are from before (`iam_session.prefixed = 0`). A newer session is never taken from the old name, so the old name opens no way to plant one. If both are there, only the one with the prefix counts. Price: after going back to a version from before the prefix, people on encrypted ways sign in once more.

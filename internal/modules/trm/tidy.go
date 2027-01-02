@@ -160,6 +160,9 @@ func (m *module) bell(c *core.Ctx, in BellIn) (keep.Info, error) {
 	if in.Finished || in.Failed || in.Silent != 0 || in.Text != "" {
 		b = &keep.Bell{Finished: in.Finished, Failed: in.Failed, SilentMs: int64(in.Silent) * 1000, Text: in.Text, Outside: in.Where == "channels"}
 	}
+	if err := m.mayTouch(c, in.ID); err != nil {
+		return keep.Info{}, err
+	}
 	return core.Call[keep.Info](c, c.Worker(), "term.bell", trm.BellIn{ID: in.ID, Bell: b})
 }
 
@@ -184,8 +187,10 @@ func (m *module) rang(c *core.Ctx, i keep.Info) {
 		t := m.k.System(ctx, "terminal.bell", "TRM-14")
 		t.Person = c.Person
 		body := ""
-		if o, err := core.Call[trm.TailOut](t, t.Worker(), "term.tail", trm.TailIn{ID: i.ID, Lines: 5}); err == nil && !o.Screen {
-			body = net.Text(strings.Join(o.Lines, "\n"))
+		if i.Raised == nil { // what root has written stays in its window
+			if o, err := core.Call[trm.TailOut](t, t.Worker(), "term.tail", trm.TailIn{ID: i.ID, Lines: 5}); err == nil && !o.Screen {
+				body = net.Text(strings.Join(o.Lines, "\n"))
+			}
 		}
 		if d, ok := core.Use[*dsk.Desk](m.k, "desk"); ok {
 			if err := d.Tell(ctx, c.Person.ID, dsk.Note{Kind: dsk.KindNews, Severity: sev, Module: "TRM", Title: title, Body: body, Need: "terminal.use",

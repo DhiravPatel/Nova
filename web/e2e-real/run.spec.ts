@@ -35,7 +35,7 @@ test('environments, unused versions, support and weaknesses', async ({ browser }
   n = await wish<Needs>(page, 'projects.runtimes', { project: id });
   expect(n.env).toMatchObject({ state: 'ok', place: 'inside', path: '/home/robin/projects/nv-run/.venv' });
   expect(robin('cd ~/projects/nv-run && git init -q . && git status --short --ignored').includes('!! .venv/')).toBe(true);
-  expect(robin('cd ~/projects/nv-run && .venv/bin/python -c "import jinja2; print(jinja2.__version__)"').trim()).toBe('2.10');
+  expect(robin('cd ~/projects/nv-run && .venv/bin/python -c "from importlib.metadata import version; print(version(\'jinja2\'))"').trim()).toBe('2.10');
   robin('mv ~/projects/nv-run/.venv ~/projects/nv-run/x && mkdir ~/projects/nv-run/.venv && cp -r ~/projects/nv-run/x/. ~/projects/nv-run/.venv/ && sed -i "s#/home/robin#/home/other#" ~/projects/nv-run/.venv/pyvenv.cfg && rm -r ~/projects/nv-run/x');
   n = await wish<Needs>(page, 'projects.runtimes', { project: id });
   expect(['broken', 'foreign']).toContain(n.env!.state);

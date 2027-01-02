@@ -1,6 +1,7 @@
 package ctr
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/nova-desktop/nova/internal/broker/api"
 	"github.com/nova-desktop/nova/internal/broker/looker"
@@ -36,9 +38,12 @@ func (m *Module) registerVolumes(read func(name, feature string) core.Action) {
 	// The data are gone afterwards, so this is not a change like the others.
 	core.Handle(k, core.Action{Name: "volumes.remove", Feature: "CTR-18", Risk: core.Destroy, Fresh: core.Yes, Timeout: 3 * time.Minute}, m.volumeRemove)
 
+	m.registerBackups()
+
 	core.Handle(k, core.Action{Name: "volumes.files", Feature: "CTR-19", Timeout: 2 * time.Minute}, m.volumeFiles)
 	core.Handle(k, core.Action{Name: "volumes.files.change", Feature: "CTR-19", Risk: core.Change, Timeout: 2 * time.Minute}, m.volumeChange)
 	core.Stream(k, core.Action{Name: "volumes.files.read", Feature: "CTR-19", Sensitive: true}, m.volumeRead)
+	core.Handle(k, core.Action{Name: "volumes.files.text", Feature: "CTR-19", Sensitive: true}, m.volumeText)
 	core.Stream(k, core.Action{Name: "volumes.files.write", Feature: "CTR-19", Risk: core.Change}, m.volumeWrite)
 	core.Handle(k, core.Action{Name: "volumes.close", Feature: "CTR-19"}, m.volumeClose)
 }
@@ -52,6 +57,8 @@ type VolumeView struct {
 	SizedAt string       `json:"sizedAt,omitempty"`
 	Seen    *looker.Seen `json:"seen,omitempty"`
 	SeenAt  string       `json:"seenAt,omitempty"`
+	// Backup is when it was copied last as files.
+	Backup string `json:"backup,omitempty"`
 	// InProject is the identity of the project to which it belongs.
 	InProject string `json:"inProject,omitempty"`
 }
@@ -177,8 +184,15 @@ func (m *Module) volumeList(c *core.Ctx, in EngineIn) (out volumesOut, err error
 	}
 	out.Counting = m.count(in.Engine, l)
 	out.Volumes = []VolumeView{}
+	last := map[string]string{}
+	if b, ok := m.backups(); ok {
+		if last, err = b.LastDatabases(c); err != nil {
+			return out, err
+		}
+	}
 	whole := c.MayAll("containers.read")
 	for _, v := range l {
+		v.Backup = last[volumeID(VolumeRef{in.Engine, v.Name})]
 		if whole || sees(c, "containers.read", v.at(in.Engine)) {
 			if !whole {
 				v.Users = m.users(c, v.Users)
@@ -248,7 +262,7 @@ func (m *Module) measureVolumes(c *core.Ctx, engine string, l []VolumeView) erro
 		return err
 	}
 	if m.usable(engine) != nil {
-		return nil // looking inside needs a helper container
+		return nil //nolint:nilerr // looking inside needs a helper container
 	}
 	var names []string
 	for _, v := range l {
@@ -467,7 +481,7 @@ func (m *Module) volumeRemove(c *core.Ctx, in VolumeRemoveIn) (none struct{}, er
 			if v.Seen != nil && isDatabase(v.Seen.Kind) {
 				f.Message = strings.TrimSuffix(f.Message, ".") + " that look like a database."
 			}
-			f.Next = "Copy it first if you are not sure. Nothing brings it back."
+			f.Next = "Back it up first if you are not sure. Without a backup, nothing brings it back."
 			return none, f
 		}
 	}
@@ -483,8 +497,7 @@ func (m *Module) volumeRemove(c *core.Ctx, in VolumeRemoveIn) (none struct{}, er
 func (m *Module) volumeGone(c *core.Ctx, r VolumeRef, size int64, project string) {
 	o := r.Object()
 	o.Project = project
-	// NOVA has no backups of single volumes yet, so the age is not known.
-	c.EmitFor("volume.removed", o, core.Data{"name": r.Name, "size": size, "lastBackup": ""})
+	c.EmitFor("volume.removed", o, core.Data{"name": r.Name, "size": size, "lastBackup": m.lastBackup(c, r)})
 }
 
 // ---- Looking inside (CTR-19) --------------------------------------------------------------
@@ -540,35 +553,74 @@ type head struct {
 	Version string `json:"version"`
 }
 
-func (m *Module) volumeRead(c *core.Ctx, in VolumePath, s *rpc.Stream) error {
+// openFile opens a file of a volume for reading, and records it.
+func (m *Module) openFile(c *core.Ctx, in VolumePath) (call *rpc.Call, o looker.Out, err error) {
 	if _, err := m.volume(c, in.VolumeRef); err != nil {
-		return err
+		return nil, o, err
 	}
 	if err := c.Record("done", core.Data{"path": in.Path}); err != nil {
-		return err
+		return nil, o, err
 	}
-	call, err := core.Open(c, c.Broker(), api.OpVolumeRead, api.FilesIn{VolumeIn: in.in(), In: looker.In{Path: in.Path}})
+	if call, err = core.Open(c, c.Broker(), api.OpVolumeRead, api.FilesIn{VolumeIn: in.in(), In: looker.In{Path: in.Path}}); err != nil {
+		return nil, o, err
+	}
+	f, err := call.Recv()
+	if err != nil {
+		if _, e := call.Result(); e != nil {
+			err = e
+		}
+	} else if err = json.Unmarshal(f.Message, &o); err != nil || o.Entry == nil {
+		err = errors.Join(err, errors.New("the broker named no file"))
+	}
+	if err != nil {
+		call.Close()
+		return nil, o, err
+	}
+	return call, o, nil
+}
+
+func (m *Module) volumeRead(c *core.Ctx, in VolumePath, s *rpc.Stream) error {
+	call, o, err := m.openFile(c, in)
 	if err != nil {
 		return err
 	}
 	defer call.Close()
-	f, err := call.Recv()
-	if err != nil {
-		if _, e := call.Result(); e != nil {
-			return e
-		}
-		return err
-	}
-	var o looker.Out
-	if err := json.Unmarshal(f.Message, &o); err != nil || o.Entry == nil {
-		return errors.Join(err, errors.New("the broker named no file"))
-	}
 	// Foreign files are never shown inside the page, whatever they are.
 	if err := s.Send(head{Name: path.Base(in.Path), Size: o.Entry.Size, Type: "application/octet-stream"}); err != nil {
 		return err
 	}
 	_, err = io.Copy(s, call.Reader())
 	return err
+}
+
+// maxVolumeText is the largest file that can be changed in the browser.
+const maxVolumeText = 1 << 20
+
+// VolumeText is a file of a volume for changing it here. Saving hands back the
+// version, so that what a program wrote meanwhile is not lost.
+type VolumeText struct {
+	Text    string `json:"text"`
+	Version string `json:"version"`
+}
+
+func (m *Module) volumeText(c *core.Ctx, in VolumePath) (out VolumeText, err error) {
+	call, o, err := m.openFile(c, in)
+	if err != nil {
+		return out, err
+	}
+	defer call.Close()
+	no := fault.New(422, "CTR-NOT-TEXT", "“"+path.Base(in.Path)+"” cannot be changed here.", "NOVA changes text files of at most 1 MB. Save it to your computer, change it there, and send it back.")
+	if o.Entry.Size > maxVolumeText {
+		return out, no
+	}
+	b, err := io.ReadAll(io.LimitReader(call.Reader(), maxVolumeText+1))
+	if err != nil {
+		return out, err
+	}
+	if len(b) > maxVolumeText || !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
+		return out, no
+	}
+	return VolumeText{Text: string(b), Version: o.Version}, nil
 }
 
 type VolumeWriteIn struct {

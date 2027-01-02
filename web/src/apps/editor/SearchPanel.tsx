@@ -26,7 +26,7 @@ export function tellReplaced(t: ReturnType<typeof useT>, root: string, r: Replac
       if (!isCancelled(e)) notifyFault(e);
     }
   };
-  notify({ tone: r.kept.length ? 'warning' : 'success', text: t('search.replaced', { count: r.files.length }), ...(r.point ? { undo: back } : {}) });
+  notify({ tone: r.kept.length ? 'warning' : 'success', text: t('search.replaced', { count: r.files.length, left: r.kept.length, names: format.list(r.kept.slice(0, 5).map((k) => shown(k.path))) }), ...(r.point ? { undo: back } : {}) });
   after();
 }
 
@@ -56,13 +56,13 @@ export function SearchPanel({ root, start, canWrite, unsaved, saveAll, onOpen, o
   return (
     <section aria-label={t('search.title')} className="flex h-full min-h-0 flex-col">
       <div ref={first} className="flex max-h-[60%] shrink-0 flex-col gap-2 overflow-y-auto border-b border-line p-2">
-        <TextInput label={t('search.text')} placeholder={t('search.text')} value={p.text} onChange={(text) => setP({ ...p, text })} />
+        <Field label={t('search.text')} required><TextInput value={p.text} onChange={(text) => setP({ ...p, text })} /></Field>
         <div className="flex items-center gap-1">
           {flag('case', CaseSensitive)}{flag('word', WholeWord)}{flag('regex', Regex)}
           <span className="flex-1" />
           {canWrite && <IconButton small plain icon={Replace} label={t('search.replace')} pressed={replacing} onClick={() => setReplacing(!replacing)} />}
         </div>
-        {replacing && <TextInput label={t('search.with')} placeholder={t('search.with')} value={put} onChange={setPut} />}
+        {replacing && <Field label={t('search.with')}><TextInput value={put} onChange={setPut} /></Field>}
         <Disclosure title={t('search.where')}>
           <div className="flex flex-col gap-2">
             <Field label={t('search.only')} hint={t('search.onlyHint')}><TextInput value={only} onChange={setOnly} /></Field>

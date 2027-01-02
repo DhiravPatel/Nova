@@ -1,16 +1,19 @@
-import { AppWindow, ArrowLeft, DatabaseBackup, FileCode, Folder, FolderKanban, GitBranch, Play, RotateCw, SquareStop, SquareTerminal, Trash2 } from 'lucide-react';
+import { AppWindow, ArrowLeft, DatabaseBackup, FileCode, Folder, FolderKanban, GitBranch, LayoutGrid, Moon, Play, RotateCw, SquareStop, SquareTerminal, Trash2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useT } from '@/i18n';
-import { can, format, isOver, openApp, openObject, useAction, useJobs, useRun, useStream, useWindow, useWish, type WishState } from '@/sdk';
+import { can, format, isOver, openApp, openObject, useAction, useJobs, useRun, useStream, useWindow, useWish, openWorkspace, type WishState } from '@/sdk';
 import { display } from '@/shared/names';
 import { ProjectReleases } from '@/shared/releases';
 import { Badge, Button, Card, IconButton, JobProgress, KeyValue, LogView, Menu, Notice, Page, Section, Segmented, State as Mark, streamState, Tabs, Time, Toolbar, View, type MenuItem } from '@/ui';
 import { Dependencies } from './Dependencies.tsx';
+import { PeopleTab } from './People.tsx';
+import { Readiness } from './Readiness.tsx';
+import { RestDialog, Resting } from './Rest.tsx';
 import { SettingsTab } from './Settings.tsx';
 import type { LivePart, Needs, Project, Started } from './types.ts';
-import { isUp, pageOf, PartMark, ProjectMark, StartFault, useProjects, useStack, useStop, type StartIn } from './work.tsx';
+import { isUp, Others, pageOf, PartMark, ProjectMark, StartFault, useProjects, useStack, useStop, type StartIn } from './work.tsx';
 
-const tabs = ['overview', 'log', 'dependencies', 'settings'] as const;
+const tabs = ['overview', 'log', 'dependencies', 'people', 'settings'] as const;
 
 export function Home({ id, project: p, state, back }: { id: string; project: Project | undefined; state: ReturnType<typeof useProjects>; back: () => void }) {
   const t = useT('prj');
@@ -36,11 +39,14 @@ function Inside({ p, back }: { p: Project; back: () => void }) {
   const again = useAction<{ project: string; name: string }>('projects.restart', { ask: (i) => ({ title: t('restart.ask', { name: i.name }), body: t('stop.body'), verb: t('restart.go'), keep: t('stop.keep') }) });
   const { stop, stopping } = useStop();
   const work = [...useJobs().values()].find((j) => !isOver(j) && j.object.id === p.id);
-  const run = p.mine && can('projects.run');
+  const resting = p.state === 'archived';
+  const run = (p.mine || p.runs) && !resting && can('projects.run');
+  const [rest, setRest] = useState(false);
   const up = isUp(p);
   const page = pageOf(p);
   const more: MenuItem[] = [
     ...(run && up ? [{ label: t('restart.go'), icon: RotateCw, run: () => again.run({ project: p.id, name: p.name }) }] : []),
+    ...(p.mine && !resting && p.state !== 'creating' && p.state !== 'incomplete' && can('projects.edit') ? [{ label: t('rest.menu'), icon: Moon, run: () => setRest(true) }] : []),
     ...(p.mine && can('projects.delete') ? [{ label: t('delete.menu'), icon: Trash2, danger: true, run: () => setParams({ remove: p.id }, { replace: true }) }] : []),
   ];
   return (
@@ -49,6 +55,7 @@ function Inside({ p, back }: { p: Project; back: () => void }) {
         <IconButton icon={ArrowLeft} label={t('home.all')} onClick={back} />
         <strong className="max-w-60 truncate">{p.name}</strong>
         <ProjectMark project={p} />
+        <Others id={p.id} />
         <Toolbar.Space />
         {page && can('previews.open') && <Button icon={AppWindow} onClick={() => openApp('previews', { port: page.real ?? page.number })}>{t('home.page')}</Button>}
         {run && (up
@@ -62,10 +69,11 @@ function Inside({ p, back }: { p: Project; back: () => void }) {
         </div>
       )}
       <div className="min-h-0 flex-1">
-        <Tabs label={t('home.parts')} value={tab} onChange={(v) => show(v)} tabs={tabs.filter((x) => p.mine || x === 'overview' || x === 'log').map((x) => ({ id: x, label: t(`tab.${x}`) }))}>
-          {tab === 'overview' ? <Overview p={p} show={show} start={() => start.go({ project: p.id })} /> : tab === 'log' ? <Log p={p} /> : tab === 'dependencies' ? <Dependencies p={p} /> : <SettingsTab p={p} />}
+        <Tabs label={t('home.parts')} value={tab} onChange={(v) => show(v)} tabs={tabs.filter((x) => p.mine || x === 'overview' || x === 'log' || x === 'people').map((x) => ({ id: x, label: t(`tab.${x}`) }))}>
+          {tab === 'overview' ? <Overview p={p} show={show} start={() => start.go({ project: p.id })} /> : tab === 'log' ? <Log p={p} /> : tab === 'dependencies' ? <Dependencies p={p} /> : tab === 'people' ? <PeopleTab p={p} /> : <SettingsTab p={p} />}
         </Tabs>
       </div>
+      {rest && <RestDialog p={p} onClose={() => setRest(false)} />}
     </div>
   );
 }
@@ -86,11 +94,12 @@ function Overview({ p, show, start }: { p: Project; show: (tab: string, part?: s
   return (
     <Page padded>
       <div className="mb-6 flex flex-col gap-2 empty:hidden">
+        <Resting p={p} may={p.mine && can('projects.edit')} />
         {!p.trusted && <Notice tone="warning" title={t('trust.title')} {...(p.mine && can('projects.edit') && { action: { label: t('trust.go'), run: () => trust.run({ project: p.id, trusted: true }) } })}>{t('trust.body')}</Notice>}
         {p.trusted && p.missing && p.missing !== 'trust' && (
           <Notice tone="warning" title={t(`missing.${p.missing}`)} action={p.missing === 'choice' || p.missing === 'variables' ? { label: t('missing.settings'), run: () => show('settings') } : p.missing === 'dependencies' || p.missing === 'runtime' ? { label: t('missing.go'), run: start } : undefined}>{t('missing.body')}</Notice>
         )}
-        {!p.mine && <Notice title={t('home.foreign', { account: p.account })}>{t('home.foreignBody')}</Notice>}
+        {!p.mine && <Notice title={t('home.foreign', { account: p.account })}>{t(p.runs ? 'home.runsBody' : 'home.foreignBody')}</Notice>}
         {broken.map((x) => (
           <Notice key={x.id} tone="danger" title={t('home.broken', { name: x.name })} action={{ label: t('start.log'), run: () => show('log', x.id) }}>
             <PartMark part={x} />{x.now?.detail && <pre className="mt-1 overflow-auto font-mono text-small whitespace-pre-wrap">{x.now.detail}</pre>}
@@ -100,9 +109,10 @@ function Overview({ p, show, start }: { p: Project; show: (tab: string, part?: s
       </div>
       {p.parts.length > 0 && <Section title={t('home.programs')}><div className="grid gap-3 @min-[640px]:grid-cols-2">{p.parts.map((x) => <PartCard key={x.id} part={x} show={show} />)}</div></Section>}
       {can('processes.read') && isUp(p) && <Use project={p.id} />}
-      {doors.length > 0 && <Section title={t('home.work')}><div className="flex flex-wrap gap-2">{doors.map((d) => <Button key={d.app} icon={d.icon} onClick={() => openApp(d.app, d.params)}>{t(`home.${d.app}`)}</Button>)}</div></Section>}
+      {doors.length > 0 && <Section title={t('home.work')}><div className="flex flex-wrap gap-2"><Button icon={LayoutGrid} onClick={() => void openWorkspace({ id: p.id, name: p.name, path: root })}>{t('home.workspace')}</Button>{doors.map((d) => <Button key={d.app} icon={d.icon} onClick={() => openApp(d.app, d.params)}>{t(`home.${d.app}`)}</Button>)}</div></Section>}
       {p.mine && can('git.use') && <Git project={p.id} />}
       {p.mine && <Languages project={p.id} show={show} />}
+      {p.state !== 'archived' && <Readiness p={p} show={show} />}
       <ProjectReleases project={p.id} trusted={p.trusted} mine={p.mine} />
       {can('backups.read') && <Backup project={p.id} />}
       <Section title={t('home.about')}>

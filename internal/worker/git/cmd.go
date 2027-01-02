@@ -61,6 +61,7 @@ type call struct {
 	path  []string
 	limit time.Duration
 	still time.Duration // ends the run when git says nothing for so long; 0: never
+	conf  [][2]string   // further settings for this run
 	own   bool          // NOVA gives the access data, so no other helper takes part
 	line  func(string)  // each line of the messages, for progress
 	max   int
@@ -87,6 +88,10 @@ func (m *Module) environment() []string {
 	}
 	return append(env, m.Env...)
 }
+
+// patterns allows patterns in place of plain paths, for the few steps of git
+// that cannot do without.
+const patterns = "GIT_LITERAL_PATHSPECS=0"
 
 func (m *Module) run(ctx context.Context, c call) (answer, error) {
 	if m.Git == "" {
@@ -129,6 +134,7 @@ func (m *Module) run(ctx context.Context, c call) (answer, error) {
 		// value, read last, clears the whole list, also the entries for one host.
 		set = append(set, [2]string{"credential.helper", ""})
 	}
+	set = append(set, c.conf...)
 	env := m.environment()
 	if c.repo != nil {
 		env = append(env, "GIT_CEILING_DIRECTORIES="+filepath.Dir(c.repo.Dir))

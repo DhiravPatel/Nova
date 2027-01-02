@@ -716,9 +716,10 @@ func (b *broker) volumeCopy(c *ops.Call, in api.VolumeCopyIn) (out looker.Out, e
 	if err != nil {
 		return out, err
 	}
-	if v, err := e.volumeRow(c, in.Name); err != nil {
+	from, err := e.volumeRow(c, in.Name)
+	if err != nil {
 		return out, err
-	} else if k, _ := v.kind(); k == "other" {
+	} else if k, _ := from.kind(); k == "other" {
 		return out, fault.New(422, "CTR-VOLUME-KIND", "NOVA cannot copy a volume of this kind.", "Use a program inside the container that uses it.")
 	}
 	crew, err := e.crew(c, false)
@@ -743,6 +744,11 @@ func (b *broker) volumeCopy(c *ops.Call, in api.VolumeCopyIn) (out looker.Out, e
 	l := map[string]string{}
 	if in.Project != "" {
 		l[api.LabelProject] = in.Project
+	}
+	for _, k := range []string{composeProject, composeVolume} {
+		if v := from.Labels[k]; in.Same && v != "" {
+			l[k] = v
+		}
 	}
 	if err := e.newVolume(c, in.To, nil, l); err != nil {
 		return out, err

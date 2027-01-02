@@ -36,6 +36,7 @@ export function share(stream: string, input: unknown, h: StreamHandlers, replay 
     shared.set(key, (s = made));
     const all = (fn: (h: StreamHandlers) => void) => [...listeners].forEach(fn);
     made.sub = live.subscribe(stream, input, {
+      follow: true,
       onMessage(data, seq) {
         made.last = { data, seq };
         all((l) => l.onMessage?.(data, seq));
@@ -148,6 +149,7 @@ export function useStream<Msg = unknown>(stream: string, input: unknown, onMessa
     setHeard(false);
     let first = true;
     const h: StreamHandlers = {
+      follow: true,
       onMessage(d, seq) {
         if (first) setHeard(true);
         first = false;

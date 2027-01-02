@@ -22,6 +22,7 @@ import (
 	"github.com/nova-desktop/nova/internal/worker/trm"
 	"github.com/nova-desktop/nova/internal/worker/trm/keep"
 	"github.com/nova-desktop/nova/internal/worker/trm/marks"
+	"github.com/nova-desktop/nova/internal/worker/trm/past"
 )
 
 // Elevated shells (TRM-09): a fresh identity, a reason, an end, and if wanted
@@ -184,6 +185,10 @@ func (m *module) elevate(c *core.Ctx, in ElevateIn) (trm.OpenOut, error) {
 	if len([]rune(reason)) > 500 || safefs.Name(reason).Display() != reason {
 		return none, fault.Invalid("reason", "Use up to 500 visible characters.")
 	}
+	// The reason stands in the audit log and beside the recording.
+	if net.Text(reason) != reason || past.Secret(reason) {
+		return none, fault.Invalid("reason", "This looks like a secret. Write only what you need it for.")
+	}
 	if len([]rune(reason)) < 3 && (reason != "" || m.whyNeeded()) {
 		return none, fault.Invalid("reason", "Write in a few words what you need it for.")
 	}
@@ -255,9 +260,67 @@ func (m *module) mayTouch(c *core.Ctx, id string) error {
 		return fault.New(403, "TRM-09-RIGHTS", "You may no longer use an elevated shell.", "Raise your rights, or ask an administrator.")
 	}
 	if c.Session == nil || c.Session.ID != s {
-		return fault.New(409, "TRM-09-ELSEWHERE", "This elevated shell was opened in another browser.", "Confirm your identity to go on here. The other window is closed.")
+		return elsewhere()
 	}
 	return nil
+}
+
+func elsewhere() *fault.Fault {
+	return fault.New(409, "TRM-09-ELSEWHERE", "This elevated shell was opened in another browser.", "Confirm your identity to go on here. The other window is closed.")
+}
+
+// view is an open stream of an elevated shell.
+type view struct {
+	c        *core.Ctx
+	id, sess string
+	moved    bool // guarded by module.mu
+	end      context.CancelFunc
+	over     func()
+}
+
+// view begins a stream of a shell. That of an elevated one ends as soon as the
+// right is gone or the shell has moved to another session.
+func (m *module) view(c *core.Ctx, id string) (o *view, moved func() bool, err error) {
+	if err := m.mayTouch(c, id); err != nil {
+		return nil, nil, err
+	}
+	o = &view{c: c, id: id, over: func() {}}
+	moved = func() bool { m.mu.Lock(); defer m.mu.Unlock(); return o.moved }
+	if _, raised, err := m.raisedRow(c, id); err != nil || !raised {
+		return o, moved, err
+	}
+	if !c.While(elevated, core.Object{Kind: "rights", ID: raisedName}) {
+		return nil, nil, fault.New(403, "TRM-09-RIGHTS", "You may no longer use an elevated shell.", "Raise your rights, or ask an administrator.")
+	}
+	ctx, end := context.WithCancel(c)
+	o.c, o.sess, o.end = c.With(ctx), c.Session.ID, end
+	o.over = func() {
+		end()
+		m.mu.Lock()
+		delete(m.views, o)
+		m.mu.Unlock()
+	}
+	m.mu.Lock()
+	m.views[o] = struct{}{}
+	m.mu.Unlock()
+	// It may have moved between the first look and the entry above.
+	if err := m.mayTouch(c, id); err != nil {
+		o.over()
+		return nil, nil, err
+	}
+	return o, moved, nil
+}
+
+// closeOthers ends the views of an elevated shell in every other session.
+func (m *module) closeOthers(id, session string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for o := range m.views {
+		if o.id == id && o.sess != session {
+			o.moved = true
+			o.end()
+		}
+	}
 }
 
 func (m *module) extend(c *core.Ctx, in ElevateAgainIn) (keep.Info, error) {
@@ -279,6 +342,9 @@ func (m *module) carryOn(c *core.Ctx, in ElevateAgainIn) (struct{}, error) {
 		if n, _ := r.RowsAffected(); n == 0 {
 			err = fault.Spec("TRM-04-E1").WithStatus(409)
 		}
+	}
+	if err == nil {
+		m.closeOthers(in.ID, c.Session.ID)
 	}
 	return struct{}{}, err
 }
@@ -502,9 +568,9 @@ func (t *tapeRun) put() error {
 		b := binary.BigEndian.AppendUint32(nil, uint32(len(s)))
 		if _, err := t.f.Write(append(b, s...)); err != nil {
 			_ = t.f.Truncate(st.Size())
-			t.cut() // a full disk does not stop the shell
+			t.cut()
 			t.buf = nil
-			return nil
+			return nil //nolint:nilerr // a full disk does not stop the shell, and the recording is marked as cut
 		}
 		t.buf = t.buf[n:]
 		if _, err := t.m.k.Records.Exec(context.Background(), `UPDATE trm_raised SET position=?, size=size+? WHERE id=?`, int64(t.at)-int64(len(t.buf)), n, t.id); err != nil {

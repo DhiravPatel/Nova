@@ -2,7 +2,9 @@
   "app": {
     "title": "Terminal",
     "accepts": { "insert": "Insert the path" },
-    "command": { "new": "Open shell", "newWords": "console, command line, bash, ssh, prompt", "list": "Show running shells", "listWords": "sessions, tmux, screen, processes" }
+    "command": { "new": "Open shell", "newWords": "console, command line, bash, ssh, prompt", "list": "Show running shells", "listWords": "sessions, tmux, screen, processes",
+      "history": "Search the command history", "historyWords": "earlier commands, reverse search, recall, ctrl r", "profiles": "Open terminal profiles", "profilesWords": "font, colours, environment, start action",
+      "remotes": "Connect to another machine", "remotesWords": "ssh, remote, server, key, jump host", "elevate": "Open an elevated shell", "elevateWords": "root, sudo, administrator, raise rights" }
   },
   "drop": { "path": "{count, plural, one {Let go to insert the path. Nothing runs.} other {Let go to insert the paths. Nothing runs.}}" },
   "tabs": "Shells in this window",
@@ -20,13 +22,13 @@
   "part": {
     "opening": "Opening shell", "ended": "Ended", "lost": "No longer there", "rang": "Bell",
     "root": "Can become root", "rootMeaning": "This account can become root without a password. Commands in this shell can change everything on the server.",
-    "views": "{count, plural, one {# view} other {# views}}", "viewsMeaning": "This shell is shown in several places. Its size follows the smallest one."
+    "views": "{count, plural, one {# view} other {# views}}", "viewsMeaning": "This shell is shown in several places. Everything that is typed arrives in order. The menu says whose window decides about the size."
   },
   "menu": {
     "more": "More for this terminal", "newTab": "Open shell in a new tab", "newIn": "Open shell in a folder", "right": "Split to the right", "below": "Split below", "grid": "Arrange as a grid",
     "zoom": "Enlarge this part", "unzoom": "Show all parts", "nextPart": "Show next part", "rename": "Name this shell", "detach": "Move tab to its own window", "closePart": "Close this part", "reopen": "Reopen closed part",
     "container": "Shell in a container", "list": "Shells on this server", "arrangements": "Open arrangement", "save": "Save arrangement", "settings": "Settings of the terminal",
-    "copy": "Copy", "paste": "Paste", "selectAll": "Select all", "nothingSelected": "Nothing is selected."
+    "copy": "Copy", "paste": "Paste", "selectAll": "Select all", "find": "Search the output", "copyLast": "Copy the output of the last command", "stepUp": "Go to the command above", "stepDown": "Go to the command below", "openSelected": "Open the selected path", "snippets": "Snippets", "nothingSelected": "Nothing is selected."
   },
   "keys": { "title": "Extra keys", "left": "Left arrow", "up": "Up arrow", "down": "Down arrow", "right": "Right arrow" },
   "go": { "left": "Go to the part on the left", "right": "Go to the part on the right", "up": "Go to the part above", "down": "Go to the part below", "next": "Next tab", "previous": "Previous tab" },
@@ -53,17 +55,23 @@
   "clip": { "ask": "{program} wants to put this text into your clipboard:", "someone": "A program", "once": "Copy it once", "always": "Always allow for {program}", "no": "Refuse" },
   "link": {
     "title": "Open this address?", "body": "The program in the shell chose the words of this link. It really leads to {url}", "open": "Open address", "stay": "Stay here",
-    "refused": "This link does not lead to a web page, so it was not opened.", "lost": "The connection is broken. The shell goes on, and what you type is sent afterwards."
+    "refused": "This link does not lead to a web page, so it was not opened.", "port": "Port {port} on this server, in the preview", "how": "Hold Control and click to open it.", "howMac": "Hold Command and click to open it.", "noPreview": "You may not open previews.",
+    "noFile": "No such file in this folder.", "search": "Search for the name", "taken": "This shell goes on in another window.", "takeBack": "Go on here",
+    "elsewhere": "Confirm and go on here", "lost": "The connection is broken. The shell goes on, and what you type is sent afterwards."
   },
   "end": {
     "exit": "This shell has ended.", "code": "This shell has ended with the code {code}.", "signal": "This shell was ended by the signal {signal}.",
     "person": "You ended this shell at {time}.", "closed": "This shell ended at {time}, ten minutes after its part was closed.", "idle": "This shell ended at {time}, because it was not used for a long time.",
     "memory": "This shell was ended because the server ran out of memory.", "start": "Your shell's start file stopped with an error.", "stopped": "This shell ended when the server was switched off at {time}.",
-    "restart": "This shell ended when the server restarted at {time}.", "vanished": "This shell was ended from outside at {time}.", "container": "The container stopped, so this shell ended.", "gone": "This shell no longer exists.",
+    "restart": "This shell ended when the server restarted at {time}.", "vanished": "This shell was ended from outside at {time}.", "container": "The container stopped, so this shell ended.", "time": "The time of this elevated shell was over at {time}.", "rights": "This elevated shell ended at {time}, because the right to it or the session had ended.", "gone": "This shell no longer exists.",
     "new": "Open new shell", "newHere": "Open shell in the same folder", "plain": "Open plain shell", "close": "Close"
   },
   "list": {
     "title": "Shells on this server", "about": "Shells go on running when a window or the browser is closed.", "search": "Search shells",
+    "of": "Whose shells", "mine": "Mine", "others": "Those of others", "program": "Program", "memory": "Memory", "active": "Last used", "last": "Last lines of {name}", "nothingYet": "Nothing was written yet.",
+    "take": "Go on here", "watch": "Watch as well", "service": "Turn into a service", "left": "No longer active", "nobody": "Nobody else has an open shell.", "silent": "the shells of {names}",
+    "unsaved": "{program} can hold text that is not saved yet.", "endChosen": "End chosen shells", "endMany": "{count, plural, one {End # shell?} other {End # shells?}}", "endNames": "These are {names}.", "endedMany": "{count, plural, one {# shell was ended.} other {# shells were ended.}}",
+    "force": "End at once", "forceTitle": "End {name} at once?", "forceBody": "It gets no more time, so anything that it has not saved is lost.",
     "name": "Program and folder", "state": "State", "views": "Views", "started": "Started", "size": "Size",
     "busy": "Program is running", "idle": "Waiting for input", "closing": "Ends soon", "ended": "Ended", "overdue": "Unused for long",
     "show": "Show shell", "go": "Go to shell", "end": "End shell", "endTitle": "End {name}?", "endBody": "The program in it is stopped, and what it has not saved is lost.", "keep": "Leave it running", "endedNow": "{name} was ended.",
@@ -77,10 +85,78 @@
   "settings": {
     "title": "Settings of the terminal", "about": "They apply to all of your terminals at once.", "ask": "Show text before pasting", "askHint": "Text with invisible characters is shown unless you choose never.",
     "askLines": "When it has several lines", "askAlways": "Always", "askNever": "Never", "size": "Size of the text", "pixels": "pixels", "copy": "Copy as soon as text is selected",
+    "history": "Remember my commands", "historyHint": "Only you can read them. Commands with something like a secret are left out, and so is every command that begins with a space. Counts from the next shell on.",
+    "files": "Open files that are named in the output", "filesHint": "Applies to this device.", "editor": "In the editor", "manager": "In the file manager",
     "reader": "Mode for screen readers", "readerHint": "The output is offered as text to screen readers. Applies to this device.", "clip": "Programs that may write to the clipboard", "clipStop": "No longer allow"
   },
   "arrange": {
     "title": "Saved arrangements", "save": "Save arrangement", "about": "Tabs, splits and folders are saved. Opening it later starts new shells in these folders.", "verb": "Save arrangement", "name": "Name", "saved": "{name} was saved.",
     "none": "An arrangement brings back all shells of a task with one click.", "noneBody": "Open the tabs and splits that you need and choose Save arrangement.", "open": "Open", "remove": "Delete", "removed": "{name} was deleted."
+  },
+  "fit": { "label": "Size of this shell", "mine": "As in this window", "smallest": "As in the smallest window", "keep": "As it is, and scroll here" },
+  "find": {
+    "label": "Search in the output", "text": "Search the output", "pattern": "Use a pattern", "older": "Next place above", "newer": "Next place below", "close": "Close the search",
+    "none": "Nothing was found", "wrong": "This pattern is not complete", "at": "{at} of {count}", "more": "{at} of more than {count}",
+    "full": "A program fills the screen. Only what it shows now can be searched.", "cut": "The beginning is no longer saved. {lines} lines are kept; the settings of the server or a profile can raise this."
+  },
+  "save": {
+    "title": "Save or share output", "verb": "Save output", "check": "Check for secrets", "what": "What", "selection": "The selected text", "last": "The output of the last command", "noLast": "This shell does not report its commands, or none has ended yet.", "all": "Everything that is kept",
+    "as": "Save as", "text": "Text", "colours": "Text with colours", "coloursAll": "Colours are kept only for everything together.", "link": "Link for colleagues", "linkHint": "Likely secrets are covered first.",
+    "where": "Where", "server": "On this server", "computer": "On my computer", "folder": "Folder", "name": "File name", "done": "The output was saved as {path}.", "show": "Show file"
+  },
+  "share": {
+    "live": "Work in this shell together", "title": "Share this output?", "about": "This is what others will see. Read it once more, because not every secret can be recognised.", "verb": "Create link", "back": "Back", "preview": "Text behind the link",
+    "covered": "{count, plural, one {Something like a secret was covered in one line.} other {Something like a secret was covered in # lines.}}", "nothing": "Nothing was found that looks like a secret.",
+    "name": "Title", "hours": "Valid for", "for1": "One hour", "for24": "One day", "for168": "One week", "for720": "30 days", "who": "Who may open it", "team": "Everybody who may use terminals here",
+    "made": "The link is ready", "madeProject": "Only people of this project can open it, after they have signed in.", "madeTeam": "Everybody who may use terminals here can open it, after they have signed in.", "copy": "Copy link", "copyNamed": "Copy the link to {name}",
+    "shown": "Shared output", "from": "Shared by {name}", "someone": "a colleague", "until": "Valid until", "list": "My shared output", "none": "You have shared no output.", "noneBody": "A link shows colleagues a part of the output of a shell.",
+    "end": "End link", "endNamed": "End the link to {name}", "ended": "The link no longer works."
+  },
+  "past": {
+    "title": "Command history", "about": "Choosing a command inserts it and never runs it. Only you can read this list.", "search": "Search commands", "scope": "Where", "folder": "This folder", "project": "This project", "server": "This server", "onlyGood": "Only successful ones",
+    "command": "Command", "result": "Result", "when": "When", "good": "Worked, {time}", "code": "Ended with {code}", "insert": "Insert into the shell", "snippet": "Save as a snippet", "forget": "Delete this entry", "forgotten": "Deleted from the history.",
+    "more": "More", "on": "Switch it on", "off": "Switch the history off", "isOn": "New shells remember their commands now.", "isOff": "New shells no longer remember commands. Those that are open go on.", "offBody": "It counts from the next shell on. Commands with something like a secret are never kept.",
+    "all": "Delete the whole history", "allTitle": "Delete the whole history?", "allBody": "All remembered commands are deleted for ever.", "keep": "Keep it", "none": "No command is remembered here yet.", "noneBody": "Commands of new shells appear here as soon as they have ended. A space in front keeps a command out."
+  },
+  "root": {
+    "title": "Open an elevated shell", "about": "It runs as root in a shell of its own, with an end and a record. Your other shells stay as they are.", "verb": "Open elevated shell", "keep": "Do not open it",
+    "askTitle": "Open a shell as root?", "askBody": "{count, plural, one {For # minute, commands in it can change everything on this server.} other {For # minutes, commands in it can change everything on this server.}}",
+    "production": "This is a production server.", "minutes": "Duration", "unit": "minutes", "range": "From 5 to 120 minutes.", "reason": "What you need it for", "reasonHint": "It stands in the record. Do not write a secret here.",
+    "record": "Record this shell", "recordHint": "Everything it shows is kept for 90 days. The frame says so as well.", "always": "This server records every elevated shell.", "never": "This server does not record elevated shells.",
+    "borrowed": "Your raised rights end at {time}, and this shell ends with them.", "one": "You already have an elevated shell. There can be only one at a time.", "go": "Show this shell",
+    "badge": "Root", "frame": "Elevated shell: root", "recorded": "Recorded", "left": "{time} left", "over": "Time is up. Your program continues; new commands need another confirmation.",
+    "extend": "Extend", "extendTitle": "Extend this elevated shell?", "more": "From now on for", "extended": "The elevated shell goes on.", "soon": "Your elevated shell ends in two minutes.", "soonNext": "Save what is open in it, or extend it."
+  },
+  "tape": {
+    "title": "Recordings of elevated shells", "about": "What these shells have shown. Nobody can change a recording.", "person": "Person", "noReason": "No reason was given", "show": "Read recording", "load": "Save recording", "of": "Recording of {name}",
+    "none": "There are no recordings.", "noneBody": "An elevated shell is recorded if the person chooses so, or if the server asks for it.", "cut": "A part is missing, because the recording became too long or NOVA did not run.", "more": "Only the beginning is shown. Save the recording to read all of it.", "empty": "Nothing was written."
+  },
+  "bell": {
+    "title": "Tell me when it ends", "offer": "Tell me when it ends", "change": "Change the bell", "about": "{name}. No message comes while you look at this shell.", "verb": "Switch the bell on", "off": "Switch the bell off", "on": "The bell is on.", "isOff": "The bell is off.",
+    "choose": "Choose at least one.", "finished": "When the command has finished", "failed": "Only when it has failed", "noMarks": "This shell does not report when commands end. Silence and text still work.",
+    "silent": "When it writes nothing for a while", "silentHint": "It may then be waiting for an answer.", "minutes": "Silent for", "text": "When this text appears", "textHint": "For example: listening on",
+    "where": "Where", "desktop": "On the desktop", "channels": "On the desktop and my channels", "channelsHint": "Channels get the program, the duration and the result, but no output."
+  },
+  "far": {
+    "title": "Other machines", "about": "The way goes from this server, so machines in its private network can be reached. Keys never leave this server.", "back": "Back to the list", "frame": "On {name}", "new": "New connection", "edit": "Change connection", "change": "Change",
+    "none": "No connection is saved.", "noneBody": "Create one, or import those from the SSH settings of your account.", "open": "Connect", "openNamed": "Open {name}", "connectNamed": "Connect with {name}", "editNamed": "Change {name}", "removeNamed": "Delete {name}", "removed": "{name} was deleted.", "used": "used", "through": "through {host}",
+    "host": "Address", "hostHint": "For example db.internal or 10.0.0.7", "port": "Port", "user": "Account there", "key": "Key", "keyHint": "The key itself is never sent to the other machine.", "kept": "Secret store", "file": "Key folder", "locked": "Has a password", "gone": "This key no longer exists", "ask": "No key", "askHint": "The other machine asks for a password in the shell.",
+    "nameHint": "Empty: the address.", "via": "Go through a third machine", "viaHint": "For networks with an entry server.", "entry": "Entry server", "once": "Connect without saving", "save": "Save connection", "incomplete": "Write an address and an account first.",
+    "import": "Import from the SSH settings", "nothing": "Your SSH settings name no other machine.", "nothingBody": "NOVA looks at the file .ssh/config in your home folder.", "take": "{count, plural, one {Import # connection} other {Import # connections}}", "choose": "Choose at least one.", "has": "a connection with this name exists", "left": "not taken over: {names}",
+    "keys": "Keys", "keysAbout": "Put the public line of a key into the file .ssh/authorized_keys on the other machine.", "copyKey": "Copy public key", "keyName": "Name of the new key", "keyMake": "Create key", "keyBring": "I already have a private key", "keyBringHint": "It goes into the secret store and is never shown again.", "keyTake": "Keep this key", "private": "Private key", "privateHint": "The whole text, from BEGIN to END.",
+    "keyTitle": "Delete the key {name}?", "keyBody": "It cannot be brought back. Machines that know only this key then refuse you.", "keyVerb": "Delete key", "keyKeep": "Keep the key",
+    "trust": "Compare the identity", "shows": "The machine shows this fingerprint ({type})", "before": "Known until now", "how": "Somebody who is at the other machine can read it there with", "compare": "Compare the fingerprint first.", "compared": "I have compared it, and it is the same", "paste": "Paste the fingerprint from the other machine first.", "print": "Fingerprint from the other machine", "printHint": "It begins with SHA256: and has to come from the machine itself, not from this page.", "trustVerb": "Trust and connect",
+    "is": { "new": "This server meets this machine for the first time.", "changed": "This machine identifies itself differently than before. This can mean an attack or a reinstallation.", "revoked": "The identity of this machine was revoked." },
+    "isNext": { "new": "Compare the fingerprint with the one on {host}. Later it is compared for you.", "changed": "The connection to {host} was stopped. Go on only if you know why it has changed.", "revoked": "NOVA does not connect to {host}. Ask the person who looks after it." },
+    "refused": "The key was not accepted", "refusedNext": "Add this line to the file .ssh/authorized_keys of the account on {host}, or choose another key."
+  },
+  "profile": {
+    "title": "Profiles", "about": "A folder, a shell, variables and a start action under one name.", "none": "A profile turns five steps into one.", "noneBody": "Create one from the shell that is open now.", "new": "New profile", "fromShell": "New profile from this shell", "verb": "Save profile", "edit": "Change profile", "more": "More for {name}", "nameHint": "For example: Shop logs",
+    "shared": "Shared", "by": "From {name}", "pin": "Pin to the dock", "start": "Start action", "startNone": "None", "startCommand": "A command", "startSnippet": "A snippet", "startSnippetHint": "One whose blanks all have a value.",
+    "env": "Variables", "envHint": "Everybody who sees the profile can read them. Keep secrets in the secret store.", "envName": "Name of variable {n}", "envValue": "Value of variable {n}", "envDrop": "Remove variable {n}", "envAdd": "Add variable", "share": "Who sees it", "shareHint": "Others see the start action before it runs for them the first time.", "onlyMe": "Only me",
+    "look": "Change the look", "lookOf": "Look of {name}", "lookAbout": "The look belongs to you, also for a profile of somebody else.", "lookVerb": "Save look", "font": "Font", "fonts": { "theme": "That of the desktop", "atkinson": "Atkinson Hyperlegible", "symbols": "With programming symbols", "system": "That of this device" }, "symbolsHint": "Uses a programming font of this device and fills gaps with the usual one.",
+    "colours": "Colours", "palettes": { "theme": "Those of the desktop", "dark": "Dark", "light": "Light", "warm": "Warm", "contrast": "Strong contrast" }, "sizeHint": "Empty: as in the settings.", "lines": "Lines to keep", "linesHint": "1,000 to 100,000. More lines need more memory.", "preview": "Preview", "sample": "this is how a message looks",
+    "versions": "Earlier versions", "versionsOf": "Versions of {name}", "version": "Version {version}: {name}", "now": "In use", "restore": "Bring back", "restoreNamed": "Bring back version {version}", "restored": "Version {version} is in use again.",
+    "gone": "This profile's folder is gone.", "goneNext": "The shell was opened in your home folder.", "firstTitle": "Look at {name} first", "firstVerb": "Run it under my account"
   }
 }

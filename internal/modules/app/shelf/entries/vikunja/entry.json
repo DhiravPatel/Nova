@@ -1,0 +1,56 @@
+{
+ "id": "vikunja",
+ "name": "Vikunja",
+ "purpose": "for tasks and lists, alone or together",
+ "words": [
+  "tasks",
+  "to-do",
+  "lists",
+  "kanban",
+  "projects"
+ ],
+ "icon": "checklist",
+ "licence": "AGPL-3.0",
+ "home": "https://vikunja.io",
+ "source": "https://github.com/go-vikunja/vikunja",
+ "people": 170,
+ "arch": [
+  "amd64",
+  "arm64",
+  "arm"
+ ],
+ "web": {
+  "service": "web",
+  "port": 3456
+ },
+ "account": {
+  "kind": "setup",
+  "text": "Make your account with “Register”. Everybody who reaches the page can do the same.",
+  "path": "/register"
+ },
+ "secrets": [
+  {
+   "name": "SERVICE_SECRET",
+   "length": 48
+  }
+ ],
+ "export": "In your settings under “Export your data”: everything of your account as a file.",
+ "versions": [
+  {
+   "version": "2.9.1",
+   "date": "2026-12-18",
+   "small": false,
+   "changes": [],
+   "file": "2.9.1.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "2.9.1",
+  "arch": "arm64",
+  "rest": 28,
+  "most": 28,
+  "seconds": 6,
+  "space": 186
+ }
+}

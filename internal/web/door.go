@@ -281,7 +281,7 @@ func (s *Server) ServeDoor(ctx context.Context, path string, extra ...uint32) {
 	e := &entries{}
 	var wg sync.WaitGroup
 	wg.Go(func() { s.follow(ctx, ways.Door, e) })
-	h := s.behind(e, func(r *http.Request) netip.Addr {
+	ip := func(r *http.Request) netip.Addr {
 		// Set by the web server from the connection, whatever the visitor sent.
 		l := r.Header.Values("X-Real-Ip")
 		if len(l) != 1 {
@@ -292,7 +292,8 @@ func (s *Server) ServeDoor(ctx context.Context, path string, extra ...uint32) {
 			return netip.Addr{}
 		}
 		return a.Unmap().WithZone("")
-	})
+	}
+	h := s.previews(ctx, &wg, e, ip, s.behind(e, ip))
 	again(ctx, s.Log, "the door for the web server", func() error {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err

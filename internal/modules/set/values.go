@@ -17,7 +17,7 @@ import (
 // Everything else is as critical as the feature says, also what a module adds
 // later without thinking of this list.
 var light = map[string]bool{
-	keyLow: true, keyUsage: true,
+	keyLow: true, keyUsage: true, keyServerZone: true,
 	"mon.measuring-interval": true,
 	"sto.warn-at":            true, "sto.warn-days": true,
 	"alr.repeat-critical-alerts": true, "alr.test-channels": true, "alr.messages-per-hour-and-channel": true,
@@ -104,7 +104,7 @@ func (m *module) registerValues() {
 	core.Handle(k, core.Action{Name: "settings.server.set", Feature: "SET-02"}, func(c *core.Ctx, in SetIn) (SetOut, error) { return m.set(c, in, "") })
 	core.Handle(k, core.Action{Name: "settings.server.adjust", Feature: "SET-02", Risk: core.Change}, func(c *core.Ctx, in SetIn) (SetOut, error) {
 		if !light[in.Key] {
-			return SetOut{}, fault.New(403, "SET-IMPORTANT", "This setting concerns the safety or the data of everyone here.", "Change it in the settings, with a confirmation.")
+			return SetOut{}, errImportant()
 		}
 		return m.set(c, in, "")
 	})
@@ -168,13 +168,12 @@ func (m *module) set(c *core.Ctx, in SetIn, person string) (SetOut, error) {
 	if s, ok := value.(string); ok && hide.Text(s) != s {
 		return SetOut{}, fault.Invalid("value", "This looks like a secret. Settings and their history can be read by others.")
 	}
-	in.Reason = strings.TrimSpace(in.Reason)
-	if len([]rune(in.Reason)) > 500 {
-		return SetOut{}, fault.Invalid("reason", "Enter at most 500 characters.")
+	var err error
+	if in.Reason, err = reasonOf(in.Reason); err != nil {
+		return SetOut{}, err
 	}
-	in.Reason = hide.Text(in.Reason)
 	var now any
-	_, err := m.k.Settings.Change(c, core.SettingWish{By: c.Person.ID, Person: person, Key: in.Key, Value: value, Reason: in.Reason, Before: func(v any) error {
+	_, err = m.k.Settings.Change(c, core.SettingWish{By: c.Person.ID, Person: person, Key: in.Key, Value: value, Reason: in.Reason, Before: func(v any) error {
 		now = v
 		if len(in.Expect) > 0 {
 			var want any
@@ -201,6 +200,14 @@ func (m *module) set(c *core.Ctx, in SetIn, person string) (SetOut, error) {
 		out.Before, _ = json.Marshal(now)
 	}
 	return out, nil
+}
+
+func reasonOf(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if len([]rune(s)) > 500 {
+		return "", fault.Invalid("reason", "Enter at most 500 characters.")
+	}
+	return hide.Text(s), nil
 }
 
 // same compares a value of the browser with a stored one.
@@ -240,20 +247,33 @@ func (m *module) fits(key string, value any) error {
 				}
 				v, _ = m.k.Settings.Get("", k)
 			}
-			switch n := v.(type) {
-			case int:
-				return float64(n)
-			case float64:
-				return n
-			}
-			return -1 // the check of the kind refuses it
+			return number(v) // the check of the kind refuses anything else
 		}
 		idle, absolute := get(p[0]), get(p[1])
-		if idle >= 0 && absolute >= 0 && idle > absolute*60 {
-			return fault.Spec("SET-02-E1").With("idleMin", idle).With("absoluteHours", absolute)
+		if !paired(idle, absolute) {
+			return tooLong(idle, absolute)
 		}
 	}
 	return nil
+}
+
+func number(v any) float64 {
+	switch n := v.(type) {
+	case int:
+		return float64(n)
+	case float64:
+		return n
+	}
+	return -1
+}
+
+func paired(idle, absolute any) bool {
+	i, a := number(idle), number(absolute)
+	return i < 0 || a < 0 || i <= a*60
+}
+
+func tooLong(idle, absolute any) error {
+	return fault.Spec("SET-02-E1").With("idleMin", number(idle)).With("absoluteHours", number(absolute))
 }
 
 func (m *module) history(c *core.Ctx, in HistoryIn) (HistoryOut, error) {

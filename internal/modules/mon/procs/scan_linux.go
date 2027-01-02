@@ -219,6 +219,49 @@ type Own struct {
 	Gone  bool    `json:"gone"` // the file has been removed since the start
 	Read  float64 `json:"read"`
 	Write float64 `json:"write"`
+	// Connections are open ones on the network.
+	Connections int `json:"connections"`
+}
+
+// established reads the sockets of open connections. Listening and ending ones
+// are none that somebody would lose.
+func established() map[string]bool {
+	out := map[string]bool{}
+	for _, f := range []string{"/proc/self/net/tcp", "/proc/self/net/tcp6"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		for l := range strings.Lines(string(b)) {
+			if w := strings.Fields(l); len(w) > 9 && w[3] == "01" {
+				out["socket:["+w[9]+"]"] = true
+			}
+		}
+	}
+	return out
+}
+
+// mostFiles limits the look at the open files of one program.
+const mostFiles = 4096
+
+func connections(dir string, open map[string]bool) (n int) {
+	if len(open) == 0 {
+		return 0
+	}
+	f, err := os.Open(dir + "/fd")
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+	names, _ := f.Readdirnames(mostFiles)
+	seen := map[string]bool{}
+	for _, x := range names {
+		if l, err := os.Readlink(dir + "/fd/" + x); err == nil && open[l] && !seen[l] {
+			seen[l] = true
+			n++
+		}
+	}
+	return n
 }
 
 type OwnScanner struct {
@@ -240,6 +283,7 @@ func (s *OwnScanner) Scan() ([]Own, error) {
 	next := map[Key][2]uint64{}
 	out := []Own{}
 	buf := make([]byte, 4096)
+	open := established()
 	for _, id := range list {
 		dir := "/proc/" + strconv.Itoa(id)
 		var info unix.Stat_t
@@ -258,6 +302,7 @@ func (s *OwnScanner) Scan() ([]Own, error) {
 		if f, err := os.Readlink(dir + "/exe"); err == nil {
 			o.File, o.Gone = strings.CutSuffix(strings.ToValidUTF8(f, "?"), " (deleted)")
 		}
+		o.Connections = connections(dir, open)
 		if b, err = readInto(buf, dir+"/io"); err == nil {
 			var c [2]uint64
 			for l := range strings.Lines(string(b)) {

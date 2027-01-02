@@ -1,10 +1,12 @@
 package aut
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -160,7 +162,7 @@ func (m *Module) log(c *core.Ctx, in LogIn, s *rpc.Stream) error {
 	if r.Gone {
 		return fault.New(410, "AUT-OUTPUT-GONE", "The output of this run was removed, because it was too old. Its numbers are still here.", "Keep outputs longer in the settings of the schedule.")
 	}
-	for r.Account == "" && !r.over() { // it waits for its turn
+	for r.Account == "" && !r.over() && (r.draft == nil || r.draft.What.Kind != Nova) { // it waits for its turn
 		m.mu.Lock()
 		ch := m.changed
 		m.mu.Unlock()
@@ -177,8 +179,8 @@ func (m *Module) log(c *core.Ctx, in LogIn, s *rpc.Stream) error {
 			}
 		}
 	}
-	if r.Account == "" {
-		return s.Send(logs.Message{Entries: []logs.Entry{}, Live: true})
+	if r.Account == "" { // it never began, or NOVA did it itself
+		return s.Send(logs.Message{Entries: said(&r), Live: true})
 	}
 	n := in.Attempt
 	if n == 0 {
@@ -187,17 +189,27 @@ func (m *Module) log(c *core.Ctx, in LogIn, s *rpc.Stream) error {
 	if n < 1 || n > len(r.Attempts) {
 		return fault.Invalid("attempt", "This attempt does not exist.")
 	}
-	return m.lines(c, r.Account, (&live{run: r}).name(n), in.UnitAsk, s)
+	return m.lines(c, r.Account, (&live{run: r}).name(n), !r.over() && r.Attempts[n-1].Ended == "", in.UnitAsk, s)
 }
 
-func (m *Module) lines(c *core.Ctx, account, name string, ask logs.UnitAsk, s *rpc.Stream) error {
+// said are the lines of a run that has no output of its own.
+func said(r *Run) []logs.Entry {
+	out := []logs.Entry{}
+	for i, t := range r.Last {
+		out = append(out, logs.Entry{ID: r.ID + "-" + strconv.Itoa(i), At: r.Ended, Text: t})
+	}
+	return out
+}
+
+// lines sends what a unit prints. begins: the unit may not be there yet.
+func (m *Module) lines(c *core.Ctx, account, name string, begins bool, ask logs.UnitAsk, s *rpc.Stream) error {
 	after, first := int64(-1), true
 	if c.After != nil {
 		after = *c.After
 	}
 	resumed := after >= 0
 	sys := m.k.System(c, "automation.log", "AUT-03")
-	return follow.Each(sys, sys.WorkerOf(account), "aut.log", worker.LogIn{Run: name, After: after, Limit: 20_000}, func(x worker.LogOut) {
+	return follow.Each(sys, sys.WorkerOf(account), "aut.log", worker.LogIn{Run: name, After: after, Limit: 20_000, Begins: begins}, func(x worker.LogOut) {
 		out := ask.Message(after, x.Lines)
 		out.Live, out.Resumed = first, first && resumed
 		if len(x.Lines) > 0 {
@@ -438,11 +450,19 @@ func (m *Module) look(c *core.Ctx, r *Run) (*Look, error) {
 	if err != nil {
 		return nil, heldFault(HeldOwner)
 	}
-	out := &Look{Steps: []Step{}, As: as.Person.Account}
+	out := &Look{Steps: []Step{}, As: cmp.Or(as.Person.Account, as.Person.Name)}
 	ready := Step{Name: "Surroundings", Tried: true, OK: true, Says: []string{}}
 	if held, _ := m.holds(c, Schedule{Draft: *d, Owner: r.Owner}); held != "" {
 		ready.OK = false
 		ready.Says = append(ready.Says, heldFault(held).Message)
+	}
+	if d.What.Kind == Nova {
+		do := Step{Name: d.What.Command, Says: []string{"NOVA would do this itself. What goes is only known when it runs."}}
+		out.Steps = append(out.Steps, ready, do)
+		f := fault.Spec("AUT-08-E1")
+		f.Message, f.Next = "1 of 2 steps cannot be tried without real effect.", "It was skipped: "+do.Name
+		out.Note = f
+		return out, nil
 	}
 	work, err := m.order(as, d, r.Inputs)
 	if err != nil {
@@ -530,6 +550,9 @@ type trial struct {
 // schedule (AUT-01). It belongs to the person who tries it.
 func (m *Module) try(c *core.Ctx, in SaveIn) (core.JobInfo, error) {
 	d := in.Draft
+	if d.What.Kind == Nova {
+		return core.JobInfo{}, elsewhere()
+	}
 	if err := d.check(); err != nil {
 		return core.JobInfo{}, err
 	}
@@ -654,7 +677,7 @@ func (m *Module) tryLog(c *core.Ctx, in TryLogIn, s *rpc.Stream) error {
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
-	return m.lines(c, t.account, t.name, in.UnitAsk, s)
+	return m.lines(c, t.account, t.name, false, in.UnitAsk, s)
 }
 
 func (m *Module) registerRuns() {

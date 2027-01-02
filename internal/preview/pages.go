@@ -93,12 +93,14 @@ func (g *Gate) write(w http.ResponseWriter, r *http.Request, status int, p Pass,
 		return
 	}
 	v.Nonce = nonce()
-	if p.Desktop != "" && p.Where != Tab {
+	if p.Desktop != "" && p.Where == Window {
 		v.Desktop = p.Desktop
 	}
 	csp := "default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'nonce-" + v.Nonce + "'; script-src 'nonce-" + v.Nonce + "'; frame-ancestors 'self'"
 	if v.Desktop != "" {
 		csp += " " + v.Desktop
+	} else if g.shared {
+		v.Desktop = "/" // the message stays on this origin
 	} else {
 		// Nothing is known about this browser. These pages hold nothing worth
 		// protecting, and a desktop on this computer shall be able to show

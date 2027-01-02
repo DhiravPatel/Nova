@@ -33,6 +33,9 @@ func access(a *release.Access) git.Access {
 	if a == nil {
 		return git.Access{}
 	}
+	if a.Key != "" {
+		return git.Access{Key: a.Key, Host: a.For}
+	}
 	return git.Access{User: a.User, Secret: a.Secret, For: a.For}
 }
 

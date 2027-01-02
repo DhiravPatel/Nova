@@ -55,6 +55,9 @@ type Status struct {
 	Trusted  bool     `json:"trusted"`
 	Checks   []string `json:"checks"` // the project's own checks before a commit
 	Version  string   `json:"version"`
+	Aside    int      `json:"aside"`    // changes that were put aside
+	AsideOld int      `json:"asideOld"` // of them older than 60 days
+	Open     int      `json:"open"`     // conflicts without a decision
 }
 
 const (
@@ -153,6 +156,9 @@ func (m *Module) Status(ctx context.Context, r *Repo) (Status, error) {
 			continue
 		}
 		s.Total++
+		if f.Kind == "conflict" {
+			s.Open++
+		}
 		if len(s.Files) < filesMax {
 			s.Files = append(s.Files, f)
 		}
@@ -182,8 +188,10 @@ func (m *Module) Status(ctx context.Context, r *Repo) (Status, error) {
 		}
 	}
 	s.Remote, s.Address = m.remote(ctx, r, s.Branch)
-	has := func(n string) bool { _, err := os.Lstat(filepath.Join(r.Dir, ".git", n)); return err == nil }
+	has := func(n string) bool { _, err := os.Lstat(filepath.Join(r.git, n)); return err == nil }
 	switch {
+	case has(squashMark):
+		s.Doing = "squash"
 	case has("MERGE_HEAD"):
 		s.Doing = "merge"
 	case has("rebase-merge"), has("rebase-apply"):
@@ -193,7 +201,8 @@ func (m *Module) Status(ctx context.Context, r *Repo) (Status, error) {
 	case has("REVERT_HEAD"):
 		s.Doing = "revert"
 	}
-	s.Shallow = has("shallow")
+	s.Shallow = m.shallow(r)
+	s.Aside, s.AsideOld = m.waiting(ctx, r)
 	s.Checks = m.checks(ctx, r)
 	s.Version = s.Head + " " + strconv.Itoa(s.Total)
 	return s, nil
@@ -232,7 +241,7 @@ func (m *Module) checks(ctx context.Context, r *Repo) []string {
 	if !r.Trusted {
 		// Named, so that a person knows what trust would switch on.
 		for _, n := range []string{"pre-commit", "commit-msg", "prepare-commit-msg"} {
-			if st, err := os.Lstat(filepath.Join(r.Dir, ".git", "hooks", n)); err == nil && st.Mode()&0o111 != 0 {
+			if st, err := os.Lstat(filepath.Join(r.common, "hooks", n)); err == nil && st.Mode()&0o111 != 0 {
 				out = append(out, n)
 			}
 		}
@@ -288,6 +297,7 @@ type DiffIn struct {
 	Path   safefs.Name `json:"path"`
 	From   safefs.Name `json:"from,omitempty"`
 	Commit string      `json:"commit,omitempty"` // a commit against the one before
+	Since  string      `json:"since,omitempty"`  // or against this one
 	Spaces bool        `json:"ignoreSpaces,omitempty"`
 	Around int         `json:"around,omitempty"` // lines around a change
 }
@@ -365,7 +375,13 @@ func (m *Module) Diff(ctx context.Context, r *Repo, in DiffIn) (Diff, error) {
 		if !commitRule.MatchString(in.Commit) {
 			return d, fault.Invalid("commit", "This is not a commit.")
 		}
-		parent := m.line(ctx, r, "rev-parse", "--verify", "--quiet", in.Commit+"^1")
+		if in.Since != "" && !commitRule.MatchString(in.Since) {
+			return d, fault.Invalid("since", "This is not a commit.")
+		}
+		parent := in.Since
+		if parent == "" {
+			parent = m.line(ctx, r, "rev-parse", "--verify", "--quiet", in.Commit+"^1")
+		}
 		if parent == "" {
 			out, err := m.must(ctx, call{repo: r, args: []string{"hash-object", "-t", "tree", "--stdin"}, stdin: strings.NewReader("")})
 			if err != nil {
@@ -547,14 +563,23 @@ type Commit struct {
 
 type HistoryIn struct {
 	Ref
-	Search string `json:"search,omitempty"`
+	Search string `json:"search,omitempty"` // in the messages
 	Skip   int    `json:"skip,omitempty"`
 	Limit  int    `json:"limit,omitempty"`
+	Author string `json:"author,omitempty"`
+	// Since and Until are days; Path one file, also under its former names.
+	Since string      `json:"since,omitempty"`
+	Until string      `json:"until,omitempty"`
+	Path  safefs.Name `json:"path,omitempty"`
+	// Every: all branches, and not only what leads to the present state.
+	Every bool `json:"every,omitempty"`
 }
 
 type History struct {
 	Commits []Commit `json:"commits"`
 	More    bool     `json:"more"`
+	// Short: this is the end only because older history was not fetched.
+	Short bool `json:"short"`
 }
 
 const commitForm = "--format=%H%x00%h%x00%P%x00%an%x00%ae%x00%cI%x00%D%x00%s%x00%b%x00%x01"
@@ -598,13 +623,43 @@ func (m *Module) History(ctx context.Context, r *Repo, in HistoryIn) (History, e
 		}
 		args = append(args, "--fixed-strings", "--regexp-ignore-case", "--grep="+s)
 	}
-	l, err := m.commits(ctx, r, append(args, "HEAD", "--")...)
+	if s := strings.TrimSpace(in.Author); s != "" {
+		if len(s) > 200 || strings.ContainsAny(s, "\x00\n") {
+			return h, fault.Invalid("author", "This is too long to search for.")
+		}
+		args = append(args, "--fixed-strings", "--regexp-ignore-case", "--author="+s)
+	}
+	for _, x := range [][3]string{{"since", in.Since, "T00:00:00"}, {"until", in.Until, "T23:59:59"}} {
+		if x[1] == "" {
+			continue
+		}
+		if _, err := time.Parse(time.DateOnly, x[1]); err != nil {
+			return h, fault.Invalid(x[0], "This is not a day.")
+		}
+		args = append(args, "--"+x[0]+"="+x[1]+x[2])
+	}
+	start := []string{"HEAD"}
+	if in.Every {
+		start = append(start, "--branches", "--remotes", "--tags")
+	}
+	args = append(args, start...)
+	if args = append(args, "--"); in.Path != "" {
+		if err := checkPath(in.Path); err != nil {
+			return h, err
+		}
+		if !in.Every {
+			args = append([]string{"--follow"}, args...)
+		}
+		args = append(args, string(in.Path))
+	}
+	l, err := m.commits(ctx, r, args...)
 	if err != nil {
 		return h, err
 	}
 	if h.More = len(l) > n; h.More {
 		l = l[:n]
 	}
+	h.Short = !h.More && m.shallow(r)
 	h.Commits = l
 	return h, nil
 }
@@ -624,6 +679,11 @@ func (m *Module) Changed(ctx context.Context, r *Repo, commit string) ([]File, e
 	if err != nil {
 		return nil, err
 	}
+	return nameStatus(out), nil
+}
+
+// nameStatus reads --name-status -z.
+func nameStatus(out []byte) []File {
 	list := []File{}
 	p := strings.Split(string(out), "\x00")
 	for i := 0; i+1 < len(p) && len(list) < filesMax; i += 2 {
@@ -638,7 +698,7 @@ func (m *Module) Changed(ctx context.Context, r *Repo, commit string) ([]File, e
 			f.Kind = "deleted"
 		case 'R', 'C':
 			if i+2 >= len(p) {
-				return list, nil
+				return list
 			}
 			f.Kind, f.From, f.Path = "moved", safefs.Name(p[i+1]), safefs.Name(p[i+2])
 			i++
@@ -649,7 +709,7 @@ func (m *Module) Changed(ctx context.Context, r *Repo, commit string) ([]File, e
 		}
 		list = append(list, f)
 	}
-	return list, nil
+	return list
 }
 
 func missing(err error) bool { return errors.Is(err, fs.ErrNotExist) }

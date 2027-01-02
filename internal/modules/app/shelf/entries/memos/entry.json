@@ -1,0 +1,49 @@
+{
+ "id": "memos",
+ "name": "Memos",
+ "purpose": "for short notes and thoughts, written down quickly",
+ "words": [
+  "notes",
+  "memo",
+  "diary",
+  "journal",
+  "thoughts"
+ ],
+ "icon": "note",
+ "licence": "MIT",
+ "home": "https://usememos.com",
+ "source": "https://github.com/usememos/memos",
+ "people": 442,
+ "arch": [
+  "amd64",
+  "arm64",
+  "arm"
+ ],
+ "web": {
+  "service": "web",
+  "port": 5230
+ },
+ "account": {
+  "kind": "setup",
+  "text": "The first account that is made becomes the administrator."
+ },
+ "secrets": [],
+ "versions": [
+  {
+   "version": "26.11.3",
+   "date": "2026-11-28",
+   "small": false,
+   "changes": [],
+   "file": "26.11.3.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "26.11.3",
+  "arch": "arm64",
+  "rest": 17,
+  "most": 17,
+  "seconds": 6,
+  "space": 126
+ }
+}

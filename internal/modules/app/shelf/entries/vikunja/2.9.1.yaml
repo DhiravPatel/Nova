@@ -1,0 +1,22 @@
+services:
+  web:
+    image: vikunja/vikunja:2.9.1@sha256:16a1048ae97df4a591b5f58e7481445c96a1fbc66bf63c0d76533259612f200a
+    # The image has no folder for its files, so a new volume belongs to root; its own user cannot write there.
+    user: "0:0"
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      VIKUNJA_SERVICE_PUBLICURL: "${NOVA_URL}"
+      VIKUNJA_SERVICE_SECRET: "${SERVICE_SECRET}"
+      VIKUNJA_DATABASE_TYPE: "sqlite"
+      VIKUNJA_DATABASE_PATH: "/app/vikunja/files/vikunja.db"
+    volumes:
+      - data:/app/vikunja/files
+    healthcheck:
+      test: ["CMD", "/app/vikunja/vikunja", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+volumes:
+  data: {}

@@ -1,7 +1,7 @@
 import { CircleArrowUp, HeartPulse, RefreshCw } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useT } from '@/i18n';
-import { can, format, useAction, useJobs, useWindow, useWish, type Job } from '@/sdk';
+import { can, format, openApp, useAction, useJobs, useWindow, useWish, type Job } from '@/sdk';
 import { Badge, Button, FileButton, JobProgress, KeyValue, Notice, Page, Section, State, Tabs, Time, Toolbar, View, type Tone } from '@/ui';
 import { Earlier } from './Earlier.tsx';
 import { Channels } from './Channels.tsx';
@@ -66,6 +66,7 @@ function About({ s, job, asked, notice }: { s: Status; job?: Job; asked: boolean
         {!s.updates && <Notice tone="warning" title={t('noKey')}>{t('noKeyBody')}</Notice>}
         {job && <JobProgress job={job} />}
         {!busy && s.update && <Result u={s.update} />}
+        <Endings />
       </div>
       {s.notices.length > 0 && (
         <Section title={t('holes.title')}>
@@ -86,6 +87,15 @@ function About({ s, job, asked, notice }: { s: Status; job?: Job; asked: boolean
       {s.earlier.length > 0 && <Earlier list={s.earlier} busy={busy} />}
     </>
   );
+}
+
+/** Programs that use something that ends, before an update takes it away (API-07). */
+function Endings() {
+  const t = useT('updates');
+  const uses = useWish<{ token: string; name: string; state: string }[]>('api.uses.list');
+  const names = [...new Map((uses.data ?? []).filter((u) => u.state === 'ending').map((u) => [u.token, u.name])).values()];
+  if (!names.length) return null;
+  return <Notice tone="warning" title={t('endings.title', { count: names.length })} action={{ label: t('endings.look'), run: () => openApp('interface', { tab: 'uses' }) }}>{t('endings.body', { names: format.list(names.slice(0, 5)) })}</Notice>;
 }
 
 /** After going back, a person decides when NOVA may update itself again (UPD-07). */

@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { useT } from '@/i18n';
 import { can, notify, openApp, useAction, useWish, wish } from '@/sdk';
 import { display } from '@/shared/names';
-import { Badge, Button, Checkbox, Dialog, Field, Form, IconButton, Menu, Notice, PasswordInput, Section, Segmented, TextArea, TextInput, View } from '@/ui';
-import type { Env, Environment, Project, Row, VariableSet } from './types.ts';
+import { Badge, Button, Checkbox, Dialog, Field, Form, IconButton, Menu, Notice, PasswordInput, Section, Segmented, TextArea, TextInput, Time, View } from '@/ui';
+import type { Earlier, Env, Environment, Project, Row, VariableSet } from './types.ts';
 
 const environments: Env[] = ['development', 'test', 'production'];
 const nameFits = (n: string) => /^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(n);
@@ -17,6 +17,7 @@ export function Variables({ p }: { p: Project }) {
   const [env, setEnv] = useState<Env>('development');
   const [at, setAt] = useState<Row | 'new'>();
   const [writing, setWriting] = useState(false);
+  const [past, setPast] = useState<string>();
   const state = useWish<Environment>('projects.environment', { project: p.id, env }, { on: ['project.*', 'secret.*', 'file.*'], keep: true });
   const again = useAction<{ project: string }>('projects.restart');
   const remove = useAction<{ project: string; envs: Env[]; name: string; remove: true }, VariableSet>('projects.variables.set', {
@@ -60,6 +61,7 @@ export function Variables({ p }: { p: Project }) {
                   {r.from === 'secret'
                     ? can('secrets.read') && <Button small aria-label={`${t('variables.open')}: ${r.name}`} onClick={() => openApp('secrets', { secret: r.secret })}>{t('variables.open')}</Button>
                     : <Button small aria-label={`${t(r.from === 'nova' ? 'variables.change' : 'variables.enter')}: ${r.name}`} onClick={() => setAt(r)}>{t(r.from === 'nova' ? 'variables.change' : 'variables.enter')}</Button>}
+                  {r.from === 'nova' && <Button small variant="quiet" aria-label={`${t('variables.earlier')}: ${r.name}`} onClick={() => setPast(r.name)}>{t('variables.earlier')}</Button>}
                   {r.from === 'nova' && <Button small variant="quiet" aria-label={`${t('variables.remove')}: ${r.name}`} onClick={() => remove.run({ project: p.id, envs: [env], name: r.name, remove: true })}>{t('variables.remove')}</Button>}
                 </li>
               ))}
@@ -68,6 +70,7 @@ export function Variables({ p }: { p: Project }) {
         )}
       </View>
       {at && <Edit p={p} env={env} row={at === 'new' ? undefined : at} secrets={secrets} onClose={() => setAt(undefined)} />}
+      {past && <Past p={p} env={env} name={past} onClose={() => setPast(undefined)} />}
       {writing && <Write p={p} env={env} onClose={() => setWriting(false)} />}
     </Section>
   );
@@ -116,6 +119,35 @@ function Edit({ p, env, row, secrets, onClose }: { p: Project; env: Env; row: Ro
         </fieldset>
         {secret && envs.length > 1 && envs.includes('production') && <Notice tone="warning" title={t('variables.separate')} />}
       </Form>
+    </Dialog>
+  );
+}
+
+/** What stood in a variable before, with the way back. */
+function Past({ p, env, name, onClose }: { p: Project; env: Env; name: string; onClose: () => void }) {
+  const t = useT('prj');
+  const state = useWish<{ values: Earlier[] }>('projects.variables.earlier', { project: p.id, env, name });
+  const use = useAction<Record<string, unknown>, VariableSet>('projects.variables.set', {
+    invalidate: 'projects.environment', onDone: onClose, done: () => t('variables.saved', { name }), undo: (o) => back(p.id, name, o),
+  });
+  return (
+    <Dialog open onClose={onClose} title={t('variables.earlierTitle', { name })} description={t(`variables.${env}`)}>
+      <View state={state} skeleton="text">
+        {(d) => (d.values.length < 2 ? <p className="text-soft">{t('variables.noEarlier')}</p> : (
+          <ul className="flex flex-col divide-y divide-line">
+            {d.values.map((v, i) => (
+              <li key={`${v.at}${i}`} className="flex flex-wrap items-center gap-3 py-2">
+                <span className="min-w-0 flex-1">
+                  {v.gone ? <span className="text-soft">{t('variables.wasRemoved')}</span> : <span className="font-mono whitespace-pre-wrap [overflow-wrap:anywhere]">{v.value}</span>}
+                  <span className="block text-small text-soft">{v.by ? `${v.by} · ` : ''}<Time at={v.at} /></span>
+                </span>
+                {i === 0 ? <Badge>{t('variables.now')}</Badge>
+                  : !v.gone && <Button small busy={use.busy} aria-label={`${t('variables.useThis')}: ${v.value}`} onClick={() => use.run({ project: p.id, envs: [env], name, value: v.value })}>{t('variables.useThis')}</Button>}
+              </li>
+            ))}
+          </ul>
+        ))}
+      </View>
     </Dialog>
   );
 }

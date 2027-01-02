@@ -8,7 +8,7 @@ linters:
       # and errors that people read are sentences (ST1005).
       checks: ["all", "-ST1000", "-ST1003", "-ST1005", "-ST1013", "-ST1016", "-ST1020", "-ST1021", "-ST1022", "-QF*"]
     misspell:
-      ignore-rules: [doub, nmae]
+      ignore-rules: [doub, nmae, mosquitto, signins]
     errcheck:
       # Closing something that was only read, and printing to a console.
       exclude-functions: ["(*os.File).Close", "(io.Closer).Close", "(net.Conn).Close", "(net.Listener).Close", "(io.ReadCloser).Close", "(*database/sql.Rows).Close", "(*database/sql.DB).Close", "(*database/sql.Tx).Rollback", "os.Remove", "os.RemoveAll", "fmt.Fprint", "fmt.Fprintf", "fmt.Fprintln"]

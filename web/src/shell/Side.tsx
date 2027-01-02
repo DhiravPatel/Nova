@@ -3,6 +3,7 @@ import { Dialog as D } from 'radix-ui';
 import { X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { canOpenObject, openObject } from '@/sdk/apps.ts';
+import { follow } from './address.ts';
 import { useAction } from '@/sdk/action.ts';
 import { useWish } from '@/sdk/cache.ts';
 import { format } from '@/sdk/format.ts';
@@ -20,7 +21,7 @@ const staysOpen = (e: CustomEvent<{ originalEvent: Event }>) =>
   [e.target, e.detail.originalEvent.target].some((t) => t instanceof Element && t.closest(above));
 
 /** A list at the right edge. The desktop beside it stays usable. */
-function Side({ name, title, children, actions }: { name: Exclude<Panel, null>; title: string; children: ReactNode; actions?: ReactNode }) {
+export function Side({ name, title, children, actions }: { name: Exclude<Panel, null>; title: string; children: ReactNode; actions?: ReactNode }) {
   const c = useCore();
   const open = useStore(panel) === name;
   return (
@@ -100,6 +101,7 @@ function Note({ note: n }: { note: Notification }) {
       {n.settledAt && <p className="text-small text-soft">{n.settledBy ? c('notes.settledBy', { name: n.settledBy }) : c('notes.settled', { time: format.ago(n.settledAt) })}</p>}
       <div className="mt-1.5 flex flex-wrap gap-1.5 empty:hidden">
         {!n.settledAt && n.actions?.map((a) => <NoteAction key={a.label} note={n} act={a} />)}
+        {n.object?.kind === 'link' && <Button small onClick={() => { markRead([n.id]); panel.set(null); follow(n.object!.id); }}>{c('notes.open', { name: n.object.name })}</Button>}
         {n.object && canOpenObject(n.object) && <Button small onClick={() => { markRead([n.id]); panel.set(null); openObject(n.object!); }}>{c('notes.open', { name: n.object.name })}</Button>}
         {!n.read && <Button small variant="quiet" onClick={() => markRead([n.id])}>{c('notes.read')}</Button>}
       </div>

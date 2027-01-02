@@ -1,0 +1,51 @@
+{
+ "id": "freshrss",
+ "name": "FreshRSS",
+ "purpose": "for reading the news of many pages in one place",
+ "words": [
+  "news",
+  "rss",
+  "feeds",
+  "reader",
+  "blogs"
+ ],
+ "icon": "news",
+ "licence": "AGPL-3.0",
+ "home": "https://freshrss.org",
+ "source": "https://github.com/FreshRSS/FreshRSS",
+ "people": 435,
+ "arch": [
+  "amd64",
+  "arm64",
+  "arm"
+ ],
+ "web": {
+  "service": "web",
+  "port": 80
+ },
+ "account": {
+  "kind": "setup",
+  "text": "Its first pages ask for the language, the database and your account. SQLite is enough for a few people.",
+  "path": "/i/"
+ },
+ "secrets": [],
+ "export": "Under “Subscription management”, “Import / export”: the feeds as OPML, the articles as a file.",
+ "versions": [
+  {
+   "version": "1.31.1",
+   "date": "2026-12-24",
+   "small": false,
+   "changes": [],
+   "file": "1.31.1.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "1.31.1",
+  "arch": "arm64",
+  "rest": 22,
+  "most": 22,
+  "seconds": 6,
+  "space": 121
+ }
+}

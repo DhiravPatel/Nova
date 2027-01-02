@@ -413,6 +413,30 @@ func (k *Keeper) Return(ctx context.Context, id, by, reason string) (Change, err
 	return *c, errors.Join(k.back(ctx, c, by, reason), k.M.Disarm(ctx))
 }
 
+// ReturnAll takes every waiting change back, before NOVA is removed: nobody
+// could confirm it afterwards, and no program would be there to take it back.
+// It names what it took back.
+func (k *Keeper) ReturnAll(ctx context.Context, by string) ([]string, error) {
+	if _, err := os.Stat(k.Dir); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	l, err := k.List() // a damaged record does not keep the others
+	var out []string
+	for _, c := range l {
+		if c.State != Waiting {
+			continue
+		}
+		_, e := k.Return(ctx, c.ID, by, "person")
+		if code := fault.From(e); e != nil && code.Code == "SAFETY-OVER" {
+			continue // the timer was faster
+		}
+		if err = errors.Join(err, e); e == nil {
+			out = append(out, c.Object)
+		}
+	}
+	return out, err
+}
+
 // Settle is what the timer and the start of the machine call. early: the
 // machine is starting, so every waiting change is taken back whatever its
 // time.

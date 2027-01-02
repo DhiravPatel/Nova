@@ -3,6 +3,7 @@ package fil
 import (
 	"bufio"
 	"context"
+	"errors"
 	"os"
 	"path"
 	"path/filepath"
@@ -244,6 +245,10 @@ func has(list, line string) bool {
 // place itself. Folders of the system are not among them.
 var permitted = []string{"/home", "/srv", "/var/www", "/opt", "/mnt", "/media", "/data", "/var/local"}
 
+// system are folders in which nothing changes its owner, also if a mount shows
+// them below a permitted one.
+var system = []string{"/etc", "/usr", "/bin", "/sbin", "/lib", "/lib64", "/boot", "/root", "/var/lib", "/var/spool", "/var/log", "/var/cache"}
+
 func mayChange(d *safefs.Dir, n safefs.Name, st safefs.Info, owner bool) error {
 	at, err := d.Path()
 	if err != nil {
@@ -261,6 +266,19 @@ func mayChange(d *safefs.Dir, n safefs.Name, st safefs.Info, owner bool) error {
 	}
 	if g := safefs.NewGuard(); g.Is(st) {
 		return safefs.ErrProtected
+	}
+	// The same item under the other names that mounts give it.
+	l, err := otherNames(d, p)
+	if err != nil {
+		return err
+	}
+	for _, a := range l {
+		if refused(a) != "" || slices.ContainsFunc(system, func(t string) bool { return within(a, t) }) {
+			return fault.New(403, "FIL-SYSTEM-FOLDER", "This item is also “"+a+"”, in a folder of the system.", "A mount shows it here. Owner and rights of the system's own files are not changed.")
+		}
+	}
+	if in, err := inRefusedTree(d, ""); err != nil || in {
+		return errors.Join(err, safefs.ErrProtected)
 	}
 	if owner && at == "/home" {
 		return fault.New(403, "FIL-HOME", "A home folder stays with its account, which could not sign in otherwise.", "Change the items inside.")

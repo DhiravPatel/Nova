@@ -98,9 +98,7 @@ func read(l string, named bool) (e Entry) {
 	if strings.HasPrefix(l, "@") {
 		n = 1
 	}
-	if strings.HasPrefix(l, "-") { // of one distribution: less output in its log
-		l = l[1:]
-	}
+	l = strings.TrimPrefix(l, "-") // of one distribution: less output in its log
 	var f []string
 	for range n {
 		var h string

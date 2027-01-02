@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nova-desktop/nova/internal/entrance"
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/worker/safefs"
 )
@@ -414,10 +415,7 @@ func (j *joiner) websites() {
 			if len(s.Names) > 0 {
 				name = s.Names[0]
 			}
-			x := Item{Kind: websites, Name: name, Location: w.Kind + ":" + s.File + ":" + strings.Join(s.Names, ","), Place: s.File, About: strings.Join(s.Targets, ", "), Running: w.Running, Ports: s.Ports}
-			if name == "*" && len(s.Ports) > 0 {
-				x.Location += ":" + strconv.Itoa(s.Ports[0])
-			}
+			x := Item{Kind: websites, Name: name, Location: entrance.SiteKey(w.Kind, s.File, s.Names, s.Ports), Place: s.File, About: strings.Join(s.Targets, ", "), Running: w.Running, Ports: s.Ports}
 			k := j.add(x).Key
 			for _, t := range s.Targets {
 				if strings.HasPrefix(t, "/") {

@@ -1,0 +1,46 @@
+{
+  "intro": "Let the server do something at chosen times, and learn of it when it fails.",
+  "parts": [
+    {
+      "at": "tab.schedules",
+      "text": "What runs by itself, and when it runs next."
+    },
+    {
+      "at": "tab.runs",
+      "text": "What ran lately, with its output and its end."
+    },
+    {
+      "at": "tab.tables",
+      "text": "Jobs in the classic tables of Linux. NOVA can take them over."
+    },
+    {
+      "at": "new",
+      "text": "Makes a new schedule. The time can be written in words."
+    },
+    {
+      "at": "column.owner",
+      "text": "The Linux account whose rights the command has."
+    }
+  ],
+  "words": [
+    {
+      "word": "cron",
+      "text": "The program of Linux that runs commands at fixed times."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Run a command every night",
+      "to": "do:automation/new"
+    },
+    {
+      "text": "See which runs failed",
+      "to": "do:automation/failed"
+    },
+    {
+      "text": "Move my cron jobs here",
+      "to": "do:automation/tables"
+    }
+  ],
+  "article": "automation"
+}

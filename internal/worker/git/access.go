@@ -24,6 +24,9 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/agent"
+
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/worker/safefs"
 )
@@ -41,7 +44,17 @@ type Access struct {
 	// For is the host for which a stored secret was entered; only releases use
 	// it, see talk.
 	For string `json:"-"`
+	// What a connection of NOVA brings (GIT-02); Core adds it, a browser cannot.
+	// Key is the private half of a key: it answers ssh from memory and is never
+	// a file. Host is the only one that may be asked. CA are certificates that
+	// count for this host only.
+	Key  string `json:"key,omitempty"`
+	Host string `json:"host,omitempty"`
+	CA   string `json:"ca,omitempty"`
 }
+
+// Typed tells whether only those fields are used that a person can fill in.
+func (a Access) Typed() bool { return a.Key == "" && a.Host == "" && a.CA == "" }
 
 type kept struct {
 	Access
@@ -90,6 +103,8 @@ type door struct {
 	tries  int
 	given  bool
 	shared bool // the answer came from memory
+	keys   net.Listener
+	conf   [][2]string // settings for this run, for example an own authority
 }
 
 // question of git or ssh.
@@ -111,7 +126,14 @@ var (
 
 func (m *Module) door(at Address, a Access) (*door, []string, error) {
 	d := &door{m: m, at: at, have: a}
-	if a.Secret == "" && at.secret != "" {
+	if a.Host != "" && !strings.EqualFold(a.Host, at.Host) {
+		return nil, nil, fault.New(409, "GIT-OTHER-HOST", "The repository leads to “"+at.Host+"” now, but the connection is for “"+a.Host+"”. Nothing was sent.", "Connect the new host if the change is right.").With("host", at.Host)
+	}
+	if a.Key != "" {
+		if at.Kind != "ssh" {
+			return nil, nil, fault.New(409, "GIT-KEY-NEEDS-SSH", "A key only works with an SSH address.", "Use the address that begins with git@ or ssh://.")
+		}
+	} else if a.Secret == "" && at.secret != "" {
 		d.have = Access{User: at.User, Secret: at.secret}
 	} else if a.Secret == "" {
 		d.have, d.shared = m.recall(at.Kind + " " + at.Host)
@@ -152,14 +174,87 @@ func (m *Module) door(at Address, a Access) (*door, []string, error) {
 	env := []string{"GIT_ASKPASS=" + d.file, "SSH_ASKPASS=" + d.file, "SSH_ASKPASS_REQUIRE=force", "DISPLAY=:0",
 		"NOVA_GIT_SOCKET=" + filepath.Join(dir, "s"), "NOVA_GIT_KEY=" + key, "GIT_SSH_VARIANT=ssh",
 		"GIT_SSH_COMMAND=" + ssh + ` -o StrictHostKeyChecking=yes -o "GlobalKnownHostsFile=/etc/ssh/ssh_known_hosts ` + known + `" -o ConnectTimeout=20 -o ForwardAgent=no -o ForwardX11=no -o PermitLocalCommand=no -o ClearAllForwardings=yes -o ServerAliveInterval=20 -o NumberOfPasswordPrompts=1`}
+	if a.Key != "" {
+		// Only this key is offered: neither those of the account nor its settings
+		// for ssh take part, so nothing wider is used by accident.
+		pub, sock, err := d.agent(a.Key)
+		if err != nil {
+			d.close()
+			return nil, nil, err
+		}
+		env[len(env)-1] += " -F none -o IdentitiesOnly=yes -o IdentityAgent=" + sock + " -o IdentityFile=" + pub
+		env = append(env, "SSH_AUTH_SOCK="+sock)
+	}
+	if a.CA != "" && at.Kind == "https" {
+		f := filepath.Join(dir, "ca")
+		if err := os.WriteFile(f, []byte(a.CA), 0o600); err != nil {
+			d.close()
+			return nil, nil, err
+		}
+		d.conf = append(d.conf, [2]string{"http.https://" + at.Host + "/.sslCAInfo", f})
+	}
 	return d, env, nil
 }
+
+// agent answers the questions of ssh for one key, as ssh-agent does, from the
+// memory of this process.
+func (d *door) agent(key string) (pub, sock string, err error) {
+	raw, err := ssh.ParseRawPrivateKey([]byte(key))
+	if err != nil {
+		return "", "", fault.New(409, "GIT-KEY", "The key of this connection cannot be read.", "Remove the connection and make a new one.")
+	}
+	signer, err := ssh.NewSignerFromKey(raw)
+	if err != nil {
+		return "", "", err
+	}
+	ring := agent.NewKeyring()
+	if err := ring.Add(agent.AddedKey{PrivateKey: raw}); err != nil {
+		return "", "", err
+	}
+	sock, pub = filepath.Join(d.dir, "a"), filepath.Join(d.dir, "k.pub")
+	if err := os.WriteFile(pub, ssh.MarshalAuthorizedKey(signer.PublicKey()), 0o600); err != nil {
+		return "", "", err
+	}
+	l, err := net.Listen("unix", sock)
+	if err != nil {
+		return "", "", err
+	}
+	d.keys = l
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer c.Close()
+				_ = c.SetDeadline(time.Now().Add(time.Minute))
+				_ = agent.ServeAgent(readOnly{ring}, c)
+			}()
+		}
+	}()
+	return pub, sock, nil
+}
+
+// readOnly signs and lists; it takes no keys and gives none away.
+type readOnly struct{ agent.Agent }
+
+var errReadOnly = errors.New("only signing is possible")
+
+func (readOnly) Add(agent.AddedKey) error   { return errReadOnly }
+func (readOnly) Remove(ssh.PublicKey) error { return errReadOnly }
+func (readOnly) RemoveAll() error           { return errReadOnly }
+func (readOnly) Lock([]byte) error          { return errReadOnly }
+func (readOnly) Unlock([]byte) error        { return errReadOnly }
 
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 func (d *door) close() {
 	if d.l != nil {
 		d.l.Close()
+	}
+	if d.keys != nil {
+		d.keys.Close()
 	}
 	if d.dir != "" {
 		_ = os.RemoveAll(d.dir)
@@ -293,6 +388,11 @@ func (d *door) refused(msg string) error {
 	case has("The requested URL returned error: 403", "Write access to repository not granted", "deploy key", "denied to"):
 		f := fault.New(403, "GIT-NO-WRITE", "You are signed in at “"+at.Host+"”, but you may not write there.", "Use your own access instead of the key of the server.")
 		return f.With("host", at.Host).With("need", needOf(at)).With("user", at.User).WithDetail(tail(msg))
+	case d.have.Key != "" && has("Permission denied ("):
+		return fault.New(403, "GIT-KEY-UNKNOWN", "“"+at.Host+"” does not know this key yet.", "Add the public key at the place that is shown, then test again.").With("host", at.Host).WithDetail(tail(msg))
+	case d.have.Key != "" && has("not found", "does not exist", "not appear to be a git repository", "access rights", "could not be found"):
+		// The host knows the key and lets it in, but not to this repository.
+		return fault.Spec("GIT-02-E1").With("host", at.Host).WithDetail(tail(msg))
 	case asked != "", has("Authentication failed", "Permission denied", "could not read Username", "could not read Password", "not found", "does not exist", "Repository not found", "HTTP 401", "error: 401", "error: 404", "access rights", "terminal prompts disabled", "not appear to be a git repository"):
 		need := asked
 		if need == "" {

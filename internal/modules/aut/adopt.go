@@ -19,6 +19,7 @@ import (
 	"github.com/nova-desktop/nova/internal/modules/iam"
 	worker "github.com/nova-desktop/nova/internal/worker/aut"
 	"github.com/nova-desktop/nova/internal/worker/aut/cron"
+	scan "github.com/nova-desktop/nova/internal/worker/ins"
 )
 
 // Job is one line of a classic table (AUT-02).
@@ -42,6 +43,33 @@ type Job struct {
 	Ran      string `json:"ran,omitempty"` // the last time, from the log of the system
 	RanCount int    `json:"ranCount"`
 	Adopt    bool   `json:"adopt"`
+	// Found: somebody adopted it under "What I found" (INS-13), alone or
+	// together with a project. It only marks the line; the system still runs it.
+	Found       bool   `json:"found,omitempty"`
+	Project     string `json:"project,omitempty"`
+	ProjectName string `json:"projectName,omitempty"`
+}
+
+// place marks a line that was adopted. A project that the person may not see
+// is not named, and its mark neither.
+func (m *Module) place(c *core.Ctx, t worker.Table, e cron.Entry, j *Job) {
+	f, ok := core.Use[interface {
+		Placed(kind, location string) (core.Object, bool)
+	}](m.k, "ins.found")
+	if !ok || t.Kind == "folder" {
+		return
+	}
+	file := t.Path
+	if t.Kind == "own" {
+		file = "crontab"
+	}
+	key := scan.KeyOf(file, e.Text, t.Kind != "own")
+	if key == "" {
+		return
+	}
+	if o, ok := f.Placed("schedules", key); ok && (o.ID == "" || c.Sees(o)) {
+		j.Found, j.Project, j.ProjectName = true, o.ID, o.Name
+	}
 }
 
 type Table struct {
@@ -113,6 +141,7 @@ func (m *Module) tables(c *core.Ctx, _ struct{}) (TablesOut, error) {
 				}
 			}
 			j.Adopt = t.Kind == "own" && j.Odd == nil && e.Taken == "" && c.Can(shell)
+			m.place(c, t, e, &j)
 			v.Jobs = append(v.Jobs, j)
 		}
 		out.Tables = append(out.Tables, v)

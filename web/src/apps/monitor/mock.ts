@@ -6,10 +6,10 @@ const MB = 2 ** 20;
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
 /** The explaining pages of the same invented server (MON-05 to MON-14). */
-const explain = defineMock(({ handle }) => {
+const explain = defineMock(({ handle, server }) => {
   const part = (kind: string, id: string, name: string, value: number): Share => ({ id, name, kind, object: { kind, id, name }, value });
   const shop: Share = { ...part('project', 'shop', 'shop', 2150 * MB), parts: [part('container', 'docker/shop-db', 'shop-db', 1240 * MB), part('container', 'docker/shop-web', 'shop-web', 910 * MB)] };
-  const none: Share = { ...part('none', '', '', 524 * MB), object: { kind: '', id: '', name: '' }, parts: [part('session', 'u:1000', 'robin', 264 * MB), part('service', 'docker.service', 'docker.service', 118 * MB), { ...part('rest', '', '', 142 * MB) }] };
+  const none: Share = { ...part('none', '', '', 524 * MB), object: {} as Share['object'] /* Core leaves out what is empty */, parts: [part('session', 'u:1000', 'robin', 264 * MB), part('service', 'docker.service', 'docker.service', 118 * MB), { ...part('rest', '', '', 142 * MB) }] };
   handle('mon.memory', ({ view }) => ({
     parts: { total: 8 * GB, available: 4.4 * GB, used: 3.6 * GB, cache: 2.6 * GB, free: 1.9 * GB, kernel: 0.3 * GB, shared: 0.1 * GB, swapTotal: 2 * GB, swapUsed: 0.2 * GB }, waits: 0.3, waitsAll: 0, tight: false, view: view || 'project', swap: 'harmless',
     shares: view === 'kind' ? [part('container', 'container', '', 2150 * MB), part('session', 'session', '', 264 * MB), part('service', 'service', '', 171 * MB)]
@@ -39,12 +39,13 @@ const explain = defineMock(({ handle }) => {
     return {
       period: period || 'week', shared: shared || 'separate', from: ago(7 * 1440), until: ago(0), unassigned: 8, notice: { code: 'MON-08-E1', message: '8 percent belongs to no project.' },
       list: [
-        { kind: 'project', id: 'shop', name: 'shop', cpu: 81_000, memory: 1.9 * GB, cpuShare: 71, memoryShare: 62, cpuTrend: 22, memoryTrend: -2, peakMemory: 2.6 * GB, peakCpu: 190, ...row },
+        { kind: 'project', id: 'shop', name: 'shop', cpu: 81_000, memory: 1.9 * GB, cpuShare: 71, memoryShare: 62, cpuTrend: 22, memoryTrend: -2, peakMemory: 2.6 * GB, peakCpu: 190, disk: 4.2 * GB, diskMore: 0.6 * GB, diskAt: ago(300), ...row },
         { kind: 'shared', id: 'x', name: 'postgresql', projects: ['shop', 'blog'], cpu: 9000, memory: 0.4 * GB, cpuShare: 8, memoryShare: 13, peakMemory: 0.5 * GB, peakCpu: 40, ...row }, { kind: 'none', cpu: 7000, memory: 0.3 * GB, cpuShare: 6, memoryShare: 10, peakMemory: 0.4 * GB, peakCpu: 20, ...row },
       ],
       loose: [{ unit: 'service/mailer', kind: 'service', name: 'mailer', cpu: 7000, memory: 0.3 * GB, projects: assigned }],
     };
   });
+  handle('mon.space.count', () => server.job({ id: 'space', kind: 'mon.space', title: 'Count the space of projects', state: 'succeeded', result: { projects: 1, missed: 0 } }));
   handle('mon.use.assign', ({ projects }: { projects: string[] }) => void (assigned = projects));
   let warn = { unit: 'minutes', value: 30 };
   handle('mon.cloud', () => ({ shown: true, provider: 'Amazon', machine: 't3.small', allowance: true, base: 20, credit: 34, leftMinutes: 94, brakeAt: ago(-94), estimated: true, unlimited: false, maybeUnlimited: true, stolen: 0.4, brakes: [], warn, quietHour: 3, notice: { code: 'MON-09-E1', message: 'The credit is not visible without the cloud link.' } }));
@@ -146,7 +147,7 @@ export default defineMock((api) => {
     program(1, 0, 'systemd', 'sys', 'root', 0, 12, '/sbin/init', { vital: true }), program(402, 1, 'sshd', 's:ssh', 'root', 0, 6, 'sshd: /usr/sbin/sshd -D', { vital: true }), program(610, 1, 'dockerd', 's:docker', 'root', 0.9, 96, '/usr/bin/dockerd -H fd://'),
     program(811, 1, 'nginx', 's:nginx', 'root', 0, 9, 'nginx: master process /usr/sbin/nginx'), program(812, 811, 'nginx', 's:nginx', 'www-data', 1.8, 33, 'nginx: worker process'),
     program(1201, 610, 'node', 'c:web', 'root', 22.4, 910, 'node server.js --token=•••'), program(1302, 610, 'postgres', 'c:db', 'root', 9.1, 1240, 'postgres'),
-    program(2001, 1, 'bash', 'u:1000', 'robin', 0, 5, '-bash', { file: '/usr/bin/bash', read: 0, write: 0 }), program(2044, 2001, 'python3', 'u:1000', 'robin', 3.2, 180, 'python3 import.py orders.csv', { file: '/usr/bin/python3.12', read: 120_000, write: 48_000 }),
+    program(2001, 1, 'bash', 'u:1000', 'robin', 0, 5, '-bash', { file: '/usr/bin/bash', read: 0, write: 0 }), program(2044, 2001, 'python3', 'u:1000', 'robin', 3.2, 180, 'python3 import.py orders.csv', { file: '/usr/bin/python3.12', read: 120_000, write: 48_000, connections: 2 }),
     program(2050, 2001, 'vim', 'u:1000', 'robin', 0, 24, 'vim notes.md', { file: '/usr/bin/vim.basic', read: 0, write: 0 }),
   ];
   const machine = { cores: 4, memory: 8 * GB, swap: 2 * GB, pressure: true, groups: true, simulated: false };

@@ -1,0 +1,142 @@
+@docker
+! The container does not run.
+Cannot connect to the Docker daemon at * || Is the docker daemon running? | The engine does not run, or your account may not talk to it. | No container can be controlled. The ones that run go on. | Start the service docker, or ask for access. | services
+permission denied while trying to connect to the Docker daemon socket | The account may not use the engine. | Nothing was changed. | Use NOVA for it. Membership in the group docker is as strong as root. | containers
+port is already allocated || Bind for *:* failed: port is already allocated | Another container already has this port of the server. | - | Choose another port, or stop the other container. | containers
+driver failed programming external connectivity on endpoint * | A port is taken, or the firewall was loaded anew and the rules of the engine are gone. | - | Look who has the port. Otherwise restart the engine at a quiet time. | network
+Conflict. The container name "*" is already in use by container * | A container with this name exists, perhaps a stopped one. | No new container was made. | Remove the old one, or choose another name. | containers
+No such container: * | There is no container with this name or number. | Nothing was changed. | Show stopped containers as well. | containers
+No such image: * | The image is not on this server. | - | Fetch it first. | containers
+manifest for * not found: manifest unknown || manifest unknown | The registry has no version with this name. | Nothing was fetched. | Check the version behind the colon. | containers
+no matching manifest for * in the manifest list entries | The image does not exist for the processor of this server. | Nothing was fetched. | Look for a version for your processor. | containers
+pull access denied for *, repository does not exist or may require 'docker login' | The image does not exist, or it is private. | Nothing was fetched. | Check the name, or add the registry with its sign-in. | containers
+unauthorized: authentication required || unauthorized: incorrect username or password | The registry does not accept the sign-in. | Nothing was fetched or sent. | Renew the sign-in of the registry. | containers
+toomanyrequests: You have reached your pull rate limit || toomanyrequests | The registry has answered too many requests from your address. | Nothing was fetched. | Wait, or sign in to the registry. | containers
+OCI runtime create failed: * || failed to create shim task: * | The engine could not start the program of the container. The reason stands at the end of the line. | - | Read the last part of the message and look it up as well. | containers
+exec: "*": executable file not found in $PATH | The image does not contain this program. | - | Check the command, or use a shell that the image has. | containers
+exec /*: no such file or directory || exec user process caused: no such file or directory | The start script has line ends of Windows, or the program needs a library that the image lacks. | - | Save the script with line ends of Linux, or use a fuller base image. | editor
+exec user process caused: exec format error || The requested image's platform (*) does not match the detected host platform (*) | The image is made for another processor. | - | Take or build it for the processor of this server. | containers
+exec user process caused: permission denied | The start script may not be run. | - | Give it the right to run before the image is built. | containers
+OCI runtime exec failed: exec failed: * | The command could not be run inside of the container. | The container itself goes on. | Check whether the program exists in the image. | containers
+is not running || Container * is not running | The container has ended, so nothing can be run in it. | Nothing was changed. | Look why it ended, then start it. | containers
+error mounting "*" to rootfs at "*": not a directory || Are you trying to mount a directory onto a file (or vice-versa)? | A file should lie where the image has a folder, or the other way round. Often the file does not exist on the server. | - | Make the file on the server first. | files
+invalid mount config for type "bind": bind source path does not exist: * | The folder on the server does not exist. | - | Make it, or correct the path. | files
+invalid volume specification: * | The entry for the volume is written wrongly. | - | Write it as source:target. | containers
+volume is in use - [*] || remove *: volume is in use | A container still uses the volume, perhaps a stopped one. | Nothing was removed. | Remove that container first. | containers
+network * not found || network * declared as external, but could not be found | The network does not exist on this server. | - | Make the network, or correct its name. | containers
+network * has active endpoints || error while removing network: network * has active endpoints | Containers are still connected. | Nothing was removed. | Take the containers out of it first. | containers
+Pool overlaps with other one on this address space || could not find an available, non-overlapping IPv4 address pool among the defaults to assign to the network | The range of addresses is already used, or too many networks exist. | No network was made. | Remove unused networks, or choose another range. | containers
+unable to delete * (cannot be forced) - image is being used by running container * || conflict: unable to remove repository reference * | A container uses this image. | Nothing was removed. | Stop and remove the container first. | containers
+failed to solve: * || failed to solve with frontend dockerfile.v0: * | A step of the build failed. The reason stands at the end. | No image was made. The old one goes on. | Read the last lines of the step. | containers
+failed to read dockerfile: open Dockerfile: no such file or directory | There is no Dockerfile in this folder. | No image was made. | Name the right folder or file. | containers
+COPY failed: file not found in build context || failed to compute cache key: "*" not found | The file is not in the folder of the build, or .dockerignore leaves it out. | No image was made. | Check the path and .dockerignore. | containers
+The command '*' returned a non-zero code: * || did not complete successfully: exit code: * | A command in the build ended with a failure. | No image was made. | Its own message stands above it. | containers
+max depth exceeded | The image has too many layers. | No image was made. | Join commands in the Dockerfile. | containers
+write *: no space left on device || failed to register layer: * no space left on device | The disk of the engine is full. | Running containers may fail as well. | Remove unused images and build leftovers. | disks
+yaml: line *: mapping values are not allowed in this context || yaml: line *: did not find expected key | The file of the stack is indented wrongly. | Nothing was changed. | Look at the named line and the one before. Use spaces, not tabs. | containers
+services.* Additional property * is not allowed || Unsupported config option for services.* | A word in the file is misspelt or stands at the wrong place. | Nothing was changed. | Check the indentation and the spelling. | containers
+The "*" variable is not set. Defaulting to a blank string | The file uses a variable that nobody has set. | It is empty, which may be wrong or dangerous. | Set the variable. | containers
+service "*" depends on undefined service * || depends on undefined service | The file names a service that it does not contain. | Nothing was changed. | Correct the name. | containers
+dependency failed to start: container * is unhealthy | A service waits for another one whose health check fails. | The waiting service was not started. | Look at the health check of the named container. | containers
+dependency failed to start: container * exited (*) | A service that is needed ended at once. | The waiting service was not started. | Look at the log of the named container. | containers
+Found orphan containers (*) for this project | Containers of an earlier version of the file are still there. | They go on running. | Remove them if nobody needs them. | containers
+Error response from daemon: Get "https://registry-1.docker.io/v2/": * | The registry cannot be reached. | Nothing was fetched. | Test the connection to the internet and the DNS. | network
+lowering memory request below the current usage || Minimum memory limit allowed is 6MB | The limit is smaller than what is needed. | The old limit stays. | Choose a higher limit. | containers
+Your kernel does not support * capabilities || Your kernel does not support swap limit capabilities | The kernel of this server cannot limit this. | The container runs without this limit. | It can be switched on at the start of the kernel. | -
+containerd: *: connection refused || failed to dial "/run/containerd/containerd.sock" | The lower part of the engine does not run. | No container can be controlled. | Look at the service containerd. | services
+Error: short-name "*" did not resolve to an alias and no unqualified-search registries are defined | podman does not know from which registry the image comes. | Nothing was fetched. | Write the whole name, for example docker.io/library/nginx. | containers
+Health check failed: * || Health check exceeded timeout (*) | The check inside of the container fails. | The container goes on, but others may not wait for it. | Run the command of the check in the container. | containers
+
+@nginx
+! The old settings stay in force as long as nginx runs.
+bind() to *:* failed (98: Address already in use) || bind() to 0.0.0.0:80 failed | Another program already has the port. | nginx does not start. | Find out who has the port. | network
+bind() to *:* failed (13: Permission denied) | nginx may not use this port, often because it does not start as root. | nginx does not start. | Start it as a service, or use a port above 1023. | services
+connect() failed (111: Connection refused) while connecting to upstream | The program behind nginx does not run or listens on another port. | Visitors see 502. | Start the program, and compare its port with the one in the settings. | services
+connect() failed (113: No route to host) while connecting to upstream | The program behind nginx cannot be reached. | Visitors see 502. | Check address and firewall. | network
+upstream timed out (110: Connection timed out) while reading response header from upstream || upstream timed out | The program behind nginx needs too long. | Visitors see 504. | Look why it is slow before you raise the limit. | logs
+upstream prematurely closed connection while reading response header from upstream | The program behind nginx crashed or closed the connection. | Visitors see 502. | Look at the log of that program. | logs
+upstream sent too big header while reading response header from upstream | The answer carries very large cookies or headers. | Visitors see 502. | Make the cookies smaller, or raise proxy_buffer_size. | domains
+no live upstreams while connecting to upstream | All programs behind nginx have failed. | Visitors see 502. | Look at each of them. | services
+client intended to send too large body: * bytes | The upload is larger than allowed. | Visitors see 413. | Raise client_max_body_size. | domains
+open() "*" failed (2: No such file or directory) | The file does not exist at this place. | Visitors see 404. | Check root and the path. | files
+open() "*" failed (13: Permission denied) | nginx may not read the file or a folder above it. | Visitors see 403. | Check the rights of every folder above it. | files
+directory index of "*" is forbidden | The folder has no index file, and listing is switched off. | Visitors see 403. | Add index.html, or point to the right folder. | files
+host not found in upstream "*" | The name of the program behind nginx does not exist at the start. | nginx does not start or load. | Check the name, and start the other program first. | network
+unknown directive "*" | A word in the settings is misspelt, or a module is missing. | - | Correct the line. | editor
+unexpected "}" || unexpected end of file, expecting "}" || unexpected end of file, expecting ";" or "}" | A semicolon or a brace is missing. | - | Look at the named line and the one before. | editor
+conflicting server name "*" on *, ignored | Two sites use the same name. | Only the first one counts. | Remove one of them. | domains
+cannot load certificate "*" || cannot load certificate key "*" | The file is missing, cannot be read or does not fit. | - | Check the path. Certificate and key must belong together. | domains
+key values mismatch || SSL_CTX_use_PrivateKey("*") failed | Certificate and key do not belong together. | - | Use the pair that was made together. | domains
+rewrite or internal redirection cycle while internally redirecting to "*" | The rules send a request in a circle. | Visitors see 500. | Look at try_files and the file it ends with. | domains
+worker_connections are not enough | More connections are open than allowed. | New visitors are refused. | Raise worker_connections, or look for an attack. | monitor
+could not build server_names_hash, you should increase server_names_hash_bucket_size: * | A name is longer than the table allows. | - | Raise server_names_hash_bucket_size. | editor
+limiting requests, excess: * by zone "*" | One address asks more often than allowed. | It gets 503 or 429 for a while. | Nothing has to be done if it is an attack. | security
+SSL_do_handshake() failed * | A visitor could not agree on the encryption. Often these are searching programs. | This one visitor was refused. | Mostly harmless. | -
+
+@apache
+! The old settings stay in force as long as Apache runs.
+AH00558: * Could not reliably determine the server's fully qualified domain name | No name of the server is set. | Apache runs all the same. | Add a line ServerName. | -
+AH00072: make_sock: could not bind to address * || no listening sockets available, shutting down | The port is already taken. | Apache does not start. | Find out who has the port. | network
+AH01630: client denied by server configuration: * | A rule forbids this path. | Visitors see 403. | Look at the lines Require. | editor
+AH00035: access to * denied * because search permissions are missing on a component of the path | Apache may not enter one of the folders. | Visitors see 403. | Give the folders the right to be entered. | files
+AH01114: HTTP: failed to make connection to backend: * || AH00957: HTTP: attempt to connect to * failed | The program behind Apache does not answer. | Visitors see 503. | Start that program. | services
+AH00124: Request exceeded the limit of 10 internal redirects | The rules send a request in a circle. | Visitors see 500. | Look at .htaccess. | editor
+Invalid command '*', perhaps misspelled or defined by a module not included in the server configuration | A word is misspelt or a module is switched off. | - | Switch the module on, or correct the word. | editor
+AH00161: server reached MaxRequestWorkers setting, consider raising the MaxRequestWorkers setting | All places for visitors are in use. | New visitors wait. | Look for slow pages first. | monitor
+
+@caddy
+! The old settings stay in force as long as Caddy runs.
+dial tcp *: connect: connection refused | The program behind Caddy does not run or listens elsewhere. | Visitors see 502. | Start it, and compare the port. | services
+adapting config using caddyfile: * || Error: adapting config using caddyfile | The Caddyfile has a mistake at the named line. | - | Correct the line. | editor
+ambiguous site definition: * | The same name stands in the file twice. | - | Remove one of them. | editor
+listen tcp :443: bind: address already in use || listen tcp :80: bind: address already in use | Another web server already has the port. | Caddy does not start. | Find out who has the port. | network
+listen tcp :80: bind: permission denied | The program may not use ports below 1024. | It does not start. | Start it as a service. | services
+aborting with incomplete response | The visitor or the program behind ended the transfer early. | One answer is incomplete. | Look at the log of the program if it happens often. | logs
+
+@http
+! The request had no result.
+400 Bad Request | The server does not understand the request. Often cookies are too large, or http is spoken on a port for https. | - | Delete the cookies of the page, or check address and port. | -
+401 Unauthorized | The sign-in is missing or no longer valid. | - | Sign in again, or renew the token. | -
+402 Payment Required | The service wants to be paid. | - | Look at your account there. | -
+403 Forbidden | The server knows you but does not allow it, or the files cannot be read. | - | Check rights and rules for this address. | domains
+404 Not Found | There is nothing at this address. | - | Check the path and the routes of the domain. | domains
+405 Method Not Allowed | The address exists, but not for this kind of request. | - | Check whether GET or POST is right. | -
+408 Request Timeout | The browser sent too slowly. | - | Try again. | -
+409 Conflict | The thing was changed by somebody else meanwhile. | Nothing was overwritten. | Load it again and repeat the change. | -
+410 Gone | It existed once and was removed for good. | - | Remove the link to it. | -
+411 Length Required | The request does not say how large it is. | - | Check the program that sends it. | -
+412 Precondition Failed | The thing is no longer as the sender expected it. | Nothing was overwritten. | Load it again. | -
+413 Payload Too Large || 413 Request Entity Too Large | The upload is larger than the web server allows. | Nothing was stored. | Raise the limit of the web server. | domains
+414 URI Too Long | The address is too long, often because of a circle of redirects. | - | Look at the redirects. | domains
+415 Unsupported Media Type | The server does not accept this kind of content. | - | Check the header Content-Type. | -
+418 I'm a teapot | A joke that some services use to refuse programs. | - | Look whether the service blocks you. | -
+421 Misdirected Request | The request reached a server that is not responsible for this name. | - | Check certificate and name. | domains
+422 Unprocessable Entity || 422 Unprocessable Content | The form is right, but a value does not fit. | Nothing was changed. | Read the answer; it names the value. | -
+425 Too Early | The request came before the connection was safe. | - | Try again. | -
+426 Upgrade Required | The address expects a WebSocket or a newer protocol. | - | Check whether the web server passes upgrades on. | domains
+428 Precondition Required | The server wants to know which version you change. | Nothing was changed. | Load it again first. | -
+429 Too Many Requests | Too many requests came in a short time. | You are refused for a while. | Wait, and ask less often. | -
+431 Request Header Fields Too Large | The cookies or headers are too large. | - | Delete the cookies of the page. | -
+451 Unavailable For Legal Reasons | The content is blocked for legal reasons. | - | Nothing can be done technically. | -
+499 | The visitor left before the answer was ready (nginx writes this number). | Nobody saw the answer. | Look for slow pages. | logs
+500 Internal Server Error | The program itself failed. | This one request failed. | Read the log of the program at that time. | logs
+501 Not Implemented | The server does not know this kind of request. | - | Check the request. | -
+502 Bad Gateway | The web server works, but the program behind it does not answer properly. | Visitors see an error. | Look whether the program runs and on which port. | services
+503 Service Unavailable | The program is overloaded, is being changed, or no longer runs. | Visitors see an error. | Look at load and state of the program. | monitor
+504 Gateway Timeout | The program behind the web server needs too long. | Visitors see an error. | Look for slow questions to the database. | databases
+505 HTTP Version Not Supported | One side is very old. | - | Update it. | -
+507 Insufficient Storage | The other server has no space left. | Nothing was stored. | Clean up there. | disks
+520 | Cloudflare got an unexpected answer from your server. | Visitors see an error. | Look at the log of the web server. | logs
+521 | Cloudflare was refused by your server. | Visitors see an error. | Check that the web server runs and lets Cloudflare in. | security
+522 | Your server did not answer Cloudflare in time. | Visitors see an error. | Check the firewall and the load. | security
+523 | Cloudflare cannot reach the address of your server. | Visitors see an error. | Check the DNS record. | domains
+524 | Your server accepted the connection, but the answer took over 100 seconds. | Visitors see an error. | Do the work in the background. | logs
+525 | The encryption between Cloudflare and your server failed. | Visitors see an error. | Check the certificate of the server. | domains
+526 | Cloudflare does not accept the certificate of your server. | Visitors see an error. | Renew the certificate. | domains
+ERR_TOO_MANY_REDIRECTS || too many redirects || redirected you too many times | Two rules send the visitor back and forth, often between http and https. | The page does not open. | Look at the redirects, and at the encryption mode of a proxy in front. | domains
+blocked by CORS policy: * || No 'Access-Control-Allow-Origin' header is present on the requested resource | A page asks another address that has not allowed it. | The browser throws the answer away. | Let the server name the address of the page in Access-Control-Allow-Origin. | domains
+Mixed Content: * | A page with https loads something over http. | The browser leaves it out. | Use https for everything. | domains
+net::ERR_CONNECTION_REFUSED | Nobody listens at this address and port. | The page does not open. | Check that the web server runs. | services
+net::ERR_NAME_NOT_RESOLVED || DNS_PROBE_FINISHED_NXDOMAIN | There is no address for this name. | The page does not open. | Check the DNS record. | domains
+net::ERR_CONNECTION_TIMED_OUT | Nobody answers. Mostly a firewall is closed. | The page does not open. | Check the firewall here and at the provider. | security
+WebSocket connection to '*' failed: * | The web server in between does not pass the connection on. | Live updates are missing. | Let the web server pass Upgrade and Connection on. | domains

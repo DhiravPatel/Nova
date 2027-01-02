@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"unicode"
@@ -341,7 +342,7 @@ func (m *module) own(c *core.Ctx, id string, removed bool) (name, project string
 		q = `SELECT name, project FROM trm_profiles WHERE id=? AND person=?`
 	}
 	err = m.k.DB().QueryRowContext(c, q, id, c.Person.ID).Scan(&name, &project)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		err = fault.NotFound()
 	}
 	return name, project, err
@@ -442,7 +443,8 @@ func (m *module) useProfile(c *core.Ctx, in OpenIn, w *trm.OpenIn) error {
 	if err != nil {
 		return err
 	}
-	if !p.Mine && (line != "" || len(p.Env) > 0 || p.Shell != "") {
+	// A snippet can be changed by somebody else, also if the profile is one's own.
+	if p.Snippet != "" || !p.Mine && (line != "" || len(p.Env) > 0 || p.Shell != "") {
 		raw, _ := json.Marshal([]any{p.Folder, p.Shell, p.Env, line})
 		sum := sha256.Sum256(raw)
 		mark := hex.EncodeToString(sum[:16])
@@ -452,7 +454,11 @@ func (m *module) useProfile(c *core.Ctx, in OpenIn, w *trm.OpenIn) error {
 			return err
 		}
 		if had != mark && in.Seen != mark {
-			return fault.New(409, "TRM-13-LOOK", "“"+p.By+"” has written what this profile does.", "Look at it before it runs under your account.").
+			says := "“" + p.By + "” has written what this profile does."
+			if p.Mine {
+				says = "You have not seen yet what the snippet of this profile does now."
+			}
+			return fault.New(409, "TRM-13-LOOK", says, "Look at it before it runs under your account.").
 				With("seen", mark).With("start", line).With("env", p.Env).With("shell", p.Shell).With("by", p.By).With("name", p.Name)
 		}
 		if had != mark {

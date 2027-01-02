@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -48,7 +49,7 @@ func alone(t *testing.T) *helper {
 	dir := t.TempDir()
 	must(t, "/usr/bin/cp", "-a", "/etc", dir+"/etc")
 	must(t, "/usr/bin/mount", "--bind", dir+"/etc", "/etc")
-	must(t, "/usr/bin/mount", "-t", "tmpfs", "tmpfs", "/srv")
+	must(t, "/usr/bin/mount", "-t", "tmpfs", "-o", "mode=755", "tmpfs", "/srv")
 	if err := os.WriteFile("/etc/this-is-a-copy", nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +310,7 @@ func TestSTO06_T01_Grow(t *testing.T) {
 			t.Errorf("%q", got)
 		}
 		if b = h.see(t, p); b.Grow != nil {
-			t.Errorf("there is still more: %+v", b.Grow)
+			t.Errorf("%s: there is still more: %+v", kind, b.Grow)
 		}
 		if said := must(t, sfdisk, "--verify", "/dev/"+dev); !strings.Contains(said, "No errors") {
 			t.Error(said)
@@ -318,6 +319,62 @@ func TestSTO06_T01_Grow(t *testing.T) {
 		if kind == "ext4" {
 			must(t, "/usr/sbin/e2fsck", "-fn", "/dev/"+p)
 		}
+	}
+}
+
+// Three layers: the partition, the volume and the file system.
+func TestSTO06_T01_GrowVolume(t *testing.T) {
+	h := alone(t)
+	if !there("/usr/sbin/lvextend") {
+		t.Skip("no volume manager here")
+	}
+	_, dev := loop(t, 900*mib)
+	c := exec.Command(sfdisk, "--wipe", "never", "/dev/"+dev)
+	c.Stdin = strings.NewReader("label: gpt\n1 : start=2048, size=819200\n")
+	if out, err := c.CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	must(t, partx, "--update", "/dev/"+dev)
+	p, group := dev+"p1", "nvtest"+strconv.Itoa(os.Getpid())
+	must(t, "/usr/sbin/pvcreate", "-q", "/dev/"+p)
+	must(t, "/usr/sbin/vgcreate", "-q", group, "/dev/"+p)
+	t.Cleanup(func() {
+		_ = exec.Command("/bin/sh", "-c", "umount -l /srv/volume; vgremove -q -f "+group+"; pvremove -q -f /dev/"+p).Run()
+	})
+	must(t, "/usr/sbin/lvcreate", "-q", "-y", "-l", "100%FREE", "-n", "data", group)
+	real, err := filepath.EvalSymlinks("/dev/mapper/" + group + "-data")
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Base(real)
+	must(t, "/usr/sbin/mkfs.ext4", "-q", real)
+	_ = os.Mkdir("/srv/volume", 0o755)
+	must(t, "/usr/bin/mount", real, "/srv/volume")
+	_ = os.WriteFile("/srv/volume/file", []byte("stays"), 0o600)
+	b := h.see(t, name)
+	if b.Kind != "volume" || b.Grow == nil || b.Grow.Why != "" || !slices.Equal(b.Grow.Steps, []string{"partition", "volume", "filesystem"}) {
+		t.Fatalf("%+v %+v", b, b.Grow)
+	}
+	// Nobody may format what a volume stands on.
+	for _, n := range []string{dev, p} {
+		x := h.see(t, n)
+		if _, err := h.format(call(t), stoapi.FormatIn{Device: n, Size: x.Size, Mark: x.Mark, Kind: "ext4", Place: "/srv/x"}); err == nil {
+			t.Fatal("formatted below a volume:", n)
+		}
+	}
+	g, err := h.grow(call(t), stoapi.GrowIn{Device: name, Mark: b.Mark, More: 200 * mib})
+	if err != nil || g.After-g.Before < 170*mib || g.After-g.Before > 200*mib {
+		t.Fatalf("%+v %v", g, err)
+	}
+	b = h.see(t, name)
+	if b.Grow == nil {
+		t.Fatal("the rest is not offered")
+	}
+	if g, err = h.grow(call(t), stoapi.GrowIn{Device: name, Mark: b.Mark}); err != nil || g.After-g.Before < 250*mib {
+		t.Fatalf("%+v %v", g, err)
+	}
+	if got, _ := os.ReadFile("/srv/volume/file"); string(got) != "stays" {
+		t.Errorf("%q", got)
 	}
 }
 

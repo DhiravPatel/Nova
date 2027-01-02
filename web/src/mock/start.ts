@@ -18,5 +18,5 @@ export function start(): void {
   for (const m of Object.values(own)) m.default(server);
   if (sessionStorage.getItem('nova.mock.signedOut')) server.hello = { ...server.hello, signedIn: false };
   setTransport(server.transport);
-  Object.assign(globalThis, { mock: Object.assign(server, { notify: desktop.notify }) });
+  Object.assign(globalThis, { mock: Object.assign(server, { notify: desktop.notify, elsewhere: desktop.elsewhere }) });
 }

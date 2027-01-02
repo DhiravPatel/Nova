@@ -31,6 +31,10 @@ jobs:
         with: { go-version-file: go.mod, cache: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
+      - name: Nothing in the interface for programs is broken (API-07)
+        env:
+          TAG: ${{ github.ref_name }}
+        run: go run ./tools/release interface -version "${TAG#v}"
       - run: make web
       - name: Build the packages
         env:

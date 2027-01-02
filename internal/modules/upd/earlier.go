@@ -184,6 +184,7 @@ func (m *module) earlierActions() {
 			if err := m.onlyTunnel(c); err != nil {
 				return core.JobInfo{}, err
 			}
+			t.Tunnel = true // the records of that time may have an open address
 			c.Note("hole", e.Holes)
 		}
 		c.Note("from", k.Version)

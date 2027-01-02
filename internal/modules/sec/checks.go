@@ -200,8 +200,8 @@ func (m *Module) exposed(f secapi.Firewall) (out []Door) {
 }
 
 // openDoors answers the alerts from the last look. A door that somebody has
-// opened for everyone in NOVA on purpose is in the list of open points, but it
-// wakes nobody.
+// opened for everyone in NOVA on purpose, or has marked as meant to be open, is
+// in the list of open points, but it wakes nobody.
 func (m *Module) openDoors(context.Context) ([]alr.Condition, error) {
 	m.mu.Lock()
 	f, at := m.wall, m.wallAt
@@ -211,7 +211,7 @@ func (m *Module) openDoors(context.Context) ([]alr.Condition, error) {
 	}
 	out := []alr.Condition{}
 	for _, d := range m.exposed(*f) {
-		if d.Wish != nil && d.Wish.Now(m.now()).Who == fw.Everyone {
+		if d.Meant || d.Wish != nil && d.Wish.Now(m.now()).Who == fw.Everyone {
 			continue
 		}
 		name := d.Program

@@ -28,6 +28,7 @@ func init() {
 		"alerts.window.set":    {{in: quiet, fails: "INVALID"}},
 		"alerts.window.extend": deny(M{"id": "@window", "minutes": 30}),
 		"alerts.window.end":    deny(M{"id": "@window"}),
+		"mon.space.count":      mine("it counts only projects that the person may see; TestMON08_SpaceOfProjects in mon tries it with everything except one project"),
 		"mon.use":              mine("a right on one project opens no measurements yet; TestMON08 in mon tries it with everything except one project"),
 		"mon.changes":          mine("a right on one project opens no measurements yet; TestMON14 in mon tries it with everything except one project"),
 		"mon.checks":           look,

@@ -11,9 +11,9 @@ const user = userEvent.setup();
 it('LOG02 T01: offers the logs of services, kernel and files and follows one', async () => {
   const s = await mock(logs);
   const r = await renderApp(app, { texts });
-  expect(await screen.findByText('Choose a log to follow it.')).toBeTruthy();
+  expect(await screen.findByText('Choose a source, or look at the errors of the last hour.')).toBeTruthy();
   await user.click(await screen.findByRole('button', { name: /^nginx$/ }));
-  expect(r.params()).toMatchObject({ source: 'service:nginx.service' });
+  expect(r.params()).toMatchObject({ sources: ['service:nginx.service'] });
   expect(await screen.findByText(/Connection refused/)).toBeTruthy();
   expect(screen.getByText('2 times')).toBeTruthy();
   expect(await problems()).toEqual([]);
@@ -23,7 +23,7 @@ it('LOG02 T01: offers the logs of services, kernel and files and follows one', a
 it('says when nothing was written', async () => {
   await mock(logs);
   await renderApp(app, { texts, params: { source: 'service:cron.service' } });
-  expect(await screen.findByText('Nothing has been written here yet.')).toBeTruthy();
+  expect(await screen.findByText('Nothing was written.')).toBeTruthy();
 });
 
 it('LOG10 T01 T02 T08: tests, refuses, adds, removes and brings back a pattern', async () => {
@@ -48,6 +48,6 @@ it('LOG10 T01 T02 T08: tests, refuses, adds, removes and brings back a pattern',
 it('LOG10 T06: people without the right do not see the patterns', async () => {
   onlyPermissions(await mock(logs), ['logs.read']);
   await renderApp(app, { texts, params: { view: 'hiding' } });
-  expect(await screen.findByText('Choose a log to follow it.')).toBeTruthy();
-  expect(screen.queryByText('Hidden secrets')).toBeNull();
+  expect(await screen.findByText('Choose a source, or look at the errors of the last hour.')).toBeTruthy();
+  expect(screen.queryByRole('tab', { name: 'Hidden secrets' })).toBeNull();
 });

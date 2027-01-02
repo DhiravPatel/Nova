@@ -1,0 +1,57 @@
+{
+ "id": "gotify",
+ "name": "Gotify",
+ "purpose": "for messages from your own programs to your phone",
+ "words": [
+  "notifications",
+  "push",
+  "messages",
+  "alerts"
+ ],
+ "icon": "bell",
+ "licence": "MIT",
+ "home": "https://gotify.net",
+ "source": "https://github.com/gotify/server",
+ "people": 63,
+ "arch": [
+  "amd64",
+  "arm64",
+  "386",
+  "arm",
+  "riscv64"
+ ],
+ "web": {
+  "service": "web",
+  "port": 80
+ },
+ "account": {
+  "kind": "generated",
+  "user": "admin",
+  "secret": "GOTIFY_DEFAULTUSER_PASS",
+  "text": "Sign in with this name and the password that NOVA has made."
+ },
+ "secrets": [
+  {
+   "name": "GOTIFY_DEFAULTUSER_PASS",
+   "length": 32
+  }
+ ],
+ "versions": [
+  {
+   "version": "3.2.0",
+   "date": "2026-12-04",
+   "small": false,
+   "changes": [],
+   "file": "3.2.0.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "3.2.0",
+  "arch": "arm64",
+  "rest": 30,
+  "most": 30,
+  "seconds": 6,
+  "space": 233
+ }
+}

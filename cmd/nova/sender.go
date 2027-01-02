@@ -9,7 +9,9 @@ import (
 
 	"github.com/nova-desktop/nova/internal/carry"
 	"github.com/nova-desktop/nova/internal/modules/alr/sender"
+	"github.com/nova-desktop/nova/internal/modules/cld/cloud"
 	"github.com/nova-desktop/nova/internal/modules/mon/ask"
+	"github.com/nova-desktop/nova/internal/modules/sec/weak"
 	"github.com/nova-desktop/nova/internal/paths"
 	"github.com/nova-desktop/nova/internal/rpc"
 	"github.com/nova-desktop/nova/internal/setup"
@@ -34,6 +36,8 @@ func init() {
 		s := sender.New()
 		s.More = carry.ForSender()
 		maps.Copy(s.More, ask.Handlers())
+		maps.Copy(s.More, cloud.Handlers())
+		maps.Copy(s.More, weak.Handlers())
 		notifyReady()
 		return sender.Serve(ctx, l, s, core, slog.Default(), d.Dev)
 	}

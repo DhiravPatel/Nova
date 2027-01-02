@@ -106,6 +106,12 @@ func (m *Module) load(ctx context.Context) error {
 			continue
 		}
 		m.live[a.key()] = a
+		if len(a.Untold) > 0 { // it ended before the channels were told
+			m.groupAt = m.now()
+			for _, what := range a.Untold {
+				m.group = append(m.group, told{*a, what})
+			}
+		}
 		if (a.active() || a.CauseLeft) && r.Unit != "percent" && r.ID != noAnswer && r.ID != burst && a.Many == 0 && (r.Own == nil || r.Own.Condition == onEvent) {
 			m.held[a.key()] = &held{Condition: Condition{Rule: a.Rule, Object: a.Object, Value: a.Value, Detail: a.Detail, count: a.Count, need: a.Need}, last: core.ParseTime(a.Told)}
 		}

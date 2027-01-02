@@ -2,6 +2,7 @@ import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
 import { format, useAction, useWindow, useWish } from '@/sdk';
+import { display } from '@/shared/names';
 import { Badge, Button, Checkbox, Code, Dialog, Field, Form, LinkButton, List, Notice, Page, Section, TextInput, Time, View } from '@/ui';
 import type { OldJob, OldTable, OldTables, Schedule } from './types.ts';
 
@@ -31,6 +32,7 @@ export function Tables({ schedules }: { schedules: Schedule[] }) {
                         {j.odd && <Badge tone="warning">{t('tables.odd')}</Badge>}
                         {j.silent && <Badge tone="warning">{t('tables.silent')}</Badge>}
                         {j.left && <Badge tone="danger">{t(`tables.${j.left}`, { account: j.account ?? '' })}</Badge>}
+                        {j.found && <Badge>{j.projectName ? t('tables.foundWith', { project: display(j.projectName) }) : t('tables.found')}</Badge>}
                         {j.schedule && <Badge tone="info">{t('tables.taken')}</Badge>}
                       </span>
                     </div>

@@ -65,3 +65,9 @@ func KindOf(program string, port int) Kind {
 	}
 	return Kind{"program", Other}
 }
+
+// Delicate tells whether nobody in the internet should reach such a program:
+// databases, stores and queues, tools for management, and shared folders.
+func Delicate(k Kind) bool {
+	return k.Class == Database || k.Class == Engine || slices.Contains([]string{"nats", "kafka", "grafana", "prometheus", "files", "printing"}, k.ID)
+}

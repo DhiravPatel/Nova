@@ -52,6 +52,7 @@ type Overview struct {
 	Servers   []entry.Server `json:"servers"`
 	Holders   []entry.Holder `json:"holders"`
 	Offers    []string       `json:"offers"`
+	Adopted   []Adopted      `json:"adopted"`
 	Self      names.Self     `json:"self"`
 	Projects  []Named        `json:"projects"`
 	Limits    Limits         `json:"limits"`
@@ -116,7 +117,7 @@ func mainRoute(r *record) Route {
 }
 
 func (m *Module) overview(c *core.Ctx, _ struct{}) (Overview, error) {
-	out := Overview{Addresses: []Address{}, Servers: []entry.Server{}, Holders: []entry.Holder{}, Offers: []string{}, Self: names.Self{V4: []string{}, V6: []string{}}, Projects: []Named{}, Limits: limits}
+	out := Overview{Addresses: []Address{}, Servers: []entry.Server{}, Holders: []entry.Holder{}, Offers: []string{}, Adopted: []Adopted{}, Self: names.Self{V4: []string{}, V6: []string{}}, Projects: []Named{}, Limits: limits}
 	l, err := m.lookAt(c, false)
 	if err != nil {
 		return out, err
@@ -136,6 +137,7 @@ func (m *Module) overview(c *core.Ctx, _ struct{}) (Overview, error) {
 		out.Addresses = append(out.Addresses, x)
 	}
 	out.Servers, out.Holders, out.Offers = m.withContainers(c, l.Servers), l.Holders, l.Offers
+	out.Adopted = m.adopted(c, out.Servers)
 	if !c.MayAll("domains.read") {
 		out.Servers, out.Holders = []entry.Server{}, []entry.Holder{} // the web sites of everybody
 	}

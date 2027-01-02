@@ -127,6 +127,29 @@ export default defineMock(({ handle, emit }) => {
     return {};
   });
 
+  // ---- The command-line companion (API-02). BCDF-GHJK waits near by, XWVT-ZZZZ somewhere else.
+  const waiting: Record<string, { device: string; ip: string; agent: string; here: boolean }> = {
+    'BCDF-GHJK': { device: 'laptop', ip: '198.51.100.7', agent: 'nova-companion/1.0', here: true },
+    'XWVT-ZZZZ': { device: 'unknown-host', ip: '203.0.113.66', agent: '', here: false },
+  };
+  const waits = (code: string) => {
+    const c = code.toUpperCase().replace(/[^A-Z]/g, '').replace(/^(.{4})/, '$1-');
+    if (!waiting[c]) throw fault('IAM-COMPANION-GONE', 'Nobody is waiting with this code.', { status: 404, next: 'Codes work for ten minutes. Start “nova sign-in” again and type the new code.' });
+    return c;
+  };
+  handle('iam.companion.look', ({ code }) => { const c = waits(code); return { code: c, ...waiting[c], days: 365 }; });
+  handle('iam.companion.allow', ({ code, days }, c) => {
+    const w = waiting[waits(code)]!;
+    if (days < 1 || days > 365) throw fault('INVALID', 'Choose a shorter time.', { status: 422, data: { field: 'days', most: 365 } });
+    c.fresh();
+    delete waiting[waits(code)];
+    const made = token(`t${tokens.length + 1}`, `Companion on ${w.device}`, { days, usedAt: '', usedFrom: '', usedBy: '', createdAt: ago(0), until: ago(-days * 1440) });
+    tokens = [made, ...tokens];
+    emit('token.created', { kind: 'token', id: made.id, name: made.name });
+    return made;
+  });
+  handle('iam.companion.refuse', ({ code }) => { delete waiting[waits(code)]; return {}; });
+
   // ---- New devices (IAM-15)
   let news = [
     { id: 'n1', device: 'Chrome, Windows', ip: '203.0.113.50', mode: 'public', method: 'password', at: ago(30), strong: true, state: 'open', sent: 'sent', here: false, active: true },

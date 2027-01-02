@@ -43,8 +43,6 @@ type helper struct {
 	loops  bool                        // tests use loop devices, which are never offered otherwise
 }
 
-var devicesOps = []string{stoapi.OpDevices, stoapi.OpFormat, stoapi.OpMount, stoapi.OpUnmount, stoapi.OpGrow, stoapi.OpSwap}
-
 // Register adds the operations.
 func Register(r *ops.Registry) {
 	h := &helper{dir: safefs.Name(paths.FromEnv().State), root: os.Getuid() == 0, log: slog.Default(),

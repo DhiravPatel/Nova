@@ -179,7 +179,7 @@ func (m *Module) programs(c *core.Ctx, in programsIn, s *rpc.Stream) error {
 				continue
 			}
 			if o, ok := own[p.Key()]; ok {
-				p.File, p.FileGone, p.Read, p.Write = o.File, o.Gone, o.Read, o.Write
+				p.File, p.FileGone, p.Read, p.Write, p.Connections = o.File, o.Gone, o.Read, o.Write, o.Connections
 			}
 			now[p.ID] = p
 			u := use[p.Group]

@@ -182,6 +182,8 @@ type Newer struct {
 	// Fault says why the registry could not be asked.
 	Fault string `json:"fault,omitempty"`
 	At    string `json:"at"`
+	// Notes is where the publisher writes what is new, as the image says.
+	Notes string `json:"notes,omitempty"`
 	skip  string
 }
 
@@ -221,25 +223,20 @@ func (m *Module) newer(ctx context.Context) ([]Newer, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := m.k.DB().QueryContext(ctx, `SELECT engine,name,image,have,target,digest,kind,large,skip,fault,at FROM ctr_newer ORDER BY name`)
+	rows, err := m.k.DB().QueryContext(ctx, `SELECT engine,name,image,have,target,digest,kind,large,skip,fault,at,notes FROM ctr_newer ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	now := map[string]Row{}
-	m.every(func(r *Row) {
-		if !r.Kept {
-			now[ruleKey(r.Engine, r.Name)] = *r
-		}
-	})
+	now := m.named()
 	out := []Newer{}
 	for rows.Next() {
 		var n Newer
-		if err := rows.Scan(&n.Engine, &n.Name, &n.Image, &n.Have, &n.Target, &n.Digest, &n.Kind, &n.Large, &n.skip, &n.Fault, &n.At); err != nil {
+		if err := rows.Scan(&n.Engine, &n.Name, &n.Image, &n.Have, &n.Target, &n.Digest, &n.Kind, &n.Large, &n.skip, &n.Fault, &n.At, &n.Notes); err != nil {
 			return nil, err
 		}
 		r, ok := now[ruleKey(n.Engine, n.Name)]
-		if !ok {
+		if !ok || r.Kept {
 			continue
 		}
 		n.Container, n.Checked = r.ID, r.CheckKind != "" || r.Health != ""
@@ -351,7 +348,7 @@ func (m *Module) askRegistries(c *core.Ctx, pause time.Duration) (asked int, err
 			if !ok {
 				f = m.standardFollow()
 			}
-			n := Newer{Engine: kind, Name: r.Name, Image: image, Have: sums[0], skip: was[2]}
+			n := Newer{Engine: kind, Name: r.Name, Image: image, Have: sums[0], skip: was[2], Notes: pageOf(l.Images, r.ID)}
 			m.lookFor(c, r, &n, sums, f.Follow, known)
 			asked++
 			if c.Err() != nil {
@@ -360,13 +357,22 @@ func (m *Module) askRegistries(c *core.Ctx, pause time.Duration) (asked int, err
 			if n.Fault != "" && at != "" && was[0] == image {
 				continue // what was known stays, and the next look tries again
 			}
-			if err := m.exec1(c, `INSERT INTO ctr_newer VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(engine,name) DO UPDATE SET image=excluded.image,have=excluded.have,target=excluded.target,digest=excluded.digest,kind=excluded.kind,large=excluded.large,fault=excluded.fault,at=excluded.at`,
-				n.Engine, n.Name, n.Image, n.Have, n.Target, n.Digest, n.Kind, n.Large, n.skip, n.Fault, core.Now()); err != nil {
+			if err := m.exec1(c, `INSERT INTO ctr_newer VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(engine,name) DO UPDATE SET image=excluded.image,have=excluded.have,target=excluded.target,digest=excluded.digest,kind=excluded.kind,large=excluded.large,fault=excluded.fault,at=excluded.at,notes=excluded.notes`,
+				n.Engine, n.Name, n.Image, n.Have, n.Target, n.Digest, n.Kind, n.Large, n.skip, n.Fault, core.Now(), n.Notes); err != nil {
 				return asked, err
 			}
 		}
 	}
 	return asked, nil
+}
+
+func pageOf(l []api.Image, container string) string {
+	for _, x := range l {
+		if slices.ContainsFunc(x.Users, func(u api.User) bool { return u.ID == container }) {
+			return x.Page
+		}
+	}
+	return ""
 }
 
 // sumsOf are the fingerprints under which a registry knows the image that a
@@ -893,8 +899,7 @@ func (m *Module) updates(ctx context.Context, where string, args ...any) ([]Upda
 		return nil, err
 	}
 	defer rows.Close()
-	now := map[string]Row{}
-	m.every(func(r *Row) { now[ruleKey(r.Engine, r.Name)] = *r })
+	now := m.named()
 	out := []UpdateView{}
 	for rows.Next() {
 		var u UpdateView

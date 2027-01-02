@@ -203,6 +203,9 @@ func (s *screen) until(t testing.TB, text string) {
 }
 
 func (s *screen) typ(text string) {
+	// Only after the first message it is known at which position typing goes on.
+	for s.att == nil && s.step() {
+	}
 	b := binary.BigEndian.AppendUint64([]byte{keep.KBytes}, s.sent)
 	_, _ = s.c.Write(append(b, text...))
 	s.sent += uint64(len(text))

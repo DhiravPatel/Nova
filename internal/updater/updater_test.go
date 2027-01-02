@@ -221,6 +221,7 @@ type fake struct {
 	away               atomic.Bool
 	log                []string
 	counts             map[string]Counts
+	carryFails         bool
 }
 
 func (f *fake) Count(_ context.Context, records string) (Counts, error) {
@@ -313,6 +314,14 @@ func (f *fake) Restore(from, _ string) error {
 	}
 	f.records = r
 	f.act("restored")
+	return nil
+}
+func (f *fake) Carry(_ context.Context, present string, tunnel bool) error {
+	_, ok := f.copies[present]
+	f.act(fmt.Sprintf("carry %v %v", ok, tunnel))
+	if f.carryFails {
+		return errors.New("the records have another form")
+	}
 	return nil
 }
 func (f *fake) Healthy(_ context.Context, v string, _ time.Duration) error {

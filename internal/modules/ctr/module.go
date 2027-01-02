@@ -53,6 +53,8 @@ type Module struct {
 	looking  sync.Mutex           // one look at the registries at a time
 	counting map[string]bool      // engines whose volumes are being measured
 	counted  map[string]time.Time // when that began last
+	// volumesSeen is the last look at the volumes, by engine.
+	volumesSeen map[string]volumesLook
 }
 
 const (
@@ -72,7 +74,12 @@ CREATE INDEX ctr_kept_now ON ctr_kept(now_id);
 CREATE TABLE ctr_removed (id TEXT PRIMARY KEY, engine TEXT NOT NULL, name TEXT NOT NULL, project TEXT NOT NULL, plan TEXT NOT NULL, removed TEXT NOT NULL, kept TEXT NOT NULL, at TEXT NOT NULL, person TEXT NOT NULL) STRICT;
 CREATE TABLE ctr_rule (engine TEXT NOT NULL, name TEXT NOT NULL, action TEXT NOT NULL CHECK (action IN ('tell','restart','limited')), times INTEGER NOT NULL, minutes INTEGER NOT NULL, pending TEXT NOT NULL, at TEXT NOT NULL, person TEXT NOT NULL, PRIMARY KEY (engine, name)) STRICT;
 CREATE TABLE ctr_limit (container TEXT PRIMARY KEY, engine TEXT NOT NULL, before TEXT NOT NULL, after TEXT NOT NULL, at TEXT NOT NULL, person TEXT NOT NULL) STRICT;
-`, stackSteps + registrySteps + imageSteps}
+`, stackSteps + registrySteps + imageSteps, `
+ALTER TABLE ctr_newer ADD COLUMN notes TEXT NOT NULL DEFAULT '';
+`, `
+-- Copies of volumes for a backup, which are removed afterwards (CTR-18).
+CREATE TABLE ctr_snap (volume TEXT PRIMARY KEY, engine TEXT NOT NULL) STRICT;
+`}
 
 var volatileSteps = []string{`
 CREATE TABLE ctr_history (n INTEGER PRIMARY KEY, engine TEXT NOT NULL, container TEXT NOT NULL, name TEXT NOT NULL, project TEXT NOT NULL, service TEXT NOT NULL, at TEXT NOT NULL, before TEXT NOT NULL, state TEXT NOT NULL, reason TEXT NOT NULL, code INTEGER NOT NULL, person TEXT NOT NULL) STRICT;
@@ -87,7 +94,7 @@ func Register(k *core.Kernel) error { return fresh(k).register() }
 
 func fresh(k *core.Kernel) *Module {
 	m := &Module{k: k, readers: accounts.Here(), cloud: sync.OnceValue(rented), engines: map[string]*engine{}, subs: map[chan struct{}]struct{}{}, acts: map[string]string{}, plans: map[string]plan{},
-		own: map[string]string{}, health: map[string]Rule{}, again: map[string][]time.Time{}, curing: map[string]bool{}, fate: map[string]core.Data{}, doors: map[string]door{}, counting: map[string]bool{}, counted: map[string]time.Time{}}
+		own: map[string]string{}, health: map[string]Rule{}, again: map[string][]time.Time{}, curing: map[string]bool{}, fate: map[string]core.Data{}, doors: map[string]door{}, counting: map[string]bool{}, counted: map[string]time.Time{}, volumesSeen: map[string]volumesLook{}}
 	m.use = m.measured
 	return m
 }

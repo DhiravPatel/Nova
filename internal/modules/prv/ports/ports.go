@@ -23,6 +23,16 @@ type Listener struct {
 	Cgroup  uint64 // of the program that made the socket, 0 if not known
 }
 
+// theirs corrects to whom a door belongs. The worker of an account never
+// listens on the network by itself, so what listens in its control group was
+// started by the person, for example in a terminal of NOVA.
+func theirs(u procs.Unit, uid uint32) procs.Unit {
+	if u.InWorker() {
+		return procs.Session(uid)
+	}
+	return u
+}
+
 // Entry is a program that listens on a port, with all of its addresses.
 type Entry struct {
 	Port      int      `json:"port"`

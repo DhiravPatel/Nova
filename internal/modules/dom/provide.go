@@ -122,6 +122,32 @@ type Of struct {
 	Services []string // parts of the project to which it leads
 }
 
+// Shown is a folder whose files the front door hands out.
+type Shown struct {
+	Folder  string
+	Names   []string
+	Project string
+}
+
+// Folders are all folders of active addresses, for the search for secrets
+// that anybody can download (SEC-10).
+func (m *Module) Folders() []Shown {
+	out := []Shown{}
+	for _, r := range m.list() {
+		if r.State == off {
+			continue
+		}
+		for _, q := range r.Routes {
+			for _, w := range q.ways() {
+				if t := w.Target; t.Kind == folder && t.Folder != "" {
+					out = append(out, Shown{t.Folder, slices.Clone(r.Names), r.Project})
+				}
+			}
+		}
+	}
+	return out
+}
+
 func (m *Module) Addresses(project string) []Of {
 	out := []Of{}
 	for _, r := range m.list() {
@@ -135,6 +161,26 @@ func (m *Module) Addresses(project string) []Of {
 		}
 		if r.State != off && project != "" && (r.Project == project || len(x.Services) > 0) {
 			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// Unproven names the addresses of a project whose visitors have no valid
+// certificate at this moment, for the readiness list (PRJ-13).
+func (m *Module) Unproven(project string) []string {
+	out := []string{}
+	for _, a := range m.Addresses(project) {
+		r := m.get(a.ID)
+		if r == nil || r.Shield != "" { // a protective service answers visitors
+			continue
+		}
+		m.mu.RLock()
+		q := m.certs[r.Certificate]
+		good := q != nil && q.good(m.now()) && q.fits(r.Names)
+		m.mu.RUnlock()
+		if !good {
+			out = append(out, a.Name)
 		}
 	}
 	return out

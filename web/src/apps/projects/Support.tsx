@@ -106,7 +106,7 @@ function WarnDialog({ l, p, name, onClose }: { l: UsedLine; p: Affected; name: s
   const [until, setUntil] = useState(() => inDays(30));
   const [reason, setReason] = useState('');
   const [days, setDays] = useState<number | null>(p.days);
-  const both = { faults: 'inline', invalidate: ['runtimes.support', 'projects.support'], onDone: onClose } as const;
+  const both = { faults: 'inline' as const, invalidate: ['runtimes.support', 'projects.support'], onDone: onClose };
   const later = useAction<Record<string, string>>('projects.support.later', { ...both, done: () => t('support.postponed') });
   const lead = useAction<{ project: string; days: number }>('projects.support.warn', { ...both, done: () => t('support.leadSet') });
   return (

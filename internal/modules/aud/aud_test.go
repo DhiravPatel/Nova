@@ -29,6 +29,13 @@ func (t thing) Object() core.Object {
 	return core.Object{Kind: "file", ID: "/srv/" + t.Name, Name: t.Name}
 }
 
+// fresh is something that gets its identity while it is made.
+type fresh struct {
+	Name string `json:"name"`
+}
+
+func (f fresh) Object() core.Object { return core.Object{Kind: "file", Name: f.Name} }
+
 type kit struct {
 	*coretest.Kit
 	m    *module
@@ -39,6 +46,10 @@ func start(t testing.TB, dir string) *kit {
 	t.Helper()
 	x := &kit{hold: make(chan struct{})}
 	x.Kit = coretest.NewIn(t, dir, dsk.Register, func(k *core.Kernel) (err error) {
+		core.Handle(k, core.Action{Name: "t.make", Feature: "FIL-08"}, func(c *core.Ctx, in fresh) (struct{}, error) {
+			c.Target = core.Object{Kind: "file", ID: "/srv/" + in.Name, Name: in.Name}
+			return struct{}{}, nil
+		})
 		core.Handle(k, core.Action{Name: "t.trash", Feature: "FIL-08"}, func(c *core.Ctx, in thing) (struct{}, error) {
 			switch in.Name {
 			case "bad":

@@ -2,7 +2,7 @@ import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
 import { format } from '@/sdk';
-import { State } from '@/ui';
+import { LineButton, State } from '@/ui';
 import { tones, whoOf } from './log.ts';
 import type { Entry, Happening } from './types.ts';
 import { sentence } from './words.ts';
@@ -33,11 +33,11 @@ export function Sentences({ entries, events = [], onOpen }: { entries: Entry[]; 
     days.set(d, [...(days.get(d) ?? []), l]);
   }
   const one = (e: Entry) => (
-    <button type="button" data-inset-focus="" onClick={() => onOpen(e)} className="flex min-h-(--row) w-full flex-wrap items-baseline gap-x-3 px-(--pad) py-2 text-start hover:bg-hover">
+    <LineButton onClick={() => onOpen(e)}><span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 px-1 py-2">
       <span className="w-12 shrink-0 text-small text-soft tabular-nums">{format.time(e.at)}</span>
       <span className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">{sentence(t, e)}<span className="block text-small text-soft">{whoOf(t, e)}</span></span>
       {e.result !== 'done' && <State tone={tones[e.result]}>{t(`results.${e.result}`)}</State>}
-    </button>
+    </span></LineButton>
   );
   return [...days].map(([day, list]) => (
     <section key={day} aria-label={day}>
@@ -57,11 +57,11 @@ export function Sentences({ entries, events = [], onOpen }: { entries: Entry[]; 
           const why = l.raised[0]!.raisedFor;
           return (
             <li key={l.key}>
-              <button type="button" aria-expanded={shown} data-inset-focus="" onClick={() => setOpen((o) => { const n = new Set(o); if (!n.delete(l.key)) n.add(l.key); return n; })} className="flex min-h-(--row) w-full items-baseline gap-x-3 px-(--pad) py-2 text-start hover:bg-hover">
+              <LineButton expanded={shown} onClick={() => setOpen((o) => { const n = new Set(o); if (!n.delete(l.key)) n.add(l.key); return n; })}><span className="flex min-w-0 flex-1 items-baseline gap-x-3 px-1 py-2">
                 <span className="w-12 shrink-0 text-small text-soft tabular-nums">{format.time(l.at)}</span>
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t('raised', { count: l.raised.length, why: why ? 'yes' : 'none', reason: why ?? '' })}<span className="block text-small text-soft">{whoOf(t, l.raised[0]!)}</span></span>
                 <ChevronRight size={16} aria-hidden className={`self-center text-soft ${shown ? 'rotate-90' : ''}`} />
-              </button>
+              </span></LineButton>
               {shown && <ul className="divide-y divide-line border-l-2 border-accent">{l.raised.map((e) => <li key={e.id}>{one(e)}</li>)}</ul>}
             </li>
           );

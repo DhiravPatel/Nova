@@ -17,8 +17,8 @@ Module `internal/modules/dom`, app `web/src/apps/domains` (id `domains`, module 
 
 | Action | Permission | Input → answer |
 |---|---|---|
-| `domains.overview` | read | → `{addresses: Address[], entrance: Entrance, servers: api.Server[], holders: api.Holder[], offers[], self: names.Self, projects[{id,name}], limits}` |
-| `domains.find` | read | reads the present web servers anew → `{servers, holders, offers}`. A web server in a container and Traefik also come here: role `watch`, each site with `special` (its label), so they are only looked at. Needs the right on the whole server, because it shows the sites of everybody |
+| `domains.overview` | read | → `{addresses: Address[], entrance: Entrance, servers: api.Server[], holders: api.Holder[], offers[], self: names.Self, projects[{id,name}], limits, adopted}` |
+| `domains.find` | read | reads the present web servers anew → `{servers, holders, offers, adopted}`; `adopted[{kind, file, line, project, projectName}]` are sites taken over under Getting started, only those whose project the person may see. A web server in a container and Traefik also come here: role `watch`, each site with `special` (its label), so they are only looked at. Needs the right on the whole server, because it shows the sites of everybody |
 | `domains.entrance.install` | adopt, Critical, `confirm.object` = "Web server" | `{kind}` → job |
 | `domains.entrance.role` | adopt, Critical, same object | `{kind, role: watch\|add}` → `{entrance}`; `watch` is refused while NOVA has addresses there |
 | `domains.entrance.compare` | adopt, View | `{kind, file}` → `{before: entrance.FoundSite[], after: Address[]}`: what taking over would do. An action of its own, because the kernel asks for the confirmation of a critical one before it runs |

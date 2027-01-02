@@ -1,14 +1,14 @@
 import { Plus, Trash2, WandSparkles } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
-import { toFault, useCan, useRun, useUnsaved, useWish, wish, type Fault } from '@/sdk';
+import { invalidate, toFault, useCan, useRun, useUnsaved, useWish, wish, type Fault } from '@/sdk';
 import { Button, Checkbox, Combobox, Disclosure, Field, FileButton, Form, IconButton, JobProgress, LinkButton, List, Notice, PasswordInput, Section, Segmented, Select, Skeleton, TextInput } from '@/ui';
 import { GuardReason } from '../Create.tsx';
 import { Findings } from '../parts.tsx';
 import type { EngineState } from '../types.ts';
 import type { FileEditorHandle } from './FileEditor.tsx';
 import { DoneView, FilesDiff, PlanView } from './parts.tsx';
-import type { Checked, File, Issue, PartDone, StackDetail, Variable, Wish } from './types.ts';
+import type { Applied, Checked, File, FromProject, Issue, PartDone, StackDetail, Variable, Wish } from './types.ts';
 
 const FileEditor = lazy(() => import('./FileEditor.tsx'));
 const first = 'services:\n  web:\n    image: nginx:1.29\n    ports:\n      - "8080:80"\n';
@@ -24,18 +24,24 @@ export function invent(): string {
   return out;
 }
 
+/** Files that were written into a project under version control, so that a commit is suggested. */
+export interface Wrote { project: string; files: string[] }
+
 /** The files of a stack, what they mean, and the way to carry them out. `old` is missing for a new one. */
-export function Edit({ old, engines, take, done, back }: { old?: StackDetail; engines: EngineState[]; take?: { name: string; engine: string }; done: (name: string, engine: string) => void; back: () => void }) {
+export function Edit({ old, engines, take, done, back }: { old?: StackDetail; engines: EngineState[]; take?: { name: string; engine: string }; done: (name: string, engine: string, wrote?: Wrote) => void; back: () => void }) {
   const t = useT('ctr');
   const [engine, setEngine] = useState(old?.engine ?? take?.engine ?? engines[0]?.kind ?? 'docker');
   const [name, setName] = useState(old?.name ?? take?.name ?? '');
   const [project, setProject] = useState(old?.project ?? '');
   const [env, setEnv] = useState(old?.env || 'development');
+  const [folder, setFolder] = useState(old?.project ? old.folder ?? '' : '');
+  // What the person began with. Somebody else may carry out something meanwhile, and no text is lost by that.
+  const [from, setFrom] = useState(old);
   const [files, setFiles] = useState<File[]>(old?.current.files ?? [{ name: 'compose.yaml', text: take ? '' : first }]);
   const [at, setAt] = useState(0);
   const [profiles, setProfiles] = useState<string[]>(old?.current.profiles ?? []);
   const [typed, setTyped] = useState<Typed>({});
-  const [how, setHow] = useState({ pull: false, orphans: false, all: false, adopt: false, byHand: false });
+  const [how, setHow] = useState({ pull: false, orphans: false, all: false, adopt: false, byHand: false, write: false });
   const [base, setBase] = useState(old?.version ?? 0);
   const [checked, setChecked] = useState<Checked>();
   const [checkFault, setCheckFault] = useState<Fault | null>(null);
@@ -51,8 +57,8 @@ export function Edit({ old, engines, take, done, back }: { old?: StackDetail; en
 
   const input = useMemo((): Wish => {
     const pick = (secret: boolean) => Object.fromEntries(Object.entries(typed).filter(([, v]) => v.secret === secret && v.value !== '').map(([k, v]) => [k, v.value]));
-    return { engine, name, ...(project && { project }), ...(project && { env }), ...(old?.title && { title: old.title }), files, profiles, values: pick(false), secrets: pick(true), base, ...how };
-  }, [engine, name, project, env, old?.title, files, profiles, typed, base, how]);
+    return { engine, name, ...(project && { project }), ...(project && { env }), ...(old?.title && { title: old.title }), ...(project && folder && { folder }), files, profiles, values: pick(false), secrets: pick(true), base, ...how };
+  }, [engine, name, project, env, old?.title, folder, files, profiles, typed, base, how]);
 
   // Checked a moment after the last key. Only the answer to the newest question counts.
   useEffect(() => {
@@ -66,10 +72,11 @@ export function Edit({ old, engines, take, done, back }: { old?: StackDetail; en
     return () => clearTimeout(x);
   }, [input, good, files]);
 
-  const dirty = files !== old?.current.files && (!!old || files[0]!.text !== first) || Object.keys(typed).length > 0;
+  const dirty = files !== from?.current.files && (!!old || files[0]!.text !== first) || Object.keys(typed).length > 0;
   const words = () => ({ title: t(old ? 'stacks.askUpdate' : 'stacks.askNew', { name }), body: t(old ? 'stacks.askUpdateBody' : 'stacks.askNewBody'), verb: t(old ? 'stacks.updateName' : 'stacks.startName', { name }), keep: t('stacks.leave') });
-  const safe = useRun<Wish>('stacks.apply', () => done(name, engine), words);
-  const risky = useRun<Wish>('stacks.apply.risky', () => done(name, engine), () => ({ ...words(), body: t('stacks.askRisky') }));
+  const over = (o: Applied) => done(name, engine, o.repository && o.written?.length && project ? { project, files: o.written } : undefined);
+  const safe = useRun<Wish, Applied>('stacks.apply', over, words);
+  const risky = useRun<Wish, Applied>('stacks.apply.risky', over, () => ({ ...words(), body: t('stacks.askRisky') }));
   const plan = checked?.plan;
   const run = plan?.critical || risky.fault || risky.busy ? risky : safe;
   const { fault } = run;
@@ -77,12 +84,22 @@ export function Edit({ old, engines, take, done, back }: { old?: StackDetail; en
   const clear = () => { safe.clear(); risky.clear(); };
   const go = (reason?: string) => { clear(); void (plan?.critical ? risky : safe).go({ ...input, ...(reason && { reason, mark: plan?.mark }) }); };
 
+  // A stack of which only some parts run is a version too, and the next attempt goes on from there.
+  const partly = fault?.code === 'CTR-21-E3' ? Number(fault.data?.['version'] ?? 0) : 0;
+  useEffect(() => { if (partly) setBase(partly); }, [partly]);
+  const newer = !!old && old.version > base && !run.busy && !partly;
+  // Who has typed nothing simply gets the newest text.
+  useEffect(() => {
+    if (!newer || dirty) return;
+    setFrom(old); setBase(old.version); setFiles(old.current.files ?? []); setProfiles(old.current.profiles); setAt(0);
+  }, [newer, dirty, old]);
+
   const wrong = (checked?.issues ?? []).filter((i) => !i.hint);
   const empty = (checked?.variables ?? []).filter((v) => v.missing);
   const byHand = plan?.parts.filter((p) => p.byHand) ?? [];
   const orphans = plan?.parts.filter((p) => p.action === 'orphan' || (p.action === 'remove' && how.orphans)) ?? [];
   const stop = !good ? t('stacks.nameFirst') : wrong.length ? t('stacks.issuesFirst', { count: wrong.length }) : empty.length ? t('stacks.valuesFirst', { names: empty.map((v) => v.name).join(', '), count: empty.length })
-    : plan?.verdict === 'refused' ? t('judge.refused') : plan?.taken.length ? t('stacks.takenFirst') : plan?.adopt && !how.adopt ? t('stacks.adoptFirst') : byHand.length && !how.byHand ? t('stacks.byHandFirst') : plan?.parts.some((p) => p.build) ? t('stacks.noBuild') : checkFault ? checkFault.message : undefined;
+    : plan?.verdict === 'refused' ? t('judge.refused') : plan?.taken.length ? t('stacks.takenFirst') : plan?.adopt && !how.adopt ? t('stacks.adoptFirst') : byHand.length && !how.byHand ? t('stacks.byHandFirst') : checkFault ? checkFault.message : undefined;
   const put = (i: number, more: Partial<File>) => setFiles((l) => l.map((f, k) => (k === i ? { ...f, ...more } : f)));
   const show = (i: Issue) => { const k = files.findIndex((f) => f.name === i.file); if (k >= 0) setAt(k); setTimeout(() => editor.current?.goTo(i.line), 0); };
   const failed = (fault?.data?.['parts'] ?? []) as PartDone[];
@@ -101,6 +118,7 @@ export function Edit({ old, engines, take, done, back }: { old?: StackDetail; en
           </>
         )}
         {project && <Field label={t('stacks.env')} hint={t('stacks.envHint')}><Select value={env} onChange={setEnv} options={(['development', 'test', 'production'] as const).map((v) => ({ value: v as string, label: t(`stacks.envs.${v}`) }))} /></Field>}
+        {project && <OfProject project={project} folder={folder} files={files} write={how.write} setWrite={(write) => setHow((h) => ({ ...h, write }))} take={(f, l) => { setFolder(f); setFiles(l); setAt(0); }} />}
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-end gap-2">
             {files.length > 1 && <Segmented label={t('stacks.files')} value={String(at)} onChange={(v) => setAt(Number(v))} options={files.map((f, i) => ({ value: String(i), label: f.name }))} />}
@@ -136,7 +154,7 @@ export function Edit({ old, engines, take, done, back }: { old?: StackDetail; en
             </div>
           </Section>
         )}
-        {fault?.code === 'CTR-22-E1' && <Stale fault={fault} engine={engine} name={name} mine={files} take={(n) => { setBase(n); clear(); }} />}
+        {(fault?.code === 'CTR-22-E1' || (newer && dirty)) && <Stale title={fault?.code === 'CTR-22-E1' ? fault.message : t('stacks.stale', { by: old?.by ?? 'NOVA' })} engine={engine} name={name} mine={files} take={(n) => { setBase(n); clear(); }} />}
         {fault?.code === 'CTR-21-E3' && <Notice tone="danger" title={fault.message} action={{ label: t('stacks.open'), run: () => done(name, engine) }}><p>{fault.next}</p><div className="mt-2 text-ink"><DoneView parts={failed} /></div></Notice>}
         {run.job && <JobProgress job={run.job} />}
       </Form>
@@ -144,6 +162,28 @@ export function Edit({ old, engines, take, done, back }: { old?: StackDetail; en
         <GuardReason fault={fault?.code === 'CTR-GUARD-ASKS' ? fault : { code: 'CTR-GUARD-ASKS', message: '', data: { findings: plan?.parts.flatMap((p) => p.findings).filter((f) => f.others === 'refused' || f.critical) ?? [] } } as unknown as Fault}
           name={name} verb={t(old ? 'stacks.updateName' : 'stacks.startName', { name })} onClose={() => { setAsking(false); clear(); }} go={(reason) => { setAsking(false); go(reason); }} />
       )}
+    </div>
+  );
+}
+
+/** The files that lie in the folder of the project, and whether they are kept the same. */
+function OfProject({ project, folder, files, write, setWrite, take }: { project: string; folder: string; files: File[]; write: boolean; setWrite: (on: boolean) => void; take: (folder: string, files: File[]) => void }) {
+  const t = useT('ctr');
+  const { data } = useWish<FromProject>('stacks.files', { project });
+  const other = data?.folders.filter((d) => d.folder !== folder || d.files.length !== files.length || d.files.some((f, i) => f.name !== files[i]!.name || f.text !== files[i]!.text)) ?? [];
+  if (!data || (!other.length && !data.writable)) return null;
+  const where = (d: string) => (d ? `${d}/` : '');
+  return (
+    <div className="flex flex-col gap-2">
+      {other.length > 0 && (
+        <Notice title={t('stacks.inProject')}>
+          <p>{t('stacks.inProjectBody')}</p>
+          <ul className="mt-2 flex flex-col gap-2">
+            {other.map((d) => <li key={d.folder} className="flex flex-wrap items-center gap-2"><Button small onClick={() => take(d.folder, d.files)}>{t('stacks.useFile', { names: d.files.map((f) => where(d.folder) + f.name).join(', ') })}</Button>{d.more.length > 0 && <span className="text-small text-soft">{t('stacks.moreFiles', { names: d.more.join(', ') })}</span>}</li>)}
+          </ul>
+        </Notice>
+      )}
+      {data.writable && <Checkbox checked={write} onChange={setWrite} label={t('stacks.write')} hint={t('stacks.writeHint', { names: files.map((f) => where(folder) + f.name).join(', ') })} />}
     </div>
   );
 }
@@ -208,11 +248,13 @@ function Variables({ list, typed, set, plain, secrets }: { list: Variable[]; typ
 }
 
 /** Somebody else was faster: both files beside each other, and a decision. */
-function Stale({ fault, engine, name, mine, take }: { fault: Fault; engine: string; name: string; mine: File[]; take: (version: number) => void }) {
+function Stale({ title, engine, name, mine, take }: { title: string; engine: string; name: string; mine: File[]; take: (version: number) => void }) {
   const t = useT('ctr');
   const now = useWish<StackDetail>('stacks.get', { engine, name });
+  // The version that is known here is the very one that is too old.
+  useEffect(() => invalidate('stacks.get'), []);
   return (
-    <Notice tone="warning" title={fault.message}>
+    <Notice tone="warning" title={title}>
       <p>{t('stacks.staleBody')}</p>
       {now.data && <div className="my-2 text-ink"><FilesDiff before={now.data.current.files ?? []} after={mine} /></div>}
       {now.data && <Button small onClick={() => take(now.data!.version)}>{t('stacks.mine')}</Button>}

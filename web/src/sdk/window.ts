@@ -90,8 +90,11 @@ export function matches(e: KeyboardEvent, keys: string): boolean {
   // "?" already contains Shift on many keyboards.
   if (key.length === 1 && !/[a-z0-9]/i.test(key)) return e.key === key;
   if (e.shiftKey !== want.has('shift')) return false;
-  // Alt changes the letter on a Mac, so the place of the key counts as well.
-  return e.key.toLowerCase() === key.toLowerCase() || (/^[a-z]$/i.test(key) && e.code === `Key${key.toUpperCase()}`) || (key === 'Space' && e.code === 'Space');
+  if (e.key.toLowerCase() === key.toLowerCase() || (key === 'Space' && e.code === 'Space') || (key === 'Backquote' && e.code === 'Backquote')) return true;
+  // The printed letter counts. Only where a key gives no plain letter or digit, its place does: Alt changes the
+  // letter on a Mac, and a Greek or Cyrillic keyboard has none of ours.
+  if (/^[a-z0-9]$/i.test(e.key)) return false;
+  return (/^[a-z]$/i.test(key) && e.code === `Key${key.toUpperCase()}`) || (/^[0-9]$/.test(key) && e.code === `Digit${key}`);
 }
 
 export const isTyping = (t: EventTarget | null): boolean =>

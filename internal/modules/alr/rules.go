@@ -90,6 +90,7 @@ const (
 	schedule   = "schedule-failed-or-did-not-run"
 	secretEnds = "secret-or-token-ends-soon"
 	restartDue = "restart-is-overdue"
+	nearLimit  = "container-near-its-limit"
 )
 
 func same3[T any](v T) [3]T { return [3]T{v, v, v} }
@@ -144,6 +145,12 @@ var rules = func() []*Rule {
 		{ID: restarting, Threshold: [3]float64{5, 3, 3}, Unit: "crashes", Min: 2, Max: 20, Life: 15 * m, Needs: "CTR",
 			Title: func(o core.Object, v float64) string {
 				return fmt.Sprintf("The container %s crashed %.0f times within ten minutes.", named(o, "on this server"), v)
+			}},
+		// CTR-09 asks for it; the list of chapter 7.5 does not name it.
+		{ID: nearLimit, Name: "Container near its limit", Module: "CTR", Severity: Warning, First: "Raise the limit, or look for what uses so much",
+			Threshold: [3]float64{95, 90, 80}, After: [3]time.Duration{10 * m, 5 * m, 2 * m}, Unit: "percent", Min: 50, Max: 99, Margin: 5, Needs: "MON", Sourced: true,
+			Title: func(o core.Object, v float64) string {
+				return fmt.Sprintf("The container %s uses %s of the memory that it may have.", named(o, "on this server"), percent(v))
 			}},
 		{ID: attack, Life: time.Hour, Needs: "IAM",
 			Title: func(core.Object, float64) string {

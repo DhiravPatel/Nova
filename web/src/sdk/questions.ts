@@ -16,10 +16,12 @@ export interface Ask {
   danger?: boolean;
   /** A third way, for example "Discard changes". */
   other?: { verb: string; danger?: boolean };
+  /** What will be done after a yes, so that the command behind it can be shown (HLP-01). */
+  behind?: { action: string; input: unknown };
 }
 
 export type Question =
-  | { id: string; kind: 'ask'; ask: Ask; typed?: string; answer(a: 'yes' | 'other' | 'no'): void }
+  | { id: string; kind: 'ask'; ask: Ask; typed?: string; object?: string; answer(a: 'yes' | 'other' | 'no'): void }
   | { id: string; kind: 'identity'; action: string; what?: string; answer(ok: boolean): void };
 
 /** Open questions, oldest first. The shell shows one at a time. */
@@ -39,6 +41,6 @@ function put<A>(make: (id: string, answer: (a: A) => void) => Question): Promise
 export const ask = (a: Ask): Promise<'yes' | 'other' | 'no'> => put((id, answer) => ({ id, kind: 'ask', ask: a, answer }));
 
 export const askConfirm = (f: Fault, words: Ask, typed?: string): Promise<'yes' | 'other' | 'no'> =>
-  put((id, answer) => ({ id, kind: 'ask', ask: { danger: f.data?.['risk'] !== 'Change', ...words }, typed, answer }));
+  put((id, answer) => ({ id, kind: 'ask', ask: { danger: f.data?.['risk'] !== 'Change', ...words }, typed, object: String(f.data?.['object'] ?? '') || undefined, answer }));
 
 export const askIdentity = (action: string, what?: string): Promise<boolean> => put((id, answer) => ({ id, kind: 'identity', action, what, answer }));

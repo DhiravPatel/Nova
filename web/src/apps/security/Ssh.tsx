@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useT } from '@/i18n';
-import { useAction, useCan, useWindow, useWish } from '@/sdk';
+import { openApp, useAction, useCan, useWindow, useWish, type Fault } from '@/sdk';
 import { Badge, Button, Checkbox, Choice, Dialog, Disclosure, Empty, FaultNotice, Field, Form, KeyValue, List, Notice, Page, Section, State, TextArea, Time, View } from '@/ui';
 import { networks, short } from './nets.ts';
 import type { Change, Choice as C, Ssh as S, SshPlan } from './types.ts';
@@ -93,7 +93,17 @@ function SshDialog({ s, onClose }: { s: S; onClose: () => void }) {
         {p && p.ways.length === 0 && <Notice tone="danger" title={t('ssh.noWay')}>{t('ssh.noWayWhat')}</Notice>}
         {!!p?.overruled.length && <Notice tone="warning" title={t('ssh.overruled', { list: p.overruled.join(', ') })}>{t('ssh.overruledWhat')}</Notice>}
         {plan.fault && <FaultNotice fault={plan.fault} />}
+        <WayIn />
       </Form>
     </Dialog>
   );
+}
+
+/** The way through the provider, if SSH should fail (CLD-10). Nothing is said if it is prepared and tried. */
+function WayIn() {
+  const t = useT('sec');
+  const may = useCan('cloud.read');
+  const { data } = useWish<{ problem?: Fault; due: boolean }>('cloud.rescue.get', {}, { enabled: may });
+  if (!data || (!data.problem && !data.due)) return null;
+  return <Notice tone="info" title={t(data.problem ? 'ssh.rescueMissing' : 'ssh.rescueUntried')} action={{ label: t('ssh.rescue'), run: () => openApp('cloud', { tab: 'rescue' }) }}>{data.problem?.message ?? t('ssh.rescueWhat')}</Notice>;
 }

@@ -1,3 +1,5 @@
+import type { Fault } from '@/sdk';
+
 export type Reach = 'inside' | 'private' | 'public';
 export interface Port {
   port: number;
@@ -58,3 +60,31 @@ export interface Holder {
   notice?: { message: string; next: string };
 }
 export interface Released { state: string; port: 'free' | 'waiting' | 'held'; again: boolean; supervisor?: string }
+export interface Exposed extends Port { state: 'open' | 'unsure'; delicate: boolean; since: string; expected?: { reason: string; by: string; at: string } }
+export interface PreviewName { name: string; state?: string; problem?: Fault; ready: boolean; by?: string; at?: string }
+export interface ShareLook { name: PreviewName; peek: { page: boolean; signIn: boolean; debug: boolean; database?: string }; silent: boolean; longest: number; usual: number; left: number; visitors: number }
+export interface Shared {
+  id: string;
+  port: number;
+  kind: string;
+  project?: { id: string; name: string };
+  audience: 'members' | 'link';
+  may: 'use' | 'look';
+  password: boolean;
+  by: string;
+  mine: boolean;
+  at: string;
+  until: string;
+  visits: number;
+  most: number;
+  turned: number;
+  now: string[];
+  guests: number;
+  silent: boolean;
+  ended?: string;
+  why?: 'hand' | 'time' | 'program' | 'other' | 'right';
+}
+/** The link comes once and is never shown again. */
+export interface SharedOut { share: Shared; link?: string }
+export interface SharedWith { id: string; port: number; kind: string; by: string; may: 'use' | 'look'; until: string }
+export interface World { ports: Exposed[]; warn: string; at: string; judged: boolean; closes?: { on: boolean; by?: string; at?: string }; notice?: { message: string; next?: string } }

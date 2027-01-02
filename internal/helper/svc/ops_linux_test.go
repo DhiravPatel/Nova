@@ -12,12 +12,13 @@ import (
 	"time"
 
 	"github.com/nova-desktop/nova/internal/fault"
+	"github.com/nova-desktop/nova/internal/helper/alone"
 	"github.com/nova-desktop/nova/internal/helper/safety"
 	"github.com/nova-desktop/nova/internal/modules/svc/units"
 )
 
-// These tests change services of a real machine, only ones of their own, and
-// remove them. They need root: tools/vm testroot ./internal/helper/svc
+// These tests change services of a real systemd, which runs in a container of its
+// own. They need root and Docker: tools/vm testroot ./internal/helper/svc
 
 const mark = "nova-test-svc-"
 
@@ -31,7 +32,7 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
-	os.Exit(m.Run())
+	os.Exit(alone.Main(m))
 }
 
 func sh(t *testing.T, args ...string) string {
@@ -50,9 +51,7 @@ func sh2(args ...string) string {
 }
 
 func setup(t *testing.T, files map[string]string) *actor {
-	if os.Getuid() != 0 {
-		t.Skip("needs root")
-	}
+	alone.NeedsSystem(t)
 	const dir = "/etc/systemd/system/"
 	clean := func() {
 		l, _ := filepath.Glob(dir + mark + "*")

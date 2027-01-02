@@ -183,6 +183,29 @@ func TestIAM12_T04_ReplaceWithTheSameRights(t *testing.T) {
 	iamtest.Program(x.Kernel, made.Secret, faraway).Do(t, "tst.run", projectIn{"shop", "SHOP"}, nil)
 }
 
+// A token that is replaced after a leak takes the tokens with it that it made.
+func TestIAM12_ReplaceEndsWhatItMade(t *testing.T) {
+	x, b, d := tokenKit(t)
+	old := x.token(b, d, TokenIn{Name: "Build", Rights: []TokenRight{on("projects.run", "shop"), on("tokens.manage", "")}})
+	child := x.token(b, d, TokenIn{Name: "Child", Rights: []TokenRight{on("projects.run", "shop")}})
+	grand := x.token(b, d, TokenIn{Name: "Grandchild", Rights: []TokenRight{on("projects.run", "shop")}})
+	// A token never changes its maker, so the records are made this way here.
+	for _, q := range []string{`DROP TRIGGER iam_token_fixed`, `UPDATE iam_token SET parent = '` + old.Token.ID + `' WHERE id = '` + child.Token.ID + `'`, `UPDATE iam_token SET parent = '` + child.Token.ID + `' WHERE id = '` + grand.Token.ID + `'`} {
+		if err := x.exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := iamtest.Program(x.Kernel, grand.Secret, faraway)
+	p.Do(t, "tst.run", projectIn{"shop", "SHOP"}, nil)
+	x.confirmKey(b, d, "iam.tokens.replace")
+	var made TokenMade
+	b.Do(t, "iam.tokens.replace", TokenNamed{old.Token.ID, "Build"}, &made, "Build")
+	for _, s := range []string{old.Secret, child.Secret, grand.Secret} {
+		iamtest.Program(x.Kernel, s, faraway).Refused(t, "TOKEN", "tst.run", projectIn{"shop", "SHOP"})
+	}
+	iamtest.Program(x.Kernel, made.Secret, faraway).Do(t, "tst.run", projectIn{"shop", "SHOP"}, nil)
+}
+
 func TestIAM12_T05_ShrinksWithThePerson(t *testing.T) {
 	x, _, _ := tokenKit(t)
 	id := x.person("lee", "Developer")

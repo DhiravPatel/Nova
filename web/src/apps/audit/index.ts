@@ -9,7 +9,7 @@ export default defineApp({
   commands: [
     { id: 'check', title: 'app.command.check', keywords: 'app.command.checkWords', params: { check: true }, permission: 'audit.read' },
     { id: 'failed', title: 'app.command.failed', keywords: 'app.command.failedWords', params: { result: 'refused' }, permission: 'audit.read' },
-    { id: 'mine', title: 'mine.open', keywords: 'app.command.mineWords', params: { mine: true } },
-    { id: 'rules', title: 'rules.open', keywords: 'app.command.rulesWords', params: { rules: true }, permission: 'audit.manage' },
+    { id: 'mine', title: 'app.command.mine', keywords: 'app.command.mineWords', params: { mine: true } },
+    { id: 'rules', title: 'app.command.rules', keywords: 'app.command.rulesWords', params: { rules: true }, permission: 'audit.manage' },
   ],
 });

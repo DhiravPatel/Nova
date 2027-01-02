@@ -122,9 +122,9 @@ func plan(bs []stoapi.Block, fs *stoapi.Block) *stoapi.Grow {
 			free, next := behind(bs, disk, part)
 			switch {
 			case free >= worth && disk.Table == "dos" && part.Number > 4:
-				g.Why = "extended"
+				g.More, g.Why = g.More+free, "extended"
 			case free >= worth && disk.Table != "dos" && disk.Table != "gpt":
-				g.Why = "table"
+				g.More, g.Why = g.More+free, "table"
 			case free >= worth:
 				g.More, g.Steps = g.More+free, append(g.Steps, "partition")
 			case next != nil:
@@ -477,6 +477,8 @@ func canGrow(bs []stoapi.Block, in stoapi.GrowIn) (*stoapi.Block, error) {
 		return nil, f
 	case g.Why != "":
 		return nil, fault.New(409, "STO-GROW-BY-HAND", "This disk cannot be enlarged here.", "The way around it is described beside the disk.").With("why", g.Why)
+	case in.More != 0 && !slices.Contains(g.Steps, "partition") && !slices.Contains(g.Steps, "volume"):
+		return nil, fault.Invalid("more", "This space can only be used as a whole.")
 	case in.More != 0 && (in.More < worth || in.More > g.More):
 		return nil, fault.Invalid("more", "Choose between 64 MB and "+human(g.More)+".")
 	}

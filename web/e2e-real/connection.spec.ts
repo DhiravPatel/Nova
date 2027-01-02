@@ -18,19 +18,20 @@ test('INS-06-T02, INS-10: an unconfirmed address closes by itself and the tunnel
   const page = await claimed(browser);
   await page.goto(`${url}/#/welcome?tab=connection`);
   await page.getByRole('button', { name: 'Choose another way' }).click();
-  await page.getByRole('radio', { name: 'Private network' }).click();
+  await page.getByRole('radiogroup', { name: 'Connection' }).getByRole('radio', { name: 'Private network' }).click();
   await page.getByRole('combobox', { name: /^Private network/ }).click();
   await page.getByRole('option', { name: /nv-priv/ }).click();
   await page.getByRole('button', { name: 'Check these choices' }).click();
   await expect(page.getByText('The private network is connected.')).toBeVisible();
   await page.getByRole('button', { name: 'Open this address' }).click();
-  await page.getByRole('dialog').getByRole('textbox').fill('nv-priv');
-  await page.getByRole('dialog').getByRole('button', { name: 'Open this address' }).click();
+  await page.getByRole('alertdialog').getByRole('textbox').fill('nv-priv');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Open this address' }).click();
+  await page.getByRole('button', { name: 'Use passkey' }).click();
   await page.getByRole('button', { name: 'Open it for two minutes' }).click();
   await expect(page.getByRole('progressbar', { name: /left$/ })).toBeVisible();
   await expect.poll(() => answers('10.213.7.1'), { timeout: 15_000 }).toBe('200');
-  // The same port on no other card.
-  expect(on('sudo ss -Hltn "sport = :8443"').trim().split('\n').map((l) => l.split(/\s+/)[3]).sort()).toEqual(['10.213.7.1:8443', '127.0.0.1:8443'].sort());
+  // The same port on no other card: the listener is bound to this one (%nv-priv).
+  expect(on('sudo ss -Hltn "sport = :8443"').trim().split('\n').map((l) => l.split(/\s+/)[3]).sort()).toEqual(['10.213.7.1%nv-priv:8443', '127.0.0.1:8443', '[::1]:8443'].sort());
   await expect(page.getByText(/^Nobody confirmed the new address within two minutes/)).toBeVisible({ timeout: 140_000 });
   expect(answers('10.213.7.1')).not.toBe('200');
   expect(on('systemctl is-enabled nova-private.service || true').trim()).toBe('disabled');

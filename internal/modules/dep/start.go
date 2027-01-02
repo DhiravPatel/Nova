@@ -224,7 +224,7 @@ func (m *Module) versions(c *core.Ctx, in VersionsIn) (out Versions, err error) 
 	w := c.WorkerOf(at.Account)
 	refs := release.RefsIn{Dir: at.Dir, Host: in.Fetch}
 	if in.Fetch {
-		refs.Access = m.access(c, a)
+		refs.Access = m.opener(c, a)
 	}
 	r, err := core.Call[release.Refs](c, w, release.OpRefs, refs)
 	if err != nil {
@@ -253,7 +253,7 @@ func (m *Module) resolve(c *core.Ctx, a *App, at prj.ReleasePlace, v Version) (s
 			return id, nil
 		}
 	}
-	in.Offer, in.Access = true, m.access(c, a)
+	in.Offer, in.Access = true, m.opener(c, a)
 	x, err := core.Call[release.Commits](c, w, release.OpFetch, in)
 	if err != nil && fault.From(err).Code == "GIT-NO-REMOTE" {
 		return here()

@@ -38,7 +38,7 @@ it('every section has its texts, no problems for aids, and no missing text', asy
 });
 
 it('SEC02: shows the combined effect, the danger first, and containers truthfully', async () => {
-  await start();
+  await start({ section: 'firewall' });
   const open = await screen.findByRole('list', { name: 'Open to everyone' });
   const first = within(open).getAllByRole('listitem')[0]!;
   expect(first.textContent).toContain('5432/tcp');
@@ -47,7 +47,7 @@ it('SEC02: shows the combined effect, the danger first, and containers truthfull
 });
 
 it('SEC02 T01 SECR1: limits a door, then waits for a confirmation and can take it back', async () => {
-  const { server } = await start();
+  const { server } = await start({ section: 'firewall' });
   await user.click(await screen.findByRole('button', { name: 'Change door 5432/tcp' }));
   const d = await screen.findByRole('dialog', { name: 'Who may reach door 5432/tcp?' });
   expect(await within(d).findByText('The internet will no longer reach: 5432/tcp.')).toBeTruthy();
@@ -76,7 +76,7 @@ it('SEC02 T02: a rule that shuts the person out cannot be sent before the except
 });
 
 it('SEC02: the basis keeps websites and SSH, and not the database', async () => {
-  const { server } = await start();
+  const { server } = await start({ section: 'firewall' });
   await user.click(await screen.findByRole('button', { name: 'Set up the recommended basis' }));
   const d = await screen.findByRole('dialog', { name: 'Set up the recommended basis' });
   expect(within(d).getByRole('checkbox', { name: '22/tcp sshd' }).getAttribute('data-state')).toBe('checked');
@@ -203,4 +203,12 @@ it('SEC05: a key made in the browser is one that OpenSSH reads', async () => {
   } finally {
     rmSync(dir, { recursive: true });
   }
+});
+
+it('PRV08 PRV03: the firewall shows shared previews, and the consent can be withdrawn here', async () => {
+  const { server } = await start({ section: 'firewall' });
+  expect((await screen.findByRole('list', { name: 'Shared previews' })).textContent).toContain('For everyone with the link, by Robin. With a password.');
+  await user.click(await screen.findByRole('button', { name: 'Withdraw' }));
+  await waitFor(() => expect(screen.queryByText('NOVA closes new ports by itself.')).toBeNull());
+  expect(server.log.some((l) => l.action === 'security.consent.withdraw')).toBe(true);
 });

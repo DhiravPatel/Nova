@@ -89,8 +89,11 @@ type opened struct {
 	d    *safefs.Dir
 	n    Name
 	path string
-	f    *os.File
-	st   safefs.Info
+	// as is the place whose rules count: path, or that of a link of the system
+	// that leads here, such as /etc/ssh/sshd_config.
+	as string
+	f  *os.File
+	st safefs.Info
 }
 
 func (o *opened) close() {
@@ -105,6 +108,9 @@ func own(d *safefs.Dir) bool {
 	st, err := d.Stat()
 	return err == nil && (st.UID == 0 || int(st.UID) == os.Getuid()) && st.Mode&0o022 == 0
 }
+
+// errNoFolder: a folder on the way is missing, which write may make.
+var errNoFolder = errors.New("the folder does not exist")
 
 // open opens a file. follow lets links lead to another place, which is then
 // judged like any other; without it a link anywhere on the way is refused.
@@ -121,23 +127,16 @@ func (h *helper) open(p Name, follow bool) (*opened, error) {
 			root.Close()
 		}
 	}
+	if errors.Is(err, fs.ErrNotExist) && !follow {
+		return nil, errNoFolder
+	}
 	if err != nil {
 		return nil, safefs.Fault(err, p.Base())
 	}
 	o := &opened{d: d, n: n}
-	at, err := d.Path()
-	if err != nil {
+	if err = h.place(o); err != nil { // before it is opened
 		o.close()
 		return nil, err
-	}
-	in := true
-	if o.path, in = h.shown(string(at.Join(n))); !in {
-		o.close()
-		return nil, refusal("It lies outside of the files that are managed here.")
-	}
-	if why := refused(o.path); why != "" {
-		o.close()
-		return nil, refusal(why)
 	}
 	if o.f, o.st, err = d.OpenFile(n); err != nil {
 		if errors.Is(err, fs.ErrNotExist) && !follow {
@@ -145,6 +144,10 @@ func (h *helper) open(p Name, follow bool) (*opened, error) {
 		}
 		o.close()
 		return nil, safefs.Fault(err, n)
+	}
+	if err = h.place(o); err != nil { // and again with the file itself
+		o.close()
+		return nil, err
 	}
 	// In a folder of somebody else this may be a second name of a file that is
 	// refused at its own place.
@@ -195,7 +198,7 @@ func (h *helper) read(c *ops.Call, in protapi.ReadIn) (*protapi.File, error) {
 	}
 	c.Log.Info("protected file read", "path", o.path, "person", c.Claims.Person)
 	return &protapi.File{Path: o.path, Content: b, Version: o.st.Version(), Size: o.st.Size, Modified: o.st.Modified.UTC(),
-		Mode: fmt.Sprintf("%04o", o.st.Mode), Owner: rights.AccountOf(o.st.UID), Group: rights.GroupOf(o.st.GID), About: h.about(o.path)}, nil
+		Mode: fmt.Sprintf("%04o", o.st.Mode), Owner: rights.AccountOf(o.st.UID), Group: rights.GroupOf(o.st.GID), About: h.aboutOpened(o)}, nil
 }
 
 func plain(s string, most int) bool {
@@ -220,8 +223,10 @@ func (h *helper) write(c *ops.Call, in protapi.WriteIn) (*protapi.Written, error
 	defer h.mu.Unlock()
 	made := false
 	o, err := h.open(p, false)
-	if err == nil && o.f == nil {
-		o.close()
+	if err == nil && o.f == nil || errors.Is(err, errNoFolder) {
+		if o != nil {
+			o.close()
+		}
 		if in.Version != "" {
 			return nil, changed(nil)
 		}
@@ -252,7 +257,7 @@ func (h *helper) write(c *ops.Call, in protapi.WriteIn) (*protapi.Written, error
 	if err != nil {
 		return nil, err
 	}
-	out := &protapi.Written{Path: o.path, Version: o.st.Version(), Size: o.st.Size, About: h.about(o.path)}
+	out := &protapi.Written{Path: o.path, Version: o.st.Version(), Size: o.st.Size, About: h.aboutOpened(o)}
 	if bytes.Equal(old, in.Content) && !made {
 		out.Same = true
 		return out, nil
@@ -265,6 +270,13 @@ func (h *helper) write(c *ops.Call, in protapi.WriteIn) (*protapi.Written, error
 			return nil, err // without a way back nothing is changed
 		}
 	}
+	// The test took a while, and the owner of the folder may have moved it.
+	was := *o
+	if err := h.place(o); err != nil {
+		return nil, err
+	} else if o.path != was.path || o.as != was.as {
+		return nil, refusal("Its folder was moved in the meantime.")
+	}
 	w, err := o.d.WriteFile(o.n, bytes.NewReader(in.Content), safefs.WriteOptions{IfVersion: in.Version})
 	if err != nil {
 		if errors.Is(err, safefs.ErrChanged) {
@@ -274,7 +286,7 @@ func (h *helper) write(c *ops.Call, in protapi.WriteIn) (*protapi.Written, error
 		return nil, safefs.Fault(err, o.n)
 	}
 	done = true
-	if within(o.path, "/etc/systemd/system") || o.path == "/etc/fstab" {
+	if within(o.path, "/etc/systemd/system") || o.as == "/etc/fstab" {
 		if err := h.reload(context.WithoutCancel(c)); err != nil {
 			c.Log.Warn("systemd did not read its settings again", "err", err)
 		}
@@ -291,6 +303,9 @@ func (h *helper) write(c *ops.Call, in protapi.WriteIn) (*protapi.Written, error
 func (h *helper) begin(p Name) (*opened, error) {
 	if !h.offered(string(p)) {
 		return nil, safefs.Fault(fs.ErrNotExist, p.Base())
+	}
+	if why := refused(string(p)); why != "" { // before a folder is made for it
+		return nil, refusal(why)
 	}
 	root, err := safefs.Open(Name(h.at("/")))
 	if err != nil {
@@ -311,7 +326,11 @@ func (h *helper) begin(p Name) (*opened, error) {
 	if err != nil {
 		return nil, safefs.Fault(err, p.Base())
 	}
-	o := &opened{d: d, n: p.Base(), path: string(p)}
+	o := &opened{d: d, n: p.Base()}
+	if err := h.place(o); err != nil {
+		o.close()
+		return nil, err
+	}
 	f, err := d.Create(o.n, 0o600)
 	if err == nil {
 		mode := uint32(0o644)

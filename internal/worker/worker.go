@@ -3,6 +3,7 @@ package worker
 
 import (
 	"github.com/nova-desktop/nova/internal/ops"
+	"github.com/nova-desktop/nova/internal/worker/app"
 	"github.com/nova-desktop/nova/internal/worker/aut"
 	"github.com/nova-desktop/nova/internal/worker/bkp"
 	"github.com/nova-desktop/nova/internal/worker/dbs"
@@ -54,5 +55,6 @@ func Registry() *ops.Registry {
 	sec.Register(r)
 	rbk.Register(r)
 	ins.Register(r)
+	app.Register(r)
 	return r
 }

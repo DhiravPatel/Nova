@@ -49,7 +49,7 @@ func (m *Module) locate(_ context.Context, _ *core.Person, o core.Object) (out [
 	kind, name, named := strings.Cut(o.ID, "/")
 	var found *Row
 	m.every(func(r *Row) {
-		if r.ID == o.ID || named && r.Engine == kind && r.Name == name {
+		if r.ID == o.ID || named && r.Engine == kind && r.Name == name && (found == nil || found.rev < r.rev) {
 			x := *r
 			found = &x
 		}
@@ -58,6 +58,19 @@ func (m *Module) locate(_ context.Context, _ *core.Person, o core.Object) (out [
 		return nil, false
 	}
 	return []core.Object{m.place(found)}, true
+}
+
+// named are the containers by their names. While one is exchanged, the earlier
+// one can still be known under the same name; what was read last counts.
+func (m *Module) named() map[string]Row {
+	out := map[string]Row{}
+	m.every(func(r *Row) {
+		k := ruleKey(r.Engine, r.Name)
+		if x, ok := out[k]; !ok || x.rev < r.rev {
+			out[k] = *r
+		}
+	})
+	return out
 }
 
 // may tells whether the person of a wish may do something with a container.

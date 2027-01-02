@@ -168,7 +168,7 @@ func (m *Module) working(c *core.Ctx) []Busy {
 	}
 	for _, j := range l {
 		b := Busy{Kind: "other", Title: j.Title, Project: j.Object.Project}
-		need := "projects.read"
+		var need string // without it, a person sees only that something runs
 		switch {
 		case strings.HasPrefix(j.Feature, "BKP-"):
 			b.Kind, need = "backup", "backups.read"

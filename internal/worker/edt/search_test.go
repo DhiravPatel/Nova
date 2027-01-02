@@ -230,7 +230,7 @@ func TestEDT04_Limits(t *testing.T) {
 	for i := range 12 {
 		put(t, fmt.Sprintf("%s/m%d", d, i), strings.Repeat("x\n", 1000))
 	}
-	if files, done = run(t, SearchIn{Path: Name(d), Pattern: Pattern{Text: "x"}}); !done.Partial || done.Hits != hitsMax {
+	if _, done = run(t, SearchIn{Path: Name(d), Pattern: Pattern{Text: "x"}}); !done.Partial || done.Hits != hitsMax {
 		t.Fatal(done)
 	}
 }

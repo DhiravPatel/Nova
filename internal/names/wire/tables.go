@@ -114,6 +114,10 @@ var shields = []struct {
 	{"Sucuri", nets("192.88.134.0/23 185.93.228.0/22 66.248.200.0/22 208.109.0.0/22 2a02:fe80::/29")},
 }
 
+// Shield names the protective service to which an address belongs, for other
+// modules, or "". It asks nobody.
+func Shield(a netip.Addr) string { return shieldOf(clean(a)) }
+
 func shieldOf(a netip.Addr) string {
 	for _, s := range shields {
 		if inside(s.nets, a) {

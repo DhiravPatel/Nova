@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useT } from '@/i18n';
 import { format, useAction } from '@/sdk';
+import { TestConnection } from '@/shared/network';
 import { Checkbox, Choice, Code, Disclosure, Field, Form, Notice, NumberInput, PasswordInput, Segmented, TextArea, TextInput } from '@/ui';
 import type { LookOut, Place, PlaceIn, Target } from './types.ts';
-import { Rated } from './work.tsx';
+import { Rated, reachOf } from './work.tsx';
 
 const kinds = ['s3', 'sftp', 'folder'] as const;
 /** Only what belongs to the chosen kind is sent. */
@@ -83,6 +84,7 @@ export function TargetForm({ target, onDone, onCancel }: { target?: Target; /** 
           </div>
         </Disclosure>
       )}
+      {look.fault && <div><TestConnection {...reachOf(place)} /></div>}
       {print && (
         <Notice tone="warning" title={t('target.compare')}>
           <p className="my-1"><Code>{print.text}</Code></p>

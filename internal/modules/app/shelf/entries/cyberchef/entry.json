@@ -1,0 +1,49 @@
+{
+ "id": "cyberchef",
+ "name": "CyberChef",
+ "purpose": "for converting, decoding and examining data of every kind",
+ "words": [
+  "tools",
+  "convert",
+  "decode",
+  "base64",
+  "encryption"
+ ],
+ "icon": "tool",
+ "licence": "Apache-2.0",
+ "home": "https://gchq.github.io/CyberChef",
+ "source": "https://github.com/gchq/CyberChef",
+ "people": 251,
+ "arch": [
+  "amd64",
+  "arm64",
+  "arm"
+ ],
+ "web": {
+  "service": "web",
+  "port": 8080
+ },
+ "account": {
+  "kind": "open",
+  "text": "It has no accounts, and everything is worked out in your browser. Everybody who reaches the page can use it."
+ },
+ "secrets": [],
+ "versions": [
+  {
+   "version": "11.7.0",
+   "date": "2026-12-07",
+   "small": false,
+   "changes": [],
+   "file": "11.7.0.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "11.7.0",
+  "arch": "arm64",
+  "rest": 8,
+  "most": 8,
+  "seconds": 6,
+  "space": 346
+ }
+}

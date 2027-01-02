@@ -47,7 +47,7 @@ CREATE TABLE dsk_note (
 ) STRICT;
 CREATE INDEX dsk_note_person ON dsk_note(person, at);
 CREATE UNIQUE INDEX dsk_note_cause ON dsk_note(person, cause) WHERE settled_at = '' AND cause <> '';
-`}
+`, pictureSteps}
 
 type Project struct {
 	ID   string `json:"id"`
@@ -111,19 +111,28 @@ type Desk struct {
 	wm sync.Mutex
 	w  map[chan Notification]string // open desktops and their person
 	n  int64
+
+	server string // its mark in links
+	pages  pages
 }
 
 func newDesk(k *core.Kernel) (*Desk, error) {
 	if err := k.MigrateVolatile("DSK", noteSteps); err != nil {
 		return nil, err
 	}
-	d := &Desk{k: k, w: map[chan Notification]string{}}
+	d := &Desk{k: k, w: map[chan Notification]string{}, pages: pages{m: map[string]*livePages{}}}
 	core.Handle(k, core.Action{Name: "notifications.list", Feature: "DSK-07", Permission: core.SignedIn, Risk: core.View}, d.list)
 	core.Handle(k, core.Action{Name: "notifications.read", Feature: "DSK-07", Permission: core.SignedIn, Risk: core.Change, Quiet: true}, d.read)
 	core.Stream(k, core.Action{Name: "notifications", Feature: "DSK-07", Permission: core.SignedIn, Risk: core.View}, d.stream)
+	d.registerLayout()
+	d.registerLinks()
+	d.registerPicture()
 	k.Jobs.OnEnd(d.jobEnded)
 	d.listen()
 	k.OnStart(func(ctx context.Context) error {
+		if err := d.loadServer(ctx); err != nil {
+			return err
+		}
 		d.clean(ctx)
 		k.Every(6*time.Hour, d.clean)
 		return nil

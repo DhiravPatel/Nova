@@ -1,0 +1,34 @@
+{
+  "app": { "title": "Snippets", "command": { "new": "Save a command as a snippet", "newWords": "runbook, script, template, macro, shortcut", "runs": "Show runs of snippets", "runsWords": "history, results, runbook" } },
+  "tabs": "Views of the snippets", "tab": { "snippets": "Snippets", "runs": "Runs" },
+  "search": "Search snippets", "elsewhere": "{count, plural, =0 {Show those for other systems} one {Show # for another system} other {Show # for other systems}}", "count": "{count} of at most {most} snippets", "back": "Back", "close": "Close", "never": "Never",
+  "none": "A snippet is a button with a memory.", "noneBody": "Save a command with its blanks, and it need not be searched for again. The history of the terminal offers this as well.", "noneShared": "Nobody has shared a snippet with you yet.",
+  "noRuns": "You have not run a snippet yet.", "noRunsBody": "The result appears here as soon as one has run.", "otherSystem": "This snippet was written for another system.",
+  "column": { "name": "Name", "risk": "Effect", "command": "Command", "by": "Belongs to", "used": "Last used", "result": "Result", "place": "Where", "time": "Duration", "at": "Started" },
+  "risk": { "View": "Only reads", "Change": "Changes something", "Disrupt": "Interrupts", "Destroy": "Deletes", "Critical": "Critical" },
+  "riskText": { "View": "It only reads.", "Change": "It changes something on this server.", "Disrupt": "It interrupts something that is running.", "Destroy": "It deletes something, and there may be no way back.", "Critical": "It can lock you out or stop the whole server." },
+  "why": {
+    "power": "It restarts or stops the server.", "way-in": "It changes accounts, the firewall or the network.", "foreign": "It runs something from the internet without a look at it.", "whole-tree": "It works on a whole system folder.", "disk": "It writes to a disk directly.",
+    "delete": "It deletes something.", "database": "It deletes from a database.", "interrupts": "It stops or restarts something.", "root": "It runs with administrator rights.", "changes": "NOVA does not know it as a command that only reads.", "owner": "Its owner has judged it so."
+  },
+  "kind": { "text": "Text", "number": "Number", "choice": "One of a list", "file": "File", "folder": "Folder", "project": "Project", "container": "Container", "service": "Service", "secret": "Secret" },
+  "visible": { "me": "Only me", "project": "A project", "team": "The whole team" },
+  "place": { "current": "In the current terminal", "new": "In a new terminal", "background": "In the background" },
+  "placeHint": { "current": "The line is typed at the prompt and runs at once.", "new": "A new shell opens with it.", "background": "It runs without a terminal, and the output is shown here." },
+  "state": { "running": "Running", "good": "Worked", "failed": "Ended with code {code}", "stopped": "Stopped", "unknown": "Result not known" },
+  "remove": "Delete snippet", "removed": "{name} was deleted.", "schedule": "Run it on a schedule", "scheduleBlanks": "Every blank needs a value from the start, because nobody will be there to answer.",
+  "release": { "badge": "Button", "give": "Release as a button", "take": "Take the release back", "on": "People without a terminal can run {name} now, and nothing else.", "off": "{name} needs a terminal again." },
+  "run": {
+    "open": "Fill in and run", "again": "Run again", "verb": "Run this line", "keep": "Do not run it", "line": "The finished line", "where": "Where it runs", "folder": "Folder", "folderHint": "Empty: your home folder, or that of the project.",
+    "fill": "Fill in every blank first.", "secret": "Enter the secret first.", "secretHint": "Used for this run only and not kept.", "pathHint": "The whole path, for example {example}.", "kept": "Its secret comes from the secret store and is not shown.", "noPlace": "This snippet needs a terminal, and it was not released as a button. Ask an administrator.",
+    "askTitle": "Run {name}?", "production": "This is a production server.", "productionBadge": "Production", "good": "Worked, {time}", "output": "Output", "noOutput": "Nothing was written yet.", "goesOn": "It goes on when this window is closed."
+  },
+  "edit": {
+    "new": "New snippet", "open": "Change snippet", "copy": "Make a copy", "change": "Change {name}", "save": "Save snippet", "saved": "{name} was saved.", "commandHint": "Write {example} where something differs each time.", "first": "Write a command first.", "suggest": "Suggest name and blanks",
+    "purpose": "What it is for", "purposeHint": "In plain words, for the person who finds it in a year.", "similar": "There is something similar:", "blanks": "Blanks", "kind": "Kind", "question": "Question", "questionHint": "Empty: the name of the blank.", "options": "Values to choose from", "optionsHint": "One in each line.", "default": "Value from the start",
+    "secretKept": "Its value lies in the secret store.", "secretAsked": "Whoever runs the snippet is asked for it. It is never kept.", "visible": "Who sees it", "project": "Project", "noProject": "No project", "risk": "Effect", "riskHint": "You can make it graver than NOVA judges it, never smaller.", "judged": "As NOVA judges it",
+    "system": "Works on", "every": "Every system", "released": "Saving takes the release back, because it was given for the present command.", "noTerminal": "You may not use terminals, so you can run it only after it was released as a button.",
+    "hasSecret": "This command contains a password.", "hasSecretNext": "On saving you can move it to the secret store. Others then never see it.", "move": "Move it to the secret store", "moveBody": "The command then contains only a blank for it.", "harmless": "This is no secret", "harmlessBody": "Something in it looks like a password, but NOVA cannot tell which part. Put a blank there, or confirm that it is none."
+  },
+  "versions": { "title": "Earlier versions", "of": "Versions of {name}", "one": "Version {version}, {name}", "now": "In use", "back": "Bring back", "backNamed": "Bring back version {version}", "done": "Version {version} is in use again.", "released": "Bringing one back takes the release back." }
+}

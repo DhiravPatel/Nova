@@ -16,11 +16,11 @@ export interface Item {
   values: string;
 }
 
-const lookKeys = ['theme', 'density', 'textSize', 'motion', 'windowStyle', 'dockPosition', 'dockHides', 'restore', 'connectionDetail'];
+const lookKeys = ['theme', 'accent', 'background', 'density', 'textSize', 'motion', 'windowStyle', 'dockPosition', 'dockHides', 'arrangement', 'gap', 'restore', 'preset', 'connectionDetail', 'phoneStart', 'keyRow'];
 export const messageKeys = ['interrupting', 'quiet'];
 export { lookKeys };
 
-export function items(t: T, settings: Setting[], manage: boolean): Item[] {
+export function items(t: T, settings: Setting[], manage: boolean, modules = manage): Item[] {
   const own = [...lookKeys.map((k) => ['look', k]), ...messageKeys.map((k) => ['messages', k])].map(([group, k]): Item => ({
     id: `look.${k}`, group: group!, key: `look.${k}`, name: t(`look.${k}.name`), about: t(`look.${k}.about`), words: t(`look.${k}.words`), values: '',
   }));
@@ -29,8 +29,9 @@ export function items(t: T, settings: Setting[], manage: boolean): Item[] {
     id: s.key, group: groupOf(s), key: s.key, name: s.name, about: about(t, s), words: `${t.has(`words.${s.key}`) ? t(`words.${s.key}`) : ''} ${s.meaning}`,
     values: s.hidden ? '' : [s.value, ...(s.options ?? [])].map((v) => `${String(v)} ${say(t, s, v)}`).join(' '),
   }));
+  const more = [...(modules ? ['modules'] : []), 'back'].map((k): Item => ({ id: k, group: k, name: t(`groups.${k}`), about: t(`${k}.${k === 'back' ? 'about' : 'body'}`), words: t(`${k}.words`), values: '' }));
   const history: Item = { id: 'history', group: 'history', name: t('groups.history'), about: t('past.emptyBody'), words: t('past.words'), values: '' };
-  return [...own, ...rest.filter((i) => manage || !['memory', 'records', 'privacy'].includes(i.group)), ...pages, history];
+  return [...own, ...rest.filter((i) => manage || !['memory', 'records', 'privacy'].includes(i.group)), ...pages, ...more, history];
 }
 
 const split = (s: string) => s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').split(/[^\p{L}\p{N}.]+/u).filter(Boolean);

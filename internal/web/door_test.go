@@ -394,8 +394,11 @@ func TestINS10_FollowsTheCard(t *testing.T) {
 	up = true
 	mu.Unlock()
 	eventually(t, "up", func() bool { n, _ := get(); return n == 200 })
-	if k := c.kinds[0]; k != ways.Private {
-		t.Error(k)
+	c.mu.Lock()
+	kind := c.kinds[0]
+	c.mu.Unlock()
+	if kind != ways.Private {
+		t.Error(kind)
 	}
 	// Another certificate comes into use without closing anything.
 	w.Chain, w.Key = pair(t, "second")

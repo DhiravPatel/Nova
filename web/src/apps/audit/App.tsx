@@ -82,7 +82,7 @@ function Log() {
         <MoreFilters now={chosen} put={(c) => setParams({ ...c }, { replace: true })} />
         <Toolbar.Space />
         <Segmented label={t('form.label')} value={form} onChange={(v) => setParams({ form: v === 'table' ? v : undefined }, { replace: true })} options={[{ value: 'sentences', label: t('form.sentences') }, { value: 'table', label: t('form.table') }]} />
-        <SavedFilters now={chosen} use={(c) => setParams({ ...none, form: undefined, ...c })} />
+        <SavedFilters now={chosen} apply={(c) => setParams({ ...none, form: undefined, ...c })} />
         <Menu label={t('app.title')} align="end" trigger={<IconButton icon={MoreHorizontal} label={t('menu')} />} items={[
           { label: t('check.open'), icon: ShieldCheck, run: () => setParams({ check: true }) },
           ...(p('person') && !['nova', 'console'].includes(p('person')) ? [{ label: t('mine.report'), icon: ClipboardList, run: () => setParams({ report: p('person') }) }] : []),

@@ -26,6 +26,8 @@ type Door struct {
 	Kind ports.Kind `json:"kind"`
 	// Danger: a database or a tool for management that the internet reaches.
 	Danger bool `json:"danger"`
+	// Meant: somebody has said with a reason that it shall be open (PRV-08).
+	Meant bool `json:"meant,omitempty"`
 }
 
 type Firewall struct {
@@ -33,6 +35,8 @@ type Firewall struct {
 	Doors []Door `json:"doors"`
 	// Mine is the address from which the person comes, if it is not the tunnel.
 	Mine string `json:"mine,omitempty"`
+	// Shared are previews that are open to others now, beside the doors.
+	Shared []Shared `json:"shared"`
 }
 
 // dangerous tells whether nobody in the internet should reach this.
@@ -43,7 +47,7 @@ func dangerous(k ports.Kind) bool {
 func toWorld(r fw.Reach) bool { return r.V4 == "open" || r.V6 == "open" }
 
 func (m *Module) view(f secapi.Firewall, c *core.Ctx) Firewall {
-	out := Firewall{Firewall: f, Doors: []Door{}}
+	out := Firewall{Firewall: f, Doors: []Door{}, Shared: []Shared{}}
 	out.Own.Doors, out.SSH, out.Peers = some(f.Own.Doors), some(f.SSH), some(f.Peers)
 	out.Rest, out.Cards = full(f.Rest), some(slices.Clone(f.Cards))
 	for i := range out.Cards {
@@ -52,7 +56,7 @@ func (m *Module) view(f secapi.Firewall, c *core.Ctx) Firewall {
 	for _, d := range f.Doors {
 		d.Addresses, d.Reach, d.Before = some(d.Addresses), full(d.Reach), full(d.Before)
 		k := ports.KindOf(d.Program, d.Port)
-		out.Doors = append(out.Doors, Door{Door: d, Kind: k, Danger: d.Listens && !d.Inside && dangerous(k) && toWorld(d.Reach)})
+		out.Doors = append(out.Doors, Door{Door: d, Kind: k, Danger: d.Listens && !d.Inside && dangerous(k) && toWorld(d.Reach), Meant: m.meant(d.Proto, d.Port)})
 	}
 	if c == nil {
 		return out
@@ -391,9 +395,7 @@ func (m *Module) history(c *core.Ctx, kind string) ([]Past, error) {
 		} else {
 			err = errors.Join(json.Unmarshal([]byte(a), &p.Before), json.Unmarshal([]byte(b), &p.After))
 			if err == nil {
-				for _, d := range differences(*p.Before, *p.After) {
-					p.Doors = append(p.Doors, d)
-				}
+				p.Doors = append(p.Doors, differences(*p.Before, *p.After)...)
 			}
 		}
 		if err != nil {
@@ -413,6 +415,7 @@ func (m *Module) registerFirewall() {
 			return Firewall{}, err
 		}
 		out := m.view(f, c)
+		out.Shared = m.shared()
 		names := map[string]string{}
 		for i, d := range out.Doors {
 			if d.Wish == nil || d.Wish.By == "" {

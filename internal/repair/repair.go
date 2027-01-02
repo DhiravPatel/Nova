@@ -369,7 +369,7 @@ func (s *Server) Settle(ctx context.Context, say io.Writer) error {
 	for told := false; ; told = true {
 		st, err := updater.LoadState(s.Dirs)
 		if err != nil || st.Over() {
-			return nil // a damaged note of the Updater must not prevent a repair
+			return nil //nolint:nilerr // a damaged note of the Updater must not prevent a repair
 		}
 		if !told {
 			fmt.Fprintln(say, "NOVA is being updated right now. The repair begins when that is finished.")

@@ -120,7 +120,8 @@
     "empty": "Nothing was measured yet.", "emptyBody": "The first values appear after a few minutes.",
     "kind": { "project": "Former project", "shared": "Shared", "others": "Other projects", "none": "Without a project", "system": "Core of the system and NOVA" }, "sharedBy": "{name}, shared by {list}",
     "cpu": "Processor time", "cpuShare": "Share of it", "memory": "Memory, average", "trend": "Against the time before", "same": "about the same", "more": "{value} more", "less": "{value} less", "trendCpu": "processor {value}", "trendMemory": "memory {value}", "peak": "Highest memory",
-    "span": "{from} to {until}", "saved": "The table can be saved for an invoice, with the menu above it. Values are collected every few minutes. The space of folders is shown in Disks.",
+    "disk": "Space on disk", "diskMore": "{size} more", "diskLess": "{size} less", "diskAt": "Counted {time}", "diskPart": "Some folders could not be read.", "count": "Count space now", "counted": "The space was counted.",
+    "span": "{from} to {until}", "saved": "The table can be saved for an invoice, with the menu above it. Values are collected every few minutes. The space is that of the folder of a project and is counted once a day; volumes are shown in Containers, and databases in Databases.",
     "byHand": "You can assign the parts below by hand.", "loose": "Without a project", "looseCount": "{count, plural, one {# part} other {# parts}}", "looseText": "{cpu} of processor time, {memory}",
     "assign": "Assign {name}", "assignTitle": "Who uses {name}?", "assignHint": "Choose one project, or several for a shared part. It counts from now on and for the time that is still recorded.", "assignSave": "Assign projects", "projects": "Projects", "assigned": "{name} was assigned.", "unassigned": "{name} belongs to no project.", "noProjects": "There are no projects yet."
   },
@@ -174,12 +175,12 @@
     "allBody": "The program and everything it started are asked to save and to stop.",
     "forceTitle": "End {name} at once?", "forceBody": "The program cannot save anything. Work that it has not written yet is lost.", "forceVerb": "End {name} at once",
     "pauseTitle": "Pause {name}?", "pauseBody": "The program stands still and answers nobody until it is continued.", "pauseVerb": "Pause {name}",
-    "belongs": "It belongs to {unit}.", "project": "Its project is {name}.", "age": "It has run for {age} as {account}.", "again": "What it belongs to may start it again.",
+    "belongs": "It belongs to {unit}.", "project": "Its project is {name}.", "age": "It has run for {age} as {account}.", "again": "What it belongs to may start it again.", "connections": "{count, plural, one {# connection is} other {# connections are}} open and would end with it.",
     "done": { "ended": "{name} has ended.", "asked": "{name} was asked to end, but still runs.", "waiting-for-disk": "{name} waits for a disk and ends afterwards.", "paused": "{name} is paused.", "running": "{name} runs again.", "lowered": "{name} now has a lower priority.", "normal": "{name} has its normal priority again.", "gone": "{name} had already ended." }
   },
   "details": {
     "about": "What it is", "line": "Start line", "file": "File", "fileGone": "The file {file} was replaced or removed since the start.", "fileOther": "The program calls itself {name}, but its file is {file}.", "noFile": "Only visible for own programs",
-    "parent": "Started by", "started": "Started", "threads": "Threads", "priority": "Priority", "lower": "Lower ({nice})", "higher": "Higher ({nice})", "usual": "Normal", "close": "Close", "copy": "Copy start line"
+    "parent": "Started by", "started": "Started", "threads": "Threads", "connections": "Open connections", "priority": "Priority", "lower": "Lower ({nice})", "higher": "Higher ({nice})", "usual": "Normal", "close": "Close", "copy": "Copy start line"
   },
   "known": {
     "systemd": "Starts and watches all services of the server.", "sshd": "Lets people sign in with SSH.", "dockerd": "Runs the containers of Docker.", "containerd": "Runs containers in the background for Docker.", "containerd-shim-runc-v2": "Holds one running container.",

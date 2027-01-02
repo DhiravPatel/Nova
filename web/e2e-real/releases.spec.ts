@@ -97,6 +97,8 @@ test('releases: a program goes live, changes without a gap, refuses a bad versio
     expect(['done', 'watching'], said(r)).toContain(r.state);
     await connected(page, 'shop.trial.example', project, app, 'production');
     expect(visit('shop.trial.example')).toBe('one hello made\n 200');
+    // It lives in the account's own systemd and not beside the worker of NOVA, although "robin" has never signed in.
+    expect(on(`cat /proc/$(pgrep -u robin -xo python3)/cgroup`)).toMatch(/user@\d+\.service\/.*nova-part-/);
   });
 
   let first = '';

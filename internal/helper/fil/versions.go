@@ -54,11 +54,10 @@ func (h *helper) keep(o *opened, old []byte, in protapi.WriteIn) (string, error)
 		return "", err
 	}
 	_, err = f.Write(b)
-	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
+	if err = errors.Join(err, f.Sync(), f.Close(), safety.SyncDir(dir)); err != nil {
 		_ = os.Remove(f.Name())
 		return "", err
 	}
-	safety.SyncDir(dir)
 	l := ids(dir)
 	for _, old := range l[:max(0, len(l)-in.Keep)] {
 		_ = os.Remove(filepath.Join(dir, old))

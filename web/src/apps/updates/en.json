@@ -1,4 +1,5 @@
 {
+  "endings": { "title": "{count, plural, one {# program uses} other {# programs use}} a function that ends.", "body": "It is about {names}. Look at the day before you install a new main version.", "look": "Look at the endings" },
   "app": {
     "title": "Updates",
     "command": {

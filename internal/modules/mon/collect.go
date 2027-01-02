@@ -267,6 +267,8 @@ type Use struct {
 	// Project is filled in by the module that knows it.
 	Project     string `json:"project,omitempty"`
 	ProjectName string `json:"projectName,omitempty"`
+
+	limit, within uint64 // the limit of a container and what it uses of it
 }
 
 // usage compares two looks at the control groups. Guarded by Module.mu.
@@ -291,6 +293,9 @@ func (u *usage) update(gs []meter.Group, clock time.Duration) {
 			by[unit.ID] = e
 		}
 		e.Memory += g.Memory
+		if g.Limit > 0 {
+			e.limit, e.within = g.Limit, g.Memory
+		}
 		e.Net = e.Net || g.Net
 		if o, ok := u.last[g.Path]; ok && span > 0 && g.CPU >= o.CPU {
 			e.CPU += 100 * (g.CPU - o.CPU).Seconds() / span

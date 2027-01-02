@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -112,6 +114,33 @@ func TestCTR18_See(t *testing.T) {
 	}
 	if s := See(t.TempDir()); !s.Empty {
 		t.Error("an empty one is not empty")
+	}
+}
+
+// shutFS cannot be read at one place.
+type shutFS struct {
+	fs.FS
+	at string
+}
+
+func (f shutFS) ReadDir(n string) ([]fs.DirEntry, error) {
+	if n == f.at {
+		return nil, &fs.PathError{Op: "readdir", Path: n, Err: syscall.EIO}
+	}
+	return fs.ReadDir(f.FS, n)
+}
+
+// An empty volume is removed without asking for its data, so one that cannot
+// be read must not count as empty.
+func TestCTR18_WhatCannotBeReadIsNotEmpty(t *testing.T) {
+	v := t.TempDir()
+	put(t, v+"/a/x", "1")
+	for _, at := range []string{".", "a"} {
+		s := Seen{Sure: true}
+		s.count(shutFS{os.DirFS(v), at}, func(string) bool { return false })
+		if s.Empty || s.Sure {
+			t.Errorf("%s: %+v", at, s)
+		}
 	}
 }
 

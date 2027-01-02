@@ -63,9 +63,10 @@ function rulesOfOnesOwn({ handle }: MockApi, all: () => Rule[], put: (r: Rule[])
   ];
   const events = [{ id: 'release.live', name: 'A release went live' }, { id: 'backup.failed', name: 'A backup failed' }];
   handle('alerts.choices', (): Choices => ({
-    curves, events, people: [{ id: 'p1', name: 'Robin Example' }, { id: 'p2', name: 'Kim Example' }], channels: [], projects: [{ id: 'shop', name: 'Shop' }],
+    curves, events, people: [{ id: 'p1', name: 'Robin Example' }, { id: 'p2', name: 'Kim Example' }], channels: [], projects: [{ id: 'shop', name: 'Shop' }], logs: true,
   }));
-  const times = (i: OwnIn) => (i.value === 'cpu' ? (i.threshold < 50 ? 400 : 3) : 0);
+  handle('logs.list', () => ({ projects: [{ id: 'shop', name: 'Shop' }], sources: [{ key: 'journal', kind: 'journal', name: 'journal' }, { key: 'service:nginx.service', kind: 'service', name: 'nginx.service' }] }));
+  const times = (i: OwnIn) => (i.condition === 'log' ? 7 : i.value === 'cpu' ? (i.threshold < 50 ? 400 : 3) : 0);
   handle('alerts.own.preview', (i: OwnIn): Preview => {
     const n = times(i);
     return { since: ago(43_200), times: n, totalMs: n * 600_000, firings: [], curve: i.value === 'cpu' ? wave(40, 10) : [], limit: i.condition === 'above' || i.condition === 'below' ? i.threshold : undefined, gaps: i.value !== 'cpu', now: 42, ...(n > 100 ? { better: 72 } : {}) };
@@ -75,7 +76,7 @@ function rulesOfOnesOwn({ handle }: MockApi, all: () => Rule[], put: (r: Rule[])
     if (!anyway && times(i) > 100) throw fault('ALR-02-E1', 'This rule would have spoken 400 times in the last 30 days.', { status: 409, next: 'Choose a higher limit, or save it anyway.', data: { better: 72 } });
     const old = all().find((r) => r.id === i.id)?.own;
     const curve = curves.find((c) => c.name === i.value);
-    const next: Own = { ...i, id: i.id || `own-${all().length}`, title: curve?.title ?? events.find((e) => e.id === i.value)?.name ?? '', unit: curve?.unit ?? '', object: curve?.object ?? { kind: 'server', id: 'server', name: '' }, version: (old?.version ?? 0) + 1, at: ago(0), by: 'Robin Example' };
+    const next: Own = { ...i, id: i.id || `own-${all().length}`, title: i.condition === 'log' ? 'Entries in the logs' : curve?.title ?? events.find((e) => e.id === i.value)?.name ?? '', unit: curve?.unit ?? '', object: curve?.object ?? { kind: 'server', id: 'server', name: '' }, version: (old?.version ?? 0) + 1, at: ago(0), by: 'Robin Example' };
     versions[next.id] = [{ ...next, removed: false }, ...(versions[next.id] ?? [])];
     put([...all().filter((r) => r.id !== next.id), shown(next)]);
     return next;
@@ -152,6 +153,7 @@ export default defineMock((api) => {
     rule('disk-almost-full', 'Disk almost full', { severity: 'critical', first: 'Clean up or make the disk larger', threshold: 95, standard: 95, unit: 'percent', min: 50, max: 99, afterMs: 60_000, lastAt: ago(39), open: 1 }),
     rule('memory-pressure', 'Memory pressure', { threshold: 10, standard: 10, unit: 'percent', min: 1, max: 90, afterMs: 300_000, lastAt: ago(655) }),
     rule('processor-busy-without-a-break', 'Processor busy without a break', { threshold: 95, standard: 95, unit: 'percent', min: 50, max: 100, afterMs: 900_000, learning: true }),
+    rule('container-near-its-limit', 'Container near its limit', { module: 'CTR', first: 'Raise the limit, or look for what uses so much', threshold: 90, standard: 90, unit: 'percent', min: 50, max: 99, afterMs: 300_000 }),
     rule('service-failed', 'Service failed', { afterMs: 60_000, lastAt: ago(190), open: 1 }), rule('sustained-attack-on-the-sign-in', 'Sustained attack on the sign-in'), rule('channel-fails', 'Channel does not work', { severity: 'critical' }), shown(ownRule),
   ];
   let set = 'by-label';

@@ -167,7 +167,7 @@ func (w *wire) run() {
 		switch {
 		case m.Method != "" && len(m.ID) > 0 && string(m.ID) != "null":
 			a := message{ID: m.ID}
-			if v := w.asked(m.Method, m.Params); v == errUnknown {
+			if v := w.asked(m.Method, m.Params); v == errUnknown { //nolint:errorlint // v is an answer of any kind, and this the very same value
 				a.Error = &wireError{-32601, "not supported"}
 			} else if a.Result = v; v == nil {
 				a.Result = json.RawMessage("null")

@@ -441,7 +441,7 @@ func (m *Module) createToken(c *core.Ctx, in TokenIn) (out TokenMade, err error)
 }
 
 // makeToken stores a token and returns its secret, the only time. old is
-// ended in the same step.
+// ended in the same step, with everything that it has made.
 func (m *Module) makeToken(c *core.Ctx, t TokenOut, rights []TokenRight, old string) (out TokenMade, err error) {
 	id, secret := core.NewID(), newToken()
 	salt := random(saltLen)
@@ -465,9 +465,12 @@ func (m *Module) makeToken(c *core.Ctx, t TokenOut, rights []TokenRight, old str
 			until = x
 		}
 	}
-	err = m.k.Tx(c, func(tx *sql.Tx) error {
+	var ended []goneToken
+	err = m.k.Tx(c, func(tx *sql.Tx) (err error) {
+		ended = nil
 		if old != "" {
-			if err := endToken(tx, old, "replaced", c.Person.ID, now); err != nil {
+			// Whoever had the old secret may have made further tokens with it.
+			if ended, err = m.endIn(tx, `id = ?`, "replaced", c.Person.ID, old); err != nil {
 				return err
 			}
 		}
@@ -481,7 +484,7 @@ func (m *Module) makeToken(c *core.Ctx, t TokenOut, rights []TokenRight, old str
 		if n >= mostTokens {
 			return fault.New(409, "IAM-TOO-MANY-TOKENS", "You already have fifty access tokens.", "Revoke one that is not used any more.")
 		}
-		_, err := tx.Exec(`INSERT INTO iam_token (id,person,name,hash,rights,networks,parent,days,created_at,until) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+		_, err = tx.Exec(`INSERT INTO iam_token (id,person,name,hash,rights,networks,parent,days,created_at,until) VALUES (?,?,?,?,?,?,?,?,?,?)`,
 			id, c.Person.ID, t.Name, hash, string(rb), string(nb), t.parent, t.Days, core.FormatTime(now), core.FormatTime(until))
 		return err
 	})
@@ -493,8 +496,9 @@ func (m *Module) makeToken(c *core.Ctx, t TokenOut, rights []TokenRight, old str
 	if err != nil {
 		return out, err
 	}
-	if old != "" {
-		m.tokenOver(old)
+	m.tokensEnded(context.WithoutCancel(c), ended, "replaced", c.Person.Name)
+	if len(ended) > 1 {
+		c.Note("andMade", len(ended)-1)
 	}
 	l, err := m.tokensOf(c, c.Person, `id = ?`, id)
 	if err != nil || len(l) != 1 {
@@ -536,14 +540,8 @@ func (m *Module) replaceToken(c *core.Ctx, in TokenNamed) (out TokenMade, err er
 	t.parent = ""
 	if out, err = m.makeToken(c, t, rights, in.ID); err == nil {
 		c.Note("replaces", in.ID)
-		m.tell(c.Person, "token.revoked", in.Object(), core.Data{"reason": "replaced", "by": c.Person.Name})
 	}
 	return out, err
-}
-
-func endToken(tx *sql.Tx, id, why, by string, now time.Time) error {
-	_, err := tx.Exec(`UPDATE iam_token SET state = 'ended', hash = '', paused_why = '', ended_at = ?, ended_why = ?, ended_by = ? WHERE id = ? AND state <> 'ended'`, core.FormatTime(now), why, by, id)
-	return err
 }
 
 // tokenOver closes what a token has open at this moment.
@@ -652,45 +650,57 @@ func (m *Module) revokeToken(c *core.Ctx, in TokenRevoke) (empty, error) {
 	return empty{}, err
 }
 
-// endTokens ends tokens and everything that they have made themselves.
+type goneToken struct{ id, name, person string }
+
+// endIn ends tokens and everything that they have made themselves.
+func (m *Module) endIn(tx *sql.Tx, where, why, by string, args ...any) (list []goneToken, err error) {
+	//nolint:gosec // where is a constant of the callers, the values are arguments
+	rows, err := tx.Query(`WITH RECURSIVE t(id) AS (SELECT id FROM iam_token WHERE state <> 'ended' AND `+where+` UNION SELECT x.id FROM iam_token x JOIN t ON x.parent = t.id)
+	  SELECT i.id, i.name, i.person FROM iam_token i JOIN t ON t.id = i.id WHERE i.state <> 'ended'`, args...)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var g goneToken
+		if err := rows.Scan(&g.id, &g.name, &g.person); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		list = append(list, g)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	for _, g := range list {
+		if _, err := tx.Exec(`UPDATE iam_token SET state = 'ended', hash = '', paused_why = '', ended_at = ?, ended_why = ?, ended_by = ? WHERE id = ? AND state <> 'ended'`, core.FormatTime(m.now()), why, by, g.id); err != nil {
+			return nil, err
+		}
+	}
+	return list, nil
+}
+
+// endTokens does that and tells the people.
 func (m *Module) endTokens(ctx context.Context, where, why, by, byName string, args ...any) (int, error) {
-	type gone struct{ id, name, person string }
-	var list []gone
+	var list []goneToken
 	ctx = context.WithoutCancel(ctx)
-	err := m.k.Tx(ctx, func(tx *sql.Tx) error {
-		list = nil
-		rows, err := tx.Query(`WITH RECURSIVE t(id) AS (SELECT id FROM iam_token WHERE state <> 'ended' AND `+where+` UNION SELECT x.id FROM iam_token x JOIN t ON x.parent = t.id)
-		  SELECT i.id, i.name, i.person FROM iam_token i JOIN t ON t.id = i.id WHERE i.state <> 'ended'`, args...)
-		if err != nil {
-			return err
-		}
-		for rows.Next() {
-			var g gone
-			if err := rows.Scan(&g.id, &g.name, &g.person); err != nil {
-				rows.Close()
-				return err
-			}
-			list = append(list, g)
-		}
-		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-			return err
-		}
-		for _, g := range list {
-			if err := endToken(tx, g.id, why, by, m.now()); err != nil {
-				return err
-			}
-		}
-		return nil
+	err := m.k.Tx(ctx, func(tx *sql.Tx) (err error) {
+		list, err = m.endIn(tx, where, why, by, args...)
+		return err
 	})
 	if err != nil {
 		return 0, err
 	}
+	m.tokensEnded(ctx, list, why, byName)
+	return len(list), nil
+}
+
+// tokensEnded closes what ended tokens have open and tells their people.
+func (m *Module) tokensEnded(ctx context.Context, list []goneToken, why, byName string) {
 	for _, g := range list {
 		m.tokenOver(g.id)
 		p, _ := m.Person(ctx, g.person)
 		m.tell(p, "token.revoked", core.Object{Kind: "token", ID: g.id, Name: g.name}, core.Data{"reason": why, "by": byName})
 	}
-	return len(list), nil
 }
 
 // releaseToken lets a paused token work again. What an emergency has paused

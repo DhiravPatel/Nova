@@ -1,10 +1,12 @@
-import { AppWindow, CircleHelp, SquareArrowOutUpRight } from 'lucide-react';
+import { AppWindow, CircleHelp, Share2, SquareArrowOutUpRight } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
 import { useCan, useStream, useWindow } from '@/sdk';
 import { Badge, Button, Page, SearchInput, Select, streamState, Switch, Table, Time, Toolbar, Tooltip, View, type Column } from '@/ui';
 import { keepPlace, ReachOf, useOpen, useWords, usualPlace } from './parts.tsx';
+import { Share } from './Share.tsx';
 import type { Port, Ports as List } from './types.ts';
+import { WorldHint } from './World.tsx';
 
 /** What listens on this server, whose it is, and who can reach it (PRV-01). */
 export function Ports() {
@@ -13,6 +15,8 @@ export function Ports() {
   const { params, setParams } = useWindow();
   const { inTab } = useOpen();
   const may = useCan('previews.open');
+  const mayShare = useCan('previews.share');
+  const [share, setShare] = useState<number>();
   const search = String(params.search ?? '');
   const project = String(params.project ?? '');
   const all = params.all === true;
@@ -36,14 +40,15 @@ export function Ports() {
     { id: 'started', header: t('started'), value: (p) => p.started, sortable: false, cell: (p) => <Time at={p.started} />, width: 120, hideBelow: 860 },
   ];
   return (
-    <Page toolbar={
+    <Page toolbar={<>
+      <WorldHint />
       <Toolbar label={t('tab.ports')}>
         <SearchInput label={t('search')} value={search} onChange={(v) => setParams({ search: v }, { replace: true })} />
         <Switch checked={all} onChange={(on) => setParams({ all: on || undefined }, { replace: true })} label={list?.others ? t('allMore', { count: list.others }) : t('all')} />
         <Toolbar.Space />
         <Select small label={t('sort.label')} value={sort} onChange={(v) => setParams({ sort: v === 'reach' ? undefined : v }, { replace: true })}
           options={[{ value: 'reach', label: t('sort.reach') }, { value: 'port', label: t('sort.port') }, { value: 'program', label: t('sort.program') }]} />
-      </Toolbar>}>
+      </Toolbar></>}>
       <View state={state} isEmpty={() => found.length === 0} search={search ? { text: search, clear: () => setParams({ search: undefined }) } : undefined}
         empty={{ title: t('empty.title'), body: t(list?.others ? 'empty.others' : 'empty.body'), action: all ? undefined : { label: t('empty.all'), run: () => setParams({ all: true }) } }}>
         {() => (
@@ -52,12 +57,14 @@ export function Ports() {
             menu={([p]) => [
               { label: t('open'), icon: AppWindow, disabledReason: why(p!), run: () => { keepPlace('window'); preview(p!); } },
               { label: t('openTab'), icon: SquareArrowOutUpRight, disabledReason: why(p!), run: () => { keepPlace('tab'); void inTab({ port: p!.port }); } },
+              { label: t('share.verb'), icon: Share2, disabledReason: mayShare ? why(p!) : t('share.right'), run: () => setShare(p!.port) },
               'divider',
               { label: t('who'), icon: CircleHelp, run: () => setParams({ conflict: p!.port }) },
             ]} />
         )}
       </View>
       {project && <div className="p-(--pad)"><Button variant="quiet" onClick={() => setParams({ project: undefined })}>{t('allProjects')}</Button></div>}
+      {share && <Share port={share} onClose={() => setShare(undefined)} />}
     </Page>
   );
 }

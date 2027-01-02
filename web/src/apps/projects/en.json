@@ -8,8 +8,8 @@
     }
   },
   "open": "Open", "again": "Try again", "adopt": "Adopt what is here",
-  "tab": { "overview": "Overview", "log": "Log", "dependencies": "Languages and packages", "settings": "Settings" },
-  "state": { "creating": "Being created", "incomplete": "Not ready yet", "ready": "Stopped", "running": "Running", "degraded": "Partly broken", "busy": "Starting" },
+  "tab": { "overview": "Overview", "log": "Log", "dependencies": "Languages and packages", "people": "People", "settings": "Settings" },
+  "state": { "creating": "Being created", "incomplete": "Not ready yet", "ready": "Stopped", "running": "Running", "degraded": "Partly broken", "archived": "At rest", "busy": "Starting" },
   "phase": { "off": "Stopped", "ready": "Running", "starting": "Starting", "waiting": "Starts again soon" },
   "ended": { "exit": "Ended with code {code}", "crash": "Crashed with code {code}", "memory": "Ended: memory ran out", "lost": "Ended while NOVA was away", "start": "Could not start" },
   "stack": {
@@ -63,8 +63,8 @@
   "restart": { "go": "Restart", "ask": "Restart {name}?" },
   "home": {
     "all": "All projects", "gone": "This project does not exist any more", "goneBody": "It was deleted, or you have no access.", "more": "More", "parts": "Parts of the project",
-    "page": "Open page", "folder": "Show folder", "programs": "Programs", "work": "Work on it", "editor": "Editor", "terminal": "Terminal", "files": "Files", "git": "Version control",
-    "foreign": "This project runs as the account {account}.", "foreignBody": "You can see its state. Only that account can change it.", "broken": "{name} does not run",
+    "page": "Open page", "folder": "Show folder", "programs": "Programs", "work": "Work on it", "workspace": "Open workspace", "editor": "Editor", "terminal": "Terminal", "files": "Files", "git": "Version control",
+    "foreign": "This project runs as the account {account}.", "foreignBody": "You can see its state. Only that account can change it.", "runsBody": "You can start and stop its programs. They run with the rights of that account.", "broken": "{name} does not run",
     "port": "Port {port}", "open": "Reachable from outside", "since": "Running since", "restarts": "{count, plural, one {# restart} other {# restarts}}",
     "unknown": "{name}: the state is unknown at the moment.", "last": "Last value:", "changes": "{count, plural, one {# changed file} other {# changed files}}", "clean": "Everything is recorded",
     "unsent": "{count, plural, one {# commit not sent} other {# commits not sent}}", "behind": "{count, plural, one {# new commit to receive} other {# new commits to receive}}",
@@ -99,7 +99,7 @@
   "variables": {
     "title": "Variables", "body": "Programs receive these at their start, before the values in a file .env. Secret ones are encrypted.", "env": "Environment", "development": "Development", "test": "Test", "production": "Production",
     "count": "{name} ({count})", "onlyStart": "Start in NOVA uses the values of Development.",
-    "add": "Add variable", "bring": "Take over a file", "more": "More about variables", "asked": "Asked for in {place}", "unasked": "Nothing in the code asks for it", "needed": "Needed", "missing": "No value", "file": "From the file .env", "secret": "Secret", "off": "Secret, switched off",
+    "add": "Add variable", "earlier": "Earlier values", "earlierTitle": "Earlier values of {name}", "noEarlier": "There are no earlier values.", "wasRemoved": "Was removed", "now": "Now", "useThis": "Use this one", "bring": "Take over a file", "more": "More about variables", "asked": "Asked for in {place}", "unasked": "Nothing in the code asks for it", "needed": "Needed", "missing": "No value", "file": "From the file .env", "secret": "Secret", "off": "Secret, switched off",
     "none": "Nothing asks for a variable, and none is set.", "enter": "Enter value", "change": "Change", "open": "Open secret", "remove": "Remove", "removed": "{name} is removed.",
     "stale": "{names} still {count, plural, one {uses} other {use}} the earlier values.", "staleBody": "A program receives new values only when it starts again.", "restart": "Start again",
     "title2": "Variable of {env}", "name": "Name", "nameHint": "As the program calls it.", "nameWrong": "Use letters, digits and underscores, and begin with a letter.", "value": "Value", "valueHint": "$'{NAME}' stands for the value of another variable.",
@@ -134,5 +134,27 @@
     "noBuild": "There is no ready version for this processor.", "lacks": "The library {name} is missing on this server.", "refresh": "Look for new versions", "fresh": "The list is up to date.", "checked": "List from",
     "remove": "Remove", "ask": "Remove {version}?", "askBody": "It stays in the trash for a week and can be installed again at any time.", "keep": "Keep it", "removed": "{version} is in the trash for a week ({size}).",
     "space": "Space", "store": "Downloaded packages take {size}. {free} are free.", "clear": "Delete downloaded packages", "cleared": "{size} are free again."
+  },
+  "people": {
+    "title": "People of this project", "about": "Everybody here sees the project. What else they may do depends on the role.", "add": "Add a person", "addAbout": "They see {name} and nothing else that is new to them.", "addGo": "Add this person", "added": "{name} is a member now.", "changed": "{name} is now: {role}.", "removed": "{name} is no longer a member.",
+    "removeAsk": "Take {name} out of this project?", "removeBody": "What they have open of it closes at once. What they made stays.", "remove": "Remove", "removeName": "Remove {name}", "keep": "Keep them", "you": "(you)", "here": "Has it open", "open": "Open: {names}", "roleOf": "Role of {name}", "roleLabel": "Role", "whole": "Access to the whole server", "single": "Single rights", "noAccount": "No account on the server, so no terminal and no files", "until": "Until {time}",
+    "person": "Person", "userName": "User name", "userNameHint": "You do not manage people, so you need the exact name.", "time": "For how long", "always": "Until somebody changes it", "makeAccount": "Open the people", "anyway": "Add them without an account", "files": "The files belong to the account {account}. Members with another account can start and stop the programs, but cannot change these files yet.",
+    "role": { "Owner": "Owner", "Administrator": "Administrator", "Developer": "Developer", "Operator": "Operator", "Viewer": "Viewer", "Guest": "Guest" },
+    "means": { "Developer": "Works on the project: programs, releases, secrets.", "Operator": "Starts, stops and restarts, and looks at logs.", "Viewer": "Looks, and changes nothing.", "Guest": "Sees only the most important, without the other people." },
+    "together": "Working together", "comments": "Comments", "activity": "What happened", "guest": "Invite a guest"
+  },
+  "ready": {
+    "title": "Ready to go live", "yes": "Everything that is asked is there.", "no": "Something is still missing.", "open": "Still missing", "met": "{count, plural, one {# point is done} other {# points are done}}", "go": "Go there", "level": "How much is asked", "levelSet": "The list was made anew.", "byServer": "As the server says", "byServerNow": "As the server says: {level}", "levels": { "personal": "Personal", "public": "Public", "important": "Important" },
+    "decide": "Say something about it", "decideOn": "Say something about: {name}", "decideAbout": "Everybody who works on the project sees what you write.", "as": { "elsewhere": "Solved in another way", "not-needed": "Not needed here" }, "note": "Why", "noteHint": "For example: the host makes copies every night.", "noteWrong": "Write 3 to 300 characters.", "save": "Save", "decided": "It counts as done now.", "takeBack": "Take it back", "back": "The point is checked again.",
+    "point": {
+      "backup": { "open": "There is no fresh backup", "ok": "There is a fresh backup" }, "secrets": { "open": "Secrets lie openly in variables or files", "ok": "No secret lies openly" }, "updates": { "open": "A language gets no more corrections", "ok": "The languages still get corrections" }, "logs": { "open": "No log is kept", "ok": "Logs are kept" },
+      "backup-test": { "open": "The backup was not tested lately", "ok": "The backup was tested" }, "address": { "open": "It has no proven address", "ok": "It has a proven address" }, "certificate": { "open": "A certificate is missing or ends soon", "ok": "The certificates are fine" }, "health": { "open": "Nobody checks whether it answers", "ok": "NOVA checks whether it answers" }, "alerts": { "open": "An alert reaches nobody who can act", "ok": "Alerts reach somebody who can act" }, "factors": { "open": "Somebody who can change it signs in without a second factor", "ok": "Everybody who can change it uses a second factor" }, "weaknesses": { "open": "Packages have known weaknesses", "ok": "No urgent weakness is known" },
+      "limits": { "open": "A program has no limit for memory", "ok": "The programs have limits for memory" }, "server": { "open": "The security check of the server has urgent findings", "ok": "The security check of the server is fine" }
+    }
+  },
+  "rest": {
+    "menu": "Put to rest", "title": "Put {name} to rest", "about": "All of its programs stop, its ports become free and its alerts are silent. All data stays.", "ask": "Put {name} to rest?", "go": "Put it to rest", "keep": "Leave it running", "close": "Close", "depends": "Something else needs this project.", "knowing": "I have read this, and it may stop working", "readFirst": "Read first what needs this project.", "stops": "This stops", "nothing": "Nothing is running.", "ports": "These ports become free: {ports}", "address": "What visitors of {names} see", "notice": "A notice that the site rests", "leave": "Nothing, as it is", "copy": "Make a last backup first", "copyHint": "If it fails, nothing is stopped.", "noBackups": "No backup is set up, so no last copy can be made.",
+    "done": "The project is at rest.", "copied": "A last backup was made.", "resting": "This project is at rest.", "restingBody": "Nothing of it runs. All of its data is still here.", "wake": "Wake it up",
+    "note": { "no-copy": "No last backup was made, because none is set up.", "address": "The page for visitors could not be changed. Look at the domains.", "app": "{name} could not be started again. Look at the releases." }
   }
 }

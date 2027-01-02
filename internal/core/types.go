@@ -97,6 +97,10 @@ type Meta struct {
 	TLS    bool       `json:"tls"`
 	Public bool       `json:"public"`           // not a tunnel or a local address
 	Device string     `json:"device,omitempty"` // mark of a browser that signed in before
+	// OldCookie is true if the session came on an encrypted way in a cookie
+	// without the prefix "__Host-", which another name of the same domain can
+	// plant. Only sessions from before the prefix may still use it.
+	OldCookie bool `json:"oldCookie,omitempty"`
 	// Program is true if the wish carries an access token instead of a cookie.
 	Program bool `json:"program,omitempty"`
 	// Idle is true for wishes that the page sends by itself. They do not count

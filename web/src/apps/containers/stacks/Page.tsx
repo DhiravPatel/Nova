@@ -1,10 +1,10 @@
 import { ArrowLeft, Boxes, History, Pencil, Plus, RefreshCw, SquareArrowOutUpRight, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
-import { useCan, useRun, useWindow, useWish } from '@/sdk';
+import { listApps, openApp, useCan, useRun, useWindow, useWish } from '@/sdk';
 import { Badge, Button, Code, IconButton, JobProgress, List, Menu, Notice, Page, SearchInput, State, Table, Tabs, Time, Toolbar, View, type MenuItem } from '@/ui';
 import type { Live } from '../types.ts';
-import { Edit } from './Edit.tsx';
+import { Edit, type Wrote } from './Edit.tsx';
 import { Body, Scroll } from '../frame.tsx';
 import { DoneView, FilesDiff, PartState, PlanView } from './parts.tsx';
 import { again, type Checked, type PartDone, type Stack, type StackDetail, type Version, type Wish } from './types.ts';
@@ -25,6 +25,7 @@ export default function Stacks() {
   const back = () => setParams({ stack: undefined, page: undefined, version: undefined });
   const open = (engine: string, name: string) => setParams({ stack: `${engine}/${name}`, page: undefined, version: undefined });
   const at = list.data?.stacks.find((s) => key(s) === chosen);
+  const [wrote, setWrote] = useState<Wrote>();
 
   if (params.page === 'new' && may) {
     return (
@@ -32,13 +33,13 @@ export default function Stacks() {
         {look.data && !engines.length ? <div className="p-(--pad)"><Notice tone="warning" title={t('create.noEngine')}>{t('create.noEngineBody')}</Notice></div> : look.data && (!chosen || at) && (
           <Scroll>
             {at && <div className="mx-auto max-w-4xl px-(--pad) pt-(--pad)"><Notice title={t('stacks.takeTitle')}>{t('stacks.takeBody', { files: at.files.join(', ') || at.folder || '–' })}</Notice></div>}
-            <Edit engines={engines} take={at && { name: at.name, engine: at.engine }} done={(name, engine) => open(engine, name)} back={back} />
+            <Edit engines={engines} take={at && { name: at.name, engine: at.engine }} done={(name, engine, w) => { setWrote(w); open(engine, name); }} back={back} />
           </Scroll>
         )}
       </Page>
     );
   }
-  if (chosen) return <One key={chosen} which={chosen} seen={at} engines={engines} back={back} removal={removal} />;
+  if (chosen) return <One key={chosen} which={chosen} seen={at} engines={engines} back={back} removal={removal} wrote={wrote} setWrote={setWrote} />;
   return <All list={list} may={may} open={open} removal={removal} canCreate={engines.length > 0} />;
 }
 
@@ -99,7 +100,7 @@ function All({ list, may, open, removal, canCreate }: { list: ReturnType<typeof 
 }
 const found = (l: Stack[], text: string) => l.filter((s) => [s.name, s.title, ...s.services].some((x) => x?.toLowerCase().includes(text.trim().toLowerCase())));
 
-function One({ which, seen, engines, back, removal }: { which: string; seen?: Stack; engines: Live['engines'] & object; back: () => void; removal: Removal }) {
+function One({ which, seen, engines, back, removal, wrote, setWrote }: { wrote?: Wrote; setWrote: (w?: Wrote) => void; which: string; seen?: Stack; engines: Live['engines'] & object; back: () => void; removal: Removal }) {
   const t = useT('ctr');
   const { params, setParams } = useWindow();
   const may = useCan('stacks.manage');
@@ -134,13 +135,13 @@ function One({ which, seen, engines, back, removal }: { which: string; seen?: St
   }
   return (
     <Page toolbar={bar}>
-      <Body head={<>{removal.view}{update.view}</>}>
+      <Body head={<>{removal.view}{update.view}{wrote && <div className="p-(--pad)"><Notice tone="success" title={t('stacks.wrote', { names: wrote.files.join(', ') })} onClose={() => setWrote()} action={listApps().some((a) => a.id === 'git') ? { label: t('stacks.wroteGo'), run: () => openApp('git', { project: wrote.project }) } : undefined}>{t('stacks.wroteBody')}</Notice></div>}</>}>
       <View state={state} skeleton="text">
         {(x) => (
           <Tabs label={ref.name} value={tab} onChange={(v) => setParams({ page: v === 'parts' ? undefined : v, version: undefined })} tabs={[{ id: 'parts', label: t('stacks.parts'), icon: Boxes }, { id: 'file', label: t('stacks.file'), icon: Pencil }, { id: 'versions', label: t('stacks.versions'), icon: History }]}>
             {tab === 'parts' ? <Parts d={x} /> : tab === 'versions' ? <Versions d={x} own={own} update={update} />
               : own ? <div className="p-(--pad)"><Notice title={t('stacks.owner')} /><FileText d={x} /></div>
-                : engines.length ? <Edit key={x.version} old={x} engines={engines} done={() => setParams({ page: undefined })} back={() => setParams({ page: undefined })} /> : <div className="p-(--pad)"><Notice tone="warning" title={t('no.view')} /><FileText d={x} /></div>}
+                : engines.length ? <Edit old={x} engines={engines} done={(_n, _e, w) => { setWrote(w); setParams({ page: undefined }); }} back={() => setParams({ page: undefined })} /> : <div className="p-(--pad)"><Notice tone="warning" title={t('no.view')} /><FileText d={x} /></div>}
           </Tabs>
         )}
       </View>

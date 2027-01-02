@@ -22,13 +22,13 @@ export function HelpOffer({ help, file, onTrust }: { help: Help; file: string; o
   const s = l?.state;
   const close = () => setAway(new Set([...away, o.id]));
   const choose = (start: '' | 'always' | 'never') => wish('editor.helper.choose', { path: help.root, start }).then(() => help.look(), notifyFault);
-  const sizes = { need: format.bytes(o.needMB * 1048576), free: format.bytes(out.freeMB * 1048576) };
+  const sizes = { need: format.bytes(o.needMB * 1e6), free: format.bytes(out.freeMB * 1e6) };
   const dialog = budget === o.id && <Budget help={help} offer={o} onClose={() => setBudget(null)} />;
   if (install.job) return <div className="p-2"><JobProgress job={install.job} /></div>;
   if (install.fault) return <Notice tone="warning" title={install.fault.code === 'CONFLICT' ? install.fault.message : t('help.noDownload')} action={{ label: t('help.again'), run: () => install.go({ kind: o.id }) }} onClose={() => { install.clear(); close(); }}>{t('help.noDownloadBody', { said: install.fault.message })}</Notice>;
   if (l?.fault) return <Notice tone="warning" title={l.fault.message} action={{ label: t('help.again'), run: () => help.start(o.id) }} onClose={close}>{l.fault.next}</Notice>;
   if (s?.phase === 'off') {
-    if (s.reason === 'memory') return <>{dialog}<Notice tone="warning" title={t('help.limit', { name: o.title, limit: format.bytes(s.limitMB * 1048576) })} action={{ label: t('help.choose'), run: () => setBudget(o.id) }} onClose={close}>{t('help.limitBody')}</Notice></>;
+    if (s.reason === 'memory') return <>{dialog}<Notice tone="warning" title={t('help.limit', { name: o.title, limit: format.bytes(s.limitMB * 1e6) })} action={{ label: t('help.choose'), run: () => setBudget(o.id) }} onClose={close}>{t('help.limitBody')}</Notice></>;
     if (s.reason === 'pressure') return <Notice tone="warning" title={t('help.pressure', { name: o.title })} action={{ label: t('help.start', { name: o.title }), run: () => help.start(o.id) }} onClose={close}>{t('help.pressureBody')}</Notice>;
     if (s.reason === 'crash' || s.reason === 'failed') return <Notice tone="warning" title={t('help.crash', { name: o.title })} action={{ label: t('help.start', { name: o.title }), run: () => help.start(o.id) }} onClose={close}><span className="whitespace-pre-wrap">{s.detail?.slice(0, 600)}</span></Notice>;
     return null;
@@ -57,7 +57,7 @@ function Budget({ help, offer, onClose }: { help: Help; offer: Offer; onClose: (
   return (
     <Dialog open onClose={onClose} title={t('help.budget', { name: offer.title })} description={t('help.budgetBody')}>
       <Form submit={t('help.start', { name: offer.title })} cancel={t('help.without')} onCancel={onClose} onSubmit={() => { help.start(offer.id, mb ?? 0, part.trim().replace(/^\/+|\/+$/g, '')); onClose(); }}>
-        <Field label={t('help.memory')} required hint={t('help.memoryHint', { free: format.bytes((help.out?.freeMB ?? 0) * 1048576) })} check={() => (mb === null || mb < 128 || mb > most ? t('help.memoryRange', { most }) : null)}><NumberInput value={mb} onChange={setMb} min={128} max={most} step={128} unit="MB" /></Field>
+        <Field label={t('help.memory')} required hint={t('help.memoryHint', { free: format.bytes((help.out?.freeMB ?? 0) * 1e6) })} check={() => (mb === null || mb < 128 || mb > most ? t('help.memoryRange', { most }) : null)}><NumberInput value={mb} onChange={setMb} min={128} max={most} step={128} unit="MB" /></Field>
         <Field label={t('help.part')} hint={t('help.partHint')}><TextInput mono value={part} onChange={setPart} /></Field>
       </Form>
     </Dialog>
@@ -72,7 +72,7 @@ export function HelpStatus({ help, file }: { help: Help; file: string }) {
   const o = offerFor(help, file);
   const s = o && help.links.get(o.id)?.state;
   if (!o || !s) return null;
-  const word = s.phase === 'ready' ? format.bytes(s.memoryMB * 1048576) : s.phase === 'starting' ? t('help.starting') : t(`help.off-${s.reason ?? 'idle'}`);
+  const word = s.phase === 'ready' ? format.bytes(s.memoryMB * 1e6) : s.phase === 'starting' ? t('help.starting') : t(`help.off-${s.reason ?? 'idle'}`);
   const items: MenuItem[] = [
     ...(s.phase === 'off' ? [{ label: t('help.start', { name: o.title }), run: () => help.start(o.id) }] : [{ label: t('help.stop', { name: o.title }), run: () => help.stop(o.id) }]),
     { label: t('help.choose'), run: () => setBudget(true) },
@@ -80,7 +80,7 @@ export function HelpStatus({ help, file }: { help: Help; file: string }) {
   ];
   return (
     <>
-      <Menu side="top" label={t('help.title')} items={items} header={<span className="text-small text-soft">{t('help.uses', { memory: format.bytes(s.memoryMB * 1048576), limit: format.bytes(s.limitMB * 1048576) })}</span>}
+      <Menu side="top" label={t('help.title')} items={items} header={<span className="text-small text-soft">{t('help.uses', { memory: format.bytes(s.memoryMB * 1e6), limit: format.bytes(s.limitMB * 1e6) })}</span>}
         trigger={<Button small variant="quiet" icon={s.phase === 'starting' ? LoaderCircle : Brain} aria-label={`${t('help.title')}: ${o.title} ${word}`}>{o.title} {word}</Button>} />
       {budget && <Budget help={help} offer={o} onClose={() => setBudget(false)} />}
     </>

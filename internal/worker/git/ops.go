@@ -11,8 +11,10 @@ import (
 	"path/filepath"
 
 	"github.com/nova-desktop/nova/internal/ops"
+	"github.com/nova-desktop/nova/internal/redact"
 	"github.com/nova-desktop/nova/internal/rpc"
 	"github.com/nova-desktop/nova/internal/worker/run/unit"
+	"github.com/nova-desktop/nova/internal/worker/safefs"
 )
 
 // Default is the module for the account of this process.
@@ -32,21 +34,42 @@ type Msg[T any] struct {
 
 type SendIn struct {
 	SyncIn
-	Path []string `json:"path,omitempty"`
+	Path   []string        `json:"path,omitempty"`
+	Strict string          `json:"strict,omitempty"`
+	Marks  []string        `json:"marks,omitempty"`
+	Prints []redact.Prints `json:"prints,omitempty"`
 }
 
 type AddressIn struct {
 	Address string `json:"address"`
 }
 
+type DropCopyIn struct {
+	Ref
+	Copy safefs.Name `json:"copy"`
+}
+
+// EntryIn names an entry that was put aside, and maybe a file in it.
+type EntryIn struct {
+	Ref
+	ID   string      `json:"id"`
+	Path safefs.Name `json:"path,omitempty"`
+	Days int         `json:"days,omitempty"`
+}
+
+type AddressOf struct {
+	Remote  string   `json:"remote"`
+	Address *Address `json:"address,omitempty"`
+}
+
 // Register adds the operations.
 func Register(r *ops.Registry) { Default().Register(r) }
 
-type named interface{ ref() Ref }
+type refers interface{ ref() Ref }
 
 func (r Ref) ref() Ref { return r }
 
-func handle[In named, Out any](m *Module, reg *ops.Registry, name string, fn func(*ops.Call, *Repo, In) (Out, error)) {
+func handle[In refers, Out any](m *Module, reg *ops.Registry, name string, fn func(*ops.Call, *Repo, In) (Out, error)) {
 	ops.Handle(reg, name, func(c *ops.Call, in In) (out Out, err error) {
 		r, err := m.open(c, in.ref())
 		if err != nil {
@@ -56,7 +79,7 @@ func handle[In named, Out any](m *Module, reg *ops.Registry, name string, fn fun
 	})
 }
 
-func stream[In named, Out any](m *Module, reg *ops.Registry, name string, fn func(*ops.Call, *Repo, In, func(Step)) (Out, error)) {
+func stream[In refers, Out any](m *Module, reg *ops.Registry, name string, fn func(*ops.Call, *Repo, In, func(Step)) (Out, error)) {
 	ops.Stream(reg, name, func(c *ops.Call, in In, s *rpc.Stream) error {
 		r, err := m.open(c, in.ref())
 		if err != nil {
@@ -93,12 +116,54 @@ func (m *Module) Register(r *ops.Registry) {
 		}
 		return n, m.compare(c, r, &n)
 	})
+	handle(m, r, "git.branches", func(c *ops.Call, r *Repo, in BranchesIn) (Branches, error) { return m.Branches(c, r, in) })
+	handle(m, r, "git.switch", func(c *ops.Call, r *Repo, in SwitchIn) (Switched, error) { return m.Switch(c, r, in) })
+	handle(m, r, "git.branch-rename", func(c *ops.Call, r *Repo, in RenameIn) (None, error) { return None{}, m.Rename(c, r, in) })
+	handle(m, r, "git.branch-remove", func(c *ops.Call, r *Repo, in DropIn) (Dropped, error) { return m.DropBranches(c, r, in) })
+	handle(m, r, "git.branch-compare", func(c *ops.Call, r *Repo, in CompareIn) (Compared, error) { return m.Compare(c, r, in) })
+	handle(m, r, "git.copy", func(c *ops.Call, r *Repo, in CopyIn) (CopyOut, error) { return m.Copy(c, r, in) })
+	handle(m, r, "git.copy-remove", func(c *ops.Call, r *Repo, in DropCopyIn) (None, error) { return None{}, m.DropCopy(c, r, in.Copy) })
+	handle(m, r, "git.combine-look", func(c *ops.Call, r *Repo, in CombineIn) (CombineLook, error) { return m.Look(c, r, in) })
+	handle(m, r, "git.combine", func(c *ops.Call, r *Repo, in CombineIn) (Combined, error) { return m.Combine(c, r, in) })
+	handle(m, r, "git.combine-finish", func(c *ops.Call, r *Repo, in FinishIn) (Combined, error) { return m.Finish(c, r, in) })
+	handle(m, r, "git.combine-cancel", func(c *ops.Call, r *Repo, in FinishIn) (Cancelled, error) { return m.Cancel(c, r, in) })
+	handle(m, r, "git.conflict", func(c *ops.Call, r *Repo, in ConflictIn) (Conflict, error) { return m.Conflict(c, r, in.Path) })
+	handle(m, r, "git.conflict-solve", func(c *ops.Call, r *Repo, in SolveIn) (Solved, error) { return m.Solve(c, r, in) })
+	handle(m, r, "git.conflict-reopen", func(c *ops.Call, r *Repo, in ConflictIn) (None, error) { return None{}, m.Reopen(c, r, in.Path) })
+	handle(m, r, "git.asides", func(c *ops.Call, r *Repo, _ Ref) ([]Aside, error) { return m.Asides(c, r) })
+	handle(m, r, "git.aside", func(c *ops.Call, r *Repo, in AsideIn) (Aside, error) { return m.PutAside(c, r, in) })
+	handle(m, r, "git.aside-files", func(c *ops.Call, r *Repo, in EntryIn) ([]File, error) { return m.AsideFiles(c, r, in.ID) })
+	handle(m, r, "git.aside-diff", func(c *ops.Call, r *Repo, in EntryIn) (Diff, error) { return m.AsideDiff(c, r, in.ID, in.Path) })
+	handle(m, r, "git.aside-bring", func(c *ops.Call, r *Repo, in BringIn) (Brought, error) { return m.Bring(c, r, in) })
+	handle(m, r, "git.aside-remove", func(c *ops.Call, r *Repo, in EntryIn) (Discarded, error) {
+		p, err := m.DropAside(c, r, in.ID, in.Days)
+		return Discarded{Point: p}, err
+	})
+	handle(m, r, "git.undo-look", func(c *ops.Call, r *Repo, in UndoIn) (UndoLook, error) { return m.LookUndo(c, r, in) })
+	handle(m, r, "git.undo", func(c *ops.Call, r *Repo, in UndoIn) (Undone, error) { return m.Undo(c, r, in) })
+	handle(m, r, "git.formers", func(c *ops.Call, r *Repo, _ Ref) ([]Former, error) { return m.Formers(c, r) })
+	handle(m, r, "git.origin", func(c *ops.Call, r *Repo, in OriginIn) (Origins, error) { return m.Origin(c, r, in) })
+	handle(m, r, "git.origin-skip", func(c *ops.Call, r *Repo, in SkipIn) (None, error) { return None{}, m.Skip(c, r, in) })
+	handle(m, r, "git.file-then", func(c *ops.Call, r *Repo, in ThenIn) (Then, error) { return m.FileThen(c, r, in) })
+	handle(m, r, "git.ignore-look", func(c *ops.Call, r *Repo, in IgnoreLookIn) (IgnoreLook, error) { return m.LookIgnore(c, r, in) })
+	handle(m, r, "git.ignore-set", func(c *ops.Call, r *Repo, in IgnoreSetIn) (IgnoreSet, error) { return m.SetIgnore(c, r, in) })
+	handle(m, r, "git.ignore-why", func(c *ops.Call, r *Repo, in ConflictIn) (Why, error) { return m.WhyIgnored(c, r, in.Path) })
+	handle(m, r, "git.secret-move", func(_ *ops.Call, r *Repo, in MoveIn) (MoveOut, error) { return m.Move(r, in) })
+	handle(m, r, "git.branch-with", func(c *ops.Call, r *Repo, in BranchWithIn) (BranchMade, error) { return m.BranchWith(c, r, in) })
+	stream(m, r, "git.scan", func(c *ops.Call, r *Repo, in ScanIn, step func(Step)) (Scanned, error) { return m.Scan(c, r, in, step) })
+	stream(m, r, "git.deepen", func(c *ops.Call, r *Repo, in SyncIn, step func(Step)) (News, error) { return m.Deepen(c, r, in, step) })
+	ops.Handle(r, "git.host-test", func(c *ops.Call, in TestIn) (TestOut, error) { return m.Test(c, in) })
+	ops.Handle(r, "git.host-approve", func(c *ops.Call, in ApproveIn) (ApproveOut, error) { return m.Approve(c, in) })
+	handle(m, r, "git.address-of", func(c *ops.Call, r *Repo, _ Ref) (AddressOf, error) {
+		n, at := m.Host(c, r)
+		return AddressOf{n, at}, nil
+	})
 	stream(m, r, "git.fetch", func(c *ops.Call, r *Repo, in SyncIn, step func(Step)) (News, error) { return m.Fetch(c, r, in, step) })
 	stream(m, r, "git.receive", func(c *ops.Call, r *Repo, in ReceiveIn, step func(Step)) (Received, error) {
 		return m.Receive(c, r, in, step)
 	})
 	stream(m, r, "git.send", func(c *ops.Call, r *Repo, in SendIn, step func(Step)) (Sent, error) {
-		return m.Send(c, r, in.SyncIn, in.Path, step)
+		return m.Send(c, r, in, step)
 	})
 	ops.Handle(r, "git.address", func(c *ops.Call, in AddressIn) (Address, error) { return ParseAddress(in.Address) })
 	ops.Handle(r, "git.init", func(c *ops.Call, in InitIn) (Recorded, error) { return m.Init(c, in) })

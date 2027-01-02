@@ -85,7 +85,7 @@ func Graver(a, b string) bool { return slices.Index(Risks, a) >= slices.Index(Ri
 
 // ---- secrets ---------------------------------------------------------------
 
-const secretWord = `(?:passw(?:or)?d|passphrase|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential|pwd)`
+const secretWord = `(?:passw(?:or)?d|passphrase|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential|pwd)` //nolint:gosec // words that name a secret, none itself
 
 // Each has the value as its only group.
 var secretsIn = []*regexp.Regexp{

@@ -1,0 +1,48 @@
+{
+ "id": "uptime-kuma",
+ "name": "Uptime Kuma",
+ "purpose": "for watching whether pages and services answer",
+ "words": [
+  "monitoring",
+  "uptime",
+  "status page",
+  "alerts"
+ ],
+ "icon": "gauge",
+ "licence": "MIT",
+ "home": "https://uptime.kuma.pet",
+ "source": "https://github.com/louislam/uptime-kuma",
+ "people": 398,
+ "arch": [
+  "amd64",
+  "arm64",
+  "arm"
+ ],
+ "web": {
+  "service": "web",
+  "port": 3001
+ },
+ "account": {
+  "kind": "setup",
+  "text": "Its first pages ask for the database and for your account. SQLite is enough."
+ },
+ "secrets": [],
+ "versions": [
+  {
+   "version": "2.5.14",
+   "date": "2026-12-30",
+   "small": false,
+   "changes": [],
+   "file": "2.5.14.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "2.5.14",
+  "arch": "arm64",
+  "rest": 172,
+  "most": 175,
+  "seconds": 6,
+  "space": 882
+ }
+}

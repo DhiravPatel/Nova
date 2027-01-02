@@ -59,6 +59,7 @@ func keepCookies(h http.Header) {
 // no wider area than this one name, and inside a frame the attributes without
 // which the browser would drop them.
 func ownCookies(h http.Header, where string) {
+	framed := where == Window
 	list := h.Values("Set-Cookie")
 	h.Del("Set-Cookie")
 	for _, line := range list {
@@ -74,14 +75,14 @@ func ownCookies(h http.Header, where string) {
 			case "domain":
 				continue
 			case "samesite", "secure", "partitioned":
-				if where != Tab {
+				if framed {
 					continue
 				}
 			}
 			out = append(out, p)
 		}
 		s := strings.Join(out, ";")
-		if where != Tab {
+		if framed {
 			s += "; Secure; SameSite=None; Partitioned"
 		}
 		h.Add("Set-Cookie", s)
@@ -214,8 +215,11 @@ func (g *Gate) newProxy(l *live) (http.Handler, func()) {
 			r.SetXForwarded()
 			h := r.Out.Header
 			h.Set("X-Forwarded-Port", port(r.In.Host))
+			if g.shared {
+				shareHeaders(r.In, h)
+			}
 			keepCookies(h)
-			own := "http://" + r.In.Host
+			own := g.scheme() + "://" + r.In.Host
 			if r.Out.Host = r.In.Host; p.Name != NameOutside {
 				r.Out.Host = host
 				// The application compares these with its own name.
@@ -226,7 +230,7 @@ func (g *Gate) newProxy(l *live) (http.Handler, func()) {
 					h.Set("Referer", "http://"+host+"/"+rest)
 				}
 			}
-			if strings.Contains(h.Get("Referer"), Prefix) {
+			if x := h.Get("Referer"); strings.Contains(x, Prefix) || strings.Contains(x, SharePrefix) {
 				h.Del("Referer")
 			}
 			// The query is passed on byte for byte.
@@ -257,6 +261,12 @@ func (g *Gate) newProxy(l *live) (http.Handler, func()) {
 			// Pages opened from a preview get no handle on it from elsewhere,
 			// and its documents never share a process with others.
 			h.Set("Origin-Agent-Cluster", "?1")
+			if g.shared {
+				h.Set("X-Robots-Tag", "noindex, nofollow")
+				if h.Get("Referrer-Policy") == "" {
+					h.Set("Referrer-Policy", "same-origin")
+				}
+			}
 			return nil
 		},
 		ErrorHandler: g.failed,
@@ -265,7 +275,7 @@ func (g *Gate) newProxy(l *live) (http.Handler, func()) {
 }
 
 func ancestors(p Pass) string {
-	if p.Where == Tab || p.Desktop == "" {
+	if p.Where != Window || p.Desktop == "" {
 		return "frame-ancestors 'self'"
 	}
 	return "frame-ancestors 'self' " + p.Desktop

@@ -42,6 +42,8 @@ type Image struct {
 	// Release: the Deployment Center keeps it for going back.
 	Release *Release          `json:"release,omitempty"`
 	Labels  map[string]string `json:"labels,omitempty"` // only those of NOVA
+	// Page is where the publisher writes what is new.
+	Page string `json:"page,omitempty"`
 }
 
 type ImagesIn struct {
@@ -181,6 +183,8 @@ const (
 	OpVolumeRead   = "volumes.read"  // stream: looker.Out, then the bytes
 	OpVolumeWrite  = "volumes.write" // stream: the bytes, then looker.Out
 	OpVolumeClosed = "volumes.close"
+	OpVolumePack   = "volumes.pack"   // stream: looker.Out, then a tar archive of everything
+	OpVolumeUnpack = "volumes.unpack" // stream: a tar archive, then looker.Out; makes the volume
 )
 
 type Volume struct {
@@ -233,6 +237,18 @@ type VolumeCopyIn struct {
 	// Stopped is how Core says that it has ended what writes there. A database
 	// that runs is never copied this way.
 	Running bool `json:"running,omitempty"`
+	// Same: the copy belongs to the same stack as the original, so that the
+	// stack can go on with it (APP-03).
+	Same bool `json:"same,omitempty"`
+}
+
+// VolumeUnpackIn makes a volume from an archive of volumes.pack. It belongs to a
+// stack, or to none without Stack and Key.
+type VolumeUnpackIn struct {
+	VolumeIn
+	Stack   string `json:"stack,omitempty"`
+	Key     string `json:"key,omitempty"` // its name in the file of the stack
+	Project string `json:"project,omitempty"`
 }
 
 type FilesIn struct {

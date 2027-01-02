@@ -4,12 +4,13 @@ import { askForAccess, explainAccess, needOf } from '@/sdk/access.ts';
 import { useAction } from '@/sdk/action.ts';
 import { isDenied, type Fault } from '@/sdk/fault.ts';
 import { format } from '@/sdk/format.ts';
+import { help, openedMore, openHelp, useHowMuch } from '@/sdk/help.ts';
 import { isOver, type Job } from '@/sdk/jobs.ts';
 import { me, useMe } from '@/sdk/me.ts';
 import { ask } from '@/sdk/questions.ts';
 import { useStore } from '@/sdk/store.ts';
 import type { StreamState } from '@/sdk/streams.ts';
-import { useConnection } from '@/sdk/window.ts';
+import { useConnection, useWindow } from '@/sdk/window.ts';
 import { cx, toneText, useCore, type Tone } from './base.ts';
 import { Button, CopyButton, IconButton } from './button.tsx';
 import { State, Time, useLate } from './values.tsx';
@@ -56,6 +57,8 @@ function AccessButtons({ fault }: { fault: Fault }) {
 
 function FaultText({ fault }: { fault: Fault }) {
   const c = useCore();
+  const { app } = useWindow();
+  const helps = useStore(help, (h) => !!h);
   const text = [fault.code, fault.message, fault.detail].filter(Boolean).join('\n');
   return (
     <>
@@ -68,6 +71,7 @@ function FaultText({ fault }: { fault: Fault }) {
           <pre className="max-h-40 min-w-0 flex-1 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere]">{fault.detail || c('fault.noDetail')}</pre>
           <CopyButton text={text} />
         </div>
+        {helps && <Button small className="mt-1" onClick={() => openHelp({ error: fault.code, from: app })}>{c('help.lookUp')}</Button>}
       </details>
     </>
   );
@@ -306,10 +310,17 @@ export function JobProgress({ job, compact }: { job: Job; compact?: boolean }) {
 
 /** Details that most people do not need. */
 export function Disclosure({ title, children, open: first = false }: { title: string; children: ReactNode; open?: boolean }) {
-  const [open, setOpen] = useState(first);
+  const { app } = useWindow();
+  const complete = useHowMuch() === 'complete';
+  const [asked, setAsked] = useState<boolean | null>(null);
+  const open = asked ?? (first || complete);
+  const toggle = () => {
+    if (!open) openedMore(app, title);
+    setAsked(!open);
+  };
   return (
     <div>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-8 items-center gap-1 rounded-sm pr-2 hover:bg-hover">
+      <button type="button" aria-expanded={open} onClick={toggle} className="flex min-h-8 items-center gap-1 rounded-sm pr-2 hover:bg-hover">
         <ChevronRight size={16} aria-hidden className={cx('text-soft transition-transform', open && 'rotate-90')} />{title}
       </button>
       {open && <div className="pt-1 pl-5">{children}</div>}

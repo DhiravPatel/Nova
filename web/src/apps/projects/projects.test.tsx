@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { defineMock, fault } from '@/mock';
-import { mock, onlyPermissions, problems, renderApp } from '@/testing';
+import { mock, onlyPermissions, problems, renderApp, setDesktop } from '@/testing';
 import texts from './en.json';
 import app from './index.ts';
 import projects from './mock.ts';
@@ -82,6 +82,15 @@ it('PRJ02 T01: shows what was recognised and why, and trusts nothing by itself',
   expect(await screen.findByText('This code has not been trusted yet.')).toBeTruthy();
 });
 
+it('DSK05: opens the workspace of a project', async () => {
+  const workspace = vi.fn(() => Promise.resolve());
+  setDesktop({ open: () => true, app: () => undefined, apps: () => [], pin() {}, workspace });
+  await mock(projects);
+  await renderApp(app, { texts, params: { project: 'website1' } });
+  await user.click(await screen.findByRole('button', { name: 'Open workspace' }));
+  expect(workspace).toHaveBeenCalledWith(expect.objectContaining({ id: 'website1', name: 'website' }));
+});
+
 it('PRJ03 T02: one silent part leaves the rest of the page usable', async () => {
   const s = await mock(projects);
   s.handle('git.status', () => { throw fault('INTERNAL', 'Something went wrong.', { status: 500 }); });
@@ -156,6 +165,17 @@ it('PRJ06 T01 T02 T08: sorts variables, hides secrets, and offers the way back',
   expect(await screen.findByText('web still uses the earlier values.')).toBeTruthy();
   await user.click(await screen.findByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(s.log.filter((l) => l.action === 'projects.variables.set').at(-1)?.input).toMatchObject({ name: 'API_URL', value: 'api.example/v1' }));
+});
+
+it('PRJ06 T08: shows earlier values and puts one back', async () => {
+  const s = await mock(projects);
+  s.handle('projects.environment', () => ({ rows: [{ name: 'API_URL', from: 'nova', value: 'https://shop.example' }], stale: [], counts: { development: 1 } }));
+  await renderApp(app, { texts, params: { project: 'shopapi1', tab: 'settings' } });
+  await user.click(await screen.findByRole('button', { name: 'Earlier values: API_URL' }));
+  await screen.findByText('http://localhost:3000');
+  expect(await problems()).toEqual([]);
+  await user.click(await screen.findByRole('button', { name: 'Use this one: http://localhost:3000' }));
+  await waitFor(() => expect(s.log.find((l) => l.action === 'projects.variables.set')?.input).toEqual({ project: 'shopapi1', envs: ['development'], name: 'API_URL', value: 'http://localhost:3000' }));
 });
 
 it('PRJ06 T03: creates a local file and names what is not in it', async () => {

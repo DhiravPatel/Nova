@@ -1,0 +1,32 @@
+{
+  "intro": "See what your provider says about this machine, and what stands in front of it.",
+  "parts": [
+    {
+      "at": "tab.machine",
+      "text": "The size, the place and the addresses of the machine."
+    },
+    {
+      "at": "tab.firewall",
+      "text": "The rules of the provider. They count besides the firewall of this server."
+    },
+    {
+      "at": "tab.rescue",
+      "text": "How you reach the machine when nothing else answers."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Find out why a port is closed",
+      "to": "do:cloud/firewall"
+    },
+    {
+      "text": "Prepare a way in for emergencies",
+      "to": "do:cloud/rescue"
+    },
+    {
+      "text": "Look at the machine",
+      "to": "do:cloud/machine"
+    }
+  ],
+  "article": "cloud"
+}

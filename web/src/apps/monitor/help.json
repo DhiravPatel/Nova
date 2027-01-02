@@ -1,0 +1,48 @@
+{
+  "intro": "See how busy the server is, and who causes it.",
+  "parts": [
+    {
+      "at": "tab.overview",
+      "text": "Says in one sentence what is short, if anything is."
+    },
+    {
+      "at": "tab.history",
+      "text": "How it was before, hours or days back."
+    },
+    {
+      "at": "tab.programs",
+      "text": "What runs, and how much it uses."
+    },
+    {
+      "at": "tab.changes",
+      "text": "What was different shortly before a problem."
+    },
+    {
+      "at": "tab.memory",
+      "text": "What really uses the memory. A full one is often no problem."
+    },
+    {
+      "at": "tab.use",
+      "text": "How much each project takes."
+    },
+    {
+      "at": "tab.checks",
+      "text": "Asks your pages regularly whether they answer."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "See who uses the most",
+      "to": "do:monitor/programs"
+    },
+    {
+      "text": "Find out what changed",
+      "to": "do:monitor/changes"
+    },
+    {
+      "text": "Watch a web page",
+      "to": "do:monitor/checks"
+    }
+  ],
+  "article": "monitor"
+}

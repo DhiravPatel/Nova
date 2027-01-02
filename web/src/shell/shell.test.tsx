@@ -233,6 +233,12 @@ describe('desktop', () => {
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(me.get()!.server.label).toBe('test'));
   });
+  it('SVC-13: tells everybody that the server is about to restart, who wants it and why', async () => {
+    await start();
+    act(() => server.emit('server.restarting', { kind: 'server', id: 'server', name: 'web-1' }, { action: 'restart', person: 'Kim', reason: 'New kernel', seconds: 20 }));
+    expect(await screen.findByText('This server restarts in 20 seconds. Save your work.')).toBeTruthy();
+    expect(screen.getByText('Kim: New kernel')).toBeTruthy();
+  });
   it('STO-04: a full disk stands on every page until there is room, and at the sign-in', async () => {
     await start();
     expect(screen.queryByText('A disk of this server is full.')).toBeNull();

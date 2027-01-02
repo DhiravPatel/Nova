@@ -16,10 +16,13 @@ export interface Part {
 export interface StackPlan { parts: Part[]; networks: string[]; volumes: string[]; verdict?: '' | 'asks' | 'refused'; critical?: boolean; mark: string; taken: string[]; adopt?: boolean }
 export interface Checked { name: string; issues: Issue[]; variables: Variable[]; profiles: string[]; services: string[]; plan?: StackPlan; print: string }
 export interface PartDone { service: string; action: string; container?: Ref; state: string; code?: string; exit?: number; detail?: string }
-export interface How { all?: boolean; orphans?: boolean; pull?: boolean; adopt?: boolean; byHand?: boolean; reason?: string; mark?: string; from?: number }
+export interface How { all?: boolean; orphans?: boolean; pull?: boolean; adopt?: boolean; byHand?: boolean; write?: boolean; reason?: string; mark?: string; from?: number }
 export interface Wish extends How {
-  engine: string; name: string; project?: string; env?: string; title?: string; files: File[]; profiles?: string[]; values?: Record<string, string>; secrets?: Record<string, string>; base: number;
+  engine: string; name: string; project?: string; env?: string; title?: string; folder?: string; files: File[]; profiles?: string[]; values?: Record<string, string>; secrets?: Record<string, string>; base: number;
 }
+/** Compose files of a project. `more` are others in the same folder, which Compose takes only when told. */
+export interface FromProject { folders: { folder: string; files: File[]; more: string[] }[]; repository: boolean; writable: boolean }
+export interface Applied { version: number; written?: string[]; repository?: boolean }
 
 /** What is sent for a stack as it was last carried out. */
-export const again = (d: StackDetail): Wish => ({ engine: d.engine, name: d.name, project: d.project, env: d.env, title: d.title, files: d.current.files ?? [], profiles: d.current.profiles, base: d.version });
+export const again = (d: StackDetail): Wish => ({ engine: d.engine, name: d.name, project: d.project, env: d.env, title: d.title, ...(d.project && d.folder && { folder: d.folder }), files: d.current.files ?? [], profiles: d.current.profiles, base: d.version });

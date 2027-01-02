@@ -22,6 +22,29 @@ export interface ShellInfo {
   exitCode?: number;
   signal?: string;
   reason?: string;
+  /** The shell tells where its commands begin and end; each mark carries this word. */
+  marks?: boolean;
+  word?: string;
+  commandAt?: string;
+  last?: { n: number; code: number; ms: number };
+  bell?: { finished?: boolean; failed?: boolean; silentMs?: number; text?: string; outside?: boolean };
+  /** An elevated shell: until when, and whether new commands are refused now. */
+  raised?: { until: string; last: string; over?: boolean; recorded?: boolean };
+  /** Name of another machine. */
+  remote?: string;
+  profile?: string;
+  memory?: number;
+  pid?: number;
+}
+
+/** Whose window decides about the size: this one, the other ones, or the smallest. */
+export type Fit = 'mine' | 'keep' | '';
+/** How a screen connects for the first time. */
+export interface How {
+  stream?: string;
+  /** The other views are closed (TRM-04). */
+  take?: boolean;
+  fit?: Fit;
 }
 
 interface Attached {
@@ -36,7 +59,10 @@ interface Message {
   info?: ShellInfo;
   inputAt?: number;
   skipped?: number;
+  taken?: boolean;
 }
+/** After these there is nothing to wait for; a new attempt would only be refused again. */
+const FINAL = new Set(['NOT-FOUND', 'NO-PERMISSION', 'FORBIDDEN', 'INVALID', 'WITHDRAWN', 'TRM-09-ELSEWHERE', 'TRM-09-RIGHTS', 'TRM-10-RIGHTS']);
 
 export interface LinkHandlers {
   /** Output of the shell. `old`: a repetition; questions in it must not be answered again. */
@@ -52,6 +78,8 @@ export interface LinkHandlers {
   onLink(ok: boolean): void;
   /** There is nothing to connect to any more. */
   onGone(f: Fault | null): void;
+  /** The shell goes on in another window, which has taken it over. */
+  onTaken?(): void;
 }
 
 const BYTES = 0;
@@ -102,10 +130,14 @@ export class ShellLink {
   private readonly stream: string;
   private size: { cols: number; rows: number };
   private visible: boolean;
+  private take1: boolean;
+  private fit: Fit;
 
   /** `stream`: which part of NOVA keeps this shell. */
-  constructor(id: string, size: { cols: number; rows: number }, visible: boolean, h: LinkHandlers, stream = 'terminal.attach') {
+  constructor(id: string, size: { cols: number; rows: number }, visible: boolean, h: LinkHandlers, { stream = 'terminal.attach', take = false, fit = '' }: How = {}) {
     this.stream = stream;
+    this.take1 = take;
+    this.fit = fit;
     this.id = id;
     this.h = h;
     this.size = size;
@@ -120,7 +152,7 @@ export class ShellLink {
     const input = () => {
       // Asked again by itself after a break of the live channel.
       this.attached = false;
-      return { id: this.id, client: this.client, ...this.size, visible: this.visible, ...(this.next === null ? {} : { from: this.next }) };
+      return { id: this.id, client: this.client, ...this.size, visible: this.visible, ...(this.fit ? { size: this.fit } : {}), ...(this.take1 ? { take: true } : {}), ...(this.next === null ? {} : { from: this.next }) };
     };
     this.channel = openChannel(this.stream, input, {
       onBytes: (b) => this.take(b),
@@ -133,7 +165,7 @@ export class ShellLink {
     this.channel = null;
     this.attached = false;
     if (this.closed || this.info?.state === 'ended') return;
-    if (f && (f.code === 'NOT-FOUND' || f.code === 'NO-PERMISSION' || f.code === 'INVALID')) {
+    if (f && FINAL.has(f.code)) {
       this.closed = true;
       return this.h.onGone(toFault(f));
     }
@@ -159,9 +191,15 @@ export class ShellLink {
   }
 
   private message(m: Message) {
+    if (m.taken) {
+      this.close();
+      return this.h.onTaken?.();
+    }
     if (m.attached) {
       const a = m.attached;
       this.attached = true;
+      // Only once: after a break this window must not push another one away.
+      this.take1 = false;
       this.tries = 0;
       this.live = a.live;
       if (a.reset) {
@@ -238,6 +276,12 @@ export class ShellLink {
     if (cols === this.size.cols && rows === this.size.rows) return;
     this.size = { cols, rows };
     if (this.attached) this.channel?.send({ resize: this.size });
+  }
+  /** Changes whose window decides about the size. */
+  fitTo(fit: Fit): void {
+    if (fit === this.fit) return;
+    this.fit = fit;
+    if (this.attached) this.channel?.send({ size: fit });
   }
   show(visible: boolean): void {
     if (visible === this.visible) return;

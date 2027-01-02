@@ -2,8 +2,8 @@
 // browser, and help when two programs want the same port.
 //
 // Previews are foreign code. Core decides about every one of them; the gate
-// (internal/preview) only carries out. Nothing here is stored: after a restart
-// of Core all previews are closed.
+// (internal/preview) only carries out. Private previews are not stored: after a
+// restart of Core all of them are closed. Shared ones stay until their end.
 package prv
 
 import (
@@ -14,6 +14,7 @@ import (
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/diag"
 	"github.com/nova-desktop/nova/internal/modules/prv/ports"
+	"github.com/nova-desktop/nova/internal/modules/sec"
 )
 
 // Projects may be provided by PRJ as "prj.ports". Only plain types are used,
@@ -45,7 +46,9 @@ type Module struct {
 	tests   map[string]*borderT // by ID, while a test runs
 	off     *offState           // previews are switched off
 	seen    map[string]time.Time
-	settled bool // the first list was seen, so later ports are new
+	settled bool     // the first list was seen, so later ports are new
+	world   exposure // ports that the internet reaches
+	shares  sharing
 }
 
 // GatePort is where the Preview Gate listens.
@@ -69,10 +72,23 @@ func register(k *core.Kernel) (*Module, error) {
 	m.registerOpen()
 	m.registerBorder()
 	m.registerConflict()
+	if err := m.registerExposed(); err != nil {
+		return nil, err
+	}
+	if err := m.registerShares(); err != nil {
+		return nil, err
+	}
 	k.OnSessionEnd(m.sessionEnded)
 	k.OnStart(m.loadOff)
 	k.Every(time.Minute, func(context.Context) { m.sweep() })
 	k.Provide("prv", m)
+	k.Provide("prv.shared", func() []sec.Shared {
+		out := []sec.Shared{}
+		for _, s := range m.Shared() {
+			out = append(out, sec.Shared{Port: s.Port, Kind: s.Kind, Audience: s.Audience, May: s.May, Password: s.Password, By: s.By, Until: s.Until})
+		}
+		return out
+	})
 	return m, nil
 }
 

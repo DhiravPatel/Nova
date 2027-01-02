@@ -1,0 +1,44 @@
+{
+  "intro": "Find out what takes the space, and make room.",
+  "parts": [
+    {
+      "at": "tab.disks",
+      "text": "How full each disk is."
+    },
+    {
+      "at": "tab.map",
+      "text": "Which folders take the most space."
+    },
+    {
+      "at": "tab.clean",
+      "text": "What can go, sorted by how harmless it is."
+    },
+    {
+      "at": "tab.swap",
+      "text": "Slow memory on the disk that helps in short peaks."
+    },
+    {
+      "at": "tab.rescue",
+      "text": "Quick help when a disk is full."
+    },
+    {
+      "at": "growth",
+      "text": "How fast it fills."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Rescue a full disk",
+      "to": "do:disks/rescue"
+    },
+    {
+      "text": "See what takes the space",
+      "to": "do:disks/map"
+    },
+    {
+      "text": "Clean up",
+      "to": "do:disks/clean"
+    }
+  ],
+  "article": "disks"
+}

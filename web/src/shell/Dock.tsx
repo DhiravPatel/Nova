@@ -10,7 +10,8 @@ import { ask } from '@/sdk/questions.ts';
 import { useStore } from '@/sdk/store.ts';
 import { cx, useCore } from '@/ui/base.ts';
 import { ContextMenu, Count, IconButton, Menu, Tooltip, useSize, type MenuItem } from '@/ui';
-import { addPin, closeAll, desk, dropPin, focusWin, frontOf, minimise, movePin, openWindow, pinKey, pinsOf, setPins, winTitle, type Pin, type Win } from './desk.ts';
+import { addPin, closeAll, desk, dropPin, focusWin, frontOf, hereOf, minimise, movePin, openWindow, pinKey, pinsOf, setPins, winTitle, type Pin, type Win } from './desk.ts';
+import { keysOf } from './keymap.ts';
 import { marksOf, notes, type Marks } from './feeds.ts';
 import { launcherOpen } from './panels.ts';
 import { allowedApp, appTitle } from './registry.ts';
@@ -37,7 +38,7 @@ export function useDockEntries(): { pinned: Entry[]; running: Entry[] } {
   const entry = (app: AppDef, pin?: Pin): Entry => {
     const marks = seen.has(app.module) ? none : marksOf(app.module, items, all);
     seen.add(app.module);
-    return { key: `app:${app.id}`, label: appTitle(app), icon: app.icon, app, pin, windows: d.windows.filter((w) => w.app === app.id), marks };
+    return { key: `app:${app.id}`, label: appTitle(app), icon: app.icon, app, pin, windows: hereOf(d).filter((w) => w.app === app.id), marks };
   };
   // A pin without the right for it leaves no gap, and its place is remembered.
   const pinned = pinsOf(d).flatMap((p): Entry[] => {
@@ -45,7 +46,7 @@ export function useDockEntries(): { pinned: Entry[]; running: Entry[] } {
     const a = allowedApp(p.app);
     return a ? [entry(a, p)] : [];
   });
-  const rest = [...new Set(d.windows.map((w) => w.app))].filter((id) => !pinned.some((e) => e.app?.id === id));
+  const rest = [...new Set(hereOf(d).map((w) => w.app))].filter((id) => !pinned.some((e) => e.app?.id === id));
   return { pinned, running: rest.flatMap((id) => { const a = allowedApp(id); return a ? [entry(a)] : []; }) };
 }
 
@@ -114,7 +115,7 @@ export function Dock() {
         dockHides ? (up ? '-ml-13 w-13' : '-mt-13 h-13') : up ? 'w-14' : 'h-14', dockHides && side === 'right' && 'order-last', dockHides && side === 'left' && 'ml-0! -mr-13')}>
       {hide && urgent && <span role="status" className="absolute bottom-1 flex items-center gap-1 rounded-md bg-raised px-2 py-1 text-small text-danger shadow-layer"><TriangleAlert size={14} aria-hidden />{c('dock.attention')}</span>}
       <ul className={cx('flex items-center rounded-lg border border-line bg-panel p-0.5 transition-opacity duration-150', up && 'flex-col', hide && 'pointer-events-none opacity-0')}>
-        <li><IconButton icon={LayoutGrid} label={c('dock.launcher')} keys="mod+Space" onClick={() => launcherOpen.set(true)} className="size-10!" /></li>
+        <li><IconButton icon={LayoutGrid} label={c('dock.launcher')} keys={keysOf('launcher')} onClick={() => launcherOpen.set(true)} className="size-10!" /></li>
         <li aria-hidden className={up ? 'my-1 h-px w-6 bg-line' : 'mx-1 h-6 w-px bg-line'} />
         {shown.map((e, i) => (
           <li key={e.key} className={cx('flex items-center', up && 'flex-col')}>

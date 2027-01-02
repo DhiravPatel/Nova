@@ -159,9 +159,12 @@ type Group struct {
 	Path   string
 	CPU    time.Duration // total since the group exists
 	Memory uint64        // without the file store
-	Read   uint64
-	Write  uint64
-	Kills  uint64
+	// Limit is how much memory a container may have; 0 if nobody set one. It is
+	// only read for containers.
+	Limit uint64
+	Read  uint64
+	Write uint64
+	Kills uint64
 	// In and Out are the bytes on the network since the group exists. Net is
 	// false if nobody counts them.
 	In, Out uint64

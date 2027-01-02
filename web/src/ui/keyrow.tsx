@@ -1,3 +1,5 @@
+import { phone } from '@/sdk/phone.ts';
+import { useStore } from '@/sdk/store.ts';
 import { cx } from './base.ts';
 
 export interface RowKey {
@@ -14,6 +16,9 @@ export interface RowKey {
 
 /** Keys that the keyboard of a phone does not have. Touching them leaves the keyboard open. */
 export function KeyRow({ label, keys }: { label: string; keys: RowKey[] }) {
+  // Whoever has a keyboard with these keys can switch the row off (DSK-13).
+  const shown = useStore(phone, (p) => p.keyRow);
+  if (!shown) return null;
   const stay = (e: { preventDefault(): void }) => e.preventDefault();
   return (
     <div role="toolbar" aria-label={label} className="flex shrink-0 gap-1 overflow-x-auto border-t border-line bg-sunken p-1 [scrollbar-width:none]">

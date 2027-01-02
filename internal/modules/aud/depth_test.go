@@ -275,6 +275,26 @@ func TestAUD03_LooksAndRefusals(t *testing.T) {
 	x.As("Guest").Refused("audit.history", HistoryIn{Kind: "file", ID: "/srv/a"}, "", "NOT-FOUND")
 }
 
+// The history of a thing begins with the action that made it, although its
+// identity was not known when that began.
+func TestAUD03_BeginsWithItsMaking(t *testing.T) {
+	x := start(t, keyed(t))
+	dev := x.As("Developer")
+	dev.Do("t.make", fresh{"new"}, "", nil)
+	dev.Do("t.make", fresh{"other"}, "", nil)
+	dev.Do("t.trash", thing{"new"}, "", nil)
+	var h HistoryOut
+	x.As("Owner").Do("audit.history", HistoryIn{Kind: "file", ID: "/srv/new"}, "", &h)
+	for _, l := range [][]Entry{h.Entries, x.list(ListIn{Kind: "file", Object: "/srv/new"}).Entries} {
+		if len(l) != 2 || l[0].Action != "t.trash" || l[1].Action != "t.make" || l[1].Object.ID != "/srv/new" || l[1].Result != Done || l[1].At == l[1].EndedAt && l[1].TookMs != 0 {
+			t.Errorf("%+v", l)
+		}
+	}
+	if l := x.list(ListIn{}).Entries; len(l) != 3 || l[1].Object.ID != "/srv/other" {
+		t.Errorf("%+v", l)
+	}
+}
+
 // Pages of a long history come once each and end.
 func TestAUD03_Pages(t *testing.T) {
 	x := start(t, keyed(t))
@@ -332,7 +352,7 @@ func TestAUD06_Rules(t *testing.T) {
 	if news() != 0 {
 		t.Error("a longer time is no news")
 	}
-	o.Do("audit.rules.set", set(90, AddressesNone), "srv", &r)
+	o.Confirmed().Do("audit.rules.set", set(90, AddressesNone), "srv", &r) // a confirmation counts once
 	if r.KeepDays != 90 || news() != 1 {
 		t.Errorf("%+v, %d", r, news())
 	}

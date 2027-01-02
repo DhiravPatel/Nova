@@ -1,0 +1,50 @@
+{
+  "intro": "Keep every version of your files, and go back when something breaks.",
+  "parts": [
+    {
+      "at": "tab.changes",
+      "text": "What is different since the last commit."
+    },
+    {
+      "at": "tab.history",
+      "text": "Every commit, with its author and its changes."
+    },
+    {
+      "at": "tab.points",
+      "text": "States that NOVA kept before a risky step."
+    },
+    {
+      "at": "tab.branches",
+      "text": "Lines of work beside each other."
+    },
+    {
+      "at": "tab.asides",
+      "text": "Changes that were put away for later."
+    },
+    {
+      "at": "tab.secrets",
+      "text": "Passwords and keys that were found in a commit."
+    }
+  ],
+  "words": [
+    {
+      "word": "Commit",
+      "text": "A saved state with a sentence about it."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Fetch a repository",
+      "to": "do:git/clone"
+    },
+    {
+      "text": "Connect to a code host",
+      "to": "do:git/hosts"
+    },
+    {
+      "text": "Read how to undo something",
+      "to": "article:git"
+    }
+  ],
+  "article": "git"
+}

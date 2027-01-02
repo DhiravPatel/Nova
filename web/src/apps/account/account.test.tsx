@@ -195,3 +195,34 @@ it('IAM-16: shows the progress of a move and creates links', async () => {
   expect(within(await screen.findByRole('dialog', { name: 'Link for Noor Example' })).getByText(/nova\.example\.com\/#\/move\//)).toBeTruthy();
   expect(await problems()).toEqual([]);
 });
+
+it('API-02: signs in the companion only after the person typed the code and looked', async () => {
+  const server = await mock(accountMock);
+  onlyPermissions(server, []); // everybody may, without the right to create tokens
+  await renderApp(app, { texts, params: { tab: 'tokens', open: 'companion' } });
+  const dialog = within(await screen.findByRole('dialog', { name: 'Sign in the command-line companion' }));
+  await user.type(dialog.getByLabelText(/^Code/), 'bcdf ghj');
+  await user.click(dialog.getByRole('button', { name: 'Look who is waiting' }));
+  expect(await dialog.findByText('Nobody is waiting with this code.')).toBeTruthy();
+  await user.type(dialog.getByLabelText(/^Code/), 'k');
+  await user.click(dialog.getByRole('button', { name: 'Look who is waiting' }));
+  expect(await dialog.findByText('198.51.100.7')).toBeTruthy();
+  expect(await problems()).toEqual([]);
+  await user.click(dialog.getByRole('radio', { name: /Only look/ }));
+  await user.click(dialog.getByRole('button', { name: 'Allow' }));
+  await identity();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(server.log.filter((l) => l.action === 'iam.companion.allow').at(-1)!.input).toEqual({ code: 'BCDF-GHJK', may: 'look', days: 30 });
+  expect((await screen.findAllByText('Companion on laptop')).length).toBeGreaterThan(0);
+});
+
+it('API-02: warns about another network, and refuses', async () => {
+  const server = await mock(accountMock);
+  await renderApp(app, { texts, params: { tab: 'tokens', open: 'companion' } });
+  const dialog = within(await screen.findByRole('dialog', { name: 'Sign in the command-line companion' }));
+  await user.type(dialog.getByLabelText(/^Code/), 'XWVT-ZZZZ{Enter}');
+  expect(await dialog.findByText('It waits in another network.')).toBeTruthy();
+  await user.click(dialog.getByRole('button', { name: 'Refuse' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(server.log.some((l) => l.action === 'iam.companion.allow')).toBe(false);
+});

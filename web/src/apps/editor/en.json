@@ -1,95 +1,222 @@
 {
   "app": {
-    "title": "Editor",
-    "accepts": { "open": "Open in the editor" },
+    "title": "Editor", "accepts": { "open": "Open in the editor" },
     "command": { "open": "Open file or folder", "openWords": "edit, code, text, project, config", "new": "Create file", "newWords": "write, text, code", "drafts": "Show unsaved texts", "draftsWords": "drafts, recover, lost, unsaved" }
   },
-  "tabs": "Open files", "tab": { "unsaved": "Unsaved" },
+  "tabs": "Open files",
+  "tab": { "unsaved": "Unsaved" },
   "engine": { "failed": "The editor could not be loaded.", "failedNext": "Nothing was lost. Try again when the connection is back.", "again": "Load editor again" },
   "empty": {
-    "title": "Open a project or drop a file here to begin.", "body": "A project is a folder with its files beside the text. A single file opens on its own.",
-    "project": "Choose a file on the left to begin.", "projectBody": "Nothing from the project is run by opening it."
+    "title": "Open a project or drop a file here to begin.", "body": "A project is a folder with its files beside the text. A single file opens on its own.", "project": "Choose a file on the left to begin.",
+    "projectBody": "Nothing from the project is run by opening it."
   },
   "menu": {
-    "more": "More for this file", "open": "Open file or folder", "quick": "Go to file", "new": "Create file", "save": "Save file", "saveAs": "Save under another name", "revert": "Discard unsaved text", "find": "Search in the text", "line": "Go to line", "wrap": "Wrap long lines",
-    "project": "Open its folder as a project", "closeProject": "Close project", "showTree": "Show files", "hideTree": "Hide files", "terminal": "Show terminal", "hideTerminal": "Hide terminal", "run": "Run selection in the terminal",
-    "drafts": "Unsaved texts", "settings": "Settings of the editor"
+    "more": "More for this file", "open": "Open file or folder", "quick": "Go to file", "new": "Create file", "save": "Save file", "saveAs": "Save under another name", "revert": "Discard unsaved text", "find": "Search in the text",
+    "line": "Go to line", "wrap": "Wrap long lines", "project": "Open its folder as a project", "closeProject": "Close project", "showTree": "Show files", "hideTree": "Hide files", "terminal": "Show terminal",
+    "hideTerminal": "Hide terminal", "run": "Run selection in the terminal", "drafts": "Unsaved texts", "settings": "Settings of the editor", "format": "Format text", "origin": "Who changed this line",
+    "outline": "Go to a name in this file", "symbols": "Go to a name in the project", "preview": "Show preview", "problems": "Problems", "tasks": "Tasks", "search": "Search in the project", "reopen": "Reopen closed tab"
   },
   "tree": {
-    "label": "Files of the project", "border": "Border between files and text", "heavy": "folded", "more": "{count, plural, one {# more entry} other {# more entries}}", "empty": "This folder is empty.", "special": "This is not a file with text.",
-    "open": "Open file", "terminal": "Open terminal here", "copy": "Copy path"
+    "label": "Files of the project", "border": "Border between files and text", "heavy": "folded", "more": "{count, plural, one {# more entry} other {# more entries}}", "empty": "This folder is empty.",
+    "special": "This is not a file with text.", "open": "Open file", "terminal": "Open terminal here", "copy": "Copy path"
   },
   "path": { "absolute": "Begin with a stroke, for example /srv/shop.", "name": "Add the name of the file." },
   "open": { "title": "Open file or folder", "verb": "Open", "path": "Path", "hint": "A folder opens as a project, a file on its own." },
   "new": { "title": "Create file", "dropped": "Where should {name} be stored?", "about": "The file is written when you save it.", "verb": "Create file" },
   "as": { "title": "Save under another name", "verb": "Save file", "same": "This is the present name." },
   "quick": {
-    "title": "Go to file", "verb": "Open file", "name": "Part of the name or path", "none": "No file matches this name.", "hint": "Add a colon and a number to go to a line.", "reading": "The files of the project are being read.",
-    "left": "{count, plural, one {One folder with dependencies is left out.} other {# folders with dependencies are left out.}}", "partial": "The project is very large, so not all of its files are listed."
+    "none": "No file matches this name.", "reading": "The files of the project are being read.", "left": "{count, plural, one {One folder with dependencies is left out.} other {# folders with dependencies are left out.}}",
+    "partial": "The project is very large, so not all of its files are listed."
   },
   "drop": { "open": "{count, plural, one {Let go to open it here.} other {Let go to open them here.}}", "large": "{name} is too large for the editor. Upload it in Files.", "binary": "{name} is not text. Upload it in Files." },
-  "save": {
-    "copy": "This folder allows no second file, so the old text was copied to {path} before saving.", "stopped": "{name} was not saved.", "files": "{count, plural, one {# file} other {# files}}", "as": "{name} was saved."
-  },
+  "save": { "copy": "This folder allows no second file, so the old text was copied to {path} before saving.", "stopped": "{name} was not saved.", "files": "{count, plural, one {# file} other {# files}}", "as": "{name} was saved." },
   "close": { "title": "Save {name} before closing?", "body": "The text has changes that are not in the file yet.", "save": "Save and close", "discard": "Discard changes", "stay": "Keep it open" },
   "tidy": {
-    "title": "Tidy up {name} while saving?", "body": "{count, plural, one {One line changes} other {# lines change}}: spaces at the ends of lines are removed, and the last line gets its line break. NOVA then does this every time. You can change it in the settings of the editor.",
+    "title": "Tidy up {name} while saving?",
+    "body": "{count, plural, one {One line changes} other {# lines change}}: spaces at the ends of lines are removed, and the last line gets its line break. NOVA then does this every time. You can change it in the settings of the editor.",
     "yes": "Tidy up", "no": "Save as it is"
   },
   "outside": {
-    "changed": "This file was changed on the server.", "changedBody": "Your text has changes as well. Nothing is overwritten without you.", "compare": "Compare both versions",
-    "gone": "This file was deleted or moved.", "goneBody": "Your text is still here.", "again": "Save it again"
+    "changed": "This file was changed on the server.", "changedBody": "Your text has changes as well. Nothing is overwritten without you.", "compare": "Compare both versions", "gone": "This file was deleted or moved.",
+    "goneBody": "Your text is still here.", "again": "Save it again"
   },
   "conflict": {
     "label": "Two versions of {name}", "changed": "This file was changed on the server", "draft": "The file changed since this draft was written.", "exists": "There is already a file with this name.",
-    "body": "Your text can be edited here. Take over what you need from the other side, then save.", "theirs": "On the server", "mine": "Your text", "keep": "Keep yours", "take": "Take from server", "legend": "Red lines are only on the server, green lines only in your text.",
-    "later": "Decide later", "takeTheirs": "Use version of the server", "saveAs": "Save under another name", "saveMine": "Save your text", "tookTheirs": "The version of the server is shown now."
+    "body": "Your text can be edited here. Take over what you need from the other side, then save.", "theirs": "On the server", "mine": "Your text", "keep": "Keep yours", "take": "Take from server",
+    "legend": "Red lines are only on the server, green lines only in your text.", "later": "Decide later", "takeTheirs": "Use version of the server", "saveAs": "Save under another name", "saveMine": "Save your text",
+    "tookTheirs": "The version of the server is shown now."
   },
   "draft": {
-    "title": "Unsaved texts", "about": "They are kept for 30 days in this browser and, encrypted, on the server. Discarded ones can be restored for a day.", "none": "Nothing is unsaved.", "noneBody": "Whatever you type is kept here until you save it.",
-    "waiting": "{count, plural, one {One text is not saved yet.} other {# texts are not saved yet.}}", "waitingBody": "Typed in {names}.", "show": "Show unsaved texts",
+    "title": "Unsaved texts", "about": "They are kept for 30 days in this browser and, encrypted, on the server. Discarded ones can be restored for a day.", "none": "Nothing is unsaved.",
+    "noneBody": "Whatever you type is kept here until you save it.", "waiting": "{count, plural, one {One text is not saved yet.} other {# texts are not saved yet.}}", "waitingBody": "Typed in {names}.", "show": "Show unsaved texts",
     "back": "Your unsaved text is back.", "discard": "Discard draft", "discarded": "The unsaved text was discarded.", "open": "Open", "restore": "Restore", "wasDiscarded": "discarded", "isOpen": "Open now",
-    "notStored": "Drafts could not be stored on the server.", "inBrowser": "Your text is kept in this browser and sent again by itself.",
-    "nowhere": "This browser has no room for your text.", "nowhereBody": "Save the file now, or copy the text."
+    "notStored": "Drafts could not be stored on the server.", "inBrowser": "Your text is kept in this browser and sent again by itself.", "nowhere": "This browser has no room for your text.",
+    "nowhereBody": "Save the file now, or copy the text."
   },
   "only": { "role": "You can read this file. Your role does not include changing files.", "owner": "This file belongs to {owner}.", "closed": "This file cannot be changed.", "body": "Your account can read it, but not change it.", "copy": "Save a copy" },
   "raised": {
     "open": "Change with raised rights", "tab": "Raised", "mark": "You change a file of {owner} with raised rights.", "markBody": "Owner and rights stay as they are, and the old version is kept. Unsaved text is not kept as a draft.",
-    "special": {
-      "sudo": "This file decides who may become root. Content that would lock everybody out is refused. Unsaved text is not kept as a draft.",
-      "ssh": "This file decides who may sign in. Content that would lock everybody out is refused. Unsaved text is not kept as a draft.",
-      "start": "This file decides whether the server starts. Content that would stop it is refused. Unsaved text is not kept as a draft."
-    },
-    "title": "Save {name} with raised rights", "about": "The old version is kept, and you can restore it.", "reason": "Reason", "reasonHint": "It is stored with the change, for example “More connections for the sale”.", "reasonNeeded": "This is a production server. Write why the file is changed.", "reasonLong": "Write at most 300 characters.",
-    "check": "Test the file with {name} before saving", "checkAlways": "{name} tests the file before it is saved. This cannot be left out here.", "noChecker": "There is no test for this kind of file. Read your changes once more.", "unchecked": "A mistake in the file is then noticed only when its service starts.",
-    "ask": "Change {name}?", "askBody": "A wrong setting can stop services of this server.", "askSpecial": "A wrong setting here can lock everybody out. NOVA tests the file first.", "keep": "Leave it as it is",
-    "refused": "The file was not saved.", "saved": "The file was saved.", "stale": "{service} still works with the old settings.", "reload": "Reload {service}", "reloading": "{service} reads its settings again.",
-    "package": "This file belongs to the package {name}.", "packageBody": "An update may ask later about your changes.", "packageBeside": "An update may ask later about your changes. {path} is a place for additions that no update touches.", "beside": "Write additions there",
-    "bytes": "This text cannot be changed here safely.", "bytesBody": "It is not UTF-8, or its line ends are mixed. Change it in a terminal.",
-    "versions": "Earlier versions", "versionsOf": "Earlier versions of {name}", "versionsBody": "Each one was replaced at the time shown, for the reason beside it.", "noVersions": "There is no earlier version yet.", "noVersionsBody": "NOVA keeps one each time the file is changed here.",
-    "restore": "Restore", "restoreFrom": "Restore the version from {time}", "restoreAsk": "Restore an earlier version of {name}?", "restoreDirty": "Your unsaved changes are lost with this.", "restored": "The earlier version of {name} is back.",
-    "unsavedFirst": "{name} is open with changes of yours. Save or discard them first."
+    "special": { "sudo": "This file decides who may become root. Content that would lock everybody out is refused. Unsaved text is not kept as a draft.", "ssh": "This file decides who may sign in. Content that would lock everybody out is refused. Unsaved text is not kept as a draft.", "start": "This file decides whether the server starts. Content that would stop it is refused. Unsaved text is not kept as a draft." },
+    "title": "Save {name} with raised rights", "about": "The old version is kept, and you can restore it.", "reason": "Reason", "reasonHint": "It is stored with the change, for example “More connections for the sale”.",
+    "reasonNeeded": "This is a production server. Write why the file is changed.", "reasonLong": "Write at most 300 characters.", "check": "Test the file with {name} before saving",
+    "checkAlways": "{name} tests the file before it is saved. This cannot be left out here.", "noChecker": "There is no test for this kind of file. Read your changes once more.",
+    "unchecked": "A mistake in the file is then noticed only when its service starts.", "ask": "Change {name}?", "askBody": "A wrong setting can stop services of this server.",
+    "askSpecial": "A wrong setting here can lock everybody out. NOVA tests the file first.", "keep": "Leave it as it is", "refused": "The file was not saved.", "saved": "The file was saved.",
+    "stale": "{service} still works with the old settings.", "reload": "Reload {service}", "reloading": "{service} reads its settings again.", "package": "This file belongs to the package {name}.",
+    "packageBody": "An update may ask later about your changes.", "packageBeside": "An update may ask later about your changes. {path} is a place for additions that no update touches.", "beside": "Write additions there",
+    "bytes": "This text cannot be changed here safely.", "bytesBody": "It is not UTF-8, or its line ends are mixed. Change it in a terminal.", "versions": "Earlier versions", "versionsOf": "Earlier versions of {name}",
+    "versionsBody": "Each one was replaced at the time shown, for the reason beside it.", "noVersions": "There is no earlier version yet.", "noVersionsBody": "NOVA keeps one each time the file is changed here.", "restore": "Restore",
+    "restoreFrom": "Restore the version from {time}", "restoreAsk": "Restore an earlier version of {name}?", "restoreDirty": "Your unsaved changes are lost with this.", "restored": "The earlier version of {name} is back.",
+    "unsavedFirst": "{name} is open with changes of yours. Save or discard them first.", "watch": "Reload and watch for a minute", "watchBody": "If the service stops answering, the old version returns by itself.",
+    "healthy": "{service} works with its new settings.", "both": "Compare both versions"
   },
   "raw": { "title": "This is a raw view.", "body": "Every byte is one character. It can be read but not changed." },
   "binary": { "body": "It has {size}. You can look at its bytes, or find it in Files.", "raw": "Show raw view", "folder": "Show in Files", "noFiles": "Files is not part of your role here." },
-  "encoding": {
-    "label": "Encoding", "try": "Show it as", "unsure": "This text was read as {name}, but that is a guess.", "wrong": "Some characters of this file do not fit its encoding, so it cannot be changed safely."
-  },
+  "encoding": { "label": "Encoding", "try": "Show it as", "unsure": "This text was read as {name}, but that is a guess.", "wrong": "Some characters of this file do not fit its encoding, so it cannot be changed safely." },
   "ends": { "label": "Line ends", "lf": "LF", "crlf": "CRLF", "cr": "CR", "mixed": "Mixed" },
   "status": { "place": "Line {line}, column {col}", "selected": "({count} selected)", "saving": "Saving", "draft": "Unsaved, kept as a draft", "unsaved": "Unsaved", "saved": "Changed", "plain": "Plain text", "mode": "Rights of the file" },
   "keys": { "title": "Extra keys", "find": "Search", "undo": "Undo", "redo": "Redo", "tab": "Tab" },
   "large": {
-    "title": "This file has {size}. It opens in the viewer for large files.", "body": "Search and jumping work as usual. One piece at a time can be changed.", "tools": "Tools for large files", "find": "Search in this file", "next": "Find next", "line": "Go to line",
-    "before": "Previous piece", "after": "Next piece", "isStart": "This is the beginning.", "isEnd": "This is the end.", "edit": "Edit this piece", "place": "Place in the file", "of": "{from} of {size}", "text": "Text of this piece",
-    "none": "“{text}” does not appear in the rest of the file.", "noMore": "There are no further places.", "lines": "This file has only {count} lines.", "stop": "Discard changes", "save": "Save this piece"
+    "title": "This file has {size}. It opens in the viewer for large files.", "body": "Search and jumping work as usual. One piece at a time can be changed.", "tools": "Tools for large files", "find": "Search in this file",
+    "next": "Find next", "line": "Go to line", "before": "Previous piece", "after": "Next piece", "isStart": "This is the beginning.", "isEnd": "This is the end.", "edit": "Edit this piece", "place": "Place in the file",
+    "of": "{from} of {size}", "text": "Text of this piece", "none": "“{text}” does not appear in the rest of the file.", "noMore": "There are no further places.", "lines": "This file has only {count} lines.", "stop": "Discard changes",
+    "save": "Save this piece"
   },
   "term": {
     "label": "Terminal of the project", "border": "Border between text and terminal", "new": "Open new shell", "below": "Move terminal below", "right": "Move terminal to the right", "window": "Move terminal to its own window",
     "nothing": "Select the text first that should run.", "denied": "Terminals are not part of your role here.", "deniedBody": "An Owner or Administrator can give you access."
   },
   "settings": {
-    "title": "Settings of the editor", "saving": "Automatic saving to the file", "savingHint": "Unsaved text is kept as a draft in every case.", "saving-off": "Off", "saving-after-pause": "After a pause of two seconds", "saving-when-leaving": "When leaving the window",
-    "tidy": "Tidy up when saving", "tidyHint": "Spaces at the ends of lines and the last line break. System files stay as they are.", "tidy-project": "As the project says (.editorconfig)", "tidy-on": "Always", "tidy-off": "Never",
-    "reader": "Mode for screen readers", "readerHint": "Applies to this device, also to terminals."
+    "title": "Settings of the editor", "saving": "Automatic saving to the file", "savingHint": "Unsaved text is kept as a draft in every case.", "saving-off": "Off", "saving-after-pause": "After a pause of two seconds",
+    "saving-when-leaving": "When leaving the window", "tidy": "Tidy up when saving", "tidyHint": "Spaces at the ends of lines and the last line break. System files stay as they are.",
+    "tidy-project": "As the project says (.editorconfig)", "tidy-on": "Always", "tidy-off": "Never", "reader": "Mode for screen readers", "readerHint": "Applies to this device, also to terminals."
+  },
+  "go": {
+    "define": "Go to definition", "uses": "Show all uses", "rename": "Rename everywhere", "actions": "Show repairs and changes", "outline": "Go to a name in this file", "back": "Go back", "forward": "Go forward",
+    "noWay": "There is no earlier place to go to.", "noProject": "Open the folder as a project first. Then other files can be searched.", "readOnly": "This file can only be read here.",
+    "slow": "The helper did not answer in time. Try again in a moment."
+  },
+  "jump": {
+    "title": "Go to", "verb": "Go there", "file": "Part of the name or path", "symbol": "Name in the project", "here": "Name in this file", "line": "Number of the line",
+    "signs": "Begin with # for names in the project, @ for names in this file, : for a line.", "signsFile": "Begin with @ for names in this file, or : for a line.", "building": "The names in the project are being collected.",
+    "noLine": "Write the number of a line, for example :12."
+  },
+  "kind": { "function": "function", "type": "type", "value": "value", "heading": "heading", "target": "target", "table": "table" },
+  "places": {
+    "define": "Definitions of {name}", "uses": "Uses of {name}", "count": "{count, plural, =0 {No place} one {One place} other {# places}}", "unsure": "Exact jumps are not available. These are text matches.",
+    "unsureBody": "They become exact when the helper for this language runs.", "dep": "Dependency", "depTitle": "This file belongs to a dependency and can only be read.", "depBody": "The next installation would replace any change.",
+    "none": "Nothing was found for this name.", "noneBody": "It may come from the language itself or from a package that is not installed."
+  },
+  "rename": {
+    "title": "Rename {name}", "name": "New name", "same": "This is the present name.", "look": "Show the places",
+    "apply": "{count, plural, one {Change one place} other {Change # places}} in {files, plural, one {one file} other {# files}}", "none": "Nothing would change.", "more": "{count, plural, one {One more file} other {# more files}}",
+    "point": "Rename {old} to {name}", "needs": "Renaming needs the helper for this language. Start it in the line below the text.", "nothing": "Place the cursor on a name first."
+  },
+  "actions": {
+    "title": "Repairs and changes", "about": "What the helper proposes for this place in {name}.", "many": "Select less text to see fewer proposals.",
+    "needs": "Proposals need the helper for this language. Start it in the line below the text.", "none": "The helper has no proposal for this place.", "nothing": "This proposal changes nothing.",
+    "others": "{count, plural, one {One file that is not open changes as well.} other {# files that are not open change as well.}} You can undo it.", "verb": "Change the files", "keep": "Leave them as they are"
+  },
+  "points": {
+    "title": "Changes in many files", "about": "Each of them can be undone as a whole.", "none": "There is nothing to undo.", "noneBody": "Replacements and renamings in several files appear here.",
+    "files": "{count, plural, one {one file} other {# files}}", "undone": "Undone", "back": "Undo"
+  },
+  "help": {
+    "title": "Language helper", "again": "Try again", "trust": "Help for {name} runs programs of this folder.", "trustProject": "Trust this project", "trustFolder": "Trust this folder",
+    "trustBody": "Trust it only if you know where its files come from. Its tools can then run with your account.", "trustNever": "On this server only projects can be trusted. Import the folder as a project first.",
+    "node": "Help for {name} needs Node.js, which is not installed.", "openRuntimes": "Open languages and tools", "byHand": "The helper for {name} is not installed.",
+    "byHandBody": "Install it together with the language. NOVA then finds it by itself.", "low": "Help for {name} is off, because this server has little memory.", "lowBody": "Colours and simple completion still work.",
+    "install": "Install help for {name}?", "installVerb": "Install ({size})", "installBody": "Version {version} comes from {from}. It needs about {need} of memory while it runs, and {free} are free.", "ready": "Start help for {name}?",
+    "readyBody": "It completes names and shows mistakes. It needs about {need} of memory, and {free} are free.", "start": "Start help for {name}", "stop": "Stop help for {name}", "always": "Always here", "never": "Never here",
+    "noDownload": "The helper for this language could not be downloaded.", "noDownloadBody": "Colours and simple completion still work. {said}", "limit": "The {name} helper reached its limit of {limit} and was stopped.",
+    "limitBody": "Give it more memory, let it look at a smaller part of the project, or work without it.", "choose": "Choose memory and folder", "pressure": "Help for {name} was stopped, because the server needed the memory.",
+    "pressureBody": "Your text is not affected.", "crash": "Help for {name} ended by itself.", "budget": "Memory for the {name} helper", "budgetBody": "The system stops the helper when it uses more than this.",
+    "without": "Work without it", "memory": "Memory budget", "memoryHint": "{free} are free now.", "memoryRange": "Choose between 128 and {most} MB.", "part": "Only this folder of the project",
+    "partHint": "For example packages/shop. Empty means the whole project.", "starting": "starting", "uses": "{memory} of {limit} in use", "off-idle": "resting", "off-memory": "stopped at its limit",
+    "off-pressure": "stopped to save memory", "off-paused": "paused during a build", "off-person": "stopped", "off-crash": "ended by itself", "off-failed": "did not start"
+  },
+  "problems": {
+    "title": "Problems", "project": "Whole project", "entry": "{severity}: {message}, line {line}, {source}", "error": "Error", "warning": "Warning", "info": "Note", "open": "Show in the text", "fix": "Apply the proposed repair",
+    "fixed": "The repair was applied.", "fixAgain": "The file is open now. Apply the repair again.",
+    "count": "{errors, plural, =0 {No errors} one {One error} other {# errors}}, {others, plural, one {one other note} other {# other notes}}", "short": "{count, plural, =0 {No problems} one {One problem} other {# problems}}",
+    "onlyErrors": "Errors only", "onlyNew": "New ones only", "source": "Source", "allSources": "All sources", "checkFile": "Check this file", "checkAll": "Check project", "faded": "Changed since", "before": "Was there before",
+    "missing": "This project uses a checker that is not installed.", "missingBody": "Missing: {names}.", "install": "Show dependencies", "failed": "{name} could not do its work.", "partial": "Only the first problems are shown.",
+    "filtered": "Nothing fits this choice.", "none": "No problems are known.", "looked": "Checked with {names}.", "noneBody": "Checkers of the project, helpers, tasks and failed builds report here.",
+    "trust": "Checkers run only in a trusted project.", "build": "The last release of {name} failed.", "buildShow": "Show its errors here", "buildReads": "Its log is being read."
+  },
+  "search": {
+    "title": "Search in the project", "end": "Close search", "text": "Search for", "begin": "Type to search in this project.", "case": "Match upper and lower case", "word": "Whole words only", "regex": "Use a regular expression",
+    "replace": "Replace", "with": "Replace with", "where": "Where to search", "only": "Only in", "onlyHint": "Folders or kinds of files, separated by commas, for example src, *.ts.", "without": "Leave out",
+    "deps": "Search dependencies as well", "depsHint": "They are left out from the start and never changed.", "results": "Places found", "open": "Show in the text", "leave": "Leave this out", "include": "Include this again",
+    "protected": "protected", "running": "Searching. {count, plural, =0 {Nothing yet.} one {One file so far.} other {# files so far.}}",
+    "found": "{hits, plural, one {One place} other {# places}} in {files, plural, one {one file} other {# files}}.", "none": "Nothing found.",
+    "large": "{count, plural, one {One very large file was left out.} other {# very large files were left out.}}", "partial": "There are more places than can be shown. Search for something more exact.",
+    "slow": "The pattern takes too long in {names}, so the search there was stopped.",
+    "unsaved": "{count, plural, one {One open file is not saved. The search sees its old text.} other {# open files are not saved. The search sees their old text.}}", "saveAll": "Save all files",
+    "saveFirst": "Save the open files first.", "nothing": "Nothing is chosen.", "replaceAll": "Replace {count, plural, one {one place} other {# places}} in {files, plural, one {one file} other {# files}}",
+    "replaced": "{count, plural, one {One file was changed.} other {# files were changed.}} {left, plural, =0 {} one {One file changed in the meantime and was left as it is: {names}.} other {# files changed in the meantime and were left as they are: {names}.}}",
+    "back": "{count, plural, one {One file has its old text again.} other {# files have their old text again.}}",
+    "backPart": "{count, plural, one {One file has its old text again.} other {# files have their old text again.}} These were changed since and stay as they are: {left}."
+  },
+  "tasks": {
+    "title": "Run tasks", "about": "Own tasks belong to this project on this server.", "all": "All tasks", "none": "No tasks were found.",
+    "noneBody": "NOVA reads them from files such as package.json or Makefile. You can also add your own.", "partial": "Not all task files could be read.", "trust": "Tasks run only in a trusted project.",
+    "noProject": "This folder is not a project yet.", "noProjectBody": "Import it in Projects. Its tasks then appear here.", "toProjects": "Open Projects", "group-start": "Start", "group-test": "Test", "group-build": "Build",
+    "group-check": "Check", "group-format": "Format", "group-other": "Other", "own": "own task", "add": "Add task", "edit": "Edit task", "remove": "Remove task", "change": "Change {name}", "save": "Save task", "name": "Name",
+    "command": "Command", "commandHint": "For example npm run report.", "dir": "Folder", "dirHint": "Below the project. Empty means the project itself.", "schedule": "Run on a schedule", "run": "Run {name}", "runVerb": "Run",
+    "again": "Run again", "stop": "Stop {name}", "stopVerb": "Stop", "showRunning": "Show {name}, which is running", "repeat": "Run again after every change", "preview": "Open preview", "running": "Running",
+    "serves": "Running on port {ports}", "done": "Done", "stopped": "Stopped", "memory": "Ended: too little memory", "failed": "Failed with code {code}", "missing": "They are installed with {names}.",
+    "install": "Show dependencies", "anyway": "Run anyway", "notNow": "Not now", "taken": "Port {port} is in use already.", "takenBy": "It is held by {program}. {where}", "seePort": "Show port", "places": "Places with mistakes",
+    "quiet": "Nothing was written yet.", "silent": "The task wrote nothing.", "never": "This task has not run yet.", "output": "Output of {name}",
+    "cut": "{count, plural, one {One earlier line is} other {# earlier lines are}} not shown."
+  },
+  "preview": {
+    "of": "Preview of {name}", "border": "Border between text and preview", "onSave": "Update only when saving", "close": "Close preview", "real": "This page belongs to a project.", "openReal": "Open previews",
+    "realBody": "Scripts do not run here. The preview of the running project shows the real page.", "outside": "This document wants to load pictures from the internet.",
+    "load": "{count, plural, one {Load one picture} other {Load # pictures}}", "outsideBody": "The owner of a picture learns that it was loaded.", "picture": "Picture not loaded: {name}", "broken": "This picture cannot be shown.",
+    "brokenBody": "The file may be damaged or of another kind."
+  },
+  "panes": {
+    "part": "Open files of part {n}", "border": "Border between two parts", "right": "Show beside this", "below": "Show below this", "next": "Move to the next part", "join": "Put all files into one part",
+    "most": "Four parts are the most.", "pin": "Pin tab", "unpin": "Unpin tab", "pinned": "Pinned", "close": "Close tab", "others": "Close the other tabs", "hide": "Hide this part", "toBelow": "Move below the text",
+    "toRight": "Move to the right", "memory": "This browser is short of memory. Files that were not used for a while were unloaded. Their drafts are kept."
+  },
+  "format": {
+    "trust": "Run the tool of this folder?", "noProject": "Open the folder as a project first. Its own tool is then used.", "system": "System files are never formatted.", "none": "The project defines no style for this file.",
+    "already": "The text already follows the style of the project.", "done": "{tool} has formatted the text.", "doneChanged": "{tool} has formatted the changed lines.", "typed": "You went on typing, so nothing was changed. Try again.",
+    "left": "The file was saved without formatting. {said}", "whole": "Format all of {name}?", "wholeBody": "{tool} cannot format the changed lines alone. The whole file may then show as changed.", "wholeVerb": "Format whole file",
+    "leave": "Leave it as it is", "which": "Which tool should format this project?", "whichBody": "The project has {names} and does not say which one counts.", "show": "Format {name} with {tool}?",
+    "showBody": "This is the first time in this project, so look at the change. Later it is made without asking.", "verb": "Format text", "before": "Now", "after": "After formatting", "onSave": "Format when saving",
+    "onSaveHint": "With the tool of this project. System files are never formatted."
+  },
+  "desktop": {
+    "title": "Open in a desktop editor", "about": "The editor on your computer connects through SSH with your own key.", "editor": "Editor", "host": "Address of the server",
+    "hostHint": "As your computer reaches it, for example shop.example.com.", "hostWrong": "This is not a name or an address.", "hostFirst": "Write the address of the server first.", "open": "Open in {name}",
+    "nothing": "Your computer did not open an editor.", "nothingCode": "Install {name} and its extension “Remote - SSH”. Then try again, or connect by hand.", "nothingZed": "Install {name}. Then try again, or connect by hand.",
+    "nothingGateway": "Install {name}. Then try again, or connect by hand.", "hand": "Connect by hand", "handBody": "Add this entry to the file .ssh/config on your computer. Then connect your editor to {name} and open {path}.",
+    "entry": "Entry for .ssh/config", "note": "NOVA is not part of this connection. It can neither limit nor record it. Changes made there appear here as usual.", "closed": "SSH cannot be reached on this server.",
+    "private": "SSH can only be reached from some networks.", "closedBody": "Use the private network of this server, or the tunnel of your cloud provider.", "security": "Open Security"
+  },
+  "style": {
+    "title": "Look and keys", "about": "Every change counts at once.", "search": "Search settings", "scope": "Applies to", "scope-me": "All my files", "scope-here": "Only {name}", "import": "Import settings",
+    "notSettings": "These are not the settings of an editor.", "notSettingsBody": "Choose the settings file of Visual Studio Code, Sublime Text or Zed.", "left": "{left} of {all} settings have no counterpart.",
+    "leftList": "Settings without a counterpart", "brought": "{count, plural, one {One setting was imported.} other {# settings were imported.}}", "none": "No setting fits these words.",
+    "later": "The keys change as soon as {name} is saved.", "example": "Example", "reset": "Reset {name}", "clear": "Reset everything here", "cleared": "All settings are back at their start.", "range": "Choose between {min} and {max}.",
+    "from-start": "Standard value.", "from-mine": "Your value for all files.", "from-here": "Your value for this project.", "from-project": "The project decides.", "projectWins": "Its files keep their own style.",
+    "keysList": "Show keys", "taken": "Changed: the browser keeps the usual key", "group-text": "Text", "group-view": "View", "group-typing": "Typing", "font": "Font", "font-words": "typeface letters",
+    "font-hint": "Name of a font on your computer. Empty means the font of NOVA.", "font-wrong": "Use only letters, numbers, commas and quotes.", "fontSize": "Font size", "fontSize-words": "text bigger smaller zoom",
+    "lineHeight": "Line height", "lineHeight-words": "spacing distance", "letterSpacing": "Space between letters", "letterSpacing-words": "spacing", "colours": "Colours", "colours-words": "theme dark light colors",
+    "colours-desktop": "As the desktop", "colours-light": "Light", "colours-dark": "Dark", "colours-contrast": "High contrast", "wrap": "Wrap long lines", "wrap-words": "break word", "lineNumbers": "Line numbers",
+    "lineNumbers-words": "gutter", "lineNumbers-on": "Shown", "lineNumbers-relative": "Counted from the cursor", "lineNumbers-off": "Hidden", "minimap": "Overview strip", "minimap-words": "minimap map", "whitespace": "Spaces and tabs",
+    "whitespace-words": "blanks invisible whitespace", "whitespace-none": "Hidden", "whitespace-boundary": "Shown at the start of lines", "whitespace-all": "Shown", "rulers": "Lines at columns", "rulers-words": "ruler guide width",
+    "rulers-hint": "For example 80, 120.", "rulers-wrong": "Write at most five numbers between 1 and 400.", "sticky": "Keep headings in view", "sticky-words": "sticky scroll function", "folding": "Fold parts of the text",
+    "folding-words": "collapse", "scrollPast": "Scroll past the last line", "scrollPast-words": "end", "tabLimit": "Most open tabs", "tabLimit-words": "number files",
+    "tabLimit-hint": "0 means no limit. Pinned and unsaved files stay open.", "keys": "Keys", "keys-words": "shortcuts bindings vim keyboard", "keys-nova": "NOVA", "keys-vscode": "Visual Studio Code", "keys-jetbrains": "JetBrains",
+    "keys-modal": "Modal editing (Vim)", "cursor": "Cursor", "cursor-words": "caret", "cursor-line": "Line", "cursor-block": "Block", "cursor-underline": "Underline", "cursorBlink": "Cursor blinks", "cursorBlink-words": "caret",
+    "tabSize": "Width of a tab", "tabSize-words": "indent", "insertSpaces": "Indent with spaces", "insertSpaces-words": "tabs", "brackets": "Colour pairs of brackets", "brackets-words": "parentheses",
+    "autoClose": "Close brackets by itself", "autoClose-words": "quotes pairs", "suggest": "Propose words while typing", "suggest-words": "completion autocomplete", "key-save": "Save file", "key-quick": "Go to file",
+    "key-symbols": "Go to a name in the project", "key-outline": "Go to a name in this file", "key-line": "Go to line", "key-find": "Search in the text", "key-replace": "Replace in the text", "key-search": "Search in the project",
+    "key-define": "Go to definition", "key-uses": "Show all uses", "key-rename": "Rename everywhere", "key-actions": "Show repairs and changes", "key-format": "Format text", "key-problems": "Show problems",
+    "key-terminal": "Show terminal", "key-tree": "Show files", "key-back": "Go back", "key-forward": "Go forward", "key-split": "Show beside this", "key-preview": "Show preview", "key-run": "Run tasks"
   }
 }

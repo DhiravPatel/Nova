@@ -24,17 +24,19 @@ export interface Rule {
 }
 export interface Floods { by: 'cause' | 'project' | 'time' | 'off'; repeat: 'often' | 'never'; minutes: number }
 export interface Rules { set: string; effective: string; rules: Rule[]; missing: number; floods: Floods }
-export const conditions = ['above', 'below', 'unusual', 'missing', 'event'] as const;
+export const conditions = ['above', 'below', 'unusual', 'missing', 'event', 'log'] as const;
+/** What a rule about logs looks for (LOG-03). */
+export interface Search { sources: string[]; text?: string; levels?: string[] | null }
 export interface Own {
-  id: string; name: string; condition: (typeof conditions)[number]; value: string; match?: string; threshold: number; margin: number; forSeconds: number; severity: Severity; missing: 'quiet' | 'alert'; explanation: string; first: string; people: string[]; channels: string[]; on: boolean;
+  id: string; name: string; condition: (typeof conditions)[number]; value: string; match?: string; search?: Search; threshold: number; margin: number; forSeconds: number; severity: Severity; missing: 'quiet' | 'alert'; explanation: string; first: string; people: string[]; channels: string[]; on: boolean;
   title: string; unit: string; object: ObjectRef; need?: string; version: number; at: string; by: string;
 }
 /** What a person writes; the rest is added by Core. */
-export type OwnIn = Pick<Own, 'id' | 'name' | 'condition' | 'value' | 'match' | 'threshold' | 'margin' | 'forSeconds' | 'severity' | 'missing' | 'explanation' | 'first' | 'people' | 'channels' | 'on'>;
+export type OwnIn = Pick<Own, 'id' | 'name' | 'condition' | 'value' | 'match' | 'search' | 'threshold' | 'margin' | 'forSeconds' | 'severity' | 'missing' | 'explanation' | 'first' | 'people' | 'channels' | 'on'>;
 export interface Preview { since: string; times: number; totalMs: number; firings: { from: string; until: string; worst: number }[]; curve: [number, number][]; limit?: number; gaps: boolean; notice?: Fault; better?: number; now?: number }
 export interface Curve { name: string; title: string; unit: string; group: string; coarse: boolean; object: ObjectRef }
 export interface Named { id: string; name: string }
-export interface Choices { curves: Curve[]; events: Named[]; people: Named[]; channels: Named[]; projects: Named[] }
+export interface Choices { curves: Curve[]; events: Named[]; people: Named[]; channels: Named[]; projects: Named[]; logs?: boolean }
 export const windowFor = ['server', 'project', 'rule', 'person'] as const;
 export interface QuietTime {
   id: string; for: (typeof windowFor)[number]; target: ObjectRef; from: string; until: string; repeat?: 'daily' | 'weekly'; days?: number[]; zone?: string; end: string; hold: boolean; reason: string; by: string; auto?: boolean; objects?: ObjectRef[];

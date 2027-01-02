@@ -1,5 +1,6 @@
 import { defineMock, fault } from '@/mock';
-import type { Blocks, Change, Choice, Door, DoorIn, Firewall, KeyIn, Keys, Outside, Past, Plan, Reach, Ssh } from './types.ts';
+import { center } from './center.fixture.ts';
+import type { Blocks, Change, Choice, Consent, Door, DoorIn, Firewall, KeyIn, Keys, Outside, Past, Plan, Reach, Ssh } from './types.ts';
 
 const ago = (s: number) => new Date(Date.now() - s * 1000).toISOString();
 const reach = (who: Reach['who'], from: string[] = []): Reach => ({ who, from, except: [], v4: who === 'everyone' ? 'open' : who === 'unknown' ? 'unknown' : 'closed', v6: who === 'everyone' ? 'open' : who === 'unknown' ? 'unknown' : 'closed' });
@@ -9,9 +10,12 @@ const door = (port: number, program: string, kind: string, cls: string, r: Reach
 const PRINT = (c: string) => `SHA256:${c.repeat(43)}`;
 const private4 = /^(10\.|192\.168\.|127\.)/;
 
-export default defineMock(({ handle, emit }) => {
+export default defineMock((api) => {
+  const { handle, emit } = api;
+  center(api);
   const wall: Firewall = {
     manager: 'ufw', name: 'ufw', usable: true, loaded: true, own: { basis: false, doors: [] }, rest: reach('everyone'), unread: 0, cut: false, ssh: [22], peers: ['203.0.113.9'], mine: '203.0.113.9',
+    shared: [{ port: 3000, kind: 'node', audience: 'link', may: 'use', password: true, by: 'Robin', until: ago(-10800) }],
     doors: [
       door(22, 'sshd', 'ssh', 'remote', reach('everyone')), door(80, 'caddy', 'web-server', 'web', reach('everyone')), door(443, 'caddy', 'web-server', 'web', reach('everyone')),
       door(5432, 'postgres', 'postgres', 'database', reach('everyone'), { container: true }), door(9090, 'prometheus', 'prometheus', 'web', reach('private')),
@@ -42,6 +46,9 @@ export default defineMock(({ handle, emit }) => {
   handle('security.confirm', settle('confirmed'));
   handle('security.take-back', settle('returned'));
 
+  let consent = { on: true, by: 'Robin', at: ago(86400) } as Consent;
+  handle('security.consent.get', () => consent);
+  handle('security.consent.withdraw', () => (consent = { on: false }));
   handle('security.firewall.get', () => structuredClone(wall));
   handle('security.history', ({ kind }) => (kind === 'firewall' ? past : []));
   const plan = (in_: DoorIn): Plan => {

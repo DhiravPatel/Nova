@@ -1,4 +1,5 @@
 import type { Params } from '@/sdk/window.ts';
+import { explain, lookAfter, strip } from './links.ts';
 import { desk, focusWin, frontOf, getWin, onNavigate, openWindow, setParams, type Win } from './desk.ts';
 
 /** #/files?path=/etc&hidden~=true : text as it is, everything else as JSON behind "~". */
@@ -36,6 +37,18 @@ const write = (w: Win | undefined, how: 'push' | 'replace') => {
   history[how === 'push' ? 'pushState' : 'replaceState']({ win: w?.id }, '', url);
 };
 
+/** Opens what a link points at, or says why it cannot (DSK-16). */
+export function follow(hash: string): boolean {
+  const { clean, server } = strip(hash);
+  const at = fromHash(clean);
+  if (!at) return false;
+  if (explain(at, server)) return false;
+  if (!openWindow(at.app, at.params)) return false;
+  // The link may point at something that is gone by now.
+  void lookAfter(frontOf(desk.get())!);
+  return true;
+}
+
 /** Keeps the address on the front window, so that going back and sharing work. */
 export function startAddress(): () => void {
   onNavigate((id, how) => frontOf(desk.get())?.id === id && write(getWin(id), how));
@@ -57,11 +70,10 @@ export function startAddress(): () => void {
       setParams(w.id, at.params, { whole: true, silent: true });
       front = w.id;
       focusWin(w.id);
-    } else openWindow(at.app, at.params);
+    } else follow(location.hash);
   };
   addEventListener('popstate', back);
-  const start = fromHash(location.hash);
-  if (start) openWindow(start.app, start.params);
+  if (fromHash(location.hash)) follow(location.hash);
   else write(frontOf(desk.get()), 'replace');
   return () => {
     off();

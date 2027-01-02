@@ -58,6 +58,27 @@ describe('live channel', () => {
     expect(after).toEqual([null, 1]);
     expect(got).toEqual([['x', 1], ['x', 2]]);
   });
+  it('asks again for what it only follows when Core stops, and never for anything else', async () => {
+    const away = { code: 'PART-UNAVAILABLE', message: 'Away.', data: { part: 'core' } };
+    const after: string[] = [];
+    let last: { end(f?: object): void } | undefined;
+    for (const s of ['watch', 'once']) server.stream(s, (_, c) => { after.push(`${s} ${c.after}`); last = c as never; c.send('x'); });
+    const ends: unknown[] = [];
+    const sub = live.subscribe('watch', {}, { follow: true, onEnd: (f) => ends.push(f?.code) });
+    await vi.advanceTimersByTimeAsync(50);
+    last!.end(away);
+    await vi.advanceTimersByTimeAsync(TIMES.coreAway + 50);
+    expect(after).toEqual(['watch null', 'watch 1']);
+    last!.end({ ...away, data: {} }); // another part: the window says so
+    await vi.advanceTimersByTimeAsync(TIMES.coreAway + 50);
+    expect([after.length, ends]).toEqual([2, ['PART-UNAVAILABLE']]);
+    sub.close();
+    live.subscribe('once', {}, { onEnd: (f) => ends.push(f?.code) });
+    await vi.advanceTimersByTimeAsync(50);
+    last!.end(away);
+    await vi.advanceTimersByTimeAsync(TIMES.coreAway + 50);
+    expect([after.length, ends.length]).toEqual([3, 2]);
+  });
   it('accepts numbers that start again after a restart, and drops repeated ones', async () => {
     let n = 0;
     server.nextSeq = () => [5, 5, 6, 1, 2][n++]!;

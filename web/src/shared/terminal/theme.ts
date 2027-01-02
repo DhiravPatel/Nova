@@ -7,8 +7,23 @@ const sets = {
   contrast: ['#3a3a3a', '#ffaaa2', '#7dffa6', '#ffd23d', '#8fbcff', '#ffa6ff', '#8be6ff', '#ffffff', '#b0b0b0', '#ffc9c4', '#adffc7', '#ffe48a', '#bdd8ff', '#ffc9ff', '#bdf1ff', '#ffffff'],
 };
 
+/** Palettes of a profile that do not follow the desktop. */
+const own: Record<string, { set: keyof typeof sets; background: string; foreground: string; cursor: string; selection: string }> = {
+  dark: { set: 'dark', background: '#111a26', foreground: '#e6ebf2', cursor: '#9ab7ff', selection: '#2c4166' },
+  light: { set: 'light', background: '#fbfcfd', foreground: '#17202c', cursor: '#2347b5', selection: '#cfdcfa' },
+  warm: { set: 'dark', background: '#241f1a', foreground: '#f0e6d8', cursor: '#f0b850', selection: '#54432e' },
+  contrast: { set: 'contrast', background: '#000000', foreground: '#ffffff', cursor: '#ffd23d', selection: '#3b5b92' },
+};
+
 /** Colours of the present look. xterm raises the contrast of the rest by itself. */
-export function themeNow(): ITheme {
+export function themeNow(palette?: string): ITheme {
+  const o = palette ? own[palette] : undefined;
+  if (o) {
+    return {
+      background: o.background, foreground: o.foreground, cursor: o.cursor, cursorAccent: o.background, selectionBackground: o.selection, selectionForeground: o.foreground,
+      ...Object.fromEntries(names.map((n, i) => [n, sets[o.set][i]])),
+    };
+  }
   const root = document.documentElement;
   const css = getComputedStyle(root);
   const v = (n: string, or: string) => css.getPropertyValue(n).trim() || or;

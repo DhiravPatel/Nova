@@ -1,0 +1,56 @@
+{
+ "id": "grafana",
+ "name": "Grafana",
+ "purpose": "for charts and dashboards from many sources",
+ "words": [
+  "charts",
+  "dashboards",
+  "monitoring",
+  "metrics"
+ ],
+ "icon": "chart",
+ "licence": "AGPL-3.0",
+ "home": "https://grafana.com",
+ "source": "https://github.com/grafana/grafana",
+ "people": 375,
+ "arch": [
+  "amd64",
+  "arm64",
+  "arm"
+ ],
+ "web": {
+  "service": "web",
+  "port": 3000
+ },
+ "account": {
+  "kind": "generated",
+  "user": "admin",
+  "secret": "GF_SECURITY_ADMIN_PASSWORD",
+  "text": "Sign in with this name and the password that NOVA has made.",
+  "path": "/login"
+ },
+ "secrets": [
+  {
+   "name": "GF_SECURITY_ADMIN_PASSWORD",
+   "length": 32
+  }
+ ],
+ "versions": [
+  {
+   "version": "13.4.1",
+   "date": "2026-12-21",
+   "small": false,
+   "changes": [],
+   "file": "13.4.1.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "13.4.1",
+  "arch": "arm64",
+  "rest": 475,
+  "most": 475,
+  "seconds": 6,
+  "space": 1880
+ }
+}

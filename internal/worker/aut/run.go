@@ -356,6 +356,8 @@ type LogIn struct {
 	Run   string `json:"run"`
 	After int64  `json:"after"`
 	Limit int    `json:"limit"`
+	// Begins: Core has ordered the run, so it may not be there yet.
+	Begins bool `json:"begins,omitempty"`
 }
 
 type LogOut struct {
@@ -381,6 +383,9 @@ func (m *Module) Tail(in LogIn) (LogOut, error) {
 	return out, err
 }
 
+// toBegin is longer than unit.Start waits for a keeper.
+const toBegin = 20 * time.Second
+
 // Follow sends the output until the run is over.
 func (m *Module) Follow(ctx context.Context, in LogIn, send func(LogOut) error) error {
 	dir, err := m.dir(in.Run)
@@ -394,9 +399,13 @@ func (m *Module) Follow(ctx context.Context, in LogIn, send func(LogOut) error) 
 	// The note of the end tells it at once. This is for runs whose keeper was
 	// killed, and for old ones.
 	go func() {
+		began := time.Now()
 		for still := 0; still < 2; {
-			if still++; m.Units.State(in.Run).Running() {
+			// A busy server needs a while to begin: that is not the end.
+			if s := m.Units.State(in.Run); s.Running() || in.Begins && s.Phase == "" && time.Since(began) < toBegin {
 				still = 0
+			} else {
+				still++
 			}
 			select {
 			case <-ctx.Done():

@@ -33,7 +33,8 @@ export interface FoundSite { file: string; line: number; names: string[]; ports:
 export interface Server { kind: string; version: string; unit: string; running: boolean; config: string; role: Role; installed: boolean; broken?: Broken; sites: FoundSite[]; open?: { folder: string; where: string; why: string }[]; state: number; can: string[] }
 export interface Holder { port: number; address: string; program: string; unit?: string; container?: string }
 export interface Self { v4: string[]; v6: string[]; behind: boolean }
-export interface Found { servers: Server[]; holders: Holder[]; offers: string[] }
+export interface Found { servers: Server[]; holders: Holder[]; offers: string[]; /** Websites adopted under "What I found" (INS-13). */ adopted?: Adopted[] }
+export interface Adopted { kind: string; file: string; line: number; project?: string; projectName?: string }
 export interface Overview extends Found { addresses: Address[]; entrance: Entrance; self: Self; projects: { id: string; name: string }[] }
 
 export interface DnsRecord { type: 'A' | 'AAAA'; name: string; value: string; is: string[]; state: 'right' | 'wrong' | 'missing' | 'extra' }

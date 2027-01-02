@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
-import { invalidate, isCancelled, isOver, openApp, toFault, useJob, wish, type Fault, type Job } from '@/sdk';
+import { invalidate, isCancelled, isOver, toFault, useJob, useWindow, wish, type Fault, type Job } from '@/sdk';
 import { AccessGate, needsAccess, type Access } from '@/shared/git';
 import { display } from '@/shared/names';
 import { JobProgress, Notice } from '@/ui';
+import { CombineDialog } from './Combine.tsx';
 import { AuthorDialog, ConnectDialog } from './dialogs.tsx';
-import type { Where } from './types.ts';
+import type { Finding, Where } from './types.ts';
 
 export type Verb = 'send' | 'receive' | 'fetch';
 interface Turn { verb: Verb; extra: Record<string, unknown>; job?: Job; fault?: Fault; busy?: boolean }
@@ -26,8 +27,10 @@ export function useExchange(where: Where) {
   return { turn, start, close: () => setTurn(null) };
 }
 
-export function ExchangePanel({ where, ex }: { where: Where; ex: ReturnType<typeof useExchange> }) {
+export function ExchangePanel({ where, ex, upstream, onTop }: { where: Where; ex: ReturnType<typeof useExchange>; upstream?: string; onTop?: boolean }) {
   const t = useT('git');
+  const { setParams } = useWindow();
+  const [combining, setCombining] = useState(false);
   const { turn, start, close } = ex;
   const live = useJob(turn?.job?.id);
   const job = live ?? turn?.job;
@@ -38,6 +41,7 @@ export function ExchangePanel({ where, ex }: { where: Where; ex: ReturnType<type
     told.current = job.id;
     for (const a of ['git.status', 'git.news', 'git.history', 'git.points']) invalidate(a);
   }, [over, job]);
+  if (combining && upstream) return <CombineDialog where={where} branch={upstream} first={onTop ? 'on-top' : 'merge'} onClose={() => { setCombining(false); close(); }} />;
   if (!turn) return null;
   const fault = turn.fault ?? job?.error;
   const again = (access?: Access) => start(turn.verb, turn.extra, access);
@@ -47,8 +51,11 @@ export function ExchangePanel({ where, ex }: { where: Where; ex: ReturnType<type
   const r = job?.state === 'succeeded' ? (job.result as { count: number; target: string; stayed?: boolean; point?: string }) : undefined;
   if (turn.busy) return null;
   const files = (fault?.data?.['files'] ?? []) as string[];
+  const finds = (fault?.code === 'GIT-12-E1' ? fault.data?.['findings'] ?? [] : []) as Finding[];
   const next = fault?.code === 'GIT-05-E1' ? { label: t('exchange.receiveFirst'), run: () => start('receive') }
-    : fault?.code === 'GIT-CONFLICT' || fault?.code === 'GIT-UNFINISHED' ? { label: t('exchange.terminal'), run: () => openApp('terminal', where.project ? { project: where.project } : { folder: where.dir }) }
+    : fault?.code === 'GIT-CONFLICT' && upstream ? { label: t('exchange.solve'), run: () => setCombining(true) }
+      : fault?.code === 'GIT-UNFINISHED' ? { label: t('exchange.show'), run: () => { close(); setParams({ tab: undefined, file: undefined }); } }
+      : fault?.code === 'GIT-12-E1' ? { label: t('exchange.finds'), run: () => { close(); setParams({ tab: 'secrets' }); } }
       : fault?.code === 'GIT-05-E3' && fault.data?.['new'] !== true ? { label: t('exchange.aside'), run: () => start('receive', { ...turn.extra, aside: true }) }
         : fault ? { label: t('exchange.again'), run: () => again() } : undefined;
   return (
@@ -57,6 +64,7 @@ export function ExchangePanel({ where, ex }: { where: Where; ex: ReturnType<type
         <Notice tone="danger" title={fault.message} action={next} onClose={close}>
           <p>{fault.next}</p>
           {files.length > 0 && <ul className="mt-1 list-disc pl-5 font-mono">{files.slice(0, 20).map((f) => <li key={f}>{display(f)}</li>)}</ul>}
+          {finds.length > 0 && <><ul className="mt-1 list-disc pl-5">{finds.slice(0, 20).map((f) => <li key={`${f.mark} ${f.path}`}><span className="font-mono">{display(f.path)}{f.line ? `:${f.line}` : ''}</span> {f.kind.replaceAll('-', ' ')}</li>)}</ul><p>{t('exchange.findsBody')}</p></>}
           {fault.detail && <pre className="mt-2 max-h-40 overflow-auto text-small whitespace-pre-wrap">{fault.detail}</pre>}
         </Notice>
       ) : r ? (

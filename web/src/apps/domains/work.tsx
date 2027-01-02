@@ -156,3 +156,6 @@ export const tidyPath = (text: string) => { const s = text.trim(); const m = /^h
 
 /** The way back for a change that asks for a confirmation: the person has just confirmed the same object. */
 export const back = (action: string, input: unknown, object: string) => () => wish(action, input, { confirm: { object } });
+
+/** Host and port that the entrance connects to, if the target has one. A folder or a page of NOVA has none. */
+export const reachOf = (s: Seen) => (!s.notice && /^[^\s/]+:\d+$/.test(s.address ?? '') ? s.address : undefined);

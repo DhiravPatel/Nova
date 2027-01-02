@@ -44,6 +44,21 @@ func TestSVC06_DifferenceHidesValues(t *testing.T) {
 	if d != "- Nice=1|+ Nice=2|+ Environment=DB_PASSWORD=…" {
 		t.Error(d)
 	}
+	// A new value is a change, every name on a line counts, and no value shows,
+	// however it is quoted.
+	for _, x := range []struct{ before, after, want string }{
+		{"Environment=DB_PASSWORD=hunter2old", "Environment=DB_PASSWORD=hunter2new", "- Environment=DB_PASSWORD=…|+ Environment=DB_PASSWORD=…"},
+		{"Environment=A=hunter2a", "Environment=A=hunter2a \"B=hunter2 with space\" 'C=hunter2c'", "+ Environment=B=…|+ Environment=C=…"},
+		{"Environment=A=hunter2a \\\n  B=hunter2b", "Environment=", "- Environment=A=…|- Environment=B=…|+ Environment="},
+		{"Environment=A=hunter2a", "Environment=A=hunter2a", ""},
+	} {
+		if d := strings.Join(difference("[Service]\n"+x.before+"\n", "[Service]\n"+x.after+"\n"), "|"); d != x.want {
+			t.Errorf("%s: %s", x.after, d)
+		}
+	}
+	if d := strings.Join(difference("", "[Service]\nExecStart=/opt/x --password=hunter2secret\n"), "|"); strings.Contains(d, "hunter2") {
+		t.Error(d)
+	}
 }
 
 func TestSVC04_SecretsAreCovered(t *testing.T) {

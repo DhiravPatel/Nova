@@ -1,0 +1,40 @@
+{
+  "intro": "Find an answer without leaving your work.",
+  "parts": [
+    {
+      "at": "tab.search",
+      "text": "Articles and answers for this version. No internet is needed."
+    },
+    {
+      "at": "tab.error",
+      "text": "Says what a message means and what to do."
+    },
+    {
+      "at": "tab.commands",
+      "text": "What you have clicked, as you would type it."
+    },
+    {
+      "at": "tab.report",
+      "text": "Writes a good report with you. You send it yourself."
+    },
+    {
+      "at": "tab.news",
+      "text": "What is different since the last update."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Look up an error",
+      "to": "do:help/error"
+    },
+    {
+      "text": "Report a problem",
+      "to": "do:help/report"
+    },
+    {
+      "text": "See what is new",
+      "to": "do:help/news"
+    }
+  ],
+  "article": "help"
+}

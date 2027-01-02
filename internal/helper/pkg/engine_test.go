@@ -292,10 +292,12 @@ func TestCTR02_T04_Podman(t *testing.T) {
 	if err := m.remove(t.Context(), pkgapi.EngineRef{Kind: pkgapi.Podman}, func(pkgapi.EngineStep) error { return nil }); err != nil || m.root.exists(podmanDrop) || m.root.exists(podmanFile) {
 		t.Error(err)
 	}
-	m = onMachine(t, noble)
-	m.words["policy"] = "podman:\n  Candidate: 3.4.4+ds1-1\n"
-	if _, err := m.install(pkgapi.EngineIn{Kind: pkgapi.Podman}); fault.From(err).Code != "CTR-ENGINE-SYSTEM" {
-		t.Error(err)
+	for _, old := range []string{"3.4.4+ds1-1", "4.9.3+ds1-1ubuntu0.2"} { // NOVA would only look at them (CTR-01-E2)
+		m = onMachine(t, noble)
+		m.words["policy"] = "podman:\n  Candidate: " + old + "\n"
+		if _, err := m.install(pkgapi.EngineIn{Kind: pkgapi.Podman}); fault.From(err).Code != "CTR-ENGINE-SYSTEM" {
+			t.Error(old, err)
+		}
 	}
 	m = onMachine(t, "ID=arch\n")
 	if _, err := m.install(pkgapi.EngineIn{Kind: pkgapi.Docker}); fault.From(err).Code != "CTR-ENGINE-SYSTEM" {

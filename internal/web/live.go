@@ -84,7 +84,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 		writeFault(w, fault.New(403, "NOT-FOR-PROGRAMS", "Programs cannot open the live channel.", "Ask for the state again after a while, or follow a job by its number."))
 		return
 	}
-	t := token(r)
+	t := s.token(r)
 	if t == "" {
 		writeFault(w, fault.SignedOut())
 		return
@@ -273,6 +273,9 @@ func (c *liveConn) subscribe(wg *sync.WaitGroup, f clientFrame) {
 	wg.Go(func() {
 		err := c.forward(f.ID, call)
 		call.Close()
+		if err == rpc.ErrLost { //nolint:errorlint // this very one; a part behind Core has the same code
+			err = fault.CoreAway()
+		}
 		c.mu.Lock()
 		delete(c.subs, f.ID)
 		c.mu.Unlock()

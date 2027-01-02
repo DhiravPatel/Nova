@@ -2,6 +2,7 @@ package updater
 
 import (
 	"context"
+	"crypto/ed25519"
 	"database/sql"
 	"errors"
 	"os"
@@ -11,6 +12,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/nova-desktop/nova/internal/install"
 )
 
 // climb installs the versions one after the other and keeps each.
@@ -166,5 +169,109 @@ CREATE TABLE iam_identity (state TEXT); INSERT INTO iam_identity VALUES ('active
 	c, err := CountRecords(t.Context(), db)
 	if err != nil || c.People != 1 || c.Projects != 0 || c.Entries != 2 || c.LastAt != "2026-01-02" || c.Steps["IAM"] != 2 {
 		t.Fatalf("%v %+v", err, c)
+	}
+}
+
+func TestUPD07_WhatWasWithdrawnStaysWithdrawn(t *testing.T) {
+	f, x := climb(t, "2.0.0")
+	f.log = nil
+	if err := x.run(quick(x, f), Task{Do: DoBack, Version: "1.0.0", WatchMin: 2, Records: OfThen}); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if l := strings.Join(f.log, ","); !strings.Contains(l, "restored,carry true false,start") {
+		t.Fatal(l)
+	}
+	// Translated records stay, so there is nothing to compare; only the hole counts.
+	f, x = climb(t, "2.0.0")
+	f.log, f.records = nil, "1.0.0" // it can read them
+	if err := x.run(quick(x, f), Task{Do: DoBack, Version: "1.0.0", WatchMin: 2, Tunnel: true}); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if l := strings.Join(f.log, ","); !strings.Contains(l, "copy stopped,carry false true,start") || strings.Contains(l, "restore") {
+		t.Fatal(l)
+	}
+}
+
+// If that fails, the earlier version is never started.
+func TestUPD07_NoStartWithWithdrawnRights(t *testing.T) {
+	for _, task := range []Task{{Do: DoBack, Version: "1.0.0", WatchMin: 2, Records: OfThen}, {Do: DoBack, Version: "1.0.0", WatchMin: 2, Tunnel: true}} {
+		f, x := climb(t, "2.0.0")
+		f.log, f.carryFails = nil, true
+		if err := x.run(t.Context(), task); err == nil {
+			t.Fatal("went back")
+		}
+		if st := x.phaseNow(t); st.Phase != Returned || f.running != "2.0.0" || f.records != "2.0.0" {
+			t.Fatalf("%+v %s %s", st, f.running, f.records)
+		}
+		l := strings.Join(f.log, ",")
+		if before, _, _ := strings.Cut(l, "start"); strings.Count(before, "installed") != 2 {
+			t.Fatal(l)
+		}
+		if task.Records == OfThen && strings.Count(l, "carry") != 1 {
+			t.Fatalf("records of an earlier time were used for a comparison: %s", l)
+		}
+	}
+}
+
+func TestUPD07_StoredPackageIsCheckedAgain(t *testing.T) {
+	for _, v := range []string{"1.0.0", "2.0.0"} {
+		f, x := climb(t, "2.0.0")
+		f.log = nil
+		if err := os.WriteFile(x.packageFile(v), []byte("package 0.9.0"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		err := x.run(t.Context(), Task{Do: DoBack, Version: "1.0.0", WatchMin: 2})
+		if err == nil || !strings.Contains(err.Error(), "differs from the signed list") || len(f.log) != 0 || x.phaseNow(t).Phase != Failed {
+			t.Fatalf("%v %v", err, f.log)
+		}
+	}
+	// A package that no signed list names is never installed.
+	f, x := climb(t, "2.0.0")
+	st, err := LoadStatus(x.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Sums) != 2 {
+		t.Fatalf("%+v", st.Sums)
+	}
+	st.Sums = nil
+	f.log = nil
+	if err := errors.Join(st.save(x.d), os.Remove(file(x.d, Versions+".signed.json"))); err != nil {
+		t.Fatal(err)
+	}
+	if err := x.run(t.Context(), Task{Do: DoBack, Version: "1.0.0", WatchMin: 2}); err == nil || !strings.Contains(err.Error(), "cannot be checked") || len(f.log) != 0 {
+		t.Fatalf("%v %v", err, f.log)
+	}
+}
+
+// Repairing needs the package of the running version, also before the first
+// look for versions and with a list from before the last update.
+func TestINS15_OwnVersionWithoutAListOfToday(t *testing.T) {
+	s := newShop(t)
+	rel, err := install.LoadRelease(s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := listed(t.Context(), s.d, rel, "1.0.0"); err == nil {
+		t.Fatal("a version was found without any list")
+	}
+	for i, v := range []string{"1.0.0", "1.1.0"} {
+		s.publish(int64(i+1), time.Now(), s.version(v))
+		asked := len(s.asked)
+		for range 2 {
+			if got, err := listed(t.Context(), s.d, rel, v); err != nil || got.Version != v {
+				t.Fatalf("%s: %+v %v", v, got, err)
+			}
+		}
+		if len(s.asked) != asked+1 {
+			t.Errorf("%s: the list was fetched %d times, wanted once", v, len(s.asked)-asked)
+		}
+	}
+	// A list with a foreign signature stays refused.
+	_, foreign, _ := ed25519.GenerateKey(nil)
+	s.versions = foreign
+	s.publish(3, time.Now(), s.version("1.2.0"))
+	if v, err := listed(t.Context(), s.d, rel, "1.2.0"); err == nil {
+		t.Fatalf("a foreign list was believed: %+v", v)
 	}
 }

@@ -2,6 +2,7 @@ import { Check, ChevronDown, Eye, EyeOff, Search, Upload, X, type LucideIcon } f
 import { Checkbox as RC, Popover as P, RadioGroup as RG, Select as S, Switch as SW } from 'radix-ui';
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import type { Fault } from '@/sdk/fault.ts';
+import { format } from '@/sdk/format.ts';
 import { cx, useCore } from './base.ts';
 import { Button, IconButton } from './button.tsx';
 import { FaultNotice } from './states.tsx';
@@ -174,10 +175,12 @@ export function PasswordInput({ value, onChange, label, onEnter, autoComplete = 
 
 /** Text while typing, a number when it is one; null while it is empty or not a number. */
 export function NumberInput({ value, onChange, label, min, max, step = 1, unit, autoFocus }: { value: number | null; onChange: (v: number | null) => void; label?: string; min?: number; max?: number; step?: number; unit?: string; autoFocus?: boolean }) {
-  const [text, setText] = useState(value === null ? '' : String(value));
+  // The sign before the broken part follows the person; both signs can be typed.
+  const write = (v: number | null) => (v === null ? '' : String(v).replace('.', format.point()));
+  const [text, setText] = useState(write(value));
   const parsed = (t: string) => (t.trim() === '' || Number.isNaN(Number(t.replace(',', '.'))) ? null : Number(t.replace(',', '.')));
   const f = useField(value === null, label);
-  const shown = parsed(text) === value ? text : value === null ? text : String(value);
+  const shown = parsed(text) === value ? text : value === null ? text : write(value);
   const put = (t: string) => {
     setText(t);
     onChange(parsed(t));
@@ -409,6 +412,11 @@ export function SearchInput({ value, onChange, label, autoFocus, delayMs = 150, 
     </div>
   );
 }
+
+/** Any colour, chosen with the means of the device. */
+export const ColourInput = ({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) => (
+  <input type="color" aria-label={label} value={value} onChange={(e) => onChange(e.target.value.toLowerCase())} className="h-8 w-11 shrink-0 rounded-md border border-edge bg-raised p-0.5 touch:h-11" />
+);
 
 /** Lets the person choose files from their device. */
 export function FileButton({ onFiles, multiple, folder, accept, children, variant }: { onFiles: (f: File[]) => void; multiple?: boolean; folder?: boolean; accept?: string; children: ReactNode; variant?: 'primary' | 'normal' | 'quiet' }) {

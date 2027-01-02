@@ -46,6 +46,11 @@ describe('entrance', () => {
 });
 
 describe('found', () => {
+  it('INS13: marks a website that somebody adopted', async () => {
+    await open({ tab: 'found' }, 'ready', over((o) => { const x = o.servers[0]!.sites[0]!; return { adopted: [{ kind: o.servers[0]!.kind, file: x.file, line: x.line, project: 'shop', projectName: 'shop-api' }] }; }));
+    expect(await screen.findByText('Adopted with shop-api')).toBeTruthy();
+    expect(await problems()).toEqual([]);
+  });
   it('DOM-10-E1: names the line of a rule that is too special and opens the file there', async () => {
     const go = vi.fn(() => ({ id: 'w', closed: Promise.resolve() }));
     setDesktop({ open: go, apps: () => [{ id: 'editor' }] } as never);

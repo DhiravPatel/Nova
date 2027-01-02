@@ -63,6 +63,8 @@ func (m *Module) registerRegistries() {
 	k := m.k
 	core.Handle(k, core.Action{Name: "registries.list", Feature: "CTR-17", Risk: core.View, Fresh: core.No}, m.registryList)
 	core.Handle(k, core.Action{Name: "registries.connect", Feature: "CTR-17", Secret: true}, m.registryConnect)
+	core.Handle(k, core.Action{Name: "registries.found", Feature: "CTR-17", Risk: core.View, Fresh: core.No}, m.signIns)
+	core.Handle(k, core.Action{Name: "registries.take", Feature: "CTR-17"}, m.signInTake)
 	core.Handle(k, core.Action{Name: "registries.remove", Feature: "CTR-17"}, m.registryRemove)
 }
 

@@ -67,7 +67,7 @@ Linux-only code goes in `_linux.go` with an `_other.go` that returns `fault.Unsu
 
 All JSON is camelCase. Times are RFC 3339 UTC strings; sizes are bytes; durations are milliseconds with the suffix `Ms`.
 
-**Session**: cookie `nova_session` (HttpOnly, SameSite=Strict, Secure with TLS). Every POST and the WebSocket need an allowed `Origin`; POST also needs the header `X-Nova: 1`.
+**Session**: cookie `nova_session`, on encrypted ways `__Host-nova_session` (HttpOnly, SameSite=Strict, Secure with TLS). Every POST and the WebSocket need an allowed `Origin`; POST also needs the header `X-Nova: 1`.
 
 **HTTP**
 - `POST /api/v1/wish/{action}` body `{"input":{}, "confirm":{"object":"name"}, "idem":"uuid"}` → `200 {"data":...}` or `{"error":Fault}` with its status.
@@ -89,7 +89,7 @@ All JSON is camelCase. Times are RFC 3339 UTC strings; sizes are bytes; duration
 | `{"t":"result","id":1,"data":{}}` / `{"t":"result","id":1,"error":Fault}` | answer to a wish |
 | `{"t":"msg","id":2,"seq":42,"data":{}}` | stream message |
 | `{"t":"gap","id":2}` | too much was missed; ask for a fresh state |
-| `{"t":"end","id":2,"error":Fault?}` | stream is over |
+| `{"t":"end","id":2,"error":Fault?}` | stream is over. `PART-UNAVAILABLE` with `data.part` = `core`: Core stopped; `useStream` and events ask again by themselves, `openChannel` and `openOnce` do not |
 | `{"t":"signedOut"}` | the session ended |
 
 Binary frames in both directions: `uint32 id (big endian)` + payload, for terminals.
@@ -131,7 +131,7 @@ All of Part 4 of the specification applies: nine states, focus order, 320 px, co
 The computer is shared with other heavy projects and is short of memory. Do not touch their processes.
 
 - Prefix every compile, test, type check, lint and browser run with `tools/slot` (two run at the same time, others wait). Use `-timeout 60s` for `go test`. Test only your packages.
-- `tools/vm` reaches a disposable Ubuntu 24.04 (arm64) machine: `tools/vm sh '…'`, `tools/vm test ./internal/worker/fil/`, `tools/vm testroot …`. It is shared: use names with your module code, clean up what you start, never reboot it or change its network, SSH or firewall without restoring it. A root test never writes the machine's real files in `/etc` (sudoers, sshd_config, fstab, firewall, apt sources), even if the code under test is supposed to refuse: take the root folder as a parameter and use a copy, or run in a private mount namespace. One wrong check has already cost everybody the root access.
+- `tools/vm` reaches a disposable Ubuntu 24.04 (arm64) machine: `tools/vm sh '…'`, `tools/vm test ./internal/worker/fil/`, `tools/vm testroot …`. It is shared: use names with your module code, clean up what you start, never reboot it or change its network, SSH or firewall without restoring it. A root test never writes the machine's real files in `/etc` (sudoers, sshd_config, fstab, firewall, apt sources), even if the code under test is supposed to refuse: take the root folder as a parameter and use a copy, or begin the test with `alone.Run(t)` (`internal/helper/alone`), which gives it a copy of `/etc` and a network of its own. Tests that need a systemd which they may change run through `alone.Main(m)` and `alone.NeedsSystem(t)`: a container with its own systemd (Docker in the machine; the image `nova-test-system` stays there as a cache). One wrong check has already cost everybody the root access.
 - `tools/slot go run ./cmd/nova dev /tmp/nv-<code>` starts all parts on macOS (`NOVA_PORT`, `NOVA_PREVIEW_PORT` choose ports; pick your own and stop it afterwards).
 - No git commands that change something, no commits.
 

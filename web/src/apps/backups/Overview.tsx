@@ -6,7 +6,7 @@ import { display } from '@/shared/names';
 import { Button, Card, Dialog, Empty, FaultNotice, Field, Form, JobProgress, KeyValue, LinkButton, Notice, Page, Section, Select, TextInput, Time } from '@/ui';
 import type { Overview, PlanOut, PlanView } from './types.ts';
 import { Start } from './Start.tsx';
-import { HealthMark, targetName, useBackUp, useExpected, useGo, useProjects, useReasons, useTestNow, whenWords } from './work.tsx';
+import { HealthMark, isVolume, targetName, useBackUp, useExpected, useGo, useProjects, useReasons, useTestNow, whenWords } from './work.tsx';
 
 /** The state of all plans. Without one, it is the way to the first. */
 export function Home({ o }: { o: Overview }) {
@@ -25,7 +25,7 @@ export function Home({ o }: { o: Overview }) {
       </Section>
       {o.open.length > 0 && (
         <Section title={t(o.open.some((x) => x.kind === 'database') ? 'open.titleBoth' : 'open.title')} description={t('open.body')}>
-          <ul className="divide-y divide-line">{o.open.map((x) => x.kind === 'database' ? <li key={x.id} className="py-2 [overflow-wrap:anywhere]">{t('open.database', { name: display(x.name) })}</li> : <Uncovered key={x.id} id={x.id} name={x.name} />)}</ul>
+          <ul className="divide-y divide-line">{o.open.map((x) => x.kind === 'database' ? <li key={x.id} className="py-2 [overflow-wrap:anywhere]">{t(isVolume(x.id) ? 'part.volume' : 'open.database', { name: display(x.name) })}</li> : <Uncovered key={x.id} id={x.id} name={x.name} />)}</ul>
           {can('backups.manage') && <div className="mt-3"><Button icon={Plus} onClick={() => go({ start: true })}>{t('open.plan')}</Button></div>}
         </Section>
       )}

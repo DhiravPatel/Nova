@@ -298,6 +298,23 @@ it('shows only what the person may do', async () => {
   expect(screen.queryByRole('button', { name: 'Upload' })).toBeNull();
 });
 
+it('CTR-19: shows the volumes of containers among the places', async () => {
+  const s = await mock(filesMock, ({ handle }) => {
+    handle('containers.list', () => ({ engines: [{ kind: 'docker', name: 'Docker', use: 'full' }], rows: [] }));
+    handle('volumes.list', () => ({ volumes: [{ name: 'shop_data', kind: 'local', label: 'Orders' }, { name: 'nas', kind: 'network' }] }));
+  });
+  const open = vi.fn(() => true);
+  setDesktop({ open, app: () => undefined, apps: () => [{ id: 'containers' } as AppDef], pin() {} });
+  await show();
+  await screen.findByRole('navigation', { name: 'Places' });
+  expect(s.log.some((l) => l.action === 'volumes.list')).toBe(false); // the engine is asked when somebody looks
+  await user.click(await screen.findByRole('button', { name: 'Volumes of containers' }));
+  await user.click(await screen.findByRole('button', { name: 'Orders' }));
+  expect(open).toHaveBeenCalledWith('containers', expect.objectContaining({ section: 'volumes', volume: 'shop_data' }), undefined);
+  expect(screen.queryByRole('button', { name: 'nas' })).toBeNull();
+  setDesktop({ open: () => false, app: () => undefined, apps: () => [], pin() {} });
+});
+
 it('DBS-21: opens a SQLite file as a database', async () => {
   await mock(filesMock);
   const open = vi.fn(() => true);

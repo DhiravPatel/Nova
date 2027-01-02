@@ -224,7 +224,7 @@ func (m *module) kept(c *core.Ctx, t remote.Target, values bool) (remote.Kept, e
 		}
 		var secret string
 		err := m.k.DB().QueryRowContext(c, `SELECT secret FROM trm_ssh_keys WHERE id=? AND person=?`, id, c.Person.ID).Scan(&secret)
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fault.Invalid("key", "This key no longer exists. Choose another one.")
 		}
 		if err != nil {
@@ -320,7 +320,7 @@ func (m *module) removeKey(c *core.Ctx, in EndIn) (struct{}, error) {
 	}
 	var secret string
 	err = m.k.DB().QueryRowContext(c, `SELECT secret FROM trm_ssh_keys WHERE id=? AND person=?`, id, c.Person.ID).Scan(&secret)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return struct{}{}, fault.NotFound()
 	}
 	if err != nil {

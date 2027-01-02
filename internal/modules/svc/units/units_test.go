@@ -1,7 +1,9 @@
 package units
 
 import (
+	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -147,6 +149,20 @@ func TestSVC_UpdateCheckTellsItself(t *testing.T) {
 	for n, want := range map[string]bool{"nova-updater-check@all.service": true, "nova-updater.service": false, "nova-core.service": false, "check@all.service": false} {
 		if TellsItself(n) != want {
 			t.Errorf("%s: want %v", n, want)
+		}
+	}
+}
+
+// Every service of the package belongs to NOVA, so none of them is offered as
+// one that can be stopped without a thought (SVC-11).
+func TestSVC11_EveryPartOfThePackageIsKnown(t *testing.T) {
+	files, err := os.ReadDir("../../../../packaging/systemd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if n := f.Name(); (strings.HasSuffix(n, ".service") || strings.HasSuffix(n, ".socket")) && svc(n, nil).Known() != "nova" {
+			t.Error(n)
 		}
 	}
 }

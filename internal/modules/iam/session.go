@@ -38,7 +38,6 @@ type row struct {
 	id, state, mode, must             string
 	stay                              bool
 	born, active                      int64 // on the steady clock
-	lockedWhy                         string
 	display, neverLock                bool
 	roles                             []string
 	person                            string
@@ -91,14 +90,15 @@ func (m *Module) Authenticate(ctx context.Context, token string, meta core.Meta)
 	var r row
 	var created, seen, cAt, cUntil string
 	var born, active int64
+	var prefixed bool
 	h := digest(token)
 	p, err := scanPersonIn(m.k.DB().QueryRowContext(ctx, `SELECT `+personColumns+`,
 	    s.id, s.state, s.mode, s.must, s.stay, s.created_at, s.seen_at, s.confirmed_at, s.confirmed_until, s.confirmed_for, s.confirmed_by, s.confirmed_ip, s.confirmed_once,
-	    s.born, s.active, s.display, coalesce((SELECT never_lock FROM iam_device d WHERE d.id = s.mark), 0)
+	    s.born, s.active, s.display, s.prefixed, coalesce((SELECT never_lock FROM iam_device d WHERE d.id = s.mark), 0)
 	  FROM iam_session s JOIN iam_identity i ON i.id = s.person WHERE s.token = ?`, h),
 		&r.id, &r.id, &r.state, &r.mode, &r.must, &r.stay, &created, &seen, &cAt, &cUntil, &r.confirmedFor, &r.confirmedBy, &r.confIP, &r.once,
-		&born, &active, &r.display, &r.neverLock)
-	if errors.Is(err, sql.ErrNoRows) {
+		&born, &active, &r.display, &prefixed, &r.neverLock)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && prefixed && meta.OldCookie {
 		return nil, nil, fault.SignedOut()
 	}
 	if err != nil {
@@ -182,7 +182,7 @@ func (m *Module) open(c *core.Ctx, p *core.Person, o opening) (string, error) {
 				}
 			}
 		}
-		_, err := tx.Exec(`INSERT INTO iam_session (id,token,person,state,method,device,ip,mode,stay,must,created_at,seen_at,born,active) VALUES (?,?,?,'active',?,?,?,?,?,?,?,?,?,?)`,
+		_, err := tx.Exec(`INSERT INTO iam_session (id,token,person,state,method,device,ip,mode,stay,must,created_at,seen_at,born,active,prefixed) VALUES (?,?,?,'active',?,?,?,?,?,?,?,?,?,?,1)`,
 			id, digest(token), p.ID, o.method, device, ipText(c.Meta.IP), md, o.stay, o.must, core.FormatTime(now), core.FormatTime(now), m.steady(), m.steady())
 		return err
 	})

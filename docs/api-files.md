@@ -94,13 +94,14 @@ Open the application with `openApp('files', {path})`, `{path, show: name}` for a
 | `disks.rescue` | `storage.clean`, View | `{mount?}` → `{disk, open, reserve, reserveHere, gains, writers}` |
 | `disks.reserve.release` | `storage.clean`, Change | `{}`; only from 98 percent (`STO-NOT-FULL`, `STO-NO-RESERVE`) |
 | `disks.clean` | `storage.clean`, Critical, fresh | `{mount, ids}` → `{freed, files, left, done}`; the name to type is the mount |
+| `disks.devices`, `.add`, `.mount`, `.unmount`, `.grow`, `.swap`, `.cleanup.look`, `.cleanup.run` | see `docs/v1/sto.md` | adding, enlarging, swap, guided clean-up |
 | `disks.hold` | `storage.clean`, Disrupt | `{pid, start, name, hold}` pauses a program of the own account, or lets it go on |
 
 `Disk = {id, device, label?, mount, also?, type, kind, model?, system, readOnly, total, used, free, reserved, files, filesFree, silent?, health: {state, errors}, percent, forecast: {days, perDay, fullAt?, inDays?}, noMoreFiles?, emergency?, warn?, held: [{program, pid, size}]}`.
 An area of `tree` is `{name, kind: folder|file|rest, size, files, newestAt, label?, growth?, inside?}`. `used - tree.size` is what the account could not see.
 
 Events: `disk.filling` and `disk.emergency` `{disk, mount, percent, free, day}`, said once for each crossing. `emergency` adds `cause` and `first`.
-Settings: `sto.warn-at` (percent), `sto.warn-days`. Open with `openApp('disks', {path})` or `{tab: 'map'|'rescue'}`.
+Settings: `sto.warn-at` (percent), `sto.warn-days`, `sto.weekly-clean-up`. Open with `openApp('disks', {path})` or `{tab: 'map'|'rescue'|'clean'|'swap'}`.
 
 ### For other modules in Core
 
@@ -110,4 +111,4 @@ u.Disks(ctx)          // []sto.Disk, at most ten minutes old
 u.For(ctx, path)      // the disk that holds a path
 ```
 
-Helper operations: `sto.disks` (read), `sto.reserve-release`, `sto.reserve-build`. They take no input; the reserve is `emergency-reserve` in the state folder, 200 MB or 2 percent of the disk.
+Helper operations: `sto.disks` (read), `sto.reserve-release`, `sto.reserve-build` (the others: `docs/v1/sto.md`). These three take no input; the reserve is `emergency-reserve` in the state folder, 200 MB or 2 percent of the disk.

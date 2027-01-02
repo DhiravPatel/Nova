@@ -13,6 +13,7 @@ import (
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/modules/dsk"
+	logs "github.com/nova-desktop/nova/internal/modules/log"
 	"github.com/nova-desktop/nova/internal/modules/mon"
 	"github.com/nova-desktop/nova/internal/modules/mon/history"
 )
@@ -39,6 +40,9 @@ type Own struct {
 	Value string `json:"value"`
 	// Match limits an event to one object with this name.
 	Match string `json:"match,omitempty"`
+	// Search is what a rule about the logs looks for. Threshold is then the
+	// number of entries within ForSeconds.
+	Search *logs.Wanted `json:"search,omitempty"`
 	// Threshold in the unit of the curve; for unusual ones in percent above
 	// what this hour of the week usually shows.
 	Threshold float64 `json:"threshold"`
@@ -84,6 +88,8 @@ func (o *Own) rule() *Rule {
 	}
 	r.Title = func(at core.Object, v float64) string {
 		switch {
+		case o.Condition == onLog:
+			return o.logTitle(v)
 		case o.Condition == onEvent:
 			return fmt.Sprintf("%s: %s", o.Name, strings.TrimSpace(o.Title+" "+at.Name))
 		case math.IsNaN(v) || o.Condition == missing || v == gone:
@@ -126,6 +132,12 @@ func (m *Module) ownConditions(unknown map[string]bool) (list []Condition) {
 	for id, r := range m.own {
 		o := r.Own
 		if !o.On || o.Condition == onEvent {
+			continue
+		}
+		if o.Condition == onLog {
+			if c, broken := m.onLogs(o, unknown); broken {
+				list = append(list, c)
+			}
 			continue
 		}
 		if !ok {
@@ -229,12 +241,12 @@ func words(s string, least, most int) (string, bool) {
 // the person may write this rule: a rule about one project needs the right
 // there, everything else the right on the whole server.
 func (m *Module) check(c *core.Ctx, o *Own) error {
-	x, ok := m.curves()
-	if !ok {
-		return fault.Unavailable("The System Monitor")
+	if !slices.Contains([]string{above, below, unusual, missing, onEvent, onLog}, o.Condition) {
+		return fault.Invalid("condition", "Choose above, below, unusual, missing, an event or entries in the logs.")
 	}
-	if !slices.Contains([]string{above, below, unusual, missing, onEvent}, o.Condition) {
-		return fault.Invalid("condition", "Choose above, below, unusual, missing or an event.")
+	x, ok := m.curves()
+	if !ok && o.Condition != onLog {
+		return fault.Unavailable("The System Monitor")
 	}
 	if o.ForSeconds < 0 || o.ForSeconds > 86_400 {
 		return fault.Invalid("forSeconds", "Choose between 0 seconds and 24 hours.")
@@ -251,7 +263,11 @@ func (m *Module) check(c *core.Ctx, o *Own) error {
 		return fault.Invalid("margin", "Enter 0 or more.")
 	}
 	o.Match, _ = words(o.Match, 0, 200)
-	if o.Condition == onEvent {
+	if o.Condition == onLog {
+		if err := m.checkSearch(c, o); err != nil {
+			return err
+		}
+	} else if o.Search = nil; o.Condition == onEvent {
 		need, ok := x.Events()[o.Value]
 		if !ok {
 			return fault.Invalid("value", "NOVA has no such event for rules.")
@@ -386,7 +402,11 @@ type preview struct {
 const back = 30 * 24 * time.Hour
 
 // past applies a rule to the last thirty days.
-func (m *Module) past(ctx context.Context, o *Own) (preview, error) {
+func (m *Module) past(c *core.Ctx, o *Own) (preview, error) {
+	if o.Condition == onLog {
+		return m.pastLogs(c, o)
+	}
+	ctx := c.Context
 	out := preview{Firings: []Firing{}, Curve: [][2]float64{}}
 	x, ok := m.curves()
 	if !ok {
@@ -490,7 +510,6 @@ func (o *Own) of(p history.Point, step int64) float64 {
 func (o *Own) simulate(p []history.Point, step int64, threshold float64) (out []Firing, total int64) {
 	out = []Firing{}
 	hold := int64(o.ForSeconds) * 1000
-	type week struct{ at, n int64 }
 	usual := map[int64][]history.Point{}
 	if o.Condition == unusual {
 		for _, q := range p {
@@ -602,10 +621,6 @@ type saveIn struct {
 	Anyway bool `json:"anyway"`
 }
 
-func (i saveIn) target() core.Object {
-	return core.Object{Kind: "alert-rule", ID: i.ID, Name: i.Name, Project: i.Own.Object.Project}
-}
-
 func (m *Module) saveOwn(c *core.Ctx, in saveIn) (*Own, error) {
 	o := in.Own
 	if err := m.check(c, &o); err != nil {
@@ -629,6 +644,9 @@ func (m *Module) saveOwn(c *core.Ctx, in saveIn) (*Own, error) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if o.Condition == onLog && m.tooManySearches(o.ID) {
+		return nil, fault.New(409, "ALR-TOO-MANY", "There are already 20 rules about logs.", "Remove some that nobody needs. Each one reads the logs every half minute.")
+	}
 	before := (*Own)(nil)
 	if o.ID != "" {
 		r := m.own[o.ID]
@@ -738,12 +756,16 @@ type choices struct {
 	People   []choice    `json:"people"`
 	Channels []choice    `json:"channels"`
 	Projects []choice    `json:"projects"`
+	// Logs: a rule can look for entries in the logs.
+	Logs bool `json:"logs"`
 }
 
 // choices are what a person may put into a rule or a quiet time.
 func (m *Module) choices(c *core.Ctx, _ struct{}) (choices, error) {
 	out := choices{Curves: []mon.Curve{}, Events: []choice{}, People: []choice{}, Channels: []choice{}, Projects: []choice{}}
 	whole := c.MayAll("alerts.manage")
+	_, out.Logs = m.searches()
+	out.Logs = out.Logs && c.Can("logs.read")
 	if x, ok := m.curves(); ok {
 		for _, v := range x.Curves() {
 			if v.Object.Project == "" && whole || v.Object.Project != "" && c.MayIn("alerts.manage", v.Object.Project) {
@@ -782,7 +804,8 @@ func (m *Module) choices(c *core.Ctx, _ struct{}) (choices, error) {
 
 func (m *Module) ownActions() {
 	act := func(name string, risk core.Risk) core.Action {
-		return core.Action{Name: name, Feature: "ALR-02", Permission: "alerts.manage", Risk: risk}
+		// The past of a search in the logs takes up to half a minute.
+		return core.Action{Name: name, Feature: "ALR-02", Permission: "alerts.manage", Risk: risk, Timeout: time.Minute}
 	}
 	core.Handle(m.k, act("alerts.choices", core.View), m.choices)
 	core.Handle(m.k, act("alerts.own.preview", core.View), func(c *core.Ctx, o Own) (preview, error) {
@@ -824,6 +847,9 @@ func (m *Module) ownActions() {
 		}
 		m.mu.Lock()
 		defer m.mu.Unlock()
+		if o.Condition == onLog && m.tooManySearches(o.ID) {
+			return nil, fault.New(409, "ALR-TOO-MANY", "There are already 20 rules about logs.", "Remove some that nobody needs. Each one reads the logs every half minute.")
+		}
 		if m.own[o.ID] == nil && len(m.own) >= mostOwn {
 			return nil, fault.New(409, "ALR-TOO-MANY", "There are already 100 own rules.", "Remove some that nobody needs.")
 		}

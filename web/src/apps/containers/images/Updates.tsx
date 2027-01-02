@@ -47,6 +47,7 @@ export function Updates({ back }: { back: () => void }) {
                     <p className="flex flex-wrap items-center gap-2 font-semibold [overflow-wrap:anywhere]">{n.name}{n.stack && <Badge>{t('updates.stack', { name: n.stack })}</Badge>}{n.follow.how === 'window' && <Badge tone="info">{t('updates.auto', { from: n.follow.from, to: n.follow.to })}</Badge>}</p>
                     <p className="text-small text-soft"><Code>{n.image}</Code> {t('updates.at')} <Time at={n.at} /></p>
                     {n.fault ? <State tone="warning">{t(t.has(`updates.fault.${n.fault}`) ? `updates.fault.${n.fault as 'other'}` : 'updates.fault.other')}</State> : n.target ? <p className="text-small">{t(n.kind === 'same' ? 'updates.sameName' : n.kind === 'small' ? 'updates.small' : 'updates.fixes')} <Code>{n.target}</Code>{n.skipped && ` ${t('updates.skipped')}`}</p> : <State tone="success">{t('updates.newest')}</State>}
+                    {n.notes && (n.target || n.large) && <p className="text-small"><a className="text-accent underline" href={n.notes} target="_blank" rel="noreferrer" aria-label={t('updates.notesOf', { name: n.name })}>{t('updates.notes')}</a></p>}
                     {n.large && <p className="text-small text-soft">{t('updates.large')} <Code>{n.large}</Code></p>}
                   </div>
                   {may && !n.stack && <Button small aria-label={t('updates.versionOf', { name: n.name })} onClick={() => { run.clear(); setTo({ of: n, version: n.large || n.target || n.image }); }}>{t('updates.version')}</Button>}

@@ -1,0 +1,40 @@
+{
+  "intro": "Keep commands that you need again, without typing them each time.",
+  "parts": [
+    {
+      "at": "tab.snippets",
+      "text": "Your commands and those that were shared with you."
+    },
+    {
+      "at": "tab.runs",
+      "text": "What was run, and how it ended."
+    },
+    {
+      "at": "search",
+      "text": "Finds a command by its name, purpose or words."
+    },
+    {
+      "at": "edit.new",
+      "text": "Saves a new command. A blank stands where a value changes."
+    },
+    {
+      "at": "column.risk",
+      "text": "Whether it only looks, changes something or deletes."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Save a command",
+      "to": "do:snippets/new"
+    },
+    {
+      "text": "See earlier runs",
+      "to": "do:snippets/runs"
+    },
+    {
+      "text": "Read how blanks work",
+      "to": "article:snippets"
+    }
+  ],
+  "article": "snippets"
+}

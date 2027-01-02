@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { useT, type T } from '@/i18n';
 import { can, useAction, useWish, type Fault } from '@/sdk';
 import { display } from '@/shared/names';
+import { TestConnection } from '@/shared/network';
 import { Badge, Button, Checkbox, Code, CodeBlock, Dialog, Disclosure, FaultNotice, Field, Form, IconButton, KeyValue, Notice, Section, TextInput } from '@/ui';
 import { firstTarget, useTargets } from './Target.tsx';
 import type { Address, Problem, Route, RoutesLook } from './types.ts';
 import { allWays, draftsOf, plainWays, RouteTarget, WaysFields, WaysList, weightOk, type Draft } from './Ways.tsx';
-import { back, live, pathProblem, reads, tidyPath, useCalm } from './work.tsx';
+import { back, live, pathProblem, reachOf, reads, tidyPath, useCalm } from './work.tsx';
 
 /** As the server takes it: how a target is seen is its own answer. */
 const plain = (r: Route) => ({ id: r.id, path: r.path, strip: r.strip, ...plainWays(allWays(r)) });
@@ -48,6 +49,7 @@ export function RoutesPage({ a }: { a: Address }) {
                   <p><RouteTarget r={r} /></p>
                   {r.more.length > 0 && <Disclosure title={t('ways.all')}><WaysList r={r} /></Disclosure>}
                   {r.seen.shut && <Notice tone="warning" title={t('routes.shut')}>{t(r.seen.shut.why === 'missing' ? 'routes.shutMissing' : 'routes.shutBody', { where: display(r.seen.shut.where) })}</Notice>}
+                  {allWays(r).filter((w) => w.seen.state === 'silent' && reachOf(w.seen)).map((w, j) => <div key={j}><TestConnection target={reachOf(w.seen)} /></div>)}
                   {r.seen.state === 'silent' && r.target.kind === 'port' && r.seen.projectName && <p className="text-small text-soft">{t('routes.reserved', { project: display(r.seen.projectName) })}</p>}
                 </div>
                 {may && <span className="flex shrink-0 gap-1"><IconButton icon={Pencil} label={t('routes.edit', { path: r.path })} onClick={() => setEdit(r)} />

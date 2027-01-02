@@ -1,0 +1,44 @@
+{
+  "intro": "Find out who changed something, when, and how it ended.",
+  "parts": [
+    {
+      "at": "search",
+      "text": "Finds people, things and actions in the entries."
+    },
+    {
+      "at": "time",
+      "text": "Narrows the list down to a time."
+    },
+    {
+      "at": "person",
+      "text": "Shows what one person did."
+    },
+    {
+      "at": "result",
+      "text": "Shows only what failed or was refused."
+    },
+    {
+      "at": "mine.open",
+      "text": "Shows what the log holds about you."
+    },
+    {
+      "at": "rules.open",
+      "text": "Decides how long entries stay."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "See what I did",
+      "to": "do:audit/mine"
+    },
+    {
+      "text": "See refused actions",
+      "to": "do:audit/failed"
+    },
+    {
+      "text": "Check that nobody changed the log",
+      "to": "do:audit/check"
+    }
+  ],
+  "article": "audit"
+}

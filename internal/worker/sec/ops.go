@@ -47,6 +47,9 @@ type asker struct {
 func Register(r *ops.Registry) {
 	a := asker{hosts: hosts, client: &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, TLSHandshakeTimeout: 10 * time.Second}}}
 	ops.Handle(r, OpHostKeys, func(c *ops.Call, in HostIn) ([]HostKey, error) { return a.keys(c, in) })
+	s := newScanner()
+	ops.Handle(r, OpScan, s.scan)
+	ops.Handle(r, OpScanRights, s.rights)
 }
 
 func (a asker) keys(ctx context.Context, in HostIn) ([]HostKey, error) {

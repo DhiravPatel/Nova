@@ -15,25 +15,27 @@ import (
 // Program is one running program. ID and Start together never mean another
 // one, even if the kernel gives the number again.
 type Program struct {
-	ID       int     `json:"id"`
-	Start    uint64  `json:"start"` // in ticks since the start of the machine
-	Parent   int     `json:"parent"`
-	Name     string  `json:"name"`
-	Line     string  `json:"line"` // start line without secrets
-	UID      uint32  `json:"uid"`
-	Account  string  `json:"account"`
-	File     string  `json:"file,omitempty"` // the real file, if it may be seen
-	FileGone bool    `json:"fileGone,omitempty"`
-	State    string  `json:"state"` // running, sleeping, disk, stopped, ended, idle
-	Threads  int     `json:"threads"`
-	Nice     int     `json:"nice"`
-	CPU      float64 `json:"cpu"` // percent of one core
-	Memory   uint64  `json:"memory"`
-	Read     float64 `json:"read"`  // bytes per second, -1 if not known
-	Write    float64 `json:"write"` // bytes per second, -1 if not known
-	Started  string  `json:"started"`
-	Group    string  `json:"group"` // ID of the Unit
-	Vital    bool    `json:"vital"`
+	ID       int    `json:"id"`
+	Start    uint64 `json:"start"` // in ticks since the start of the machine
+	Parent   int    `json:"parent"`
+	Name     string `json:"name"`
+	Line     string `json:"line"` // start line without secrets
+	UID      uint32 `json:"uid"`
+	Account  string `json:"account"`
+	File     string `json:"file,omitempty"` // the real file, if it may be seen
+	FileGone bool   `json:"fileGone,omitempty"`
+	// Connections that are open on the network; only known for own programs.
+	Connections int     `json:"connections,omitempty"`
+	State       string  `json:"state"` // running, sleeping, disk, stopped, ended, idle
+	Threads     int     `json:"threads"`
+	Nice        int     `json:"nice"`
+	CPU         float64 `json:"cpu"` // percent of one core
+	Memory      uint64  `json:"memory"`
+	Read        float64 `json:"read"`  // bytes per second, -1 if not known
+	Write       float64 `json:"write"` // bytes per second, -1 if not known
+	Started     string  `json:"started"`
+	Group       string  `json:"group"` // ID of the Unit
+	Vital       bool    `json:"vital"`
 
 	ticks uint64
 }
@@ -159,11 +161,11 @@ func UnitOf(group string) Unit {
 		}
 		return u
 	case personal && (strings.HasPrefix(last, "user@") || last == "init.scope"):
-		return Unit{ID: "session:" + strconv.Itoa(int(uid)), Kind: "session", UID: uid}
+		return Session(uid)
 	case personal && strings.HasSuffix(last, ".service"):
 		return Unit{ID: "personal:" + strconv.Itoa(int(uid)) + ":" + name, Kind: "personal", Name: name, UID: uid}
 	case uid != 0 || strings.HasPrefix(last, "session-"):
-		return Unit{ID: "session:" + strconv.Itoa(int(uid)), Kind: "session", UID: uid}
+		return Session(uid)
 	}
 	return Unit{ID: "service:" + name, Kind: "service", Name: name}
 }
@@ -197,13 +199,22 @@ var vitalUnits = map[string]bool{
 // workerUnit marks the service of an account in which its terminals run, too.
 const workerUnit = "worker"
 
+// InWorker tells whether this is the service of an account in which also the
+// programs live that the person has started in a terminal of NOVA.
+func (u Unit) InWorker() bool { return u.Kind == "nova" && u.Extra == workerUnit }
+
+// Session is the unit of what an account has started by itself.
+func Session(uid uint32) Unit {
+	return Unit{ID: "session:" + strconv.Itoa(int(uid)), Kind: "session", UID: uid}
+}
+
 // Vital tells whether ending the program would harm the server. The answer
 // follows from the kernel and the control group and not from the name. Only
 // among the programs of one account does the name tell NOVA's two from what the
 // person has started in a terminal: a false name there protects nothing but
 // that program of theirs.
 func Vital(id int, kernel bool, name string, u Unit) bool {
-	if u.Kind == "nova" && u.Extra == workerUnit && name != "nova" && name != "nova-keeper" {
+	if u.InWorker() && name != "nova" && name != "nova-keeper" {
 		return false
 	}
 	return id <= 2 || kernel || u.Kind == "system" || u.Kind == "nova" || u.Kind == "service" && vitalUnits[u.Name]

@@ -244,7 +244,7 @@ func Lines(plain []byte) []byte {
 	for len(plain) > 0 {
 		l, rest, nl := bytes.Cut(plain, []byte{'\n'})
 		l = bytes.TrimRight(l, "\r")
-		if bytes.IndexAny(l, "\r\b") >= 0 {
+		if bytes.ContainsAny(l, "\r\b") {
 			l = overwrite(l)
 		}
 		out = append(out, l...)

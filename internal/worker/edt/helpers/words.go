@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"unicode/utf16"
 
 	"github.com/nova-desktop/nova/internal/worker/edt"
 	"github.com/nova-desktop/nova/internal/worker/safefs"
@@ -211,18 +210,6 @@ func (w workspaceEdit) byPath() (out map[string][]edt.Edit, ok bool) {
 		}
 	}
 	return out, ok
-}
-
-// part returns the text of a range within one line, or "" if there is none.
-func part(lines []string, e edt.Edit) string {
-	if e.Line != e.EndLine || e.Line < 0 || e.Line >= len(lines) {
-		return ""
-	}
-	u := utf16.Encode([]rune(lines[e.Line]))
-	if e.Col < 0 || e.EndCol > len(u) || e.Col > e.EndCol {
-		return ""
-	}
-	return string(utf16.Decode(u[e.Col:e.EndCol]))
 }
 
 func splitLines(s string) []string {

@@ -1,0 +1,44 @@
+{
+  "intro": "Find out what happened, and why.",
+  "parts": [
+    {
+      "at": "tab.all",
+      "text": "Everything that programs wrote, newest entries included."
+    },
+    {
+      "at": "tab.errors",
+      "text": "Equal errors stand together, so that you see each problem once."
+    },
+    {
+      "at": "tab.views",
+      "text": "Searches that you want to use again."
+    },
+    {
+      "at": "tab.files",
+      "text": "Log files that NOVA reads besides those of the system."
+    },
+    {
+      "at": "tab.storage",
+      "text": "How much space logs take, and how long they stay."
+    },
+    {
+      "at": "tab.hiding",
+      "text": "What else is covered besides keys and passwords."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Find the cause of an error",
+      "to": "do:logs/errors"
+    },
+    {
+      "text": "Search the logs",
+      "to": "do:logs/find"
+    },
+    {
+      "text": "Save space",
+      "to": "do:logs/storage"
+    }
+  ],
+  "article": "logs"
+}

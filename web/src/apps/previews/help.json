@@ -1,0 +1,36 @@
+{
+  "intro": "Look at a program in the browser before others see it.",
+  "parts": [
+    {
+      "at": "tab.ports",
+      "text": "Programs that answer on this server."
+    },
+    {
+      "at": "tab.world",
+      "text": "Programs that somebody on the internet may reach."
+    },
+    {
+      "at": "tab.shared",
+      "text": "Previews that somebody else may open for a time."
+    },
+    {
+      "at": "tab.separation",
+      "text": "Keeps a previewed page away from your session in NOVA."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "See which ports are open",
+      "to": "do:previews/world"
+    },
+    {
+      "text": "See what is shared",
+      "to": "do:previews/shared"
+    },
+    {
+      "text": "Find out who has a port",
+      "to": "do:previews/ports"
+    }
+  ],
+  "article": "previews"
+}

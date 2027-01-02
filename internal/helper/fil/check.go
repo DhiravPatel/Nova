@@ -47,7 +47,7 @@ func lockedOut(msg, next string, line int) *fault.Fault {
 // check has the fitting program test the new content at its own place, before
 // it is saved. Files that decide who gets in are always tested.
 func (h *helper) check(ctx context.Context, o *opened, old []byte, in protapi.WriteIn) (string, error) {
-	c, tool, ok := h.checkerFor(o.path)
+	c, tool, ok := h.checkerFor(o.as)
 	if !ok || (in.Unchecked && c.special == "") {
 		return "", nil
 	}
@@ -82,7 +82,7 @@ func (h *helper) check(ctx context.Context, o *opened, old []byte, in protapi.Wr
 		}
 	}
 	like := ""
-	if a := h.about(o.path); c.like {
+	if a := h.about(o.as); c.like {
 		like = a.Service
 	}
 	said, err := h.run(ctx, over, like, append([]string{tool}, args...)...)

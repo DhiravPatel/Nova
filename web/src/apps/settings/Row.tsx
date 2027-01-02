@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useT } from '@/i18n';
 import { format, useAction, useMe, useWindow } from '@/sdk';
-import { Badge, Button, Dialog, Field, Form, KeyValue, LinkButton, Notice, NumberInput, Select, State, Switch, TextArea, TextInput } from '@/ui';
+import { Badge, Button, Combobox, Dialog, Field, Form, KeyValue, LinkButton, Notice, NumberInput, Select, State, Switch, TextArea, TextInput } from '@/ui';
 import type { SetIn, SetOut, Setting, Value } from './types.ts';
-import { about, say, who } from './words.ts';
+import { about, listOf, say, who } from './words.ts';
 
 /** One choice with its explanation. A marked one was looked for. */
 export function Line({ name, text, badge, marked, control, children }: { name: string; text: ReactNode; badge?: ReactNode; marked?: boolean; control: ReactNode; children?: ReactNode }) {
@@ -68,6 +68,8 @@ export function Row({ s, marked }: { s: Setting; marked?: boolean }) {
 function Control({ s, value, onChange, label }: { s: Setting; value: Value; onChange: (v: Value) => void; label?: string }) {
   const t = useT('settings');
   if (s.kind === 'int') return <NumberInput label={label} value={typeof value === 'number' ? value : null} min={s.min} max={s.max} unit={t.has(`units.${s.unit}`) ? t(`units.${s.unit}`) : undefined} onChange={onChange} />;
+  const list = listOf(t, s.key);
+  if (list) return <div className="w-64 max-w-full"><Combobox strict label={label} value={String(value ?? '')} options={list} onChange={onChange} /></div>;
   if (s.kind === 'text') return <TextInput label={label} value={String(value ?? '')} onChange={onChange} />;
   const options = s.kind === 'bool' ? ['true', 'false'].map((v) => ({ value: v, label: t(v === 'true' ? 'on' : 'off') })) : (s.options ?? []).map((v) => ({ value: v, label: say(t, s, v) }));
   return <Select label={label} value={String(value)} options={options} onChange={(v) => onChange(s.kind === 'bool' ? v === 'true' : v)} />;
@@ -76,6 +78,7 @@ function Control({ s, value, onChange, label }: { s: Setting; value: Value; onCh
 /** What is wrong with a value, or null. The server checks the same again. */
 export function problem(t: ReturnType<typeof useT>, s: Setting, v: Value): string | null {
   if (s.kind === 'int' && (typeof v !== 'number' || !Number.isInteger(v) || v < (s.min ?? 0) || v > (s.max ?? Infinity))) return t('dialog.whole', { min: s.min ?? 0, max: s.max ?? 0 });
+  if (s.kind === 'text' && listOf(t, s.key)?.every((o) => o.value !== (v ?? ''))) return t('region.choose');
   return null;
 }
 

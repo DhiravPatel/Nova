@@ -15,3 +15,20 @@ export interface SizeMap {
 export interface Gain { id: string; kind: 'trash' | 'cache' | 'oldLogs' | 'bigLog'; path: string; size: number; files: number; keeps?: number }
 export interface Writer { pid: number; start: number; name: string; perSecond: number; held: boolean }
 export interface Rescue { disk: Disk; open: boolean; reserve: Reserve; reserveHere: boolean; gains: Gain[]; writers: Writer[] }
+
+/* internal/worker/sto/stoapi/blocks.go and internal/modules/sto/devices.go */
+export interface Grow { more: number; steps: string[]; way?: string; wayKind?: string; why?: string }
+export interface Block {
+  name: string; title?: string; kind: 'disk' | 'part' | 'volume' | 'other'; parent?: string; size: number; media: Disk['kind']; model?: string; serial?: string;
+  content: string; label?: string; mounts: string[]; system?: boolean; readOnly?: boolean; remote?: boolean; ours?: boolean; mark: string; grow?: Grow;
+}
+export interface SwapState { possible: boolean; why?: string; own: number; total: number; used: number; others: number; memory: number; available: number; eager: number; rare: boolean; free: number; media: Disk['kind']; most: number }
+export type Use = 'projects' | 'databases' | 'containers' | 'copies';
+export interface Devices { blocks: Block[]; kinds: string[]; swap: SwapState; places: Record<'' | Use, string>; advice: number; week: { hours: number; busy: number; most: number; constant?: boolean } }
+export interface Mounted { device: string; size: number; kind: string; place: string; corrected?: boolean }
+export interface Grown { device: string; before: number; after: number; place: string }
+export type SwapDone = SwapState & { before: { size: number; rare: boolean } };
+export type Level = 'harmless' | 'sensible' | 'thorough';
+export interface Spare { id: string; kind: Gain['kind'] | 'forgotten' | 'newLarge' | 'projectLogs' | 'packages'; path: string; size: number; files: number; keeps?: number; level: Level; stays?: 'new' | 'project' | 'packages'; owner?: string; changedAt?: string; readAt?: string }
+export interface Tidy { disk: Disk; items: Spare[]; partly?: boolean; possible: number; need: number; weekly: boolean }
+export interface Tidied { freed: number; gained: number; free: number; files: number; left: number }

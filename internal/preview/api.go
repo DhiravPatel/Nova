@@ -55,6 +55,9 @@ type Pass struct {
 	Kind    string `json:"kind"` // what the program looks like
 	// Owner is mixed into the mark of the origin's storage.
 	Owner string `json:"owner"`
+	// Look lets nothing through that could change something: only requests that
+	// read, and no live connections (PRV-03).
+	Look bool `json:"look,omitempty"`
 	// Border serves the test page instead of an application.
 	Border bool   `json:"border,omitempty"`
 	Canary string `json:"canary,omitempty"`

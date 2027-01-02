@@ -1,0 +1,49 @@
+{
+ "id": "trilium",
+ "name": "Trilium Notes",
+ "purpose": "for a personal collection of knowledge, ordered as a tree",
+ "words": [
+  "notes",
+  "knowledge",
+  "wiki",
+  "outline"
+ ],
+ "icon": "book",
+ "licence": "AGPL-3.0",
+ "home": "https://triliumnotes.org",
+ "source": "https://github.com/TriliumNext/Trilium",
+ "people": 367,
+ "arch": [
+  "amd64",
+  "arm64",
+  "arm"
+ ],
+ "web": {
+  "service": "web",
+  "port": 8080
+ },
+ "account": {
+  "kind": "setup",
+  "text": "Choose “I’m a new user” on its first page, then set a password."
+ },
+ "secrets": [],
+ "export": "In the menu of a note under “Export”: the note and everything below it as HTML or Markdown.",
+ "versions": [
+  {
+   "version": "0.109.1",
+   "date": "2026-12-31",
+   "small": false,
+   "changes": [],
+   "file": "0.109.1.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "0.109.1",
+  "arch": "arm64",
+  "rest": 75,
+  "most": 75,
+  "seconds": 6,
+  "space": 615
+ }
+}

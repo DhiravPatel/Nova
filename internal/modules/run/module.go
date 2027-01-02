@@ -200,6 +200,7 @@ func Register(k *core.Kernel) error {
 	m.support(k)
 	m.unused(k)
 	m.weaknesses(k)
+	m.upgrades(k)
 	k.OnStart(func(context.Context) error {
 		k.Every(time.Hour, m.daily)
 		return nil

@@ -42,6 +42,8 @@ func (t Task) Check() error {
 		return fault.Invalid("watchMinutes", "Enter 2 to 60 minutes.")
 	case t.Records != "" && (t.Do != DoBack || t.Records != Translated && t.Records != OfThen):
 		return fault.Invalid("records", "Choose translated or of-then.")
+	case t.Tunnel && t.Do != DoBack:
+		return fault.Invalid("tunnel", "Only a way back is limited to the tunnel.")
 	case len([]rune(t.Why)) > maxWhy || t.Why != "" && t.Do != DoBack:
 		return fault.Invalid("why", "Enter at most 300 characters.")
 	}
@@ -181,6 +183,9 @@ func (x *exchange) look(ctx context.Context, version string) error {
 		if n, err := x.m.Free(); err != nil || n < needSpace {
 			return errors.Join(err, errors.New("200 MB of free disk space are needed"))
 		}
+		if err := genuine(x.d, st, version, x.m.Format(), p.File); err != nil {
+			return err
+		}
 		x.tidy()
 		if err := x.m.CopyLive(ctx, file(x.d, "trial")); err != nil {
 			return fmt.Errorf("copying the records: %w", err)
@@ -250,17 +255,9 @@ func FetchOwn(ctx context.Context, d paths.Dirs, version string) error {
 	if err != nil {
 		return err
 	}
-	st, err := LoadStatus(d)
+	v, err := listed(ctx, d, rel, version)
 	if err != nil {
 		return err
-	}
-	l, err := trusted(d, rel, st)
-	if err != nil {
-		return err
-	}
-	v := l.Find(version)
-	if v == nil {
-		return fmt.Errorf("version %s is not in the signed list", version)
 	}
 	if err := os.MkdirAll(file(d, "packages"), 0o700); err != nil {
 		return err
@@ -279,6 +276,34 @@ func FetchOwn(ctx context.Context, d paths.Dirs, version string) error {
 		return nil
 	}
 	return errors.Join(errs...)
+}
+
+// listed finds a version in the signed list. Right after the installation
+// there is no list yet, and after an update by the package manager it may be
+// too old, so it is fetched once.
+func listed(ctx context.Context, d paths.Dirs, rel install.Release, version string) (*Version, error) {
+	look := func() (*Version, error) {
+		st, err := LoadStatus(d)
+		if err != nil {
+			return nil, err
+		}
+		l, err := trusted(d, rel, st)
+		if err != nil {
+			return nil, err
+		}
+		if v := l.Find(version); v != nil {
+			return v, nil
+		}
+		return nil, fmt.Errorf("version %s is not in the signed list", version)
+	}
+	v, err := look()
+	if err == nil {
+		return v, nil
+	}
+	if e := Fetch(ctx, d, version, Versions); e != nil {
+		return nil, errors.Join(err, e)
+	}
+	return look()
 }
 
 // formats that the tools of this server can open.

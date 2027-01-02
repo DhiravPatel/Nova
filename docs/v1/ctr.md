@@ -1,6 +1,24 @@
 # Containers: engine, creating, shell, limits, changing, removing, checks
 Scope: CTR-02, 05, 08, 09, 10, 11, 25. Images, volumes, networks and stacks: `ctr-images.md`.
 
+## State
+| Feature | State | Missing |
+|---|---|---|
+| CTR-02 Install an engine | partly | without root (the helper list is closed) |
+| CTR-05 Create, CTR-08 Shell, CTR-10 Change, CTR-11 Remove | complete | |
+| CTR-09 Limits | complete | – (the alert is the rule `container-near-its-limit`, `alr.md`) |
+| CTR-12 Fetch | partly | check of signatures, alternatives for another processor |
+| CTR-13 Build | partly | other processors, shell at a failed step |
+| CTR-14 Images, CTR-16 Updates | complete | |
+| CTR-17 Registries | complete for 1.0 | cloud link is 1.x; password file of `root` |
+| CTR-18 Volumes | complete | – |
+| CTR-19 Files of a volume | complete | – (Files lists the volumes and opens them here) |
+| CTR-20 Networks, CTR-21 and CTR-22 Stacks | complete | |
+| CTR-24 Clean up | complete | – |
+| CTR-25 Checks | complete | |
+
+Tests with real Docker: `tools/vm testroot ./internal/broker/`. On an installed package: `web/e2e-real/containers.spec.ts` passes with Docker on Ubuntu 24.04; not yet tried with Podman, which needs a system that brings version 5, such as Debian 13.
+
 ## Actions
 Rights come from `internal/core/rights.go` and the catalogue. `ref` is `engine`, `id`, `name`. "Job" answers with a job that is followed with `jobs.get`.
 
@@ -65,5 +83,4 @@ Inputs are the kind of engine, private address ranges, and a repetition of the o
 - A limit cannot be taken away while a container runs; that needs "Change settings".
 - A MAC address that was set by hand is not carried over.
 - A shell ends with its window.
-- Backups do not include volumes of containers by themselves. The page says so before a volume is deleted.
-- There is no alert at 90 % of a limit, because the rules of ALR have none for single containers.
+- Which volumes a backup holds stands in `ctr-images.md`, "Backups of volumes".

@@ -37,6 +37,14 @@ func (s Where) Folder(project string) string {
 	return ""
 }
 
+// Account is the Linux account that a project belongs to.
+func (s Where) Account(project string) string {
+	if p := s.m.get(project); p != nil {
+		return p.Account
+	}
+	return ""
+}
+
 // Below returns the folders of projects that lie below a path: whoever
 // changes the whole folder changes them too.
 func (s Where) Below(path string) map[string]core.Object {

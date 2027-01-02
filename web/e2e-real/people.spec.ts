@@ -1,6 +1,5 @@
-import { userInfo } from 'node:os';
 import { expect, test, type Page } from '@playwright/test';
-import { device, Nova } from './server.ts';
+import { device, someNova } from './server.ts';
 
 const password = 'river candle orbit 77 maple';
 
@@ -30,7 +29,7 @@ const choose = async (page: Page, label: string, option: RegExp | string) => {
 };
 
 test.describe('People with a real server', () => {
-  const server = new Nova();
+  const server = someNova();
   test.beforeAll(() => server.start());
   test.afterAll(() => server.stop());
 
@@ -43,7 +42,7 @@ test.describe('People with a real server', () => {
     await robin.getByLabel('Your name').fill('Robin Example');
     await robin.getByLabel('User name').fill('robin');
     await robin.getByRole('combobox').click();
-    await robin.getByRole('option', { name: userInfo().username }).click();
+    await robin.getByRole('option', { name: new RegExp(`^${server.account}`) }).click();
     await enroll(robin);
     await expect(robin.getByRole('button', { name: /Robin Example/ })).toBeVisible();
     const open = async (address: string) => {

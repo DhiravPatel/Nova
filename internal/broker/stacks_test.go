@@ -158,6 +158,25 @@ func TestCTR21_CriticalNeedsItsMark(t *testing.T) {
 	}
 }
 
+// A stack has a name of its own, which is not that of its project. NOVA marks
+// its parts with the project, and the guard must not take this for a claim.
+func TestCTR21_StackOfAProject(t *testing.T) {
+	f := newFake(t)
+	noImages(f)
+	c := serve(t, f.b)
+	home := "/home/nv-nobody/projects/shop-web"
+	in := stackWish(compose.Service{})
+	in.Owner, in.Rules.Folders = "projectone", map[string]string{"shop-web": home, "projectone": home, "projecttwo": "/home/nv-nobody/projects/two"}
+	if p := must[api.StackPlan](c, api.OpStackPlan, in); p.Verdict != "" {
+		t.Errorf("not for a member of the project: %+v", p)
+	}
+	// It opens nothing of another project.
+	in.Stack.Services[0].Mounts = []compose.Mount{{Kind: compose.Bind, Source: "/home/nv-nobody/projects/two/data", Target: "/d"}}
+	if p := must[api.StackPlan](c, api.OpStackPlan, in); p.Verdict != "refused" {
+		t.Errorf("the folder of another project: %+v", p)
+	}
+}
+
 func TestCTR21_BodyAndPrints(t *testing.T) {
 	in := stackWish(compose.Service{Env: map[string]string{"KEY": "a-secret-1"}, Hidden: []string{"KEY"}})
 	a := prints(&in, &in.Stack.Services[0])

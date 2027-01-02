@@ -42,8 +42,9 @@ type RaisedIn struct {
 
 func unitOf(id string) string { return "nova-raised-" + id + ".service" }
 
-// maySudo refuses early what sudo would refuse. If sudo wants a password, it
-// asks for it in the shell.
+// maySudo refuses early what sudo surely refuses. If sudo wants a password, it
+// asks for it in the shell. Without one, sudo does not tell an account that may
+// do nothing from one that only has to type it: then sudo itself refuses there.
 func maySudo(ctx context.Context) error {
 	no := fault.New(403, "TRM-09-NO-SUDO", "Your Linux account may not become root on this server.", "Ask an owner to allow sudo for this account, or to link you to an account that has it.")
 	if _, err := os.Stat(sudoExe); err != nil {
@@ -85,8 +86,14 @@ func raise(c *keep.Config, in RaisedIn) {
 		load := marks.Loader(p)
 		c.Args = append(c.Args, "--setenv=NOVA_WORD="+c.Word, "--setenv=NOVA_MARKS="+load, "--setenv=PROMPT_COMMAND="+load)
 	}
-	c.Args = append(c.Args, "--", "/bin/bash", "-l")
+	c.Args = append(c.Args, "--", "/bin/sh", "-c", guard)
 }
+
+// guard stands in front of the shell of the person and does nothing but wait.
+// A lost line ends it, because nobody can tell it to ignore that, and with the
+// first process of a unit systemd ends all others. Without it, a shell that
+// ignored the hang-up kept root after the right had been withdrawn.
+const guard = "/bin/bash -l; exit $?"
 
 // onlyRoot: nobody else can have changed this program.
 func onlyRoot(p string) bool {

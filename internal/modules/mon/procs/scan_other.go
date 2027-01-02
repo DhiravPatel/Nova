@@ -22,6 +22,8 @@ type Own struct {
 	Gone  bool    `json:"gone"`
 	Read  float64 `json:"read"`
 	Write float64 `json:"write"`
+
+	Connections int `json:"connections"`
 }
 
 type OwnScanner struct{}

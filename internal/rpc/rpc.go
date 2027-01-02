@@ -88,9 +88,7 @@ func (s *Stream) write(kind byte, body []byte) error {
 	s.wmu.Lock()
 	defer s.wmu.Unlock()
 	_ = s.conn.SetWriteDeadline(time.Now().Add(writeTimeout))
-	b := net.Buffers{h[:], body}
-	_, err := b.WriteTo(s.conn)
-	return err
+	return send(s.conn, h[:], body)
 }
 
 func readFrame(r io.Reader) (frame, error) {
@@ -403,6 +401,9 @@ func Open(ctx context.Context, dial Dialer, req Request) (*Call, error) {
 
 func (c *Call) Close() { c.stop(); c.cancel(); c.conn.Close() }
 
+// ErrLost ends a call whose other side has gone without an answer.
+var ErrLost error = fault.Unavailable("A part of NOVA")
+
 // Recv returns stream frames until the result arrives; then it returns io.EOF
 // or the fault of the other side.
 func (c *Call) Recv() (Frame, error) {
@@ -419,7 +420,7 @@ func (c *Call) Recv() (Frame, error) {
 		c.done = true
 		c.err = c.rerr
 		if c.err == nil || errors.Is(c.err, io.EOF) {
-			c.err = fault.Unavailable("A part of NOVA")
+			c.err = ErrLost
 		}
 		return Frame{}, c.err
 	}

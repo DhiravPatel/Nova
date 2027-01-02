@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,11 +15,15 @@ import (
 
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/core/coretest"
+	data "github.com/nova-desktop/nova/internal/db/wire"
 	"github.com/nova-desktop/nova/internal/fault"
 	helper "github.com/nova-desktop/nova/internal/helper/upd"
+	"github.com/nova-desktop/nova/internal/modules/alr/sender"
+	names "github.com/nova-desktop/nova/internal/names/wire"
 	"github.com/nova-desktop/nova/internal/ops"
 	"github.com/nova-desktop/nova/internal/paths"
 	"github.com/nova-desktop/nova/internal/repair"
+	"github.com/nova-desktop/nova/internal/rpc"
 	"github.com/nova-desktop/nova/internal/safemode"
 	"github.com/nova-desktop/nova/internal/updater"
 )
@@ -173,7 +179,7 @@ func TestUPD07_T03_HoleNeedsAnotherYesAndTheTunnel(t *testing.T) {
 		t.Fatal(f.Message, closed)
 	}
 	o.Confirmed().Do("upd.back", BackIn{Version: older, Hole: true}, older, nil)
-	if <-k.asked; closed != 1 {
+	if a := <-k.asked; closed != 1 || !a.Tunnel {
 		t.Fatal("NOVA is still open")
 	}
 }
@@ -272,6 +278,39 @@ func TestUPD05_RealQuestionToTheRecords(t *testing.T) {
 	_, m, _ := healthy(t, nil)
 	if err := m.self.question(t.Context(), "records"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The parts without tickets answer in their own way, and that is no silence.
+func TestUPD05_RealQuestionToTheOtherParts(t *testing.T) {
+	_, m, _ := healthy(t, nil)
+	// The name of a socket has to be short.
+	dir, err := os.MkdirTemp("/tmp", "nv-upd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	m.k.Dirs.Run = dir
+	me := uint32(os.Getuid()) //nolint:gosec // never negative here
+	listen := func(part string) net.Listener {
+		l, err := rpc.Listen(filepath.Join(m.k.Dirs.Run, part+".sock"), 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return l
+	}
+	a, b, c := listen("sender"), listen("data"), listen("names")
+	go func() { _ = sender.Serve(t.Context(), a, sender.New(), me, slog.Default(), true) }()
+	go func() { _ = data.Serve(t.Context(), b, me, slog.Default(), true) }()
+	go func() { _ = names.Serve(t.Context(), c, me, slog.Default(), names.Options{Dev: true, Proofs: t.TempDir()}) }()
+	for _, part := range []string{"sender", "data", "names"} {
+		if err := m.self.question(t.Context(), part); err != nil {
+			t.Errorf("%s: %v", part, err)
+		}
+	}
+	_ = a.Close()
+	if err := m.self.question(t.Context(), "sender"); err == nil {
+		t.Error("nobody listens, and it counts as an answer")
 	}
 }
 

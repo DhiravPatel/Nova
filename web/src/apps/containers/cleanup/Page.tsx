@@ -1,8 +1,8 @@
-import { Broom, Pin, PinOff } from 'lucide-react';
+import { Broom, CalendarClock, Pin, PinOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
-import { format, useAction, useCan, useRun, useWish } from '@/sdk';
-import { Badge, Button, Checkbox, IconButton, JobProgress, List, Notice, Page, Section, Select, Time, Toolbar, View } from '@/ui';
+import { format, openApp, useAction, useCan, useRun, useWish } from '@/sdk';
+import { Badge, Button, Checkbox, Dialog, Field, Form, IconButton, JobProgress, List, Notice, Page, Section, Select, Time, Toolbar, View } from '@/ui';
 import { EngineChoice, NoEngine, Scroll, useEngine } from '../frame.tsx';
 import { useHolds } from '../volumes/Page.tsx';
 
@@ -24,6 +24,8 @@ export default function CleanupPage() {
   const [data, setData] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const may = useCan('containers.delete');
+  const plans = useCan('automation.manage');
+  const [plan, setPlan] = useState(false);
   const engine = e.engine?.kind ?? '';
   const state = useWish<Look>('clean.look', { engine, days: Number(days) }, { on: ['engine.cleaned', 'container.*', 'image.*'], enabled: !!engine && may });
   const keep = useAction<object, object>('clean.keep', { invalidate: 'clean.look' });
@@ -50,9 +52,11 @@ export default function CleanupPage() {
   return (
     <Page toolbar={(
       <Toolbar label={t('bar')}><EngineChoice of={e} /><Select label={t('clean.age')} value={days} onChange={setDays} options={['1', '7', '30', '90'].map((d) => ({ value: d, label: t('clean.days', { count: Number(d) }) }))} /><Toolbar.Space />
+        {may && plans && <Button icon={CalendarClock} disabledReason={why} onClick={() => setPlan(true)}>{t('clean.plan.open')}</Button>}
         <Button variant="danger" icon={Broom} busy={run.busy} disabledReason={why ?? (!picked.length && !store ? t('clean.choose') : loses && !data ? t('clean.dataFirst') : undefined)} onClick={() => { setDone(null); void run.go({ engine, days: Number(days), items: picked.map(({ kind, id, name }) => ({ kind, id, name })), ...(store && { store }), ...(data && loses && { data }) }); }}>{t('clean.doSum', { size: format.bytes(sum) })}</Button>
       </Toolbar>
     )}>
+      {plan && <Plan engine={engine} days={Number(days)} onClose={() => setPlan(false)} />}
       <Scroll>
         <div className="flex flex-col gap-4 p-(--pad)">
           {run.job && <JobProgress job={run.job} />}
@@ -95,5 +99,28 @@ export default function CleanupPage() {
         </div>
       </Scroll>
     </Page>
+  );
+}
+
+const times = { weekly: '0 3 * * 0', monthly: '0 3 1 * *' } as const;
+
+/** The same again by itself, only with what can be made again (CTR-24 through AUT). */
+function Plan({ engine, days, onClose }: { engine: string; days: number; onClose: () => void }) {
+  const t = useT('ctr');
+  const e = useEngine();
+  const [what, setWhat] = useState({ images: true, networks: false, store: true });
+  const [often, setOften] = useState<keyof typeof times>('weekly');
+  const go = useAction<object, { id: string }>('clean.schedule', {
+    faults: 'inline', done: () => t('clean.plan.done'), onDone: (s) => { onClose(); openApp('automation', { schedule: s.id }); },
+    ask: () => ({ title: t('clean.plan.ask', { name: e.engine?.name ?? '' }), body: t('clean.plan.askBody'), verb: t('clean.plan.go'), keep: t('clean.leave') }),
+  });
+  return (
+    <Dialog open onClose={onClose} title={t('clean.plan.title')} description={t('clean.plan.body')}>
+      <Form submit={t('clean.plan.go')} busy={go.busy} fault={go.fault} onCancel={onClose} disabledReason={!Object.values(what).some(Boolean) ? t('clean.choose') : undefined}
+        onSubmit={() => go.run({ engine, days, ...what, when: times[often], zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' })}>
+        {(['images', 'networks', 'store'] as const).map((k) => <Checkbox key={k} checked={what[k]} onChange={(v) => setWhat((w) => ({ ...w, [k]: v }))} label={t(k === 'store' ? 'clean.store' : `section.${k}`)} hint={t(k === 'store' ? 'clean.storeBody' : `clean.about.${k}`)} />)}
+        <Field label={t('clean.plan.often')} hint={t('clean.plan.oftenHint', { count: days })}><Select value={often} onChange={setOften} options={(['weekly', 'monthly'] as const).map((v) => ({ value: v, label: t(`clean.plan.${v}`) }))} /></Field>
+      </Form>
+    </Dialog>
   );
 }

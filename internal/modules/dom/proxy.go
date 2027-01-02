@@ -27,6 +27,37 @@ type foundOut struct {
 	Servers []entry.Server `json:"servers"`
 	Holders []entry.Holder `json:"holders"`
 	Offers  []string       `json:"offers"`
+	Adopted []Adopted      `json:"adopted"`
+}
+
+// Adopted is a website of another web server that somebody adopted (INS-13).
+// Without a project it was adopted alone.
+type Adopted struct {
+	Kind        string `json:"kind"`
+	File        string `json:"file"`
+	Line        int    `json:"line"`
+	Project     string `json:"project,omitempty"`
+	ProjectName string `json:"projectName,omitempty"`
+}
+
+// adopted only marks; what a person may do does not depend on it. A project
+// that the person may not see is not named, and its mark neither.
+func (m *Module) adopted(c *core.Ctx, l []entry.Server) []Adopted {
+	out := []Adopted{}
+	f, ok := core.Use[interface {
+		Placed(kind, location string) (core.Object, bool)
+	}](m.k, "ins.found")
+	if !ok {
+		return out
+	}
+	for _, s := range l {
+		for _, x := range s.Sites {
+			if o, ok := f.Placed("websites", entrance.SiteKey(s.Kind, x.File, x.Names, x.Ports)); ok && (o.ID == "" || c.Sees(o)) {
+				out = append(out, Adopted{s.Kind, x.File, x.Line, o.ID, o.Name})
+			}
+		}
+	}
+	return out
 }
 
 // kindIn is about the whole entrance, so there is no address to name.
@@ -81,9 +112,10 @@ func (m *Module) entranceActions() {
 	core.Handle(m.k, core.Action{Name: "domains.find", Feature: "DOM-10", Permission: "domains.read", Risk: core.View}, func(c *core.Ctx, _ struct{}) (foundOut, error) {
 		l, err := m.lookAt(c, true)
 		if err != nil {
-			return foundOut{[]entry.Server{}, []entry.Holder{}, []string{}}, err
+			return foundOut{[]entry.Server{}, []entry.Holder{}, []string{}, []Adopted{}}, err
 		}
-		return foundOut{m.withContainers(c, l.Servers), l.Holders, l.Offers}, nil
+		servers := m.withContainers(c, l.Servers)
+		return foundOut{servers, l.Holders, l.Offers, m.adopted(c, servers)}, nil
 	})
 	core.Handle(m.k, core.Action{Name: "domains.entrance.install", Feature: "DOM-10"}, m.install10)
 	core.Handle(m.k, core.Action{Name: "domains.entrance.role", Feature: "DOM-10", Timeout: 2 * time.Minute}, m.setRole)

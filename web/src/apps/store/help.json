@@ -1,0 +1,32 @@
+{
+  "intro": "Install a ready application without knowing its parts.",
+  "parts": [
+    {
+      "at": "search",
+      "text": "Finds an application by what you need."
+    },
+    {
+      "at": "tab.store",
+      "text": "What can be installed."
+    },
+    {
+      "at": "tab.installed",
+      "text": "What is here, and whether a new version exists."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Install an application",
+      "to": "do:store/install"
+    },
+    {
+      "text": "See what is installed",
+      "to": "do:store/installed"
+    },
+    {
+      "text": "Read what happens to the data",
+      "to": "article:store"
+    }
+  ],
+  "article": "store"
+}

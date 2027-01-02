@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
-import { useAction, useCan, useWindow, useWish } from '@/sdk';
+import { openApp, useAction, useCan, useWindow, useWish } from '@/sdk';
 import { Badge, Button, Checkbox, Choice, Dialog, Disclosure, FaultNotice, Field, Form, List, Notice, NumberInput, Page, Section, Select, State, TextArea, TextInput, Time, View } from '@/ui';
 import { networks, short } from './nets.ts';
-import type { Change, Door, DoorIn, DoorKey, Firewall as F, Past, Plan, Who } from './types.ts';
+import type { Change, Consent, Door, DoorIn, DoorKey, Firewall as F, Past, Plan, Who } from './types.ts';
 
 const name = (d: DoorKey) => `${d.port}/${d.proto}`;
 const changed = ['firewall.changed', 'protection.reverted', 'port.*'];
@@ -14,6 +14,7 @@ export function Firewall() {
   const t = useT('sec');
   const { params, setParams } = useWindow();
   const may = useCan('security.firewall');
+  const cloud = useCan('cloud.firewall');
   const state = useWish<F>('security.firewall.get', {}, { on: changed, keep: true });
   const [basis, setBasis] = useState(false);
   const port = Number(params.port);
@@ -47,7 +48,17 @@ export function Firewall() {
               {group('open', open)}{group('unsure', unsure)}{group('some', some)}{group('none', none)}
               {doors.length === 0 && <p>{t('wall.noDoors')}</p>}
               {inside.length > 0 && <Disclosure title={t('group.inside', { count: inside.length })}><List label={t('group.insideName')} items={inside} itemKey={name} render={(d) => <Line door={d} />} /></Disclosure>}
+              {f.shared.length > 0 && (
+                <Section title={t('shared.title')} description={t('shared.what')}>
+                  <List label={t('shared.title')} items={f.shared} itemKey={(s) => `${s.port} ${s.by} ${s.until}`} render={(s) => (
+                    <div><span className="font-mono font-semibold">{s.port}</span> {t(s.audience === 'link' ? 'shared.link' : 'shared.members', { name: s.by })} {s.audience === 'link' && t(s.password ? 'shared.password' : 'shared.open')} {t('wall.until')} <Time at={s.until} as="dateTime" /></div>
+                  )} />
+                  <div className="mt-2"><Button small onClick={() => openApp('previews')}>{t('shared.go')}</Button></div>
+                </Section>
+              )}
+              <ByItself may={may} />
               <p className="text-small text-soft">{t('wall.cloud')}</p>
+              {cloud && <div><Button small onClick={() => openApp('cloud', { tab: 'firewall' })}>{t('wall.toCloud')}</Button></div>}
               <History may={may && f.usable} />
               {may && (asked !== null || !!params.add) && <DoorDialog key={asked ? name(asked) : 'new'} f={f} door={asked} onClose={close} />}
               {basis && <BasisDialog f={f} onClose={() => setBasis(false)} />}
@@ -57,6 +68,15 @@ export function Firewall() {
       </View>
     </Page>
   );
+}
+
+/** The consent that new ports are closed without asking (PRV-08). It is given beside the warnings, and withdrawn here too. */
+function ByItself({ may }: { may: boolean }) {
+  const t = useT('sec');
+  const { data } = useWish<Consent>('security.consent.get', {}, { on: changed, keep: true });
+  const end = useAction('security.consent.withdraw', { invalidate: 'security.consent.get', done: () => t('itself.ended') });
+  if (!data?.on) return null;
+  return <Notice tone="info" title={t('itself.on')} action={may ? { label: t('itself.withdraw'), run: () => end.run({}) } : undefined}>{t('itself.what', { name: data.by ?? '' })}</Notice>;
 }
 
 function Lead({ f }: { f: F }) {
@@ -94,6 +114,7 @@ function Line({ door: d, onEdit }: { door: Door; onEdit?: () => void }) {
           <span className="font-mono font-semibold">{name(d)}</span>
           <span className="[overflow-wrap:anywhere]">{d.listens ? d.program || t('wall.someProgram') : t('wall.nothing')}</span>
           {d.danger && <State tone="danger">{t('wall.dangerMark')}</State>}
+          {d.meant && <Badge>{t('wall.meant')}</Badge>}
           {d.container && <Badge>{t('wall.container')}</Badge>}
         </div>
         <div className="text-small text-soft">{d.inside ? t('reach.inside') : reach(d.reach.who, d.reach.from)}{d.reach.except.length > 0 && ` ${t('reach.except', { list: d.reach.except.slice(0, 4).map(short).join(', ') })}`}</div>

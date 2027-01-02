@@ -1,0 +1,36 @@
+{
+  "intro": "Work on this server with others, and see what they do.",
+  "parts": [
+    {
+      "at": "tab.activity",
+      "text": "What happened in your projects, in plain sentences."
+    },
+    {
+      "at": "tab.comments",
+      "text": "Notes on a project or on one of its things."
+    },
+    {
+      "at": "tab.shells",
+      "text": "A shell that several people see at the same time."
+    },
+    {
+      "at": "tab.guests",
+      "text": "People from outside who help in one project for a limited time."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "See what the others did",
+      "to": "do:together/activity"
+    },
+    {
+      "text": "Share a shell",
+      "to": "do:together/share"
+    },
+    {
+      "text": "Invite a guest",
+      "to": "do:together/guest"
+    }
+  ],
+  "article": "together"
+}

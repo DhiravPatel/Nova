@@ -1,0 +1,48 @@
+{
+  "intro": "Work with the files that your Linux account may see.",
+  "parts": [
+    {
+      "at": "tab.files",
+      "text": "The folders and files of this server."
+    },
+    {
+      "at": "tab.transfers",
+      "text": "Uploads and downloads. They go on after a broken connection."
+    },
+    {
+      "at": "tab.trash",
+      "text": "Deleted files. They can be brought back from here for some time."
+    },
+    {
+      "at": "new.short",
+      "text": "Makes something new in this folder."
+    },
+    {
+      "at": "view.label",
+      "text": "Decides how the list looks and how it is sorted."
+    },
+    {
+      "at": "owner",
+      "text": "The Linux account that the file belongs to."
+    },
+    {
+      "at": "mode",
+      "text": "Who may read, change or run the file."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Bring back a deleted file",
+      "to": "do:files/trash"
+    },
+    {
+      "text": "Search for a file",
+      "to": "do:files/search"
+    },
+    {
+      "text": "Create a file or folder",
+      "to": "do:files/new"
+    }
+  ],
+  "article": "files"
+}

@@ -2,9 +2,9 @@ import { ArrowLeft, KeyRound, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
 import { useAction, useWish } from '@/sdk';
-import { Badge, Button, Dialog, Field, Form, IconButton, List, Page, PasswordInput, TextInput, Time, Toolbar, View } from '@/ui';
+import { Badge, Button, Checkbox, Code, Dialog, Field, Form, IconButton, List, Notice, Page, PasswordInput, TextInput, Time, Toolbar, View } from '@/ui';
 import { ProjectField, useProjectNames } from '../frame.tsx';
-import type { Registry } from './types.ts';
+import type { Registry, SignIn } from './types.ts';
 
 /** Accesses to registries. Their tokens lie encrypted in NOVA and never come back to the browser. */
 export function Registries({ back, engine }: { back: () => void; engine?: string }) {
@@ -15,6 +15,7 @@ export function Registries({ back, engine }: { back: () => void; engine?: string
   const drop = useAction<{ id: string; name: string }, object>('registries.remove', { ask: (i) => ({ title: t('reg.removeTitle', { name: i.name }), body: t('reg.removeBody'), verb: t('reg.removeVerb'), keep: t('reg.keep') }), done: (_, i) => t('reg.removed', { name: i.name }), invalidate: 'registries.list' });
   return (
     <Page toolbar={<Toolbar label={t('bar')}><IconButton icon={ArrowLeft} label={t('images.back')} onClick={back} /><h2 className="font-semibold">{t('images.registries')}</h2><Toolbar.Space /><Button variant="primary" icon={Plus} disabledReason={engine ? undefined : t('none.engine')} onClick={() => setEdit({})}>{t('reg.add')}</Button></Toolbar>}>
+      {engine && <Found engine={engine} />}
       <View state={state} isEmpty={(d) => !d.registries.length} empty={{ icon: KeyRound, title: t('reg.none'), body: t('reg.noneBody'), action: engine ? { label: t('reg.add'), run: () => setEdit({}) } : undefined }}>
         {(d) => (
           <List label={t('images.registries')} items={d.registries} itemKey={(r) => r.id} render={(r) => (
@@ -28,6 +29,27 @@ export function Registries({ back, engine }: { back: () => void; engine?: string
       </View>
       {edit && engine && <Connect engine={engine} old={edit} onClose={() => setEdit(null)} />}
     </Page>
+  );
+}
+
+/** Passwords that a sign-in in a terminal left readable. NOVA keeps them encrypted, and the file can forget them. */
+function Found({ engine }: { engine: string }) {
+  const t = useT('ctr');
+  const [forget, setForget] = useState(true);
+  const state = useWish<{ found: SignIn[] }>('registries.found');
+  const take = useAction<{ engine: string; file: string; entry: string; forget: boolean }, Registry & { forgotten: boolean }>('registries.take', { done: (o, i) => t(i.forget && !o.forgotten ? 'reg.takenStays' : 'reg.taken', { name: o.address, file: i.file }), invalidate: ['registries.list', 'registries.found'] });
+  const list = state.data?.found ?? [];
+  if (!list.length) return null;
+  return (
+    <div className="p-(--pad)">
+      <Notice tone="warning" title={t('reg.found', { count: list.length })}>
+        <p>{t('reg.foundBody')}</p>
+        <div className="my-2"><Checkbox checked={forget} onChange={setForget} label={t('reg.forget')} hint={t('reg.forgetHint')} /></div>
+        <ul className="flex flex-col gap-2">
+          {list.map((s) => <li key={s.file + s.entry} className="flex flex-wrap items-center gap-2"><span className="min-w-0 [overflow-wrap:anywhere]">{s.address}, {t('reg.as', { user: s.user })} <Code>{`~/${s.file}`}</Code></span><Button small busy={take.busy} aria-label={t('reg.takeOf', { name: s.address })} onClick={() => void take.run({ engine, file: s.file, entry: s.entry, forget })}>{t('reg.take')}</Button></li>)}
+        </ul>
+      </Notice>
+    </div>
   );
 }
 

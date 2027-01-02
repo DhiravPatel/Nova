@@ -22,6 +22,7 @@ While an update is watched, failed starts are the sign for the updater to return
 
 ## Parts that sleep stay asleep
 Asking them every minute would keep them in memory. They are asked every 30 minutes, with a forged ticket: the refusal proves that the part works and checks.
+Sender, data and names take no ticket, because they serve Core alone. They are asked for a wish that does not exist, and their refusal is the answer.
 
 ## Support facts replace too much rather than too little
 Known names, everything that looks like an address, and every path become marks. A readable line that lost a word is better than a name that got out. The stored text is made from what Core kept, never from what the browser sends back; the browser can only take away.

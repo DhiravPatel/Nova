@@ -259,6 +259,45 @@ type Trouble struct {
 	Since  time.Time
 }
 
+// Near is a container that comes close to the memory that it may have.
+type Near struct {
+	Object      core.Object
+	Percent     float64
+	Used, Limit uint64
+}
+
+// Limited lists the containers that use at least this share of their limit, in
+// percent. ok is false as long as nobody has looked at the groups lately.
+func (m *Module) Limited(from float64) (out []Near, ok bool) {
+	m.mu.RLock()
+	ok = m.units.at > 0 && m.reading.Sample.Clock-m.units.at <= 3*groupsIdle
+	var l []Use
+	for _, u := range m.units.list {
+		if u.Kind == "container" && u.limit > 0 && 100*float64(u.within) >= from*float64(u.limit) {
+			l = append(l, u)
+		}
+	}
+	m.mu.RUnlock()
+	for _, u := range l {
+		m.label(&u)
+		out = append(out, Near{Object: unitObject(u), Percent: 100 * float64(u.within) / float64(u.limit), Used: u.within, Limit: u.limit})
+	}
+	return out, ok
+}
+
+// Undecided are the rules about which nothing is known yet, for example right
+// after a start. Their alerts neither begin nor end.
+func (m *Module) Undecided() []string {
+	m.cloud.mu.Lock()
+	defer m.cloud.mu.Unlock()
+	if m.cloud.began {
+		return nil
+	}
+	return []string{burstRule}
+}
+
+const burstRule = "burst-allowance-nearly-used-up"
+
 // Troubles are the allowance of the cloud (MON-09) and addresses that do not
 // answer (MON-13).
 func (m *Module) Troubles() []Trouble { return append(m.cloudTrouble(), m.checks.troubles()...) }

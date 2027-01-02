@@ -3,6 +3,7 @@ package sto
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"io"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/unix"
 
@@ -95,6 +97,9 @@ func (h *helper) devices(ctx context.Context) ([]stoapi.Block, error) {
 			}
 		}
 		h.content(ctx, &b)
+		if len(b.Mounts) > 0 {
+			b.FS = grown(b)
+		}
 		for l := range strings.Lines(string(tab)) {
 			if t, ok := parseTab(l); ok && b.UUID != "" && t.is(b.UUID) && slices.Contains(t.opts, ours) {
 				b.Ours = true
@@ -168,6 +173,29 @@ func (h *helper) content(ctx context.Context, b *stoapi.Block) {
 	if b.Table == "PMBR" {
 		b.Table = "gpt"
 	}
+}
+
+// grown is the size of a file system in use. xfs and btrfs write their own
+// size to the device much later than they grow, so the kernel is asked.
+func grown(b stoapi.Block) int64 {
+	switch b.Content {
+	case "btrfs":
+		return max(b.FS, total(b.Mounts[0]))
+	case "xfs":
+		d, err := safefs.Open(b.Mounts[0])
+		if err != nil {
+			return b.FS
+		}
+		defer d.Close()
+		// struct xfs_fsop_geom_v1: eight numbers of 32 bits, the first is the
+		// size of a block, and then the number of blocks with 64 bits.
+		const ask = 0x80705864 // XFS_IOC_FSGEOMETRY_V1
+		var g [14]uint64
+		if _, _, no := unix.Syscall(unix.SYS_IOCTL, uintptr(d.FD()), ask, uintptr(unsafe.Pointer(&g))); no == 0 { //nolint:gosec // g has the size that the kernel fills
+			return max(b.FS, int64(binary.NativeEndian.Uint32((*[4]byte)(unsafe.Pointer(&g))[:]))*int64(g[4])) //nolint:gosec // the first four bytes of g
+		}
+	}
+	return b.FS
 }
 
 func kindOf(t, usage string) string {

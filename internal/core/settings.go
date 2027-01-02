@@ -47,7 +47,7 @@ CREATE TABLE settings_history (
   key TEXT NOT NULL, old TEXT, new TEXT
 ) STRICT;
 CREATE INDEX settings_history_key ON settings_history(key, id);
-`, `ALTER TABLE settings_history ADD COLUMN reason TEXT NOT NULL DEFAULT ''`}
+`, `ALTER TABLE settings_history ADD COLUMN reason TEXT NOT NULL DEFAULT ''`, `ALTER TABLE settings_history ADD COLUMN batch TEXT NOT NULL DEFAULT ''`}
 
 type Settings struct {
 	s    *Store
@@ -70,6 +70,7 @@ type SettingChange struct {
 	Old    json.RawMessage `json:"old,omitempty"`
 	New    json.RawMessage `json:"new,omitempty"`
 	Reason string          `json:"reason,omitempty"`
+	Batch  string          `json:"batch,omitempty"` // the same for changes that were made together
 }
 
 // OnChange calls fn after every change, whichever module made it. Register
@@ -180,6 +181,15 @@ func (s *Settings) Def(key string) (SettingDef, bool) {
 	return *d, true
 }
 
+// Check tells whether a value fits a setting now, and gives its exact form.
+func (s *Settings) Check(key string, value any) (any, error) {
+	d, ok := s.Def(key)
+	if !ok {
+		return nil, fault.NotFound()
+	}
+	return d.check(value)
+}
+
 func (s *Settings) Defs() []SettingDef {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -225,6 +235,7 @@ type SettingWish struct {
 	By, Person, Key string
 	Value           any // nil puts back the start
 	Reason          string
+	Batch           string // the same for changes that belong together
 	// Before looks at the present value while nobody else can change it. An
 	// error leaves everything as it is.
 	Before func(now any) error
@@ -273,7 +284,7 @@ func (s *Settings) store(ctx context.Context, w SettingWish, value any) (c Setti
 	if had == (value != nil) && (value == nil || old == value) {
 		return c, true, old, nil
 	}
-	c = SettingChange{At: Now(), By: w.By, Person: person, Key: key, Reason: w.Reason}
+	c = SettingChange{At: Now(), By: w.By, Person: person, Key: key, Reason: w.Reason, Batch: w.Batch}
 	var o, n sql.NullString
 	if had {
 		c.Old, _ = json.Marshal(old)
@@ -291,7 +302,7 @@ func (s *Settings) store(ctx context.Context, w SettingWish, value any) (c Setti
 		} else if _, err := tx.Exec(`INSERT INTO settings VALUES (?,?,?) ON CONFLICT DO UPDATE SET value=excluded.value`, person, key, n.String); err != nil {
 			return err
 		}
-		r, err := tx.Exec(`INSERT INTO settings_history (at,by_person,person,key,old,new,reason) VALUES (?,?,?,?,?,?,?)`, c.At, c.By, person, key, o, n, w.Reason)
+		r, err := tx.Exec(`INSERT INTO settings_history (at,by_person,person,key,old,new,reason,batch) VALUES (?,?,?,?,?,?,?,?)`, c.At, c.By, person, key, o, n, w.Reason, w.Batch)
 		if err == nil {
 			c.ID, err = r.LastInsertId()
 		}
@@ -312,7 +323,7 @@ func (s *Settings) store(ctx context.Context, w SettingWish, value any) (c Setti
 
 // History returns changes for a condition with placeholders.
 func (s *Settings) History(ctx context.Context, tail string, args ...any) ([]SettingChange, error) {
-	rows, err := s.s.Read().QueryContext(ctx, `SELECT id,at,by_person,person,key,old,new,reason FROM settings_history `+tail, args...)
+	rows, err := s.s.Read().QueryContext(ctx, `SELECT id,at,by_person,person,key,old,new,reason,batch FROM settings_history `+tail, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +332,7 @@ func (s *Settings) History(ctx context.Context, tail string, args ...any) ([]Set
 	for rows.Next() {
 		var c SettingChange
 		var o, n sql.NullString
-		if err := rows.Scan(&c.ID, &c.At, &c.By, &c.Person, &c.Key, &o, &n, &c.Reason); err != nil {
+		if err := rows.Scan(&c.ID, &c.At, &c.By, &c.Person, &c.Key, &o, &n, &c.Reason, &c.Batch); err != nil {
 			return nil, err
 		}
 		if o.Valid {

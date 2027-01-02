@@ -70,7 +70,7 @@ func gone(err error) error {
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, unix.ENOTDIR):
 		return fault.NotFound().WithDetail(err.Error())
 	}
-	return refusedPath("It is not an ordinary file with one name.").(*fault.Fault).WithDetail(err.Error())
+	return refusedPath("It is not an ordinary file with one name.").WithDetail(err.Error())
 }
 
 func search(c *ops.Call, in logapi.SearchIn, send func(scan.Part) error) error {

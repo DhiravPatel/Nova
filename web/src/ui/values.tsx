@@ -1,6 +1,8 @@
 import { Ban, Circle, CircleCheck, CircleDashed, Info, LoaderCircle, OctagonX, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { format } from '@/sdk/format.ts';
+import { knownZone, region } from '@/sdk/region.ts';
+import { useStore } from '@/sdk/store.ts';
 import { cx, toneText, type Tone } from './base.ts';
 import { CopyButton } from './button.tsx';
 
@@ -56,6 +58,8 @@ const watch = (fn: () => void) => {
 /** "3 minutes ago", with the exact time on pointing. */
 export function Time({ at, as = 'ago' }: { at: string | number | null | undefined; as?: 'ago' | 'date' | 'time' | 'dateTime' }) {
   useSyncExternalStore(watch, () => now);
+  useStore(region);
+  useStore(knownZone);
   if (at === null || at === undefined || at === '') return <span>–</span>;
   const d = new Date(at);
   if (Number.isNaN(d.getTime())) return <span>–</span>;

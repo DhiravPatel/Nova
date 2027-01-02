@@ -7,7 +7,8 @@
 //   - Apply a group of protective settings, from a fixed list with a way back:
 //     the settings of the SSH server.
 //   - Write the allowed SSH keys of an account: NOVA's own marked section only.
-//   - Read the system's sign-in records.
+//   - Read the system's sign-in records; read the accounts and the rules for
+//     raising rights.
 //
 // Two people have to examine every change. Nothing that Core says is believed:
 // every value is checked again against what exists on the server.
@@ -65,4 +66,9 @@ func (h *helper) register(r *ops.Registry) {
 	handle(h, r, secapi.OpKeyDrop, h.keyDrop)
 	handle(h, r, secapi.OpRefuse, h.refuse)
 	handle(h, r, secapi.OpAttempts, h.attempts)
+	handle(h, r, secapi.OpAccounts, h.accounts)
+	handle(h, r, secapi.OpSignins, h.signins)
+	handle(h, r, secapi.OpGaps, h.gaps)
+	handle(h, r, secapi.OpIdentity, h.identity)
+	handle(h, r, secapi.OpIdentitySet, h.identitySet)
 }

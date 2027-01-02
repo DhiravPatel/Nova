@@ -15,6 +15,7 @@ import (
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/helper/pkg/pkgapi"
 	helper "github.com/nova-desktop/nova/internal/helper/svc"
+	"github.com/nova-desktop/nova/internal/modules/alr"
 	"github.com/nova-desktop/nova/internal/modules/mon/procs"
 	"github.com/nova-desktop/nova/internal/modules/svc/units"
 	"github.com/nova-desktop/nova/internal/ops"
@@ -96,8 +97,14 @@ func in(t *testing.T, dir string, more ...func(*core.Kernel) error) *bench {
 		defer h.mu.Unlock()
 		return h.look, nil
 	})
-	ops.Handle(b.Helper, pkgapi.OpRefresh, func(*ops.Call, struct{}) (pkgapi.Refreshed, error) { return h.refresh, nil })
+	ops.Handle(b.Helper, pkgapi.OpRefresh, func(*ops.Call, struct{}) (pkgapi.Refreshed, error) {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return h.refresh, nil
+	})
 	ops.Handle(b.Helper, pkgapi.OpPreview, func(_ *ops.Call, in pkgapi.PreviewIn) (pkgapi.Plan, error) {
+		h.mu.Lock()
+		defer h.mu.Unlock()
 		p := h.plan
 		p.ID, p.Do, p.Made = "0123456789abcdef01234567", in.Do, time.Now()
 		return p, nil
@@ -126,6 +133,8 @@ func in(t *testing.T, dir string, more ...func(*core.Kernel) error) *bench {
 		return r, nil
 	})
 	ops.Handle(b.Helper, pkgapi.OpSourceAdd, func(_ *ops.Call, in pkgapi.SourceIn) (pkgapi.SourceOut, error) {
+		h.mu.Lock()
+		defer h.mu.Unlock()
 		if h.refuse != nil {
 			return pkgapi.SourceOut{}, h.refuse
 		}
@@ -142,6 +151,27 @@ func in(t *testing.T, dir string, more ...func(*core.Kernel) error) *bench {
 		return helper.Done{Unit: in.Unit, Result: h.restart}, nil
 	})
 	return b
+}
+
+// with changes or reads the helper while it may be at work.
+func (b *bench) with(fn func(*stand)) {
+	b.h.mu.Lock()
+	defer b.h.mu.Unlock()
+	fn(b.h)
+}
+
+// source is the n-th one that the helper was asked to add.
+func (b *bench) source(n int) pkgapi.SourceIn {
+	b.h.mu.Lock()
+	defer b.h.mu.Unlock()
+	return b.h.sources[n]
+}
+
+// As passes what a test has set on to the helper, which runs beside it.
+func (b *bench) As(role string) coretest.Caller {
+	b.h.mu.Lock()
+	defer b.h.mu.Unlock()
+	return b.Kit.As(role)
 }
 
 func (b *bench) admin() coretest.Caller { return b.As("Administrator").Confirmed() }
@@ -384,6 +414,58 @@ func TestPKG04_Update(t *testing.T) {
 	}
 }
 
+// PKG-04-T14: while an update restarts things, their alerts wait, and only theirs.
+func TestPKG04_T14_QuietWhileItRuns(t *testing.T) {
+	b := setup(t, alr.Register)
+	b.h.plan = pkgapi.Plan{Update: []pkgapi.Part{part("openssl", "3.0.1", "3.0.2")}, Free: 1 << 40,
+		Users: []pkgapi.User{{Kind: "service", Name: "nginx.service"}, {Kind: "personal", Name: "nova-part-shop.service"}}}
+	type window struct {
+		Open    bool          `json:"open"`
+		Key     string        `json:"key"`
+		By      string        `json:"by"`
+		Objects []core.Object `json:"objects"`
+	}
+	open := func() (l []window) {
+		t.Helper()
+		b.admin().Do("alerts.windows", struct{}{}, "", &l)
+		return slices.DeleteFunc(l, func(w window) bool { return !w.Open })
+	}
+	want := []core.Object{{Kind: "service", ID: "nginx.service"}, {Kind: "project", ID: "p1"}}
+	// The run does not end before the quiet time was seen.
+	over := make(chan struct{})
+	b.h.end = func(r *pkgapi.Run) {
+		go func() {
+			<-over
+			time.Sleep(50 * time.Millisecond) // the bench writes its own record first
+			x := *r
+			worked(&x)
+			x.Phase, x.Ended = pkgapi.Over, time.Now()
+			_ = pkgapi.Save(b.Dirs, &x)
+		}()
+	}
+	var p Preview
+	b.admin().Do("packages.preview", ask("update", "openssl"), "", &p)
+	var j core.JobInfo
+	b.admin().Do("packages.update", wish{Plan: p.ID, Name: "openssl"}, "openssl", &j)
+	var l []window
+	for range 200 {
+		if l = open(); len(l) > 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(l) != 1 || l[0].Key != "packages" || l[0].By == "" || !slices.Equal(l[0].Objects, want) {
+		t.Errorf("no fitting quiet time: %+v", l)
+	}
+	close(over)
+	if i := b.WaitJob(j.ID); i.State != "succeeded" {
+		t.Fatalf("%+v", i)
+	}
+	if l = open(); len(l) != 0 {
+		t.Errorf("it goes on: %+v", l)
+	}
+}
+
 // PKG-04-T02, and the offer to go back.
 func TestPKG04_T02_ServiceBroken(t *testing.T) {
 	b := setup(t)
@@ -471,7 +553,7 @@ func TestPKG05_Automatic(t *testing.T) {
 	var p Preview
 	b.admin().Do("packages.preview", ask("install", "vim"), "", &p)
 	b.admin().Refused("packages.automatic", wish{Plan: p.ID, Name: "vim"}, "vim", "INVALID")
-	b.h.plan.Install[0].Name = "unattended-upgrades"
+	b.with(func(h *stand) { h.plan.Install = []pkgapi.Part{part("unattended-upgrades", "", "9")} })
 	b.admin().Do("packages.preview", ask("install", "unattended-upgrades"), "", &p)
 	var j core.JobInfo
 	b.admin().Do("packages.automatic", wish{Plan: p.ID, Name: p.Confirm}, p.Confirm, &j)
@@ -479,11 +561,17 @@ func TestPKG05_Automatic(t *testing.T) {
 		t.Errorf("%+v", i)
 	}
 	// The system's own runs are seen: the first look only remembers.
-	a := &b.h.look.State.Auto
+	auto := func(at time.Time, last []string, failed string) {
+		b.with(func(h *stand) {
+			st := *h.look.State
+			st.Auto.LastAt, st.Auto.Last, st.Auto.Failed = at, last, failed
+			h.look.State = &st
+		})
+	}
 	c := b.System(t.Context(), "packages.refresh", "PKG-03")
-	a.LastAt, a.Last = time.Now().Add(-24*time.Hour), []string{"php"}
+	auto(time.Now().Add(-24*time.Hour), []string{"php"}, "")
 	b.m.observe(c)
-	a.LastAt, a.Failed = time.Now(), "disk"
+	auto(time.Now(), []string{"php"}, "disk")
 	b.m.observe(c)
 	if d := b.event("update.automatic-run"); d["result"] != "failed" || d["cause"] != "disk" {
 		t.Errorf("%+v", d)
@@ -513,7 +601,7 @@ func TestPKG05_T04_Overdue(t *testing.T) {
 		}
 	}
 	b.m.now = time.Now
-	b.h.look.Running = &pkgapi.Running{}
+	b.with(func(h *stand) { h.look.Running = &pkgapi.Running{} })
 	b.As("Viewer").Do("packages.restarts", showIn{}, "", &r)
 	if r.Server || b.m.fact(t.Context(), factDue) != "" {
 		t.Error("still due")
@@ -546,7 +634,7 @@ func TestPKG06_Restarts(t *testing.T) {
 	op.Refused("packages.renew", againIn{[]string{"other.service"}}, "other", "INVALID")
 	op.Refused("packages.renew", againIn{}, nobody, "INVALID")
 	b.As("Viewer").Refused("packages.renew", againIn{[]string{"cron.service"}}, "cron", "NO-PERMISSION")
-	b.h.restart = "failed"
+	b.with(func(h *stand) { h.restart = "failed" })
 	var j core.JobInfo
 	op.Do("packages.renew", againIn{[]string{"nginx.service", "cron.service"}}, "nginx, cron", &j)
 	i := b.WaitJob(j.ID)
@@ -566,7 +654,7 @@ func TestPKG08_Sources(t *testing.T) {
 	}
 	in := addIn{Name: "Vendor", Address: "https://apt.example.com", Suites: []string{"stable"}, Parts: []string{"main"}, Key: "k", Print: "AB"}
 	b.admin().Do("packages.source-add", in, "Vendor", nil)
-	if b.h.sources[0].Everything {
+	if b.source(0).Everything {
 		t.Error("a source may only replace its own packages from the start")
 	}
 	if d := b.event("package.source-added"); d["limited"] != true || d["key"] != "AB" {
@@ -577,8 +665,8 @@ func TestPKG08_Sources(t *testing.T) {
 	b.admin().Refused("packages.source-remove", sourceIn{"s1", "Other"}, "Other", "INVALID")
 	b.admin().Do("packages.source-remove", sourceIn{"s1", "Example"}, "Example", nil)
 	b.admin().Do("packages.source-restore", sourceIn{"s1", "Example"}, "Example", nil)
-	if b.h.sources[1].Back != "s1" {
-		t.Errorf("%+v", b.h.sources)
+	if b.source(1).Back != "s1" {
+		t.Errorf("%+v", b.source(1))
 	}
 	b.As("Viewer").Refused("packages.read-key", keyIn{"no key"}, "", "PKG-KEY")
 	in.Replace, b.h.refuse = "", fault.Spec("PKG-08-E2")

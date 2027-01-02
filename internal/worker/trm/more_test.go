@@ -172,7 +172,8 @@ func TestTRM08_History(t *testing.T) {
 	var h HistoryOut
 	wait(t, "the history", func() bool {
 		h, _ = call[HistoryOut](b, "ana", "term.history", HistoryIn{Key: key, Limit: 50})
-		return len(h.Entries) >= 3
+		// The last command is written down a moment after its end.
+		return len(h.Entries) >= 3 && h.Entries[0].Times == 2
 	})
 	var cmds []string
 	for _, e := range h.Entries {
@@ -240,9 +241,14 @@ func TestRBK02_Type(t *testing.T) {
 			t.Fatal(s.err)
 		}
 	}
-	if _, err := call[keep.Info](b, "ana", "term.type", TypeIn{i.ID, "echo t''yped; sleep 3; exit 4", "r1"}); err != nil {
-		t.Fatal(err)
-	}
+	// The first prompt of bash starts small programs of its own.
+	wait(t, "the line in the shell", func() bool {
+		_, err := call[keep.Info](b, "ana", "term.type", TypeIn{i.ID, "echo t''yped; sleep 3; exit 4", "r1"})
+		if err != nil && code(err) != "TRM-BUSY" {
+			t.Fatal(err)
+		}
+		return err == nil
+	})
 	s.until(t, "typed\r\n")
 	if _, err := call[keep.Info](b, "ana", "term.type", TypeIn{i.ID, "echo no", "r2"}); code(err) != "TRM-BUSY" {
 		t.Fatal(err)

@@ -4,10 +4,18 @@ import { useT, type T } from '@/i18n';
 import { format, useAction, useCan, useWindow, useWish } from '@/sdk';
 import { Button, Choice, Dialog, Field, Form, List, NumberInput, Page, Section, Select, State, Switch, Table, Time, Toolbar, View, type MenuItem } from '@/ui';
 import { OwnRule, sentence, useTest, Versions } from './Own.tsx';
-import { amount, type Floods, type Report, type Rule, type Rules as RulesOut } from './types.ts';
+import { amount, type Floods, type Report, type Rule, type Rules as RulesOut, type Search } from './types.ts';
 
 interface RuleIn { id: string; on: boolean; threshold: number }
 const sets = ['by-label', 'calm', 'normal', 'strict'];
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+/** The Log Center opens this page with a search that shall become a rule. */
+function asked(v: unknown): Search | undefined {
+  if (typeof v !== 'object' || !v) return undefined;
+  const s = v as Record<string, unknown>;
+  return { sources: strings(s.sources), text: typeof s.text === 'string' ? s.text : '', levels: strings(s.levels) };
+}
 
 function limit(t: T, r: Rule) {
   if (r.own) return sentence(t, r.own);
@@ -69,7 +77,7 @@ export function Rules() {
             ]} />
         )}
       </View>
-      {manage && (params.rule === 'new' || edited?.own) && <OwnRule key={String(params.rule)} rule={edited?.own} onClose={() => setParams({ rule: undefined })} />}
+      {manage && (params.rule === 'new' || edited?.own) && <OwnRule key={String(params.rule)} rule={edited?.own} search={params.rule === 'new' ? asked(params.search) : undefined} onClose={() => setParams({ rule: undefined, search: undefined })} />}
       {older && <Versions id={older.id} name={older.name} onClose={() => setOlder(null)} />}
       {combine && rules.data && <Combine now={rules.data.floods} onClose={() => setCombine(false)} />}
       {edited && !edited.own && edited.change && manage && <Edit key={edited.id} r={edited} busy={change.busy} onClose={() => setParams({ rule: undefined })} onSave={(m) => set(edited, m)} />}

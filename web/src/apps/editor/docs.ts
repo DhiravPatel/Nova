@@ -40,6 +40,10 @@ export interface Doc {
   refused?: { message: string; line: number };
   /** The service that still works with the old settings. */
   stale?: string;
+  /** What to go back to if that service does not like the new ones (EDT-12). */
+  former?: { kept: string; version: string };
+  /** Opened by a jump into a dependency: only for reading (EDT-05). */
+  dep?: boolean;
   /** Jump here as soon as the text is shown. */
   line?: number;
   col?: number;
@@ -103,6 +107,9 @@ export class Docs {
   askRaised: (path: string) => Promise<RaisedAnswer | null> = () => Promise.resolve(null);
   /** Asks once before the first tidying. Returns whether it is wanted. */
   askTidy: (path: string, lines: number) => Promise<boolean> = () => Promise.resolve(false);
+  /** Both are told before anybody else, so that no tab stands for a text that is gone. */
+  onClosed: (path: string) => void = () => {};
+  onMoved: (from: string, to: string) => void = () => {};
   private readonly engine: Engine;
   private readonly person: string;
   private readonly t: Words;
@@ -127,10 +134,10 @@ export class Docs {
 
   // ---- open ----
 
-  async open(path: string, at: { line?: number; col?: number } = {}, o: { encoding?: string; raw?: boolean; draft?: FoundDraft } = {}): Promise<void> {
+  async open(path: string, at: { line?: number; col?: number } = {}, o: { encoding?: string; raw?: boolean; draft?: FoundDraft; dep?: boolean } = {}): Promise<void> {
     const old = this.doc(path);
     if (old && old.state !== 'fault' && !o.encoding && o.raw === undefined) return this.set(path, at);
-    const fresh: Doc = { path, state: 'loading', lang: 'plaintext', form: { encoding: 'utf-8' }, base: '', dirty: false, saving: false, ...at };
+    const fresh: Doc = { path, state: 'loading', lang: 'plaintext', form: { encoding: 'utf-8' }, base: '', dirty: false, saving: false, ...(o.dep ?? old?.dep ? { dep: true } : {}), ...at };
     this.list = old ? this.list.map((d) => (d.path === path ? fresh : d)) : [...this.list, fresh];
     this.listeners.forEach((f) => f());
     try {
@@ -162,7 +169,7 @@ export class Docs {
       notify({ tone: 'warning', text: this.t('raised.unsavedFirst', { name: baseName(path) }) });
       return path;
     }
-    if (old) await this.close(path);
+    if (old) this.out(path);
     this.list = [...this.list, { path, state: 'loading', lang: 'plaintext', form: { encoding: 'utf-8' }, base: '', dirty: false, saving: false, raised: {}, ...at }];
     this.listeners.forEach((f) => f());
     try {
@@ -171,6 +178,8 @@ export class Docs {
       // A link leads to another place; only the real file can be written.
       if (file.path !== path) {
         const there = this.doc(file.path);
+        if (there) this.onClosed(path);
+        else this.onMoved(path, file.path);
         this.list = there ? this.list.filter((d) => d.path !== path) : this.list.map((d) => (d.path === path ? { ...d, path: file.path } : d));
         if (there) {
           this.listeners.forEach((f) => f());
@@ -187,19 +196,25 @@ export class Docs {
         this.engine.create(path, '', lang, { readOnly: false });
         this.clean.set(path, '');
         this.set(path, { state: 'ready', form: { encoding: 'utf-8', lineEnds: 'lf' }, lang, raised: beside });
-      } else if (isCancelled(f)) await this.close(path);
-      else this.set(path, { state: 'fault', fault: f });
+      } else if (isCancelled(f)) {
+        // The plain text that was open before comes back.
+        if (!old || old.raised) await this.close(path);
+        else {
+          this.out(path);
+          await this.open(path);
+        }
+      } else this.set(path, { state: 'fault', fault: f });
       return path;
     }
   }
   private begin(path: string, file: FileInfo, text: string, lang: string, raw: boolean, raised?: Raised) {
     const s = file.style;
-    this.engine.create(path, text, lang, { readOnly: this.locked(file, raw, !!raised), indent: s?.indentWith || s?.indentSize ? { tabs: s.indentWith === 'tab', size: s.indentSize ?? s.tabWidth ?? 4 } : undefined });
+    this.engine.create(path, text, lang, { readOnly: this.locked(file, raw, !!raised, this.doc(path)?.dep), indent: s?.indentWith || s?.indentSize ? { tabs: s.indentWith === 'tab', size: s.indentSize ?? s.tabWidth ?? 4 } : undefined });
     this.clean.set(path, text);
     this.set(path, { state: 'ready', file, form: formOf(file), base: file.version, lang, raw, raised, dirty: false });
   }
   /** Characters that cannot be written back as they were are only shown. */
-  private locked = (f: FileInfo, raw: boolean, raised = false) => !(raised ? this.canRaise : this.canWrite) || !f.writable || raw || !f.exact;
+  private locked = (f: FileInfo, raw: boolean, raised = false, dep = false) => !(raised ? this.canRaise : this.canWrite) || !f.writable || raw || !f.exact || dep;
 
   /** A document that does not exist as a file yet. */
   async create(path: string, text: string, draft?: FoundDraft): Promise<void> {
@@ -365,7 +380,7 @@ export class Docs {
     this.clean.set(path, text);
     const file: FileInfo = { mode: '', owner: 'root', writable: true, sure: true, exact: true, ...d.file, path, ...d.form, size: s.size, version: s.version, modifiedAt: new Date().toISOString() };
     const raised: Raised = { ...d.raised, checker: s.checker, special: s.special, service: s.service, package: s.package, beside: s.beside };
-    this.set(path, { saving: false, base: s.version, file, form: formOf(file), dirty: this.engine.text(path) !== text, conflict: undefined, outside: undefined, refused: undefined, raised, stale: s.same ? d.stale : s.service });
+    this.set(path, { saving: false, base: s.version, file, form: formOf(file), dirty: this.engine.text(path) !== text, conflict: undefined, outside: undefined, refused: undefined, raised, ...(s.same ? {} : { stale: s.service, former: s.kept ? { kept: s.kept, version: s.version } : undefined }) });
   }
   /** One of the kept versions becomes the file again. Typed text has been decided about before. */
   async restoreRaised(path: string, id: string, reason: string): Promise<void> {
@@ -373,7 +388,7 @@ export class Docs {
     if (!d?.raised) return;
     const s = await wish<RaisedWritten>('files.elevated.restore', { path, id, version: d.base, ...(reason ? { reason } : {}) },
       { ask: { title: this.t('raised.restoreAsk', { name: baseName(path) }), body: this.t('raised.askBody'), verb: this.t('raised.restore'), keep: this.t('raised.keep') } });
-    this.set(path, { stale: s.same ? d.stale : s.service });
+    if (!s.same) this.set(path, { stale: s.service, former: s.kept ? { kept: s.kept, version: s.version } : undefined });
     const { file, text, raised } = await readRaised(path);
     if (!this.doc(path)) return;
     this.clean.set(path, text);
@@ -382,12 +397,13 @@ export class Docs {
     this.engine.setReadOnly(path, this.locked(file, false, true));
   }
   /** The service has its new settings, or the person does not want that now. */
-  staleDone = (path: string): void => this.set(path, { stale: undefined });
+  staleDone = (path: string): void => this.set(path, { stale: undefined, former: undefined });
 
   /** The document has another name now. */
   private move(from: string, to: string) {
     const text = this.engine.text(from);
     const d = this.doc(from)!;
+    this.onMoved(from, to);
     this.keepers.get(from)?.stop();
     this.keepers.delete(from);
     const lang = languageOf(to, text);
@@ -476,7 +492,7 @@ export class Docs {
       if (!now || now.dirty || now.saving) return now ? this.set(n.path, { outside: 'changed' }) : undefined;
       this.clean.set(n.path, body);
       this.engine.replace(n.path, body);
-      this.engine.setReadOnly(n.path, this.locked(about, !!d.raw));
+      this.engine.setReadOnly(n.path, this.locked(about, !!d.raw, false, d.dep));
       this.set(n.path, { base: f.version, file: about, form: formOf(f), outside: undefined });
     } catch {
       // The next news or the next saving tells more.
@@ -489,12 +505,22 @@ export class Docs {
   async close(path: string, discard = false): Promise<void> {
     clearTimeout(this.pause.get(path));
     if (discard) await this.drop(path);
-    else this.keepers.get(path)?.stop();
+    this.out(path);
+    this.onClosed(path);
+    this.listeners.forEach((f) => f());
+  }
+  /** EDT-09-E1: the text leaves the memory of the browser. Its tab and its draft stay, and it is read again when it is looked at. */
+  unload(path: string): void {
+    this.out(path);
+    this.listeners.forEach((f) => f());
+  }
+  private out(path: string) {
+    clearTimeout(this.pause.get(path));
+    this.keepers.get(path)?.stop();
     this.keepers.delete(path);
     this.engine.drop(path);
     this.clean.delete(path);
     this.list = this.list.filter((d) => d.path !== path);
-    this.listeners.forEach((f) => f());
   }
   /** Leaves the page or the window; drafts stay. */
   flush = (): void => this.keepers.forEach((k) => k.flush());

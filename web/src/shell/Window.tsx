@@ -1,16 +1,28 @@
-import { ArrowLeftToLine, ArrowRightToLine, Maximize2, Minimize2, Minus, Move, Scaling, X } from 'lucide-react';
+import { ArrowLeftToLine, ArrowRightToLine, CircleHelp, Eye, Grid2x2, Layers, Link, Maximize2, MessageSquare, Minimize2, Minus, Move, PinOff, Pin as PinIcon, Scaling, Send, Trash2, X } from 'lucide-react';
 import { Component, Suspense, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { loadTexts } from '@/i18n';
-import type { AppDef } from '@/sdk/apps.ts';
-import { copyText } from '@/sdk/files.ts';
-import { calm } from '@/sdk/look.ts';
+import { openApp, type AppDef } from '@/sdk/apps.ts';
+import { announce } from '@/sdk/announce.ts';
+import { notifyFault } from '@/sdk/action.ts';
+import { format } from '@/sdk/format.ts';
+import { help } from '@/sdk/help.ts';
+import { calm, look, useLook } from '@/sdk/look.ts';
+import { useMe } from '@/sdk/me.ts';
 import { notify } from '@/sdk/notices.ts';
-import { useStore } from '@/sdk/store.ts';
+import { stable as text, useStore } from '@/sdk/store.ts';
 import { WindowContext, type WindowHandle } from '@/sdk/window.ts';
 import { cx, useCore } from '@/ui/base.ts';
 import { Button, ContextMenu, Empty, IconButton, Menu, Skeleton, useLate, type MenuItem } from '@/ui';
-import { area, BAR, closeWin, desk, focusWin, frontOf, minimise, place, setMode, setParams, setRect, setTitle, snap, toggleMax, unsaved, winTitle, type Mode, type Win } from './desk.ts';
-import { allowedApp } from './registry.ts';
+import { cellOf, gridCells, modeOf, target, type Cell } from './arrange.ts';
+import { area, BAR, closeWin, desk, focusWin, frontOf, minimise, minOf, openWindow, setCell, setMode, setParams, setRect, setTitle, snap, toggleMax, unsaved, winTitle, type Mode, type Win } from './desk.ts';
+import { explain, ExplainLayer, ViewLine } from './Explain.tsx';
+import { loadExplanation } from './explain.ts';
+import { keysOf } from './keymap.ts';
+import { copyWindowLink, forgetGone, goneThings, sendToMe, thingOf } from './links.ts';
+import { assist } from './panels.ts';
+import { allowedApp, allowedApps, appTitle, isViewOnly, knownApp } from './registry.ts';
+import { everywhere, moveToSpace, spaceName } from './spaces.ts';
+import { useShell } from './texts.ts';
 import { ServerMark } from './ServerMark.tsx';
 
 const loadedApps = new Map<string, Promise<ComponentType>>();
@@ -18,7 +30,7 @@ class LoadError extends Error {}
 function loadApp(def: AppDef): Promise<ComponentType> {
   let p = loadedApps.get(def.id);
   if (!p) {
-    p = Promise.all([def.component.load(), loadTexts(def.id)]).then(([m]) => m.default, (e: unknown) => {
+    p = Promise.all([def.component.load(), loadTexts(def.id), loadExplanation(def.id)]).then(([m]) => m.default, (e: unknown) => {
       throw new LoadError(String(e));
     });
     loadedApps.set(def.id, p);
@@ -65,15 +77,54 @@ function Fallback({ error, again }: { error: Error; again: () => void }) {
   );
 }
 
-export function windowItems(w: Win, c: ReturnType<typeof useCore>, keyboard?: (how: 'move' | 'resize') => void): MenuItem[] {
+/** Puts a window into a part of the screen and offers the others for the rest. */
+function arrangeTo(id: string, cell: Cell) {
+  setCell(id, cell);
+  assist.set(true);
+}
+
+function arrangements(w: Win, t: ReturnType<typeof useShell>): MenuItem[] {
+  const { w: width } = area.get();
+  const at = cellOf(w);
+  const to = (mode: Mode): MenuItem => ({ label: t(`arrange.${mode}`), checked: w.mode === mode, run: () => arrangeTo(w.id, cellOf({ mode })!) });
+  const own = gridCells(look.get().grid);
+  const { cols } = look.get().grid;
   return [
-    { label: w.mode === 'max' ? c('win.restore') : c('win.maximise'), icon: w.mode === 'max' ? Minimize2 : Maximize2, keys: 'alt+ArrowUp', run: () => toggleMax(w.id) },
-    { label: c('win.minimise'), icon: Minus, keys: 'alt+ArrowDown', run: () => minimise(w.id) },
-    { label: c('win.left'), icon: ArrowLeftToLine, keys: 'alt+ArrowLeft', run: () => snap(w.id, 'left') },
-    { label: c('win.right'), icon: ArrowRightToLine, keys: 'alt+ArrowRight', run: () => snap(w.id, 'right') },
-    ...(keyboard ? ['divider' as const, { label: c('win.move'), icon: Move, run: () => keyboard('move') }, { label: c('win.resize'), icon: Scaling, run: () => keyboard('resize') }] : []),
+    to('left'), to('right'),
+    // A third of a small screen helps nobody.
+    ...(width >= 1000 ? ['divider' as const, to('left3'), to('mid3'), to('right3'), to('left6'), to('right6')] : []),
+    'divider', to('tl'), to('tr'), to('bl'), to('br'),
+    ...(look.get().arrangement === 'own' ? ['divider' as const, { label: t('arrange.own'), items: own.map((c, i): MenuItem => ({ label: t('arrange.cell', { column: (i % cols) + 1, row: Math.floor(i / cols) + 1 }), checked: !!at && modeOf(at).mode === modeOf(c).mode && text(at) === text(c), run: () => arrangeTo(w.id, c) })) }] : []),
+  ];
+}
+
+/** Things that can be talked about (COL-04); the server has the same list. */
+const talkable = new Set(['project', 'app', 'container', 'database', 'service', 'schedule', 'file', 'alert', 'address', 'secret']);
+
+export function windowItems(w: Win, c: ReturnType<typeof useCore>, t: ReturnType<typeof useShell>, o: { single: boolean; keyboard?: (how: 'move' | 'resize') => void }): MenuItem[] {
+  const d = desk.get();
+  const spaces = d.spaces;
+  const thing = thingOf(knownApp(w.app), w.params);
+  const withView = !!thing && text(thing.params) !== text(w.params);
+  return [
+    ...(o.single ? [] : [
+      { label: w.mode === 'max' ? c('win.restore') : c('win.maximise'), icon: w.mode === 'max' ? Minimize2 : Maximize2, keys: keysOf('max'), run: () => toggleMax(w.id) },
+      { label: c('win.minimise'), icon: Minus, keys: keysOf('min'), run: () => minimise(w.id) },
+      { label: c('win.left'), icon: ArrowLeftToLine, keys: keysOf('left'), run: () => { snap(w.id, 'left'); assist.set(true); } },
+      { label: c('win.right'), icon: ArrowRightToLine, keys: keysOf('right'), run: () => { snap(w.id, 'right'); assist.set(true); } },
+      { label: t('arrange.title'), icon: Grid2x2, items: arrangements(w, t) },
+    ]),
+    ...(o.keyboard ? ['divider' as const, { label: c('win.move'), icon: Move, run: () => o.keyboard!('move') }, { label: c('win.resize'), icon: Scaling, run: () => o.keyboard!('resize') }] : []),
+    ...(spaces.length > 1 ? ['divider' as const,
+      { label: t('spaces.moveTo'), icon: Layers, items: spaces.map((s): MenuItem => ({ label: spaceName(d, s), checked: !w.all && (w.space ?? spaces[0]!.id) === s.id, run: () => moveToSpace(w.id, s.id) })) },
+      { label: w.all ? t('spaces.onlyHere') : t('spaces.everywhere'), icon: w.all ? PinOff : PinIcon, run: () => everywhere(w.id) }] : []),
+    ...(o.single || spaces.length > 1 || o.keyboard ? ['divider' as const] : []),
+    { label: t('link.copy'), icon: Link, keys: keysOf('copyLink'), run: () => copyWindowLink(w.id) },
+    ...(thing && talkable.has(thing.kind) && allowedApp('together') ? [{ label: t('here.comments'), icon: MessageSquare, run: () => void openWindow('together', { tab: 'comments', kind: thing.kind, id: thing.id, name: winTitle(w) }) }] : []),
+    ...(withView ? [{ label: t('link.copyObject'), icon: Link, run: () => copyWindowLink(w.id, true) }] : []),
+    ...(help.get() ? [{ label: t('explain.open'), icon: CircleHelp, keys: keysOf('help'), run: () => setTimeout(() => explain(w), 30) }] : []),
     'divider',
-    { label: c('win.close'), icon: X, keys: 'alt+w', run: () => closeWin(w.id) },
+    { label: c('win.close'), icon: X, keys: keysOf('close'), run: () => closeWin(w.id) },
   ];
 }
 
@@ -85,17 +136,30 @@ const edgeClass: Record<(typeof edges)[number], string> = {
 type Box = { x: number; y: number; w: number; h: number };
 let slowTold = false;
 
-export function WindowFrame({ win, z, covered, single, onPreview }: { win: Win; z: number; covered: boolean; single: boolean; onPreview: (m: Mode | null) => void }) {
+export function WindowFrame({ win, z, box, here, covered, single, mount, onPreview }: {
+  win: Win; z: number;
+  /** Where it is drawn. */
+  box: Box;
+  /** False in another workspace, or behind the start page of a phone. */
+  here: boolean;
+  covered: boolean; single: boolean;
+  /** False while more important windows are loading. */
+  mount: boolean;
+  onPreview: (c: Cell | null) => void;
+}) {
   const c = useCore();
+  const t = useShell();
+  const { textSize } = useLook();
   const def = allowedApp(win.app);
   const a = useStore(area);
-  const front = useStore(desk, (d) => frontOf(d)?.id === win.id);
+  const front = useStore(desk, (d) => frontOf(d)?.id === win.id) && here;
   const [tab, setTab] = useState(!document.hidden);
-  const [keyboard, setKeyboard] = useState<{ how: 'move' | 'resize'; from: Box; mode: Mode } | null>(null);
+  const [keyboard, setKeyboard] = useState<{ how: 'move' | 'resize'; from: Box; mode: Mode; cell?: Cell } | null>(null);
   const el = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const helps = useStore(help, (h) => !!h);
   const lastFocus = useRef<HTMLElement | null>(null);
   const { id } = win;
-  const box = place(win, a);
   const title = winTitle(win);
 
   useEffect(() => {
@@ -113,14 +177,15 @@ export function WindowFrame({ win, z, covered, single, onPreview }: { win: Win; 
   }, [front]);
 
   // Minimising shows where the window went. The state is already changed; nobody waits for it.
-  const away = win.min || (single && !front);
+  const away = win.min || !here || (single && !front);
   const wasAway = useRef(away);
   useLayoutEffect(() => {
     const e = el.current;
     if (!e || wasAway.current === away) return;
     wasAway.current = away;
     const goal = document.querySelector(`[data-dock-app="${CSS.escape(win.app)}"]`)?.getBoundingClientRect();
-    if (calm() || single || !goal?.width || !e.animate) return;
+    // Only minimising is shown: a whole workspace that flies away would be too much.
+    if (calm() || single || !win.min === away || !goal?.width || !e.animate) return;
     e.hidden = false;
     const r = e.getBoundingClientRect();
     const small = { transform: `translate(${goal.x + goal.width / 2 - r.x - r.width / 2}px, ${goal.y + goal.height / 2 - r.y - r.height / 2}px) scale(0.08)`, opacity: 0 };
@@ -130,7 +195,7 @@ export function WindowFrame({ win, z, covered, single, onPreview }: { win: Win; 
     anim.onfinish = done;
     anim.oncancel = done;
     return () => anim.cancel();
-  }, [away, single, win.app]);
+  }, [away, single, win.app, win.min]);
 
   const { params } = win;
   const handle = useMemo<WindowHandle>(() => ({
@@ -144,8 +209,9 @@ export function WindowFrame({ win, z, covered, single, onPreview }: { win: Win; 
   const stable = useRef(handle);
   const value = useMemo(() => ({ ...handle, setParams: stable.current.setParams, setTitle: stable.current.setTitle, setUnsaved: stable.current.setUnsaved, close: stable.current.close }), [handle]);
 
-  const minW = Math.min(def?.minWidth ?? 320, a.w);
-  const minH = Math.min(def?.minHeight ?? 200, a.h);
+  const least = useMemo(() => (textSize ? minOf(win.app) : { w: 0, h: 0 }), [win.app, textSize]);
+  const minW = Math.min(least.w, a.w);
+  const minH = Math.min(least.h, a.h);
   const sized = (b: Box, edge: string, dx: number, dy: number): Box => {
     const n = { ...b };
     if (edge.includes('e')) n.w = Math.max(minW, b.w + dx);
@@ -169,7 +235,7 @@ export function WindowFrame({ win, z, covered, single, onPreview }: { win: Win; 
     const start = { x: e.clientX, y: e.clientY };
     let from = box;
     let now = box;
-    let goal: Mode | null = null;
+    let goal: Cell | null = null;
     let moved = false;
     let frame = 0;
     let last = 0;
@@ -190,9 +256,10 @@ export function WindowFrame({ win, z, covered, single, onPreview }: { win: Win; 
       }
       now = edge ? sized(from, edge, dx, dy) : { ...from, x: from.x + dx, y: Math.max(0, from.y + dy) };
       if (!edge) {
-        const px = m.clientX - origin.x;
-        const next: Mode | null = m.clientY - origin.y < 6 ? 'max' : px < 8 ? 'left' : px > a.w - 8 ? 'right' : null;
-        if (next !== goal) onPreview((goal = next));
+        const l = look.get();
+        const next = target({ x: m.clientX - origin.x, y: m.clientY - origin.y }, a, l.arrangement, l.grid, m.shiftKey);
+        if (text(next) !== text(goal)) onPreview(next);
+        goal = next;
       }
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame((t) => {
@@ -212,9 +279,10 @@ export function WindowFrame({ win, z, covered, single, onPreview }: { win: Win; 
       document.body.style.userSelect = '';
       onPreview(null);
       if (!moved) return;
-      if (keep && goal) setMode(id, goal);
-      else if (keep) setRect(id, now);
+      // The element returns to where the state has it; if that changes, React moves it on.
       show(keep && !goal ? now : box);
+      if (keep && goal) arrangeTo(id, goal);
+      else if (keep) setRect(id, now);
       const paused = desk.get().windows.filter((w) => w.min).length;
       if (slow > 8 && paused && !slowTold) {
         slowTold = true;
@@ -242,7 +310,7 @@ export function WindowFrame({ win, z, covered, single, onPreview }: { win: Win; 
     if (d) setRect(id, keyboard.how === 'move' ? { ...box, x: Math.max(96 - box.w, Math.min(a.w - 96, box.x + d[0]!)), y: Math.max(0, Math.min(a.h - BAR, box.y + d[1]!)) } : { ...sized(box, 'es', d[0]!, d[1]!) });
     else if (e.key === 'Escape') {
       setRect(id, keyboard.from);
-      setMode(id, keyboard.mode);
+      setMode(id, keyboard.mode, keyboard.cell);
       setKeyboard(null);
     } else if (e.key === 'Enter' || e.key === 'Tab') setKeyboard(null);
     else return;
@@ -250,7 +318,7 @@ export function WindowFrame({ win, z, covered, single, onPreview }: { win: Win; 
     if (!d) requestAnimationFrame(() => el.current?.focus());
   };
 
-  const items = () => windowItems(win, c, single ? undefined : (how) => setTimeout(() => setKeyboard({ how, from: box, mode: win.mode }), 30));
+  const items = () => windowItems(win, c, t, { single, keyboard: single ? undefined : (how) => setTimeout(() => setKeyboard({ how, from: box, mode: win.mode, cell: win.cell }), 30) });
   const Icon = def?.icon;
   const round = !single && win.mode === 'free';
   return (
@@ -270,19 +338,24 @@ export function WindowFrame({ win, z, covered, single, onPreview }: { win: Win; 
           <h1 className={cx('min-w-0 flex-1 truncate', front ? 'font-semibold' : 'text-soft')} title={title}>{title}</h1>
           {!single && <ServerMark />}
           <span data-no-drag="" className="ml-1 flex shrink-0 items-center">
-            {!single && <IconButton small icon={Minus} label={c('win.minimise')} keys="alt+ArrowDown" onClick={() => minimise(id)} className="size-7!" />}
-            {!single && <IconButton small icon={win.mode === 'max' ? Minimize2 : Maximize2} label={win.mode === 'max' ? c('win.restore') : c('win.maximise')} keys="alt+ArrowUp" onClick={() => toggleMax(id)} className="size-7!" />}
-            <IconButton small icon={X} label={c('win.close')} keys="alt+w" onClick={() => void closeWin(id)} className={single ? 'size-9! touch:size-11!' : 'size-7!'} />
+            {helps && <IconButton small icon={CircleHelp} label={t('explain.open')} keys={keysOf('help')} data-explains="" onClick={() => explain(win)} className={single ? 'size-9! touch:size-11!' : 'size-7!'} />}
+            {!single && <IconButton small icon={Minus} label={c('win.minimise')} keys={keysOf('min')} onClick={() => minimise(id)} className="size-7!" />}
+            {!single && <IconButton small icon={win.mode === 'max' ? Minimize2 : Maximize2} label={win.mode === 'max' ? c('win.restore') : c('win.maximise')} keys={keysOf('max')} onClick={() => toggleMax(id)} className="size-7!" />}
+            <IconButton small icon={X} label={c('win.close')} keys={keysOf('close')} onClick={() => void closeWin(id)} className={single ? 'size-9! touch:size-11!' : 'size-7!'} />
           </span>
         </header>
       </ContextMenu>
-      <div className={cx('relative min-h-0 flex-1 overflow-hidden', round && 'rounded-b-lg')}>
+      {def && isViewOnly(def.module) && <p role="status" className="flex shrink-0 items-center gap-2 border-b border-line bg-sunken px-3 py-1 text-small"><Eye size={14} aria-hidden className="text-info" />{t('modules.viewOnly')}</p>}
+      <GoneStrip win={win} />
+      <div ref={body} className={cx('relative min-h-0 flex-1 overflow-hidden', round && !helps && 'rounded-b-lg')}>
         <WindowContext value={value}>
           <Boundary fallback={(e, again) => <Fallback error={e} again={() => { if (e instanceof LoadError) loadedApps.delete(win.app); again(); }} />}>
-            {def && (single && a.w < 640 && def.phone === 'none' ? <LargeOnly title={title} /> : <Content def={def} />)}
+            {def && mount && (single && a.w < 640 && def.phone === 'none' ? <LargeOnly win={win} def={def} /> : <Content def={def} />)}
           </Boundary>
         </WindowContext>
+        {front && <ExplainLayer id={id} app={win.app} body={body} />}
       </div>
+      <ViewLine app={win.app} round={round} />
       {round && edges.map((x) => <div key={x} aria-hidden onPointerDown={(e) => drag(e, x)} className={cx('absolute touch-none', edgeClass[x])} />)}
       {keyboard && (
         <div role="application" aria-label={c(`win.${keyboard.how}Hint`)} tabIndex={0} ref={(n) => n?.focus()} onKeyDown={onKeyboard} onBlur={() => setKeyboard(null)}
@@ -294,16 +367,44 @@ export function WindowFrame({ win, z, covered, single, onPreview }: { win: Win; 
   );
 }
 
-function LargeOnly({ title }: { title: string }) {
+/** What a link pointed at is gone: who removed it, and the way to its history (DSK-16-E1). */
+function GoneStrip({ win }: { win: Win }) {
   const c = useCore();
-  const copy = useCallback(async () => {
-    if (await copyText(location.href)) notify({ text: c('copy.done'), key: 'copy' });
-  }, [c]);
+  const t = useShell();
+  const g = useStore(goneThings, (m) => m[win.id]);
+  if (!g || g.params !== text(win.params)) return null;
   return (
-    <div className="p-6">
-      <h2 className="text-title font-semibold">{c('win.largeOnly', { app: title })}</h2>
-      <p className="my-2 text-soft">{c('win.largeOnlyBody')} <span className="[overflow-wrap:anywhere]">{location.href}</span></p>
-      <Button onClick={() => void copy()}>{c('win.copyLink')}</Button>
+    <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-sunken px-3 py-1.5">
+      <Trash2 size={15} aria-hidden className="text-warning" />
+      <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t('link.deleted', { date: format.date(g.at ?? ''), name: g.by || t('link.somebody') })}</p>
+      {g.history && allowedApp('audit') && <Button small onClick={() => openApp('audit', { history: `${g.kind}:${g.id}`, name: g.name })}>{t('link.history')}</Button>}
+      <IconButton small plain icon={X} label={c('close')} onClick={() => forgetGone(win.id)} />
+    </div>
+  );
+}
+
+/** A phone cannot show this application, but it is no dead end (DSK-13-E1). */
+function LargeOnly({ win, def }: { win: Win; def: AppDef }) {
+  const t = useShell();
+  const title = winTitle(win);
+  const me = useMe();
+  const [sent, setSent] = useState(false);
+  const others = allowedApps().filter((a) => a.id !== def.id && a.group === def.group && a.phone !== 'none').slice(0, 5);
+  const copy = useCallback(() => void copyWindowLink(win.id), [win.id]);
+  const post = () => void sendToMe(win, title).then(() => { setSent(true); announce(t('large.sent')); }, notifyFault);
+  return (
+    <div className="h-full overflow-auto p-4">
+      <h2 className="text-title font-semibold">{t('large.title')}</h2>
+      <p className="my-2 text-soft">{t('large.body', { app: title, name: me.person.name })}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" icon={Send} onClick={post}>{t('large.send')}</Button>
+        <Button icon={Link} onClick={copy}>{t('link.copy')}</Button>
+      </div>
+      {sent && <p role="status" className="mt-2">{t('large.sent')}</p>}
+      {others.length > 0 && <>
+        <h3 className="mt-5 mb-1 font-semibold">{t('large.here')}</h3>
+        <ul>{others.map((a) => <li key={a.id}><button type="button" onClick={() => openApp(a.id)} className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-start hover:bg-hover"><a.icon size={19} aria-hidden className="text-accent" />{appTitle(a)}</button></li>)}</ul>
+      </>}
     </div>
   );
 }

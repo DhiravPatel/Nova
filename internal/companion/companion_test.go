@@ -11,7 +11,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -37,6 +39,17 @@ type projectIn struct {
 	Password string `json:"password,omitempty"`
 }
 
+// Object names what is touched, as the inputs of real actions do.
+func (i projectIn) Object() core.Object {
+	o := core.Object{Kind: "project", ID: i.ID, Name: i.ID, Project: i.ID}
+	for _, p := range (places{}).All() {
+		if p.ID == i.ID {
+			o.Name = p.Name
+		}
+	}
+	return o
+}
+
 type places struct{}
 
 func (places) All() []core.Object {
@@ -52,8 +65,16 @@ type server struct {
 	d    *iamtest.Device
 	dir  string
 	door http.Handler
-	seen []projectIn
+	mu   sync.Mutex
+	done []projectIn
 	last func(http.ResponseWriter, *http.Request) bool // before the door; true ends the request
+}
+
+// seen are the wishes that were carried out.
+func (x *server) seen() []projectIn {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return slices.Clone(x.done)
 }
 
 func newServer(t *testing.T) *server {
@@ -79,7 +100,9 @@ func newServer(t *testing.T) *server {
 		} {
 			a.Name, a.Feature = n, "PRJ-08"
 			core.Handle(k, a, func(c *core.Ctx, in projectIn) ([]map[string]any, error) {
-				x.seen = append(x.seen, in)
+				x.mu.Lock()
+				defer x.mu.Unlock()
+				x.done = append(x.done, in)
 				return []map[string]any{{"id": in.ID, "name": "shop\x1b]0;x\x07", "running": true, "at": "2027-01-01T10:00:00Z"}}, nil
 			})
 			reach[n] = core.Reach{Mode: core.ReachAt, At: []string{"project:id"}}
@@ -277,8 +300,8 @@ func TestAPI02_T01_SignInThroughTheBrowser(t *testing.T) {
 		t.Errorf("%v %v", st, err)
 	}
 	x.run(typing{}, "start", "project", "shop").want(t, Done)
-	if len(x.seen) != 1 || x.seen[0].ID != "p-shop" {
-		t.Errorf("%+v", x.seen)
+	if len(x.seen()) != 1 || x.seen()[0].ID != "p-shop" {
+		t.Errorf("%+v", x.seen())
 	}
 	x.way("projects.start", "companion")
 	x.run(typing{}, "sign-out").want(t, Done, "The access token was revoked.")
@@ -305,8 +328,8 @@ func TestAPI02_T03_AScriptIsNeverAsked(t *testing.T) {
 		t.Errorf("%q %q", r.out, r.err)
 	}
 	x.run(typing{}, "delete", "project", "shop", "--confirm", "blog").want(t, NeedsWord)
-	if len(x.seen) != 0 {
-		t.Fatalf("%+v", x.seen)
+	if len(x.seen()) != 0 {
+		t.Fatalf("%+v", x.seen())
 	}
 	x.run(typing{}, "delete", "project", "shop", "--confirm", "shop").want(t, Done)
 	x.run(typing{}, "sign-in", x.url).want(t, WrongUse, "NOVA_TOKEN")
@@ -314,8 +337,8 @@ func TestAPI02_T03_AScriptIsNeverAsked(t *testing.T) {
 	x.run(typing{people: true, in: "shp\n"}, "delete", "project", "shop").want(t, NeedsWord, "Type shop to go on", "Nothing was done.")
 	x.run(typing{people: true, in: "shop\n"}, "delete", "project", "shop").want(t, Done)
 	x.run(typing{people: true, in: "yes\n"}, "restart", "project", "shop").want(t, Done)
-	if len(x.seen) != 3 {
-		t.Errorf("%+v", x.seen)
+	if len(x.seen()) != 3 {
+		t.Errorf("%+v", x.seen())
 	}
 }
 
@@ -365,15 +388,15 @@ func TestAPI02_T05_UnfittingValues(t *testing.T) {
 	} {
 		x.run(typing{in: "x"}, c.args...).want(t, WrongUse, c.say)
 	}
-	if len(x.seen) != 0 {
-		t.Fatalf("%+v", x.seen)
+	if len(x.seen()) != 0 {
+		t.Fatalf("%+v", x.seen())
 	}
 	x.run(typing{in: "hunter2\n"}, "call", "projects.start", "shop", "--count=3", "--tags", "a", "--tags", "b", "--hard", "--password", "@-").want(t, Done)
-	if in := x.seen[0]; in.ID != "p-shop" || in.Count != 3 || len(in.Tags) != 2 || !in.Hard || in.Password != "hunter2" {
+	if in := x.seen()[0]; in.ID != "p-shop" || in.Count != 3 || len(in.Tags) != 2 || !in.Hard || in.Password != "hunter2" {
 		t.Errorf("%+v", in)
 	}
 	x.run(typing{}, "start", "projects", "--input", `{"id":"p-blog","count":1}`, "--count", "2").want(t, Done)
-	if in := x.seen[1]; in.ID != "p-blog" || in.Count != 2 {
+	if in := x.seen()[1]; in.ID != "p-blog" || in.Count != 2 {
 		t.Errorf("%+v", in)
 	}
 }
@@ -392,8 +415,8 @@ func TestAPI02_TheFormForPrograms(t *testing.T) {
 	r = x.run(typing{}, "list", "projects", "shop")
 	r.want(t, Done, "RUNNING", "yes")
 	x.run(typing{}, "restart", "project", "shop", "--trial").want(t, Done, "Touches: project shop", "Nothing was done.", "--confirm")
-	if len(x.seen) != 2 {
-		t.Errorf("the trial run did something: %+v", x.seen)
+	if len(x.seen()) != 2 {
+		t.Errorf("the trial run did something: %+v", x.seen())
 	}
 	x.run(typing{}, "delete", "project", "shop", "--trial", "--output", "programs").want(t, NotAllowed, `"allowed":false`, `"done":false`)
 	x.run(typing{}, "delete", "project", "shop", "--confirm", "shop").want(t, NotAllowed, "This needs the right to delete projects.")
@@ -433,8 +456,8 @@ func TestAPI02_ABrokenConnectionIsTriedAgainOnce(t *testing.T) {
 		return true
 	}
 	x.run(typing{}, "start", "project", "shop").want(t, Done)
-	if len(x.seen) != 2 {
-		t.Errorf("carried out %d times", len(x.seen))
+	if len(x.seen()) != 2 {
+		t.Errorf("carried out %d times", len(x.seen()))
 	}
 }
 

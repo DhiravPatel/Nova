@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/nova-desktop/nova/internal/accounts"
+	"github.com/nova-desktop/nova/internal/helper/alone"
 	"github.com/nova-desktop/nova/internal/helper/prm/prmapi"
 	"github.com/nova-desktop/nova/internal/helper/session"
 )
@@ -26,12 +27,10 @@ func drop(name string) {
 	}
 }
 
-// These checks change real accounts, so they run only as root on a machine that
-// can be thrown away: tools/vm testroot ./internal/helper/prm/
+// These checks change accounts for real, in a copy of /etc and with an empty
+// /home: tools/vm testroot ./internal/helper/prm/
 func TestPRM09_RealAccounts(t *testing.T) {
-	if os.Geteuid() != 0 {
-		t.Skip("needs root on a disposable machine")
-	}
+	alone.Run(t)
 	run := func(argv ...string) (string, error) {
 		out, err := exec.Command(argv[0], argv[1:]...).CombinedOutput()
 		return strings.TrimSpace(string(out)), err
@@ -121,14 +120,21 @@ func TestPRM09_RealAccounts(t *testing.T) {
 
 // The door of SSH itself: a key that works stops working with the lock.
 func TestPRM09_T09_KeyStopsWithTheLock(t *testing.T) {
-	if os.Geteuid() != 0 {
-		t.Skip("needs root on a disposable machine")
-	}
+	alone.Run(t)
 	const name = "prmtest2"
 	run := func(argv ...string) (string, error) {
 		out, err := exec.Command(argv[0], argv[1:]...).CombinedOutput()
 		return strings.TrimSpace(string(out)), err
 	}
+	// An SSH server of this test, which knows the copied accounts.
+	if out, err := run("sh", "-ec", "mkdir -p /run/sshd; /usr/sbin/sshd -t"); err != nil {
+		t.Skip("no SSH server here: ", out)
+	}
+	d := exec.Command("/usr/sbin/sshd", "-D")
+	if err := d.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Process.Kill(); _ = d.Wait() })
 	drop(name)
 	t.Cleanup(func() { drop(name) })
 	h := &helper{sys: accounts.Here(), run: call, full: session.FullControl}
@@ -154,8 +160,11 @@ func TestPRM09_T09_KeyStopsWithTheLock(t *testing.T) {
 		_, err := run("ssh", "-i", dir+"/k", "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=5", name+"@127.0.0.1", "true")
 		return err
 	}
-	if err := ssh(); err != nil {
-		t.Skip("SSH does not answer on this machine with a key")
+	for i := 0; ssh() != nil; i++ {
+		if i == 20 {
+			t.Fatal("SSH does not answer with a key")
+		}
+		time.Sleep(200 * time.Millisecond)
 	}
 	if _, err := h.lock(ask(), prmapi.LockIn{Account: name}); err != nil {
 		t.Fatal(err)

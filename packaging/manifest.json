@@ -16,6 +16,7 @@
     "nova-setup.service", "nova-updater-resume.service", "nova-updater-watch.service",
     "nova-entrance-return.service", "nova-firewall.service"
   ],
+  "chosen": ["nova-private.service"],
   "folders": ["/etc/nova", "/var/lib/nova", "/run/nova"],
   "ports": [
     {"address": "127.0.0.1", "port": 8443, "purpose": "the desktop"},

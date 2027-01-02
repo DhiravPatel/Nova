@@ -100,6 +100,11 @@ func seed(t *testing.T, k *coretest.Kit, home, name string) map[string]string {
 			{`INSERT INTO fil_uploads VALUES (?,'one',?,'ask',1,1,?,?,'open','')`, []any{id("upload"), dir, now, now}},
 			{`INSERT INTO mon_check VALUES (?,?,'web',?,0,'',300,?,0,1,'someone',?,'')`, []any{id("check"), id("check"), "https://" + name + ".example.org/", id("project"), now}},
 			{`INSERT INTO alr_own VALUES (?,1,?,?,'someone',0)`, []any{id("rule"), text(alr.Own{ID: id("rule"), Name: id("rule"), Condition: "above", Value: "project.mem:" + id("project"), Threshold: 1e9, ForSeconds: 300, Severity: "warning", Missing: "quiet", First: "Look", Title: id("rule"), Object: core.Object{Kind: "project", ID: id("project"), Name: name, Project: id("project")}, Version: 1, At: now}), now}},
+			{`INSERT INTO aut_schedules VALUES (?,?,'someone','','',?)`, []any{id("schedule"), id("project"), text(M{"id": id("schedule"), "name": id("schedule"), "project": id("project"), "owner": "someone", "paused": true, "when": "0 3 * * *", "zone": "UTC", "missed": "never", "created": now, "changed": now, "what": M{"kind": "command", "command": "true", "dir": "", "vars": []any{}}, "limits": M{"seconds": 60, "overlap": "skip", "priority": "normal", "keepDays": 30, "keepMb": 10}})}},
+			{`INSERT INTO rbk_snippets (id,owner,visible,project,name,body,version,changed_at) VALUES (?,'someone','project',?,?,?,1,?)`, []any{id("snippet"), id("project"), id("snippet"), text(M{"purpose": id("snippet"), "command": "ls " + dir, "blanks": []any{}}), now}},
+			{`INSERT INTO trm_profiles (id,person,project,name,body,version,changed_at) VALUES (?,'someone',?,?,?,1,?)`, []any{id("profile"), id("project"), id("profile"), text(M{"folder": dir, "env": []any{}}), now}},
+			{`INSERT INTO app_installed VALUES (?,?,'ready',?)`, []any{id("store-app"), id("project"), text(M{"id": id("store-app"), "name": id("store-app"), "project": id("project"), "state": "ready", "engine": "docker", "stack": id("store-app"), "version": "1", "volumes": M{}, "copies": []any{}, "skipped": []any{}, "follow": "tell", "entry": M{"id": "wiki", "name": "Wiki"}})}},
+			{`INSERT INTO col_comment (id,kind,object,name,project,line,anchor,body,person,by_name,at) VALUES (?,'project',?,?,?,0,'',?,'someone','Someone',?)`, []any{id("comment"), id("project"), name, id("project"), "about " + name, now}},
 			{`INSERT INTO alr_window VALUES (?,?,?)`, []any{id("window"), text(alr.Window{ID: id("window"), For: "project", Target: core.Object{Kind: "project", ID: id("project"), Name: name, Project: id("project")}, From: now, Until: later, End: later, Reason: id("window"), By: "Someone", Kept: []alr.Kept{}}), later}},
 		} {
 			if _, err := tx.Exec(x.q, x.args...); err != nil {
@@ -112,7 +117,7 @@ func seed(t *testing.T, k *coretest.Kit, home, name string) map[string]string {
 		t.Fatal(err)
 	}
 	out := map[string]string{"file": filepath.Join(dir, "src"), "tree": filepath.Join(dir, "src"), "container": "docker/" + id("container"), "backup-plan": id("plan"), "copy": id("copy"), "service": name + ".service", "name": name}
-	for _, s := range []string{"project", "secret", "database", "query", "address", "app", "release", "run", "alert", "upload", "restored", "check", "rule", "window"} {
+	for _, s := range []string{"project", "secret", "database", "query", "address", "app", "release", "run", "alert", "upload", "restored", "check", "rule", "window", "schedule", "snippet", "profile", "store-app", "comment"} {
 		out[s] = id(s)
 	}
 	return out
@@ -122,6 +127,7 @@ func port(name string) int { return 39000 + len(name) }
 
 // play stands for the other parts: they tell of both projects.
 func (x *land) play() {
+	x.yard() // reach_ctr_test.go
 	var doors []ports.Entry
 	for _, n := range []string{"shop", mark} {
 		doors = append(doors, ports.Entry{Port: port(n), Addresses: []string{"127.0.0.1"}, UID: 1, Account: coretest.Account, ID: port(n), Start: 1, Program: n + "-server", Line: n, Certain: true, Unit: procs.Unit{Kind: "session", ID: "s"}})
@@ -523,7 +529,7 @@ func listen(c *rpc.Call) (string, error) {
 	for {
 		f, err := c.Recv()
 		if err != nil {
-			if out.Len() == 0 && refused(err) {
+			if out.Len() == 0 && (refused(err) || fault.From(err).Code == "LOG-01-E1") {
 				return "", err
 			}
 			return out.String(), nil
@@ -701,22 +707,24 @@ var rest = map[string][]try{
 	"logs.views.back":             deny(M{"id": "none", "version": 1}),
 	"logs.views.remove":           deny(M{"id": "none"}),
 	"logs.views.restore":          deny(M{"id": "none"}),
-	"logs.files.find":             look,
+	"logs.files.find":             deny(M{}),
 	"logs.files.look":             deny(M{"path": "@file"}),
 	"logs.files.add":              deny(M{"path": "@file", "name": "x"}),
 	"logs.files.change":           deny(M{"id": "none", "name": "x"}),
 	"logs.files.remove":           deny(M{"id": "none"}),
 	"logs.files.restore":          deny(M{"id": "none"}),
-	"logs.storage":                same("the sizes belong to sources of the whole server here"),
+	"logs.storage":                deny(M{}),
 	"logs.storage.noisy":          deny(M{"key": "journal"}),
 	"logs.storage.rule":           deny(M{"key": "journal"}),
 	"me.get":                      mine(byPerson),
 	"mon.program.end":             {{in: M{"id": 1, "start": 1, "name": "init", "how": "ask"}, fails: "MON-03-E1"}},
 	"mon.program.priority":        {{in: M{"id": 1, "start": 1, "name": "init", "how": "lower"}, fails: "MON-03-E1"}},
 	"mon.programs":                mine("it reads /proc: TestPRM05_Programs in mon"),
+	"network.places":              mine("it lists containers like containers.list: TestNET02_T03_FromAContainer in net"),
 	"notifications":               mine(byPerson),
 	"notifications.list":          mine(byPerson),
 	"notifications.read":          mine(byPerson),
+	"ports.exposed":               mine("each port is shown like in ports.list: TestPRV08_T05_T06_ModesAndRights in prv"),
 	"ports.holder":                {{in: M{"port": port(mark), "project": "@project"}, no: true}},
 	"ports.list":                  {{in: M{"show": "all"}, want: `"closed":"foreign"`}},
 	"ports.release":               {{in: M{"port": port(mark), "id": port(mark), "start": 1, "name": mark + "-server"}, sure: mark + "-server", fails: "PRV-06-E2"}},
@@ -727,6 +735,14 @@ var rest = map[string][]try{
 	"previews.close":              mine(byPerson),
 	"previews.list":               mine(byPerson),
 	"previews.open":               mine("ports.list calls the port of B “foreign”, and previews.open asks the same function"),
+	"previews.name.get":           mine("the public name of the server"),
+	"previews.share":              mine("it asks the same function as previews.open: TestPRV03_T08_Rights in prv"),
+	"previews.share.end":          deny(M{"id": "none"}),
+	"previews.share.extend":       mine("it finds only what may be ended: TestPRV03_T08_Rights in prv"),
+	"previews.share.look":         mine("it asks the same function as previews.share"),
+	"previews.share.pass":         mine("shared with all members: TestPRV03_T05_Members in prv"),
+	"previews.shared":             mine("shared with all members: TestPRV03_T05_Members in prv"),
+	"previews.shares":             mine("the own ones and those of projects with the right: TestPRV03_T08_Rights in prv"),
 	"previews.separation":         mine("a property of the server without names"),
 	"prm.ownership.accept":        mine("offered to one person: TestPRM13"),
 	"prm.ownership.decline":       mine("offered to one person: TestPRM13"),

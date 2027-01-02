@@ -1,0 +1,38 @@
+{
+  "intro": "Let your own programs do what you do here by hand.",
+  "parts": [
+    {
+      "at": "tab.functions",
+      "text": "Everything that a program can ask for, with its fields."
+    },
+    {
+      "at": "tab.recent",
+      "text": "Your last steps, as a program would do them."
+    },
+    {
+      "at": "tab.uses",
+      "text": "Functions that will go, and which of your tokens use them."
+    }
+  ],
+  "words": [
+    {
+      "word": "Access token",
+      "text": "A password for a program, with its own rights and an end."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "See my last step as a program",
+      "to": "do:interface/recent"
+    },
+    {
+      "text": "Create an access token",
+      "to": "do:account/tokens"
+    },
+    {
+      "text": "Check which functions will end",
+      "to": "do:interface/uses"
+    }
+  ],
+  "article": "interface"
+}

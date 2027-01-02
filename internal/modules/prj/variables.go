@@ -399,6 +399,73 @@ func (m *Module) setVariable(c *core.Ctx, in VariableIn) (VariableOut, error) {
 	return out, err
 }
 
+// keptValue is one earlier value of a variable. Only values that are not
+// secret are kept with the project.
+type keptValue struct {
+	Value string `json:"value"`
+	Gone  bool   `json:"gone,omitempty"` // it was deleted
+	At    string `json:"at"`
+	By    string `json:"by"`
+}
+
+type EarlierIn struct {
+	Project string `json:"project"`
+	Env     string `json:"env,omitempty"`
+	Name    string `json:"name"`
+}
+
+func (in EarlierIn) Object() core.Object { return ProjectIn{in.Project}.Object() }
+
+type EarlierOut struct {
+	Values []keptValue `json:"values"` // newest first; the first one counts now
+}
+
+// earlier shows what stood in a variable before. While a name is a secret
+// it has no history here: what stood openly before is most often the same value.
+func (m *Module) earlier(c *core.Ctx, in EarlierIn) (EarlierOut, error) {
+	out := EarlierOut{Values: []keptValue{}}
+	env, err := envOf(in.Env)
+	if err != nil {
+		return out, err
+	}
+	p, err := m.own(c, in.Project)
+	if err != nil {
+		return out, err
+	}
+	if s, ok := core.Use[*scr.Module](m.k, "scr"); ok {
+		h, err := s.Have(c, p.ID, env)
+		if err != nil {
+			return out, err
+		}
+		if h[in.Name] != nil {
+			return out, nil
+		}
+	}
+	rows, err := m.k.DB().QueryContext(c, `SELECT value, gone, at, person FROM prj_variables WHERE project=? AND env=? AND name=? ORDER BY n DESC`, p.ID, env, in.Name)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var v keptValue
+		if err := rows.Scan(&v.Value, &v.Gone, &v.At, &v.By); err != nil {
+			return out, err
+		}
+		out.Values = append(out.Values, v)
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	for i := range out.Values {
+		if who, err := m.k.IDs.Person(c, out.Values[i].By); err == nil {
+			out.Values[i].By = who.Name
+		} else {
+			out.Values[i].By = ""
+		}
+	}
+	return out, nil
+}
+
 type VariablesFileIn struct {
 	Project string `json:"project"`
 	Env     string `json:"env,omitempty"`
@@ -531,7 +598,9 @@ func (s forSecrets) Programs(id string) []scr.Program {
 	if a, ok := core.Use[applications](s.m.k, "dep.programs"); ok {
 		out = append(out, a.Programs(id)...)
 	}
-	if a, ok := core.Use[interface{ Programs(project string) []scr.Program }](s.m.k, "aut.programs"); ok {
+	if a, ok := core.Use[interface {
+		Programs(project string) []scr.Program
+	}](s.m.k, "aut.programs"); ok {
 		out = append(out, a.Programs(id)...) // schedules; they never run for long, so nothing is restarted
 	}
 	return out

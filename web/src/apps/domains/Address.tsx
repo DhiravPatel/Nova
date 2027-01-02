@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useT } from '@/i18n';
 import { can, invalidate, openApp, useAction, useRun, useWish } from '@/sdk';
 import { display } from '@/shared/names';
+import { TestConnection } from '@/shared/network';
 import { Button, Dialog, FaultNotice, Field, Form, JobProgress, KeyValue, LinkButton, Notice, Page, Section, State, Tabs, TextArea, Time, Toolbar, View } from '@/ui';
 import { CertificatePage } from './Certificate.tsx';
 import { DnsLive } from './Dns.tsx';
@@ -57,7 +58,7 @@ function Summary({ d }: { d: Details }) {
   return (
     <div className="max-w-4xl">
       {setting && <Steps d={d} />}
-      {a.problem && !setting && <div className="mb-6"><ProblemNotice fault={a.problem} act={step && { label: t(`next.${step}`), run: () => set({ part: step }) }} /></div>}
+      {a.problem && !setting && <div className="mb-6"><ProblemNotice fault={a.problem} act={step && { label: t(`next.${step}`), run: () => set({ part: step }) }}><div><TestConnection target={urlOf(a)} /></div></ProblemNotice></div>}
       {a.state === 'works' && a.notice === 'none' && !a.problem && !main?.seen.notice && <div className="mb-6"><Notice tone="success" title={t('address.works', { name: a.shown })}>{t(a.certificate ? 'address.padlock' : 'address.noPadlock')}</Notice></div>}
       {main?.seen.notice === 'maintenance' && a.state === 'works' && a.notice === 'none' && (
         <div className="mb-6"><Notice tone="warning" title={t('notice.app')} action={main.seen.pass ? { label: t('notice.pass'), run: () => { window.open(`${urlOf(a)}/.nova-gate/start?to=/`, '_blank', 'noopener,noreferrer'); } } : undefined}>{t(main.seen.pass ? 'notice.appPass' : 'notice.appBody')}</Notice></div>

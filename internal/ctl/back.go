@@ -68,10 +68,11 @@ func (e *Env) goingBack(st updater.Status, want string, w wayBack, watch int) (t
 		}
 		switch err := e.Local("upd.console-tunnel-only", struct{}{}, nil); {
 		case errors.Is(err, errAway):
-			fmt.Fprintln(e.ErrOut, "NOVA's core does not answer, so NOVA could not be limited to the tunnel. Do that as soon as it runs again.")
+			fmt.Fprintln(e.ErrOut, "NOVA's core does not answer. The Updater limits NOVA to the tunnel before the earlier version starts.")
 		case err != nil:
 			return t, err
 		}
+		t.Tunnel = true
 	}
 	fmt.Fprintf(e.Out, "Trying version %s with a copy of the records …\n", want)
 	begun := now.Add(-time.Second)

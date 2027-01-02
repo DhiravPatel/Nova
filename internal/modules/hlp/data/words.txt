@@ -1,0 +1,68 @@
+# Words that mean the same. The first ones are those of NOVA; the others come
+# from everyday speech and from other tools.
+trash recycle bin wastebasket undelete recover deleted
+rights permission permissions chmod chown acl access
+role roles rbac group admin administrator
+person people user users member colleague team teammate
+account login unix
+passkey webauthn fido yubikey fingerprint touchid faceid
+authenticator 2fa mfa totp otp twofactor
+recovery lockout lost locked
+session signin login logout signout
+domain domains hostname url website site dns subdomain
+certificate certificates ssl tls https acme letsencrypt cert
+route routes proxy reverse upstream vhost
+redirect redirects rewrite forward 301 302
+release releases deploy deployment deployments publish ship rollout golive
+rollback revert downgrade
+preview previews localhost tunnel ngrok share
+project projects app application repo repository workspace folder
+container containers docker podman compose
+image images tag registry
+stack stacks compose yaml
+volume volumes mount persistent
+service services daemon systemd systemctl unit
+schedule schedules cron crontab timer recurring nightly automation
+snippet snippets script scripts command bookmark
+runbook playbook procedure
+log logs journal journalctl output stdout
+error errors exception crash failure failed bug
+alert alerts alarm notification warn warning incident
+channel email mail slack telegram teams webhook
+monitor monitoring metrics graph cpu load performance slow htop top grafana
+memory ram swap oom
+disk disks storage space drive filesystem df du partition
+package packages apt dnf yum software install library
+update updates upgrade patch version
+firewall ufw iptables nftables port ports door doors
+block blocked ban fail2ban bruteforce attack attacker hacker
+key keys ssh publickey authorized
+secret secrets password passwords credential credentials token apikey env vault
+variable variables env dotenv environment config configuration
+backup backups copy copies snapshot restore archive
+database databases postgres postgresql mysql mariadb sqlite redis mongodb sql db phpmyadmin pgadmin dbeaver
+query queries sql select
+terminal shell console bash zsh tmux cli ssh
+editor ide code vscode vim
+git commit branch merge push pull github gitlab
+conflict conflicts merge
+file files document explorer finder ftp sftp upload download
+audit history who changed trail
+setting settings preference preferences options configure
+theme dark light colour color appearance wallpaper
+language region timezone clock date
+keyboard shortcut shortcuts hotkey keybinding
+window windows desktop snap tile
+cloud aws ec2 hetzner digitalocean provider azure gcp vps
+cost costs price bill billing
+store marketplace install selfhost app apps
+interface api rest curl automation companion
+support diagnostics facts report bug feedback
+network networks connection internet port dns
+undo back restore revert
+start boot begin autostart launch run
+stop end kill quit halt
+delete remove erase drop
+change edit modify adjust
+find search look lookup locate
+see view show display watch

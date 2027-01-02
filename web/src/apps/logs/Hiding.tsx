@@ -1,18 +1,18 @@
-import { ArrowLeft, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
 import { format, useAction, useWish } from '@/sdk';
-import { Button, Code, CodeBlock, Dialog, Field, Form, IconButton, List, Notice, Page, Section, Table, TextInput, Time, Toolbar, View } from '@/ui';
+import { Button, Code, CodeBlock, Dialog, Field, Form, List, Notice, Page, Section, Table, TextInput, Time, Toolbar, View } from '@/ui';
 import type { Hiding as All, Pattern, Trial } from './types.ts';
 
 /** What is hidden in logs. Known kinds and stored secrets always are; own patterns can be added. */
-export function Hiding({ back }: { back: () => void }) {
+export function Hiding() {
   const t = useT('log');
   const state = useWish<All>('logs.hiding', {}, { on: ['secret.*'] });
   const [open, setOpen] = useState(false);
   const remove = useAction<{ id: string }, Pattern>('logs.hiding.remove', { done: (p) => t('hiding.removed', { name: p.name }), undo: (p) => ({ action: 'logs.hiding.add', input: { name: p.name, expr: p.expr } }), invalidate: 'logs.hiding' });
   return (
-    <Page toolbar={<Toolbar label={t('choose')}><IconButton icon={ArrowLeft} label={t('back')} onClick={back} /><h2 className="font-semibold">{t('hiding.title')}</h2></Toolbar>}>
+    <Page toolbar={<Toolbar label={t('choose')}><h2 className="font-semibold">{t('hiding.title')}</h2></Toolbar>}>
       <View state={state} skeleton="text">
         {(d) => (
           <div className="p-(--pad)">

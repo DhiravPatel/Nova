@@ -1,0 +1,47 @@
+{
+ "id": "audiobookshelf",
+ "name": "Audiobookshelf",
+ "purpose": "for listening to your own audiobooks and podcasts everywhere",
+ "words": [
+  "audiobooks",
+  "podcasts",
+  "listen",
+  "books"
+ ],
+ "icon": "headphones",
+ "licence": "GPL-3.0",
+ "home": "https://audiobookshelf.org",
+ "source": "https://github.com/audiobookshelf/audiobookshelf",
+ "people": 362,
+ "arch": [
+  "amd64",
+  "arm64"
+ ],
+ "web": {
+  "service": "web",
+  "port": 80
+ },
+ "account": {
+  "kind": "setup",
+  "text": "The first visitor makes the account of the administrator. Upload books on its page; they lie in the volume “audiobooks”."
+ },
+ "secrets": [],
+ "versions": [
+  {
+   "version": "3.0.1",
+   "date": "2026-12-22",
+   "small": false,
+   "changes": [],
+   "file": "3.0.1.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "3.0.1",
+  "arch": "arm64",
+  "rest": 161,
+  "most": 163,
+  "seconds": 6,
+  "space": 621
+ }
+}

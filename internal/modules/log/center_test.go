@@ -182,10 +182,10 @@ func (b boxes) LogAround(c *core.Ctx, id string, in logapi.AroundIn) (logapi.Aro
 	return core.Call[logapi.AroundOut](c, c.Broker(), "test.around", in)
 }
 
-func newCenter(t *testing.T) *center {
+func newCenter(t *testing.T, more ...func(*core.Kernel) error) *center {
 	dir, _ := filepath.EvalSymlinks(t.TempDir())
 	x := &center{dir: dir}
-	x.Kit = coretest.New(t, logs.Register, func(k *core.Kernel) error {
+	x.Kit = coretest.New(t, append(more, logs.Register, func(k *core.Kernel) error {
 		k.Provide("prj.where", place{dir})
 		k.Provide("logs.containers", logs.Origin(boxes{x}))
 		k.Locate("container", func(_ context.Context, _ *core.Person, o core.Object) ([]core.Object, bool) {
@@ -207,7 +207,7 @@ func newCenter(t *testing.T) *center {
 			return []core.Object{o}, true
 		})
 		return nil
-	})
+	})...)
 	x.Reaches(prm.Reach())
 	ops.Handle(x.Helper, logapi.OpSources, func(*ops.Call, struct{}) ([]logapi.Source, error) {
 		return []logapi.Source{{Kind: logapi.Kernel}, {Kind: logapi.Journal, Size: 5 << 30}, {Kind: logapi.Service, Name: "app.service"}, {Kind: logapi.File, Name: "nginx/error.log", Path: "/var/log/nginx/error.log", Size: 100}}, nil
@@ -586,6 +586,9 @@ func TestLOG06_Views(t *testing.T) {
 	}
 	o.Do("logs.views.remove", M{"id": id}, "", nil)
 	o.Refused("logs.views.open", M{"id": id}, "", "NOT-FOUND")
+	if l, err := x.Audit.Query(t.Context(), `WHERE action='logs.views.remove' AND object_kind='log-view' AND object_id=?`, id); err != nil || len(l) != 1 {
+		t.Errorf("its history does not know that it was removed: %v %v", l, err)
+	}
 	o.Do("logs.views.restore", M{"id": id}, "", nil)
 	var open logs.ViewOpenOut
 	dev.Do("logs.views.open", M{"id": id}, "", &open)

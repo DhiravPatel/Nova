@@ -709,3 +709,16 @@ func TestINS06_PeersOfSSH(t *testing.T) {
 		t.Error(l)
 	}
 }
+
+func TestCLD03_TheFirewallOfTheProviderIsNamedOnlyIfItIsTheCause(t *testing.T) {
+	f := fault.Spec("INS-06-E1").With("cause", "a guess").With("rule", "a rule")
+	if x := atProvider(f, "unknown", 443); x.Data["cause"] != "a guess" || x.Data["rule"] != "a rule" {
+		t.Error("something is claimed that nobody has seen", x.Data)
+	}
+	if x := atProvider(f, "nobody", 443); !strings.Contains(x.Data["cause"].(string), "lets nobody in on port 443") || x.Data["rule"] != "a rule" {
+		t.Error(x.Data)
+	}
+	if x := atProvider(f, "everyone", 443); !strings.Contains(x.Data["cause"].(string), "lies elsewhere") || x.Data["rule"] != nil {
+		t.Error("it advises a rule that exists already", x.Data)
+	}
+}

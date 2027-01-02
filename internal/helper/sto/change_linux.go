@@ -78,6 +78,11 @@ func (h *helper) format(c *ops.Call, in stoapi.FormatIn) (*stoapi.Mounted, error
 		return nil, err
 	}
 	dev := "/dev/" + b.Name
+	pin, err := hold(b)
+	if err != nil {
+		return nil, err
+	}
+	defer pin.Close()
 	argv := map[string][]string{
 		"ext4":  {"/usr/sbin/mkfs.ext4", "-q", "-U", id, dev},
 		"xfs":   {"/usr/sbin/mkfs.xfs", "-q", "-m", "uuid=" + id, dev},
@@ -93,6 +98,24 @@ func (h *helper) format(c *ops.Call, in stoapi.FormatIn) (*stoapi.Mounted, error
 	}
 	out := &stoapi.Mounted{Device: b.Name, Size: b.Size, Kind: in.Kind, UUID: id, Place: in.Place}
 	return out, h.attach(c, out, b.Dev, false, uid, gid)
+}
+
+// hold opens exactly the device that was judged. While it is open, neither its
+// name nor its number can be given to another one.
+func hold(b *stoapi.Block) (*os.File, error) {
+	gone := fault.New(409, "STO-CHANGED", "This disk is not in the state that was shown.", "Look at it again before you decide.")
+	f, err := os.OpenFile("/dev/"+b.Name, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, gone.WithDetail(err.Error())
+	}
+	var st unix.Stat_t
+	if err := unix.Fstat(int(f.Fd()), &st); err != nil || st.Mode&unix.S_IFMT != unix.S_IFBLK ||
+		fmt.Sprintf("%d:%d", unix.Major(uint64(st.Rdev)), unix.Minor(uint64(st.Rdev))) != b.Dev || //nolint:unconvert // differs between processors
+		number("/sys/class/block", b.Name, "size")*sector != b.Size {
+		f.Close()
+		return nil, gone
+	}
+	return f, nil
 }
 
 func (h *helper) mount(c *ops.Call, in stoapi.MountIn) (*stoapi.Mounted, error) {
@@ -259,7 +282,7 @@ func (h *helper) retab(ctx context.Context, change func([]byte) ([]byte, error),
 		f.Close()
 		opts.IfVersion = st.Version()
 	case errors.Is(err, fs.ErrNotExist):
-		opts.New, err = true, nil
+		opts.New, opts.Mode, err = true, 0o644, nil
 	}
 	if err != nil {
 		return err
@@ -640,6 +663,9 @@ func (h *helper) makeSwap(ctx context.Context, d *safefs.Dir, n safefs.Name, siz
 	}
 	if err == nil {
 		err = fill(ctx, f, size)
+	}
+	if err == nil { // the space can be taken without the file looking longer
+		err = f.Truncate(size)
 	}
 	if err == nil {
 		var said string

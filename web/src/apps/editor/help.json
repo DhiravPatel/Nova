@@ -1,0 +1,40 @@
+{
+  "intro": "Change text files on the server, with a net below you.",
+  "parts": [
+    {
+      "at": "menu.project",
+      "text": "Shows all files of the folder, for work on a whole project."
+    },
+    {
+      "at": "menu.drafts",
+      "text": "Text that was never saved. It survives a closed browser."
+    },
+    {
+      "at": "menu.quick",
+      "text": "Opens a file by a part of its name."
+    },
+    {
+      "at": "menu.search",
+      "text": "Finds a word in all files of the project."
+    },
+    {
+      "at": "menu.settings",
+      "text": "Automatic saving, size of the text and more."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Open a file",
+      "to": "do:editor/open"
+    },
+    {
+      "text": "Create a file",
+      "to": "do:editor/new"
+    },
+    {
+      "text": "Find unsaved text",
+      "to": "do:editor/drafts"
+    }
+  ],
+  "article": "editor"
+}

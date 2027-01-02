@@ -1,0 +1,40 @@
+{
+  "intro": "Learn of a problem before others tell you.",
+  "parts": [
+    {
+      "at": "tab.alerts",
+      "text": "What needs somebody now. Take one, and the others know that you look after it."
+    },
+    {
+      "at": "tab.rules",
+      "text": "What counts as a problem. Here you change a limit or switch a rule off."
+    },
+    {
+      "at": "tab.channels",
+      "text": "Where messages go, for example email or a chat."
+    },
+    {
+      "at": "tab.quiet",
+      "text": "Holds alerts back while you work on the server."
+    },
+    {
+      "at": "tab.life",
+      "text": "Tells another place that this server is alive, because a dead one cannot send a message."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Get a message when something fails",
+      "to": "do:alerts/channel"
+    },
+    {
+      "text": "Stop alerts during maintenance",
+      "to": "do:alerts/quiet"
+    },
+    {
+      "text": "Change a limit",
+      "to": "do:alerts/rules"
+    }
+  ],
+  "article": "alerts"
+}

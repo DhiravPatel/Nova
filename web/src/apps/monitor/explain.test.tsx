@@ -55,6 +55,9 @@ it('MON08: shared parts stand alone, and what belongs to nobody can be assigned'
   const { s } = await start('use');
   expect(await screen.findByText('postgresql, shared by shop and blog')).toBeTruthy();
   expect(screen.getByText('8 percent belongs to no project.')).toBeTruthy();
+  expect(screen.getByText(/0\.6 GiB more|614 MiB more/)).toBeTruthy(); // the space of its folder
+  await user.click(screen.getByRole('button', { name: 'Count space now' }));
+  await waitFor(() => expect(s.log.some((l) => l.action === 'mon.space.count')).toBe(true));
   expect(await problems()).toEqual([]);
   await user.click(screen.getByRole('button', { name: 'Assign mailer' }));
   const d = await screen.findByRole('dialog', { name: 'Who uses mailer?' });

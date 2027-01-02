@@ -1,9 +1,9 @@
-import { EyeOff, FileWarning, FolderGit2, SquarePen, Undo2 } from 'lucide-react';
+import { EyeOff, FileWarning, FolderGit2, SquarePen, Undo2, UserRoundSearch } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { can, format, openApp, toFault, useAction, useDraft, useWindow, useWish, wish, notifyFault, type WishState } from '@/sdk';
 import { baseName, display, folderOf } from '@/shared/names';
-import { Badge, Button, Checkbox, Disclosure, Empty, FaultNotice, Form, Field, IconButton, Notice, Split, Table, TextArea, View, type MenuItem } from '@/ui';
+import { Badge, Button, Checkbox, Disclosure, Empty, FaultNotice, Form, Field, IconButton, Notice, Split, Table, TextArea, TextInput, View, type MenuItem } from '@/ui';
 import { AuthorDialog } from './dialogs.tsx';
 import { allLines, DiffView } from './DiffView.tsx';
 import type { Diff, FileChange, Finding, Lines, Pick, Recorded, Status, Where } from './types.ts';
@@ -28,6 +28,7 @@ export function Changes({ where, status }: { where: Where; status: WishState<Sta
   const root = s ? s.dir.replace(/\/$/, '') : '';
   const menu = (rows: FileChange[]): MenuItem[] => [
     ...(rows.length === 1 && rows[0]!.kind !== 'deleted' && !rows[0]!.module && can('files.read') ? [{ label: t('file.edit'), icon: SquarePen, run: () => openApp('editor', { path: `${root}/${rows[0]!.path}` }) }] : []),
+    ...(rows.length === 1 && !['new', 'deleted'].includes(rows[0]!.kind) ? [{ label: t('origin.title'), icon: UserRoundSearch, run: () => setParams({ origin: rows[0]!.path }) }] : []),
     ...(rows.length === 1 && rows[0]!.kind === 'new' ? [{ label: t('ignore.file'), icon: EyeOff, run: () => ignore.run({ ...where, path: rows[0]!.path }) }] : []),
     { label: t('discard.verb', { count: rows.length }), icon: Undo2, danger: true, run: () => discard.run({ ...where, files: rows.map(({ path, from }) => ({ path, ...(from && { from }) })) }) },
   ];
@@ -90,7 +91,6 @@ function FileDiff({ where, file, version, picked, onPick, back }: { where: Where
         {may && <Checkbox checked={single} onChange={setSingle} label={t('diff.choose')} />}
         <Checkbox checked={spaces} onChange={setSpaces} label={t('diff.spaces')} />
       </div>
-      {file.kind === 'conflict' && <div className="p-2"><Notice tone="danger" title={t('conflict.title')}>{t('conflict.body')}</Notice></div>}
       {outdated && <div className="p-2"><Notice tone="warning" title={t('diff.outdated')} action={{ label: t('diff.again'), run: () => onPick(allLines(d), d) }} /></div>}
       <div className="min-h-0 flex-1">
         <View state={diff} skeleton="text">{(x) => <DiffView diff={x} {...(single && may && !outdated && { picked: picked === null ? { old: [], new: [], version: x.version } : picked ?? allLines(x), onPick: (l: Lines) => onPick(l, x) })} />}</View>
@@ -106,14 +106,15 @@ function Commit({ where, status, picks, all, done }: { where: Where; status: Sta
   const [amend, setAmend] = useState(false);
   const [skip, setSkip] = useState(false);
   const [harmless, setHarmless] = useState<string[]>([]);
+  const [reason, setReason] = useState('');
   const [asking, setAsking] = useState(false);
   const [large, setLarge] = useState(false);
   const commit = useAction<Record<string, unknown>, Recorded>('git.commit', {
     faults: 'inline', invalidate: ['git.status', 'git.diff', 'git.history', 'git.news'],
     done: (o) => t('commit.done', { id: o.short, count: o.files }), undo: (o) => ({ action: 'git.commit.undo', input: { ...where, commit: o.commit } }),
-    onDone: () => { draft.set(''); setAmend(false); setSkip(false); setHarmless([]); setLarge(false); done(); },
+    onDone: () => { draft.set(''); setAmend(false); setSkip(false); setHarmless([]); setReason(''); setLarge(false); done(); },
   });
-  const send = (more: { large?: boolean } = {}) => commit.run({ ...where, message: draft.value, ...(all ? { all: true } : { files: picks }), ...(amend && { amend }), ...(skip && { skipChecks: true }), ...((large || more.large) && { large: true }), ...(harmless.length && { harmless }) });
+  const send = (more: { large?: boolean } = {}) => commit.run({ ...where, message: draft.value, ...(all ? { all: true } : { files: picks }), ...(amend && { amend }), ...(skip && { skipChecks: true }), ...((large || more.large) && { large: true }), ...(harmless.length && { harmless, reason: reason.trim() }) });
   const f = commit.fault;
   const found = useMemo(() => (f?.code === 'GIT-04-E1' ? (f.data?.['findings'] as Finding[]) : []), [f]);
   const first = draft.value.split('\n')[0] ?? '';
@@ -131,6 +132,7 @@ function Commit({ where, status, picks, all, done }: { where: Where; status: Sta
         </div>
       )}
       <Form submit={t(amend ? 'commit.amendGo' : 'commit.go', { count: picks.length })} busy={commit.busy} fault={found.length || f?.code === 'GIT-04-E2' ? null : f} onSubmit={() => send()}>
+        {found.length > 0 && harmless.length > 0 && <Field label={t('finds.reason')} hint={t('finds.reasonHint')} required><TextInput value={reason} onChange={setReason} /></Field>}
         <Field label={t('commit.message')} hint={first.length > 72 ? t('commit.long', { count: first.length }) : undefined} required><TextArea rows={2} value={draft.value} onChange={draft.set} /></Field>
         {f?.code === 'GIT-LARGE' && <Button small onClick={() => { setLarge(true); void send({ large: true }); }}>{t('commit.largeYes')}</Button>}
         {(status.head || status.checks.length > 0) && (

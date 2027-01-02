@@ -23,6 +23,8 @@
   --color-soft: var(--soft);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
+  /* A chosen accent can be too weak for texts and still right for surfaces (DSK-10). */
+  --background-color-accent: var(--accent-fill, var(--accent));
   --color-tint: var(--tint);
   --color-success: var(--success);
   --color-warning: var(--warning);

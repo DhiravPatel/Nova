@@ -8,6 +8,7 @@ import (
 
 	"github.com/nova-desktop/nova/internal/modules/prj"
 	. "github.com/nova-desktop/nova/internal/modules/prj/prjtest"
+	"github.com/nova-desktop/nova/internal/modules/scr"
 	"github.com/nova-desktop/nova/internal/worker/run/unit"
 )
 
@@ -44,6 +45,30 @@ func TestPRJ06_Variables(t *testing.T) {
 	}
 	// T04: circles are refused.
 	b.Dev.Refused("projects.variables.set", M{"project": id, "name": "HOST_NAME", "value": "${PAGE_URL}"}, "", "PRJ-VARIABLE-LOOP")
+	// T08: earlier values are kept, newest first, and not those of a secret.
+	set("HOST_NAME", "new.example")
+	var old prj.EarlierOut
+	b.Dev.Do("projects.variables.earlier", M{"project": id, "name": "HOST_NAME"}, "", &old)
+	if len(old.Values) != 2 || old.Values[1].Value != "shop.example" || old.Values[0].Value != "new.example" || old.Values[0].By == "" {
+		t.Errorf("%+v", old)
+	}
+	set("HOST_NAME", "shop.example")
+	set("SOON_SECRET", "left-open")
+	b.Dev.Do("projects.variables.set", M{"project": id, "name": "SOON_SECRET", "remove": true}, "", nil)
+	b.Dev.Do("projects.variables.set", M{"project": id, "name": "SOON_SECRET", "value": secret, "secret": true}, "", nil)
+	old = prj.EarlierOut{}
+	b.Dev.Do("projects.variables.earlier", M{"project": id, "name": "SOON_SECRET"}, "", &old)
+	if len(old.Values) != 0 {
+		t.Errorf("%+v", old)
+	}
+	var kept scr.ListOut
+	b.Dev.Do("secrets.list", M{"project": id}, "", &kept)
+	for _, x := range kept.Secrets {
+		if x.Name == "SOON_SECRET" {
+			b.Dev.Confirmed().Do("secrets.delete", M{"secret": x.ID, "name": x.Name}, x.Name, nil)
+		}
+	}
+	b.As("Operator").Refused("projects.variables.earlier", M{"project": id, "name": "HOST_NAME"}, "", "NO-PERMISSION")
 	// T05
 	for _, in := range []M{{"name": "A B", "value": "1"}, {"name": "", "value": "1"}, {"name": "A", "value": "1", "envs": []string{"moon"}}, {"name": "A", "value": strings.Repeat("x", 64<<10+1)}} {
 		in["project"] = id

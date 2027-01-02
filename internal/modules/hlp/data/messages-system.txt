@@ -1,0 +1,197 @@
+# Messages of other programs. One line each:
+#   text || other text | cause | effect | solution | application
+# "*" stands for changing parts such as names and numbers. Several causes are
+# divided by " // "; "{containers}" before one puts it first in that window.
+# A line "@program" begins a part, "!" gives the effect of lines with "-".
+
+@linux
+! The program could not do this one step. What it had done before stays.
+No such file or directory || ENOENT | The path does not exist. Often a letter is wrong, or the program starts in another folder. // {containers} The file exists on the server but not inside the container, or the program of the image is missing. | - | Look whether the path exists, and write it from the beginning with /. | files
+Permission denied || EACCES | The account may not read, change or enter this file or one of the folders above it. // {containers} The program inside the container runs as another account than the owner of the folder. | - | Look at the owner and the rights of the file and of every folder above it. | files
+Operation not permitted || EPERM | Only root or the owner may do this, or the file is protected against changes. // {containers} The container lacks the capability for it. | - | Check the owner first. Use root only if it must be. | files
+No space left on device || ENOSPC | The disk is full, or it has no room for further files although bytes are free. | Programs can no longer write. Databases may stop, and files may be cut off. | Clean up the disk, then start again what has stopped. | disks
+Read-only file system || EROFS | The disk was mounted for reading only, or the system switched it to reading after an error of the disk. // {containers} The container runs with a file system that cannot be changed. | Nothing can be written there. | Look for errors of the disk in the log before you make it writable again. | disks
+Input/output error || EIO | The disk or the connection to it failed while reading or writing. | Data may be damaged. Every further writing can make it worse. | Make a backup now, and look at the state of the disk. | disks
+Too many open files || EMFILE | The program has reached its limit of open files and connections. | New connections are refused, existing ones go on. | Look for connections that are never closed. If the number is right, raise LimitNOFILE of the service. | services
+Too many open files in system || ENFILE | The whole server has reached its limit of open files. | Any program can fail now. | Find the program with the most open files. | monitor
+Cannot allocate memory || ENOMEM || Out of memory | There was no memory left for the request. | The program failed or ended. Others can follow. | Look at who uses the memory, and give the server swap space or more memory. | monitor
+Address already in use || EADDRINUSE || address already in use | Another program already listens on this port. Often it is an older start of the same program. // {containers} The port of the server is taken by another container or service. | The new program did not start to listen. | Find out who has the port, end it, or choose another port. | network
+Cannot assign requested address || EADDRNOTAVAIL | The program wants to listen on an address that this server does not have. | The program does not listen. | Use 127.0.0.1 or 0.0.0.0, or an address from the list of network cards. | network
+Connection refused || ECONNREFUSED | The computer answers, but nobody listens on this port. // {containers} Inside a container, “localhost” is the container itself and not the server. | No connection was made. | Check that the other program runs, and that address and port are right. | network
+Connection timed out || ETIMEDOUT || connect timed out | Nobody answered. Usually a firewall drops the packets, or the address is wrong. | No connection was made. | Test the way step by step, and look at the firewall on both sides. | network
+Connection reset by peer || ECONNRESET | The other side cut the connection without a word. Often it crashed or restarted. | What was on its way may be lost. | Look at the log of the other program at that time. | logs
+Broken pipe || EPIPE | The other side had already closed the connection or ended. | The rest of the output is lost. | Mostly harmless. If it happens often, look at the other program. | logs
+No route to host || EHOSTUNREACH | The network knows no way to this address, or a firewall refuses it openly. | No connection was made. | Check the address and the firewall of the target. | network
+Network is unreachable || ENETUNREACH | The server has no way out for this kind of address. Often IPv6 is asked for without having it. | No connection was made. | Look at the addresses of the network cards and the standard route. | network
+Network is down || ENETDOWN | The network card is switched off. | Nothing can be reached through it. | Look at the network cards. | network
+Host is down || EHOSTDOWN | The other computer in the same network does not answer at all. | No connection was made. | Check whether it is switched on. | network
+Software caused connection abort || ECONNABORTED | The connection was given up on this side, often after a long silence. | The request did not finish. | Try again, and look at time limits. | network
+Transport endpoint is not connected || ENOTCONN | The connection was already over. For a folder it means that a network drive has gone. | - | Connect again. | network
+Protocol not supported || EPROTONOSUPPORT | The kernel does not know this kind of connection. | - | Check the settings of the program. | network
+Address family not supported by protocol || EAFNOSUPPORT | IPv6 is switched off here, but the program asks for it, or the sandbox of the service forbids this kind of network. | - | Let the program use IPv4, or allow the family in the settings of the service. | services
+File exists || EEXIST | Something with this name is already there. | Nothing was replaced. | Choose another name, or look whether the old one is still needed. | files
+Not a directory || ENOTDIR | A part of the path is a file and no folder. | - | Look at the path part by part. | files
+Is a directory || EISDIR | A file was expected, but the path leads to a folder. // {containers} The engine makes an empty folder if the file for a mount does not exist. | - | Check the path. Make the file first if it is mounted into a container. | files
+Directory not empty || ENOTEMPTY | The folder still holds something, perhaps hidden files. | Nothing was removed. | Show hidden files and look inside. | files
+File name too long || ENAMETOOLONG | One name is longer than 255 bytes, or the path is longer than 4,096. | - | Use shorter names. | files
+Too many levels of symbolic links || ELOOP | Links point at each other in a circle. | - | Look where the links lead. | files
+Invalid cross-device link || EXDEV | A file cannot be moved between two disks by a rename only. | Nothing was moved. | Copy it and remove the old one afterwards. | files
+Text file busy || ETXTBSY | The program file runs at this moment, so it cannot be changed. | Nothing was changed. | Stop the program, or put the new file beside it and rename it. | files
+File too large || EFBIG | The file would pass a limit of the file system or of the account. | The file is incomplete. | Look at the limit of the service and at the kind of file system. | disks
+Disk quota exceeded || EDQUOT | The account has used up the space it was given. | Nothing more can be written by this account. | Remove files of this account or raise its limit. | disks
+Device or resource busy || EBUSY | Something still uses it: an open file, a running program, or a shell in that folder. | Nothing was changed. | Find the program that holds it and end it first. | disks
+No such device or address || ENXIO | The device does not exist or is not connected. | - | Look at the list of disks. | disks
+No such device || ENODEV | The kernel does not know the device, often because a module is missing. | - | Look at the list of disks. | disks
+Stale file handle || ESTALE | The file on a network drive was removed or replaced on the other side. | - | Mount the network drive again. | disks
+Bad file descriptor || EBADF | The program used a file that it had already closed. | This is a mistake in the program. | Look at the line in the log that comes before. | logs
+Invalid argument || EINVAL | The system does not accept this value or combination. | Nothing was done. | Compare the options with the manual of the program. | -
+Argument list too long || E2BIG | Too many names were given to one command. | The command did not run. | Use find with -exec, or go through the files in a loop. | terminal
+Exec format error || ENOEXEC | The program is made for another processor, or a script lacks its first line. // {containers} The image is made for another processor, for example amd64 on an arm64 server. | The program did not start. | Compare the processor of the server with the one of the program. A script begins with “#!”. | -
+Resource temporarily unavailable || EAGAIN | A limit of processes or threads is reached, or the program should try again. | - | Look at the number of processes of the account and at the limit TasksMax. | monitor
+Interrupted system call || EINTR | A signal came in the middle of the work. | - | Try again. | -
+No child processes || ECHILD | The program waited for another one that has already ended. | - | Mostly harmless. | -
+Illegal seek || ESPIPE | The program wants to jump in a stream that only runs forward. | - | Save the data in a file first. | -
+Inappropriate ioctl for device || ENOTTY | The program wants a terminal, but it runs without one. | - | Start it in a terminal, or use its option for running without one. | terminal
+Value too large for defined data type || EOVERFLOW | A number or a file is too large for this program. | - | Use a newer version of the program. | -
+Function not implemented || ENOSYS | The kernel or the sandbox does not know this call. | - | Update the system, or look at the sandbox of the service. | -
+Operation not supported || EOPNOTSUPP || ENOTSUP | The file system or the network card cannot do this. | - | Use another file system or leave the option out. | -
+Operation now in progress || EINPROGRESS | A connection is still being made. | - | Wait for the end of it. | -
+Destination address required || EDESTADDRREQ | No target was named. | - | Name address and port. | network
+Message too long || EMSGSIZE | The packet is larger than the network carries. Often a tunnel makes the room smaller. | Large transfers stand still, small ones work. | Set a smaller MTU for the tunnel. | network
+Key has expired || EKEYEXPIRED | A signature or a key was valid only until a certain day. | The data was refused. | Fetch the new key from its maker. | -
+Structure needs cleaning || EUCLEAN | The file system is damaged. | More can be lost with each writing. | Make a backup. Then unmount the disk and check it with the program for its file system. | disks
+Segmentation fault || SIGSEGV || segfault at * | The program used memory that does not belong to it. | It ended at once, and unsaved work is lost. | Update the program. If it stays, report it to its makers. | logs
+Bus error || SIGBUS | The program read beyond the end of a file or of the shared memory. // {containers} The shared memory of a container is only 64 MB at first. | It ended at once. | Check free space, and give a container more with shm_size. | containers
+Illegal instruction || SIGILL | The program was made for a newer processor. | It ended at once. | Take a version for older processors. | -
+Aborted (core dumped) || SIGABRT | The program ended itself, because it found something that must not be. | Unsaved work is lost. | Read the lines before it; they name the reason. | logs
+Floating point exception || SIGFPE | The program divided by zero. | It ended at once. | Report it to the makers of the program. | logs
+Out of memory: Killed process * || oom-kill || Killed process * total-vm | The memory of the server was used up, so the kernel ended the largest program. | The named program is gone, unsaved work is lost. | See what used the memory, and set limits so that one program cannot take everything. | monitor
+Memory cgroup out of memory | The container or service has reached its own limit of memory. | Only this one was ended. The rest of the server goes on. | Raise its limit, or find out why it needs more. | containers
+exit code 137 || exited with code 137 || Exit 137 | The program was ended by force with KILL. Mostly memory ran out, or it did not stop in time. | Unsaved work is lost. | Look whether memory ran out at that time. | monitor
+exit code 143 || exited with code 143 || Exit 143 | The program was asked to end with TERM and did. | This is normal when something is stopped or restarted. | Nothing has to be done. | -
+exit code 139 || exited with code 139 | The program crashed because of a wrong use of memory. | It ended at once. | Update it, and look at the lines before. | logs
+exit code 127 || exited with code 127 || command not found | The shell does not find a program with this name. // {containers} The image does not contain this program. | Nothing was run. | Check the spelling, install the package, or write the whole path. | packages
+exit code 126 || exited with code 126 | The file was found, but it may not be run. | Nothing was run. | Give it the right to run, and check its first line. | files
+exit code 130 || exited with code 130 | The program was stopped with Ctrl+C. | It ended early. | Start it again if that was not meant. | -
+exit code 125 || exited with code 125 | The container engine itself failed, not the program inside. | The container did not start. | Read the message before it. | containers
+blocked for more than * seconds || hung_task_timeout_secs | A program waits for a disk or a network drive that does not answer. | It stands still and cannot be ended. | Look at the speed and the errors of the disk. | monitor
+Buffer I/O error on dev * || blk_update_request: I/O error || critical medium error | The disk could not read or write a place. | Data at this place may be lost. | Make a backup at once and replace the disk. | disks
+EXT4-fs error * | The file system found wrong data on the disk. | The disk may have been switched to reading only. | Make a backup, then check the disk while it is not mounted. | disks
+Remounting filesystem read-only | The kernel protects the disk after an error. | Nothing can be written any more. | Save the data, look for errors of the disk, then repair the file system. | disks
+TCP: request_sock_TCP: Possible SYN flooding on port * | More new connections arrive than the program accepts. | Some visitors wait or are refused. | Look whether it is an attack or many visitors. | security
+nf_conntrack: table full, dropping packet | The firewall remembers more connections than it has room for. | New connections fail by chance. | Look who opens so many connections, or enlarge the table. | network
+Temperature above threshold, cpu clock throttled | The processor is too hot. | The server becomes slower. | Check the cooling. Rented servers cannot change that. | monitor
+clocksource: timekeeping watchdog * | The clock of the processor is not steady. | Times can jump. | Use the clock that the kernel chooses, and check the time service. | -
+A start job is running for * | Something at the start waits for a disk or the network. | The start takes longer. | Look which service waits, and whether its disk exists. | services
+
+@systemd
+! The service does not run.
+Failed to start * | The program of the service ended at once or never became ready. | - | Open the service and read its last lines. | services
+Unit * not found || Unit * could not be found | There is no service with this name. Often the package is missing or the name is written differently. | Nothing was started. | Look for the name in the list of services. | services
+Unit * is masked || Unit * is masked. | Somebody has locked the service, so nothing can start it. | - | Let it start again under “Start with the server”. | services
+Main process exited, code=exited, status=* | The program ended by itself and named a number. 1 is a common failure. | - | The reason stands in the lines before. | services
+Main process exited, code=killed, status=9/KILL | The program was ended by force, mostly because of memory or because it did not stop in time. | Unsaved work is lost. | Look at the memory at that time. | monitor
+status=200/CHDIR | The working folder of the service does not exist or may not be entered. | - | Check WorkingDirectory and its rights. | services
+status=203/EXEC | The program of the service was not found or may not be run. | - | Check the path in ExecStart and the right to run it. | services
+status=209/STDOUT | The output of the service cannot be written to where it should go. | - | Check the folder named in StandardOutput. | services
+status=216/GROUP | The group of the service does not exist. | - | Make the group, or name another one. | services
+status=217/USER | The account of the service does not exist. | - | Make the account, or name another one. | services
+status=226/NAMESPACE | A folder that the sandbox of the service names does not exist. | - | Make the folder, or put a minus before its name. | services
+status=218/CAPABILITIES | The service wants rights that it cannot get. | - | Look at the settings of its capabilities. | services
+status=227/NO_NEW_PRIVILEGES | The service could not give up the way to more rights. | - | Look at NoNewPrivileges. | services
+status=228/SECCOMP | The list of allowed calls could not be set up. | - | Look at SystemCallFilter. | services
+status=233/RUNTIME_DIRECTORY || status=238/STATE_DIRECTORY || status=239/CACHE_DIRECTORY || status=240/LOGS_DIRECTORY | The folder that the service should get could not be made. | - | Look at its rights and at free space. | services
+Start request repeated too quickly | The service failed several times in a short time, so systemd gives up. | It is not started again by itself. | Repair the reason first. Then start it again. | services
+start-limit-hit | The service failed several times in a short time, so systemd gives up. | It is not started again by itself. | Repair the reason first. Then start it again. | services
+start operation timed out. Terminating | The service did not say in time that it is ready. | It was ended. | Look what it waits for. Raise TimeoutStartSec only if it is really slow. | services
+State 'stop-sigterm' timed out. Killing | The service did not end when it was asked. | It was ended by force, unsaved work may be lost. | Give it more time with TimeoutStopSec. | services
+Dependency failed for * | Something that this service needs did not start. | - | Repair the named service or disk first. | services
+Job for * failed because the control process exited with error code | The program ended with a failure while it started. | - | Open the service and read its last lines. | services
+Job for * failed because a timeout was exceeded | The program did not become ready in time. | - | Look what it waits for. | services
+Access denied as the requested operation requires interactive authentication || Interactive authentication required | The account may not control services. | Nothing was changed. | Use NOVA with the right for services, or sudo. | services
+Warning: The unit file, source configuration file or drop-ins of * changed on disk | The definition was changed, but systemd still uses the old one. | The old settings are in force. | Load the definitions again. | services
+Unknown key name * in section * || Unknown lvalue * in section * | A setting is misspelt or stands in the wrong section. | The line is ignored. | Correct the line. | services
+Service has no ExecStart= | The definition names no program. | - | Add the line ExecStart. | services
+Executable path is not absolute | The program must be written with its whole path. | - | Write the path from the beginning with /. | services
+Failed to connect to bus | There is no connection to systemd, often inside a container or with sudo for personal services. | Nothing was changed. | Run the command on the server itself as the account concerned. | terminal
+System has not been booted with systemd as init system | The command runs inside a container or a small system without systemd. | Nothing was changed. | Run it on the server itself. | terminal
+Watchdog timeout (limit * | The service gave no sign of life for too long. | It was ended and mostly starts again. | Look what it did before it went silent. | services
+Scheduled restart job, restart counter is at * | The service ended and is started again by itself. | There was a short interruption. | If the number keeps growing, look for the reason. | services
+Found ordering cycle on * | Services wait for each other in a circle. | One of them is not started. | Look at After and Before of the named services. | services
+
+@apt
+! The software of the server was not changed.
+Could not get lock /var/lib/dpkg/lock-frontend || Unable to acquire the dpkg frontend lock || Could not get lock * | Another installation is running, often the automatic updates. | - | Wait until it is done. Never remove the lock while something runs. | packages
+dpkg was interrupted, you must manually run 'dpkg --configure -a' | An installation was cut off. | Packages are only half set up, and nothing else can be installed. | Complete the interrupted change. | packages
+Unable to locate package * | None of the sources knows this name. | - | Ask the sources again and check the spelling. | packages
+has no installation candidate | The name is known, but no source offers the package for this system. | - | Look for the name that replaces it, or add the source of the maker. | packages
+You have held broken packages || unmet dependencies | The wanted package needs versions that do not fit what is installed. | - | Look which sources bring different versions. | packages
+The following signatures couldn't be verified because the public key is not available: NO_PUBKEY * | The key of this source is missing. | The source is not used. | Add the source again together with its key. | packages
+EXPKEYSIG * || The following signatures were invalid: EXPKEYSIG * | The key of this source has expired. | The source is not used. | Fetch the new key from the maker. | packages
+is not signed. || The repository * is not signed | The source has no signature, so nobody can tell who made its packages. | The source is not used. | Do not switch the check off. Ask the maker for a signed source. | packages
+Release file for * is not valid yet | The clock of the server is wrong. | The source is not used. | Set the time of the server right. | packages
+Hash Sum mismatch | The fetched file differs from the list. Mostly a mirror is being renewed. | The file was thrown away. | Ask the sources again later. | packages
+does not have a Release file | The source knows nothing for this version of the system. | The source is not used. | Remove the source, or take the one for your version. | packages
+Failed to fetch * | A file could not be fetched from the source. | - | Check the connection and the address of the source. | network
+Sub-process /usr/bin/dpkg returned an error code (1) | The script of a package failed. | At least one package is only half set up. | Read the lines before; they name the package. Then complete the change. | packages
+trying to overwrite '*', which is also in package * | Two packages bring the same file. | The new package was not unpacked. | Decide for one of the two packages. | packages
+post-installation script subprocess returned error exit status * | The package is unpacked, but its setup failed. | It does not work yet. | Look at its service, then complete the change. | packages
+Certificate verification failed: The certificate is NOT trusted | The server cannot check the identity of the source. | The source is not used. | Update the package ca-certificates and check the clock. | packages
+E: The value '*' is invalid for APT::Default-Release | A setting names a version that no source has. | - | Look at the files below /etc/apt. | packages
+The package system is broken | Packages contradict each other. | - | Complete the interrupted change. | packages
+Need to get * of archives | This is no failure: it says how much will be fetched. | Nothing has been changed yet. | Go on if you agree. | packages
+You don't have enough free space in * | The disk has no room for the packages. | - | Clean up the disk first. | disks
+Error: Unable to find a match: * | dnf knows no package with this name. | - | Check the spelling, or add the source that has it. | packages
+Error: Failed to download metadata for repo * | A source of dnf does not answer. | - | Check the connection, or switch the source off. | packages
+GPG check FAILED | The signature of a package does not fit. | The package was not installed. | Do not go on. Fetch the key of the maker again. | packages
+
+@ssh
+! No connection was made.
+Permission denied (publickey) || Permission denied (publickey,password) | The server accepts only keys, and none of yours fits this account. | - | Check the account name, and add your public key on the server. | security
+Host key verification failed || REMOTE HOST IDENTIFICATION HAS CHANGED | The server shows another identity than last time. It was set up again, or somebody stands in between. | - | Ask the provider or compare the fingerprint before you accept it. | terminal
+Too many authentication failures | Your program tried more keys than the server allows. | - | Name one key with -i and the option IdentitiesOnly=yes. | terminal
+Connection closed by * port * | The server closed the connection before the sign-in. | - | Look whether your address is blocked. | security
+kex_exchange_identification: Connection closed by remote host || kex_exchange_identification: read: Connection reset by peer | The server closed the connection at the first word. Mostly your address is blocked or the server is busy. | - | Look at the blocked addresses. | security
+no matching host key type found * || no matching key exchange method found * | One side is much older than the other, and they know no common method. | - | Update the older side. | terminal
+UNPROTECTED PRIVATE KEY FILE! || bad permissions * | Other accounts could read your private key, so it is not used. | - | Take all rights from others: chmod 600. | files
+Could not resolve hostname * | There is no address for this name. | - | Check the spelling and the DNS of the name. | network
+Load key "*": invalid format || error in libcrypto | The key file is damaged or has another form. Often the last line is missing its end. | - | Copy the key again completely. | files
+Load key "*": Permission denied | Your account may not read the key file. | - | Check owner and rights of the file. | files
+Received disconnect from * || Disconnected from authenticating user * | The sign-in ended before it was complete. | - | Look at the sign-ins for the reason. | security
+Failed password for * from * port * ssh2 | Somebody entered a wrong password. | Nobody came in with it. | Many of them are an attack. Allow only keys. | security
+Invalid user * from * | Somebody tried a name that does not exist here. | Nobody came in. | These are mostly automatic attempts. | security
+channel *: open failed: administratively prohibited | The server does not allow this tunnel. | The tunnel does not work, the shell does. | Look at AllowTcpForwarding. | security
+bind: Address already in use || channel_setup_fwd_listener_tcpip: cannot listen to port: * | The port of the tunnel is already taken on your computer. | The tunnel does not work. | Choose another local port. | terminal
+client_loop: send disconnect: Broken pipe | The connection was quiet for too long or the network changed. | The shell ended unless it ran in NOVA. | Connect again. | terminal
+sudo: a terminal is required to read the password || sudo: no tty present and no askpass program specified | sudo wants to ask for the password, but there is no terminal. | The command did not run. | Run it in a terminal. | terminal
+is not in the sudoers file || is not allowed to run sudo on * | The account has no right to act as root. | The command did not run, and the attempt was recorded. | Ask an administrator. | security
+sudo: unable to resolve host * | The name of the server is missing in /etc/hosts. | The command runs all the same, only slower. | Add the name to /etc/hosts. | -
+su: Authentication failure | The password was wrong, or the account has none. | - | Check the account. | security
+
+@tls
+! The connection is refused, or the browser warns.
+certificate has expired || CERT_HAS_EXPIRED || NET::ERR_CERT_DATE_INVALID | The certificate was valid only until a certain day, or the clock is wrong. | - | Renew the certificate, and look why it was not renewed by itself. | domains
+certificate is not yet valid | The clock of one side is wrong. | - | Set the time right. | -
+certificate signed by unknown authority || unable to get local issuer certificate || UNABLE_TO_VERIFY_LEAF_SIGNATURE | The certificate comes from an authority that this computer does not know, or the middle certificate is missing. | - | Use the complete chain, or add your own authority on this computer. | domains
+self signed certificate || self-signed certificate || DEPTH_ZERO_SELF_SIGNED_CERT || NET::ERR_CERT_AUTHORITY_INVALID | The server has made its certificate itself. | - | Get one from an authority. NOVA does that for your domains. | domains
+certificate is valid for *, not * || ERR_TLS_CERT_ALTNAME_INVALID || NET::ERR_CERT_COMMON_NAME_INVALID || no alternative certificate subject name matches target host name | The certificate belongs to another name. | - | Connect the name that visitors use. | domains
+wrong version number || SSL routines::wrong version number | The other side does not speak encrypted on this port. | - | Use http, or the right port. | network
+tlsv1 alert protocol version || unsupported protocol | One side knows only old forms of encryption. | - | Update the older side. | -
+sslv3 alert handshake failure || handshake failure | Both sides found no common way to encrypt, or a client certificate is missing. | - | Check versions and whether a certificate is asked for. | -
+tls: first record does not look like a TLS handshake | The other side answers without encryption. | - | Use http, or the right port. | network
+SSL_ERROR_SYSCALL || unexpected eof while reading | The other side ended the connection in the middle. | - | Look at the log of the other side. | logs
+too many certificates already issued || rateLimited | The authority has given out too many certificates for this name in a short time. | No new certificate for now. The present one goes on. | Wait for the named time, and try with the test authority first. | domains
+urn:ietf:params:acme:error:unauthorized || Invalid response from http://*/.well-known/acme-challenge/* | The authority found another answer than expected under your name. | No certificate was given. | Check that the name leads to this server and that no other web server answers. | domains
+urn:ietf:params:acme:error:dns || DNS problem: NXDOMAIN looking up * | There is no DNS record for the name. | No certificate was given. | Add the record at your provider and wait until it is known. | domains
+urn:ietf:params:acme:error:connection || Timeout during connect (likely firewall problem) | The authority could not reach port 80 or 443 of this server. | No certificate was given. | Open both ports here and at the provider. | security
+urn:ietf:params:acme:error:caa || CAA record for * prevents issuance | The DNS of the name allows only certain authorities. | No certificate was given. | Change the CAA record, or use the allowed authority. | domains
+
+@dns
+! The name could not be turned into an address.
+Temporary failure in name resolution || EAI_AGAIN | No DNS server answered. // {containers} The container has no way to a DNS server. | - | Test the connection and the DNS servers of this server. | network
+Name or service not known || ENOTFOUND || getaddrinfo ENOTFOUND * | This name does not exist. // {containers} Containers find each other only by the name of the service, and only in the same network. | - | Check the spelling, or whether both are in the same network. | network
+NXDOMAIN | The name does not exist in the DNS. | - | Check the spelling, or add the record. | domains
+SERVFAIL | The DNS server could not find out. Often the signatures of the domain are wrong. | - | Try another DNS server. If that fails as well, the domain is set up wrongly. | network
+no such host | This name does not exist, or the DNS server does not know it. | - | Check the spelling and the DNS servers. | network
+connection timed out; no servers could be reached | The DNS servers of this computer do not answer. | No name can be found. | Check the network and the firewall for port 53. | network
+REFUSED | The DNS server does not answer questions from here. | - | Use another DNS server. | network

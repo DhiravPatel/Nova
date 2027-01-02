@@ -1,4 +1,4 @@
-import { AppWindow, ArrowLeft, Bell, Box, ChevronRight, File, Folder, FolderKanban, Hammer, Keyboard, LogOut, RotateCcw, Search as SearchIcon, Server, Settings, SlidersHorizontal, X, type LucideIcon } from 'lucide-react';
+import { AppWindow, ArrowLeft, Bell, BookOpen, Box, ChevronRight, File, Folder, FolderKanban, Hammer, Keyboard, Layers, LogOut, RotateCcw, Search as SearchIcon, Server, Settings, SlidersHorizontal, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { tr } from '@/i18n';
 import { canOpenObject, openObject } from '@/sdk/apps.ts';
@@ -13,7 +13,9 @@ import { notifyFault } from '@/sdk/action.ts';
 import { cx, useCore } from '@/ui/base.ts';
 import { Dialog, LinkButton, Segmented } from '@/ui';
 import { addPin, closeAll, desk, focusWin, frontOf, lastClosed, openWindow, reopen, winTitle } from './desk.ts';
-import { keysOpen, lookOpen, panel, searchOpen } from './panels.ts';
+import { keysOpen, lookOpen, panel, searchOpen, spacesOpen } from './panels.ts';
+import { earlierOpen } from './persist.ts';
+import { goSpace, spaceName } from './spaces.ts';
 import { near, score } from './match.ts';
 import { allowedApps, appTitle } from './registry.ts';
 import { serverDialog } from './ServerMark.tsx';
@@ -39,7 +41,7 @@ interface Found {
   rebuilding?: boolean;
   suggestion?: string;
 }
-const kindIcons: Record<string, LucideIcon> = { file: File, folder: Folder, project: FolderKanban, container: Box, stack: Box, service: Settings, setting: SlidersHorizontal };
+const kindIcons: Record<string, LucideIcon> = { file: File, folder: Folder, project: FolderKanban, container: Box, stack: Box, service: Settings, setting: SlidersHorizontal, article: BookOpen };
 
 function useLocal(): Item[] {
   const c = useCore();
@@ -57,6 +59,10 @@ function useLocal(): Item[] {
     return [
       ...d.windows.toReversed().map((w): Item => ({ id: `win:${w.id}`, kind: 'window', title: winTitle(w), icon: AppWindow, run: () => focusWin(w.id) })),
       ...apps,
+      ...(d.spaces.length > 1 ? d.spaces.filter((s) => s.id !== d.space).map((s) => own(`space:${s.id}`, tr('shell', 'spaces.go', { name: spaceName(d, s) }), tr('shell', 'spaces.words'), Layers, () => goSpace(s.id))) : []),
+      own('spaces', tr('shell', 'spaces.title'), tr('shell', 'spaces.words'), Layers, () => spacesOpen.set(true)),
+      own('quick', tr('shell', 'quick.title'), tr('shell', 'quick.words'), SlidersHorizontal, () => panel.set('quick')),
+      own('earlier', tr('shell', 'earlier.menu'), tr('shell', 'earlier.words'), RotateCcw, () => earlierOpen.set(true)),
       own('look', c('me.settings'), c('cmd.words.settings'), SlidersHorizontal, () => lookOpen.set(true)),
       own('server', c('server.title'), c('cmd.words.server'), Server, () => serverDialog.set(true)),
       own('keys', c('me.shortcuts'), c('cmd.words.shortcuts'), Keyboard, () => keysOpen.set(true)),

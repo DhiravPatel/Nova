@@ -1,4 +1,4 @@
-import { Bell, Hammer, HardDrive, LifeBuoy, Search as SearchIcon, Siren, UserRound, Wifi, WifiOff, WifiLow } from 'lucide-react';
+import { Bell, Hammer, HardDrive, LifeBuoy, Search as SearchIcon, Siren, SlidersHorizontal, UserRound, Wifi, WifiOff, WifiLow } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { format } from '@/sdk/format.ts';
 import { isOver, jobs } from '@/sdk/jobs.ts';
@@ -16,7 +16,12 @@ import { cx, useCore } from '@/ui/base.ts';
 import { Button, Count, Keys, Menu, Popover, Tooltip } from '@/ui';
 import { openWindow } from './desk.ts';
 import { notes, sharing } from './feeds.ts';
+import { PeopleButton } from './Here.tsx';
+import { keysOf } from './keymap.ts';
 import { keysOpen, lookOpen, panel, raiseOpen, searchOpen, togglePanel } from './panels.ts';
+import { earlierOpen } from './persist.ts';
+import { SpaceButton } from './Spaces.tsx';
+import { useShell } from './texts.ts';
 import { ServerMark, serverDialog, useServer } from './ServerMark.tsx';
 
 const button = 'flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-md px-1.5 text-ink hover:bg-hover touch:h-11 touch:min-w-11';
@@ -24,6 +29,7 @@ const button = 'flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-md 
 /** Search, state and the mark of the server. Always visible. */
 export function Bar({ single }: { single: boolean }) {
   const c = useCore();
+  const t = useShell();
   const me = useMe();
   const s = useServer();
   const look = useLook();
@@ -36,31 +42,37 @@ export function Bar({ single }: { single: boolean }) {
       {s.production && <div aria-hidden className="server-pattern h-1" data-pattern={s.pattern} />}
       <div className="flex h-10 items-center gap-1 px-2 touch:h-12">
         <button type="button" onClick={() => serverDialog.set(true)} className={cx(button, 'min-w-0 shrink px-2')}><ServerMark withName /></button>
+        {!single && <SpaceButton className={button} />}
         <div className="flex-1" />
         {!single && (
           <button type="button" onClick={() => searchOpen.set('all')} className="flex h-7.5 w-64 min-w-0 shrink items-center gap-2 rounded-md border border-edge bg-raised px-2 text-soft hover:bg-hover touch:h-11">
-            <SearchIcon size={15} aria-hidden /><span className="flex-1 truncate text-start">{c('bar.search')}</span><Keys keys="mod+k" />
+            <SearchIcon size={15} aria-hidden /><span className="flex-1 truncate text-start">{c('bar.search')}</span>{keysOf('search') && <Keys keys={keysOf('search')} />}
           </button>
         )}
         <div className="flex-1" />
+        <PeopleButton className={button} />
         <Connection />
         {!single && (
           <>
-            <Tooltip text={c('bar.jobs', { count: running })} keys="alt+j">
+            <Tooltip text={c('bar.jobs', { count: running })} keys={keysOf('jobs')}>
               <button type="button" data-panel-button="" aria-label={c('bar.jobs', { count: running })} aria-expanded={open === 'jobs'} onClick={() => togglePanel('jobs')} className={button}><Hammer size={17} aria-hidden /><Count value={running} label="" /></button>
             </Tooltip>
-            <Tooltip text={c('bar.notifications', { count: unread })} keys="alt+n">
+            <Tooltip text={c('bar.notifications', { count: unread })} keys={keysOf('notifications')}>
               <button type="button" data-panel-button="" aria-label={c('bar.notifications', { count: unread })} aria-expanded={open === 'notifications'} onClick={() => togglePanel('notifications')} className={button}><Bell size={17} aria-hidden /><Count value={unread} label="" /></button>
             </Tooltip>
           </>
         )}
+        <Tooltip text={t('quick.title')} keys={keysOf('quick')}>
+          <button type="button" data-panel-button="" aria-label={t('quick.title')} aria-expanded={open === 'quick'} onClick={() => togglePanel('quick')} className={button}><SlidersHorizontal size={17} aria-hidden /></button>
+        </Tooltip>
         <Menu align="end" header={<><p className="font-semibold">{me.person.name}</p><p className="text-small text-soft">{c('me.signedInAs', { account: me.person.account, server: me.server.name })}</p></>}
           trigger={<button type="button" aria-label={c('bar.person', { name: me.person.name })} className={button}><UserRound size={17} aria-hidden />{!single && <span className="max-w-28 truncate max-lg:hidden">{me.person.name}</span>}</button>}
           items={() => [
             { label: c('me.theme'), items: (['device', 'light', 'dark', 'contrast'] as const).map((t) => ({ label: c(`look.themes.${t}`), checked: look.theme === t, run: () => setLook({ theme: t }) })) },
             { label: c('me.density'), items: (['comfortable', 'normal', 'compact'] as const).map((d) => ({ label: c(`look.densities.${d}`), checked: look.density === d, run: () => setLook({ density: d }) })) },
             { label: c('me.settings'), run: () => lookOpen.set(true) },
-            { label: c('me.shortcuts'), keys: '?', run: () => keysOpen.set(true) },
+            { label: c('me.shortcuts'), keys: keysOf('keys'), run: () => keysOpen.set(true) },
+            { label: t('earlier.menu'), run: () => earlierOpen.set(true) },
             'divider',
             { label: c('me.share'), checked: share, run: () => sharing.set(!share) },
             'divider',

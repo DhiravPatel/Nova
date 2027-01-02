@@ -37,12 +37,17 @@ func (m *Module) tellOwner(c *core.Ctx, s *Secret, p Place, by *core.Person, rea
 }
 
 // owner is who hears about a secret: its owner, or the person of the project
-// if the owner has left.
+// if the owner has left. Empty: both are gone, and the members are asked.
 func (m *Module) owner(ctx context.Context, s *Secret, p Place) string {
-	if o, err := m.k.IDs.Person(ctx, s.Owner); err == nil && o.State == "active" {
-		return s.Owner
+	for _, id := range []string{s.Owner, p.Person} {
+		if id == "" {
+			continue
+		}
+		if o, err := m.k.IDs.Person(ctx, id); err == nil && o.State == "active" {
+			return id
+		}
 	}
-	return p.Person
+	return ""
 }
 
 // daily reminds of ends, searches for copies once a week and removes files
@@ -125,6 +130,10 @@ func (m *Module) remind(ctx context.Context) error {
 			n.Cause = "scr.ends:" + s.ID
 			if to := m.owner(ctx, s, p); to != "" {
 				err = d.Tell(ctx, to, n)
+			} else if s.Project != "" && p.ID != "" {
+				// The owner has left, and so has the person of the project: whoever
+				// may see the secrets of this project is asked.
+				err = d.TellAll(ctx, n)
 			} else {
 				n.Need = whole
 				err = d.TellAll(ctx, n)

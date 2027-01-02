@@ -32,7 +32,7 @@ export function MoreFilters({ now, put }: { now: Chosen; put: (c: Chosen) => voi
   );
 }
 
-export function SavedFilters({ now, use }: { now: Chosen; use: (c: Chosen) => void }) {
+export function SavedFilters({ now, apply }: { now: Chosen; apply: (c: Chosen) => void }) {
   const t = useT('audit');
   const state = useWish<{ filters: Filter[]; share: boolean }>('audit.filters');
   const [open, setOpen] = useState(false);
@@ -43,7 +43,7 @@ export function SavedFilters({ now, use }: { now: Chosen; use: (c: Chosen) => vo
   const list = state.data?.filters ?? [];
   const mine = list.filter((f) => f.mine);
   const items: MenuItem[] = [
-    ...list.map((f) => ({ label: f.mine || !f.by ? f.name : t('saved.by', { name: f.name, by: f.by }), icon: Bookmark, run: () => use(f.chosen) })),
+    ...list.map((f) => ({ label: f.mine || !f.by ? f.name : t('saved.by', { name: f.name, by: f.by }), icon: Bookmark, run: () => apply(f.chosen) })),
     ...(list.length ? [] : [{ label: state.fault?.message ?? t('saved.none'), disabledReason: ' ' }]),
     'divider',
     { label: t('saved.save'), run: () => setOpen(true) },

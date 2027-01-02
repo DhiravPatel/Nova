@@ -190,7 +190,7 @@ func (b *broker) images(c *ops.Call, in api.ImagesIn) (out api.ImagesOut, err er
 		return out, err
 	}
 	for _, x := range rows {
-		i := api.Image{ID: x.ID, Names: list(x.RepoTags), Digests: list(x.RepoDigests), Size: x.Size, Shared: x.SharedSize, CreatedAt: time.Unix(x.Created, 0).UTC().Format(time.RFC3339), Users: []api.User{}, Release: imageOwner(x.RepoTags), Labels: ownOnly(x.Labels)}
+		i := api.Image{ID: x.ID, Names: list(x.RepoTags), Digests: list(x.RepoDigests), Size: x.Size, Shared: x.SharedSize, CreatedAt: time.Unix(x.Created, 0).UTC().Format(time.RFC3339), Users: []api.User{}, Release: imageOwner(x.RepoTags), Labels: ownOnly(x.Labels), Page: notesOf(x.Labels)}
 		for _, m := range crew {
 			if m.ImageID == x.ID {
 				i.Users = append(i.Users, m.user(in.Engine))
@@ -837,4 +837,21 @@ func (p *parcel) secrets() (out []string, err error) {
 
 func readJSON(r io.Reader, out any) error {
 	return json.NewDecoder(io.LimitReader(r, maxBody)).Decode(out)
+}
+
+// notesOf is the page of the publisher, from the usual labels of an image. Only
+// a plain address on the web is shown; NOVA does not open it.
+func notesOf(labels map[string]string) string {
+	for _, l := range []string{"org.opencontainers.image.source", "org.opencontainers.image.url"} {
+		u, err := url.Parse(strings.TrimSuffix(labels[l], ".git"))
+		if err != nil || u.Scheme != "https" || u.User != nil || u.Host == "" || len(labels[l]) > 300 {
+			continue
+		}
+		u.RawQuery, u.Fragment = "", ""
+		if p := strings.Split(strings.Trim(u.Path, "/"), "/"); u.Host == "github.com" && len(p) >= 2 {
+			u.Path = "/" + p[0] + "/" + p[1] + "/releases"
+		}
+		return u.String()
+	}
+	return ""
 }

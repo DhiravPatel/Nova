@@ -1,8 +1,9 @@
-import { KeySquare, Plus, Trash2 } from 'lucide-react';
+import { KeySquare, Plus, SquareTerminal, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
 import { ask, format, useAction, useCan, useWindow, useWish } from '@/sdk';
 import { Badge, Button, CodeBlock, Combobox, Dialog, DialogView, Disclosure, Field, Form, IconButton, KeyValue, Notice, NumberInput, Page, scopeInside, scopeLabel, Select, State, Table, TextArea, TextInput, Time, Toolbar, View, type Column } from '@/ui';
+import Companion from './Companion.tsx';
 import type { Token, TokenChoices, TokenMade, TokenRight } from './types.ts';
 
 const reads = ['iam.tokens.list', 'iam.tokens.check'];
@@ -44,6 +45,7 @@ export default function Tokens() {
     <Page toolbar={
       <Toolbar label={t('tabs.tokens')}>
         <p className="min-w-0 flex-1 basis-64 text-small text-soft">{t('tokens.about')}</p>
+        <Button icon={SquareTerminal} onClick={() => setParams({ open: 'companion' })}>{t('companion.open')}</Button>
         {may && <Button icon={Plus} variant="primary" onClick={add}>{t('tokens.add')}</Button>}
       </Toolbar>}>
       <View state={list} isEmpty={(l) => !l.length} empty={{ title: t('tokens.emptyTitle'), body: t(may ? 'tokens.emptyBody' : 'tokens.emptyNot'), icon: KeySquare, action: may ? { label: t('tokens.add'), run: add, icon: Plus } : undefined }}>
@@ -57,7 +59,8 @@ export default function Tokens() {
             ] : [])} />
         )}
       </View>
-      {may && params.open === 'token' && !made && <MakeDialog onClose={() => setParams({ open: undefined })} onMade={(m) => { setMade(m); setParams({ open: undefined }); }} />}
+      {may && params.open === 'token' && !made && <MakeDialog rights={params.rights} onClose={() => setParams({ open: undefined, rights: undefined })} onMade={(m) => { setMade(m); setParams({ open: undefined, rights: undefined }); }} />}
+      {params.open === 'companion' && <Companion onClose={() => setParams({ open: undefined })} />}
       {made && <SecretDialog made={made} onClose={() => setMade(undefined)} />}
       {shown && <TokenDialog token={list.data?.find((x) => x.id === shown.id) ?? shown} onClose={() => setShown(undefined)} />}
     </Page>
@@ -114,16 +117,25 @@ export function SecretDialog({ made, onClose }: { made: TokenMade; onClose: () =
   );
 }
 
-function MakeDialog({ onClose, onMade }: { onClose: () => void; onMade: (m: TokenMade) => void }) {
-  const t = useT('iam');
-  const choices = useWish<TokenChoices>('iam.tokens.choices');
-  return <Dialog open sticky size="large" onClose={onClose} title={t('tokens.add')} description={t('make.about')}><DialogView state={choices} skeleton="text">{(c) => <MakeForm c={c} onClose={onClose} onMade={onMade} />}</DialogView></Dialog>;
+/** Rights that another application suggests (API-01). Only what the person can choose here as well counts; they still look, confirm and prove who they are. */
+function wished(l: unknown, c: TokenChoices): TokenRight[] {
+  return (Array.isArray(l) ? (l as Partial<TokenRight>[]) : []).flatMap(({ permission, scope }) => {
+    if (!scope || !c.rights.some((r) => r.permission === permission && r.scopes.includes(scope.kind))) return [];
+    const known = scope.kind === 'everything' ? { kind: 'everything' } : c.places.find((p) => p.scope.kind === scope.kind && p.scope.id === scope.id && (p.scope.env ?? '') === (scope.env ?? ''))?.scope;
+    return known ? [{ permission: permission!, scope: known }] : [];
+  });
 }
 
-function MakeForm({ c, onClose, onMade }: { c: TokenChoices; onClose: () => void; onMade: (m: TokenMade) => void }) {
+function MakeDialog({ rights, onClose, onMade }: { rights: unknown; onClose: () => void; onMade: (m: TokenMade) => void }) {
+  const t = useT('iam');
+  const choices = useWish<TokenChoices>('iam.tokens.choices');
+  return <Dialog open sticky size="large" onClose={onClose} title={t('tokens.add')} description={t('make.about')}><DialogView state={choices} skeleton="text">{(c) => <MakeForm c={c} first={wished(rights, c)} onClose={onClose} onMade={onMade} />}</DialogView></Dialog>;
+}
+
+function MakeForm({ c, first, onClose, onMade }: { c: TokenChoices; first: TokenRight[]; onClose: () => void; onMade: (m: TokenMade) => void }) {
   const t = useT('iam');
   const [name, setName] = useState('');
-  const [rights, setRights] = useState<TokenRight[]>([]);
+  const [rights, setRights] = useState<TokenRight[]>(first);
   const [days, setDays] = useState<number | null>(Math.min(90, c.longestDays));
   const [nets, setNets] = useState('');
   const check = useWish<{ tooWide: number[]; danger: string; risk: string }>('iam.tokens.check', { name: '', rights, days: 0, networks: [] }, { keep: true });

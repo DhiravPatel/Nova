@@ -176,6 +176,7 @@ func New(k *core.Kernel, build rpc.Dialer) (*Module, error) {
 	k.Provide("logs.releases", logs.Origin(forLogs{m}))
 	m.pausesInEmergencies()
 	k.Provide("dep.programs", programs{m})
+	k.Provide("git.released", forGit{m})
 	k.Provide("dep.labels", mon.Labeller(labels{m}))
 	m.appActions()
 	m.envActions()

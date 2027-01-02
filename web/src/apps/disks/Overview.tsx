@@ -1,16 +1,18 @@
-import { ChartPie, HardDrive, LifeBuoy, MemoryStick, Network, Usb } from 'lucide-react';
+import { Broom, ChartPie, HardDrive, LifeBuoy, MemoryStick, Network, Usb } from 'lucide-react';
 import { useT } from '@/i18n';
 import { can, format, useWindow, type WishState } from '@/sdk';
 import { Badge, Button, Card, Code, Disclosure, KeyValue, List, Meter, Notice, Page, Section, Select, State, Toolbar, View } from '@/ui';
 import { display } from './areas.ts';
-import type { Disk, Disks } from './types.ts';
+import { More, Unmount, Unused } from './Prepare.tsx';
+import type { Block, Devices, Disk, Disks } from './types.ts';
 
 const icons = { ssd: HardDrive, hdd: HardDrive, virtual: HardDrive, unknown: HardDrive, removable: Usb, network: Network, memory: MemoryStick };
 const health = { good: 'success', errors: 'danger', readOnly: 'warning', unknown: 'neutral' } as const;
 
-export function Overview({ state, days }: { state: WishState<Disks>; days: number }) {
+export function Overview({ state, days, devices }: { state: WishState<Disks>; days: number; devices: WishState<Devices> }) {
   const t = useT('sto');
   const { setParams } = useWindow();
+  const changed = () => { state.retry(); devices.retry(); };
   return (
     <Page padded toolbar={
       <Toolbar label={t('app.title')}>
@@ -20,8 +22,9 @@ export function Overview({ state, days }: { state: WishState<Disks>; days: numbe
       <View state={state} skeleton="cards" isEmpty={(d) => !d.disks.length} empty={{ icon: HardDrive, title: t('none') }}>
         {(d) => (
           <>
-            <div className="grid grid-cols-1 gap-4 pb-6 @3xl:grid-cols-2">{d.disks.map((x) => <One key={x.id + x.mount} d={x} warnAt={d.warnAt} />)}</div>
-            {d.unmounted.length > 0 && (
+            <div className="grid grid-cols-1 gap-4 pb-6 @3xl:grid-cols-2">{d.disks.map((x) => <One key={x.id + x.mount} d={x} warnAt={d.warnAt} block={devices.data?.blocks.find((b) => b.mounts.includes(x.mount))} changed={changed} />)}</div>
+            <Unused state={{ ...devices, retry: changed }} />
+            {!devices.data && d.unmounted.length > 0 && (
               <Section title={t('unmounted.title')} description={t('unmounted.body')}>
                 <List label={t('unmounted.title')} items={d.unmounted} itemKey={(u) => u.device} render={(u) => <span className="flex flex-wrap justify-between gap-3"><span><Code>{u.device}</Code> {t(`kind.${u.kind}`)} {u.model}</span><span className="tabular-nums">{format.bytes(u.size)}</span></span>} />
               </Section>
@@ -34,7 +37,7 @@ export function Overview({ state, days }: { state: WishState<Disks>; days: numbe
   );
 }
 
-function One({ d, warnAt }: { d: Disk; warnAt: number }) {
+function One({ d, warnAt, block, changed }: { d: Disk; warnAt: number; block?: Block; changed: () => void }) {
   const t = useT('sto');
   const { setParams } = useWindow();
   const f = d.forecast;
@@ -51,6 +54,8 @@ function One({ d, warnAt }: { d: Disk; warnAt: number }) {
           <Meter label={t('space')} value={d.used} max={d.used + d.free} warnAt={warnAt / 100} dangerAt={0.95} text={t('used', { percent: format.number(d.percent), free: format.bytes(d.free), total: format.bytes(d.total) })} />
           <p className={d.warn && f.fullAt ? 'font-semibold' : ''}>{when}</p>
           {d.emergency && <Notice tone="danger" title={t('emergency')} action={can('storage.clean') ? { label: t('rescue.open'), icon: LifeBuoy, run: () => setParams({ tab: 'rescue' }) } : undefined} />}
+          {d.warn && !d.emergency && can('storage.clean') && <div><Button small icon={Broom} onClick={() => setParams({ tab: 'clean', on: d.mount })}>{t('clean.open')}</Button></div>}
+          {block && <More b={block} changed={changed} />}
           {d.noMoreFiles && <Notice tone="danger" title={t('noFiles')} action={{ label: t('noFilesShow'), run: () => setParams({ tab: 'map', path: d.mount }) }}>{t('noFilesNote')}</Notice>}
           {held > 0 && <Notice tone="warning" title={t('held', { size: format.bytes(held) })}>{t('heldBy', { names: format.list([...new Set(d.held.map((h) => h.program))]) })}</Notice>}
           <div className="flex flex-wrap items-center gap-3">
@@ -65,6 +70,9 @@ function One({ d, warnAt }: { d: Disk; warnAt: number }) {
               ...(d.files ? [{ label: t('files'), value: t('filesOf', { used: format.number(d.files - d.filesFree), total: format.number(d.files) }) }] : []),
               ...(d.reserved ? [{ label: t('reserved'), value: t('reservedNote', { size: format.bytes(d.reserved) }) }] : []),
             ]} />
+            {block && !block.grow && <p className="mt-2 text-soft">{t('grow.nothing')}</p>}
+            <p className="mt-2 text-soft">{t('grow.smaller')}</p>
+            {block?.ours && can('storage.manage') && <div className="mt-2"><Unmount b={block} changed={changed} /></div>}
           </Disclosure>
         </>
       )}

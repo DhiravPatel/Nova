@@ -36,7 +36,7 @@ Scope of this stage: PRM-01, 03, 05, 06, 07, 08, 09, 10, 13 (1.0), beside PRM-02
 
 - `metrics.read` and `audit.read` exist only for the whole server; measurements and the audit log are not divided by project.
 - Invitations are not sent by mail; the inviter passes the link on. A limited key for the tunnel does not come with it.
-- A project that was handed over keeps its Linux account, which is locked when its former owner leaves. Whoever takes over sees it, but cannot start it or change its files under that account until PRJ-07 exists.
+- A project that was handed over keeps its Linux account, which is locked when its former owner leaves. Whoever takes over sees it and, as a member (PRJ-07), may start and stop it while that account is not locked. Its files cannot be changed under another account (`decisions/together.md`).
 - "Stop programs" stops those that belong to no project, also shells and what runs in them; whatever does not listen is ended by force. The others stay and are named. A program that calls itself `nova` or `nova-keeper` in a terminal of NOVA is taken for a part of NOVA and neither named nor stopped; after a farewell in anger, end `nova-worker@<account>.service` by hand or restart the server.
 - SSH keys of the person in accounts of others are not found (PRM-09-E3). The page warns if the account had full control.
 - The limits for files hold against mistakes and curious people. Under one Linux account, somebody who exchanges links at the right moment can pass them, as in every shell of that account.

@@ -657,7 +657,7 @@ func TestPRV04_BorderTest(t *testing.T) {
 	b.refused("Owner", "previews.border.report", reportIn{s.ID, fine()[1:]}, "PRV-TEST-INCOMPLETE")
 	// PRV-04-T02: the server saw NOVA's cookie, whatever the page says.
 	b.do("Owner", "previews.border.start", struct{}{}, &s)
-	b.get(browser(), s.Address, "Cookie", "nova_session=abc")
+	b.get(browser(), s.Address, "Cookie", "__Host-nova_session=abc")
 	var r Border
 	b.do("Owner", "previews.border.report", reportIn{s.ID, fine()}, &r)
 	if r.Passed || !r.Results[0].Crossed {

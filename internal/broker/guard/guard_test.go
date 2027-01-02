@@ -244,6 +244,27 @@ func TestCTR27_T04_WaysAround(t *testing.T) {
 	}
 }
 
+// A stack carries the mark of the project that NOVA gave it to, and no other.
+func TestCTR21_OwnerOfAStack(t *testing.T) {
+	for _, x := range []struct {
+		labels, owner string
+		want          int
+	}{
+		{`"org.nova.project":"one"`, "one", 0}, {`"org.nova.project":"two"`, "one", 1}, {`"org.nova.project":"one"`, "", 1}, {`"org.nova.project":""`, "", 0},
+		{`"com.docker.compose.project":"one"`, "one", 1}, // the owner is no name of a stack
+	} {
+		n := 0
+		for _, y := range Check([]byte(`{"Image":"nginx","Labels":{`+x.labels+`}}`), Facts{Policy: Strict(), Project: "shop-web", Owner: x.owner}) {
+			if y.Rule == ForeignNetwork && y.Detail == "project-mark" {
+				n++
+			}
+		}
+		if n != x.want {
+			t.Errorf("%+v: %d", x, n)
+		}
+	}
+}
+
 func TestCTR27_T06_PolicyCannotOpenTheBorder(t *testing.T) {
 	body := []byte(host(`"Privileged":true,"PidMode":"host","Binds":["/etc:/x","blog_db:/y"],"PortBindings":{"80/tcp":[{}]},"CapAdd":["NET_ADMIN"]`))
 	for _, p := range []Policy{{Others: "normal", Admins: "allow"}, {Others: "own", Own: []string{"privileged", "host-folder", "host-programs", "kernel-rights", "unknown", "ports"}, Admins: "allow"}, {Others: "nonsense"}, {}} {

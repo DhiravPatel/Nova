@@ -1,0 +1,36 @@
+{
+  "intro": "Begin here, and find help with the connection.",
+  "parts": [
+    {
+      "at": "tabs.start",
+      "text": "A small page in five minutes, from nothing to the browser."
+    },
+    {
+      "at": "tabs.found",
+      "text": "What already runs on this server. Nothing of it is changed."
+    },
+    {
+      "at": "tabs.connection",
+      "text": "How you reach NOVA, and how to change it."
+    },
+    {
+      "at": "tabs.doctor",
+      "text": "Tests every link between your browser and NOVA."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Take the first steps",
+      "to": "do:welcome/start"
+    },
+    {
+      "text": "See what is here already",
+      "to": "do:welcome/found"
+    },
+    {
+      "text": "Check the connection",
+      "to": "do:welcome/doctor"
+    }
+  ],
+  "article": "welcome"
+}

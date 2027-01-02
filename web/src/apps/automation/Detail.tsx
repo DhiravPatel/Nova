@@ -40,10 +40,10 @@ export function Detail({ id, menu, start }: { id: string; menu: (s: Schedule) =>
               <Section title={t('detail.what')}>
                 <CodeBlock label={t('detail.what')} text={workOf(d.what)} wrap />
                 <KeyValue items={[
-                  { label: t('detail.as'), value: t('detail.asValue', { owner: d.ownerName, account: d.account ?? '' }) },
+                  { label: t('detail.as'), value: d.what.kind === 'nova' ? t('detail.asNova', { owner: d.ownerName }) : t('detail.asValue', { owner: d.ownerName, account: d.account ?? '' }) },
                   ...(d.project ? [{ label: t('detail.project'), value: canOpenObject({ kind: 'project', id: d.project, name: d.projectName ?? '' }) ? <LinkButton onClick={() => openObject({ kind: 'project', id: d.project!, name: d.projectName ?? '' })}>{d.projectName ?? d.project}</LinkButton> : (d.projectName ?? d.project) },
                     { label: t('detail.env'), value: t(`env.${d.what.env ?? 'development'}`) }] : []),
-                  ...(d.what.kind !== 'request' ? [{ label: t('detail.dir'), value: d.what.dir ? <Code>{d.what.dir}</Code> : d.project ? t('detail.dirProject') : t('detail.dirHome', { account: d.account ?? '' }) }] : []),
+                  ...(d.what.kind !== 'request' && d.what.kind !== 'nova' ? [{ label: t('detail.dir'), value: d.what.dir ? <Code>{d.what.dir}</Code> : d.project ? t('detail.dirProject') : t('detail.dirHome', { account: d.account ?? '' }) }] : []),
                   ...(d.what.vars.length ? [{ label: t('detail.vars'), value: <ul>{d.what.vars.map((v) => <li key={v.name}><Code>{`${v.name}=${v.value}`}</Code>{v.ask && <span className="text-soft"> {t('detail.ask')}</span>}</li>)}</ul> }] : []),
                   ...(d.origin ? [{ label: t('detail.origin'), value: t('detail.originValue', { time: format.dateTime(d.origin.at) }) }] : []),
                 ]} />

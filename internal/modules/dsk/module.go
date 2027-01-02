@@ -4,18 +4,20 @@ package dsk
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	"github.com/nova-desktop/nova/internal/core"
-	"github.com/nova-desktop/nova/internal/fault"
 )
-
-const layoutMax = 256 << 10
 
 var recordSteps = []string{`
 CREATE TABLE dsk_layout (person TEXT PRIMARY KEY, layout TEXT NOT NULL, saved_at TEXT NOT NULL) STRICT;
 CREATE TABLE dsk_person (id TEXT PRIMARY KEY, seen_at TEXT NOT NULL) STRICT;
+`, `
+ALTER TABLE dsk_layout ADD COLUMN page TEXT NOT NULL DEFAULT '';
+CREATE TABLE dsk_layout_past (id INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT NOT NULL, at TEXT NOT NULL, windows INTEGER NOT NULL, spaces INTEGER NOT NULL, layout TEXT NOT NULL) STRICT;
+CREATE INDEX dsk_layout_past_person ON dsk_layout_past(person, id);
+CREATE TABLE dsk_workspace (project TEXT PRIMARY KEY, workspace TEXT NOT NULL, by_name TEXT NOT NULL, at TEXT NOT NULL) STRICT;
+CREATE TABLE dsk_fact (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
 `}
 
 // Register adds the module to Core.
@@ -30,49 +32,7 @@ func Register(k *core.Kernel) error {
 	}
 	k.Provide("desk", d)
 	k.Provide("search", newSearch(k))
-	core.Handle(k, core.Action{Name: "desktop.layout.get", Feature: "DSK-01", Permission: core.SignedIn, Risk: core.View}, func(c *core.Ctx, _ struct{}) (Layout, error) {
-		return getLayout(c)
-	})
-	// Quiet: moving a window is no act that anybody wants to find in the
-	// audit log.
-	core.Handle(k, core.Action{Name: "desktop.layout.set", Feature: "DSK-01", Permission: core.SignedIn, Risk: core.Change, Quiet: true}, func(c *core.Ctx, in Layout) (struct{}, error) {
-		return struct{}{}, setLayout(c, in)
-	})
 	return nil
-}
-
-// Layout is one opaque object for each person.
-type Layout struct {
-	Layout json.RawMessage `json:"layout"`
-}
-
-func getLayout(c *core.Ctx) (Layout, error) {
-	rows, err := c.K.DB().QueryContext(c, `SELECT layout FROM dsk_layout WHERE person=?`, c.Person.ID)
-	if err != nil {
-		return Layout{}, err
-	}
-	defer rows.Close()
-	l := Layout{json.RawMessage("null")}
-	for rows.Next() {
-		var s string
-		if err := rows.Scan(&s); err != nil {
-			return Layout{}, err
-		}
-		l.Layout = json.RawMessage(s)
-	}
-	return l, rows.Err()
-}
-
-func setLayout(c *core.Ctx, in Layout) error {
-	if len(in.Layout) > layoutMax {
-		return fault.New(413, "TOO-LARGE", "This desktop is too large to be stored.", "Close some windows.")
-	}
-	if len(in.Layout) == 0 || in.Layout[0] != '{' {
-		return fault.Invalid("layout", "The layout has to be an object.")
-	}
-	_, err := c.K.Records.Exec(c, `INSERT INTO dsk_layout VALUES (?,?,?) ON CONFLICT DO UPDATE SET layout=excluded.layout, saved_at=excluded.saved_at`,
-		c.Person.ID, string(in.Layout), core.Now())
-	return err
 }
 
 // directory lists people. IAM can offer it; until then those are known who

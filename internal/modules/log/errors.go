@@ -624,6 +624,9 @@ func (m *Module) errorSet(c *core.Ctx, in ErrorSetIn) (out []*ErrorGroup, err er
 	c.Note("state", in.State)
 	c.Note("count", len(out))
 	c.Note("error", cut(out[0].Title, 200))
+	if len(out) == 1 {
+		c.Target = out[0].object()
+	}
 	now := core.Now()
 	err = m.k.Tx(c, func(tx *sql.Tx) error {
 		for _, g := range out {

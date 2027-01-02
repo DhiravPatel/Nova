@@ -3,11 +3,14 @@ package procs
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -61,15 +64,52 @@ func TestMON03_T01_List(t *testing.T) {
 	if one := look(t, 1); !one.Vital || one.Account != "root" {
 		t.Fatalf("%+v", one)
 	}
-	// A busy program shows its use from the second look on.
-	b, _ := start(t, "sh", "-c", "while :; do :; done")
-	s := NewScanner()
-	_, _, _ = s.Scan()
-	time.Sleep(500 * time.Millisecond)
-	all, _, _ := s.Scan()
-	for _, p := range all {
-		if p.ID == b.Process.Pid && p.CPU < 50 {
-			t.Fatalf("busy program shows %v percent", p.CPU)
+}
+
+// A busy program shows its use from the second look on. How much it gets
+// depends on everything else that runs here, so the number is compared with
+// what the kernel has counted in nanoseconds for the same time.
+func TestMON03_T01_UseOfTheProcessor(t *testing.T) {
+	const loop = "while :; do :; done"
+	for _, others := range []int{0, 2 * runtime.NumCPU()} {
+		for range others {
+			start(t, "sh", "-c", loop)
+		}
+		b, _ := start(t, "sh", "-c", loop)
+		count := func() (time.Duration, time.Time) {
+			raw, err := os.ReadFile("/proc/" + strconv.Itoa(b.Process.Pid) + "/schedstat")
+			if err != nil {
+				t.Skip("this kernel keeps no such numbers: ", err)
+			}
+			n, err := strconv.ParseInt(strings.Fields(string(raw))[0], 10, 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return time.Duration(n), time.Now()
+		}
+		s := NewScanner()
+		scan := func() (p Program, used [2]time.Duration, at [2]time.Time) {
+			used[0], at[0] = count()
+			all, _, err := s.Scan()
+			used[1], at[1] = count()
+			i := slices.IndexFunc(all, func(p Program) bool { return p.ID == b.Process.Pid })
+			if err != nil || i < 0 {
+				t.Fatal("the busy program is not in the list", err)
+			}
+			return all[i], used, at
+		}
+		_, u1, t1 := scan()
+		time.Sleep(time.Second)
+		p, u2, t2 := scan()
+		// The looks themselves take time, so the truth lies between two numbers.
+		// The one of NOVA comes in steps of 10 ms, and the kernel may be one
+		// step behind at each end.
+		const step = 30 * time.Millisecond
+		least := 100 * float64(u2[0]-u1[1]-step) / float64(t2[1].Sub(t1[0]))
+		most := 100 * float64(u2[1]-u1[0]+step) / float64(t2[0].Sub(t1[1]))
+		t.Logf("beside %d others: %v percent, the kernel says %.1f to %.1f", others, p.CPU, least, most)
+		if p.CPU < least || p.CPU > most || p.CPU <= 0 {
+			t.Errorf("beside %d others the busy program shows %v percent, the kernel counted %.1f to %.1f", others, p.CPU, least, most)
 		}
 	}
 }
@@ -233,5 +273,42 @@ func BenchmarkScan(b *testing.B) {
 	s := NewScanner()
 	for b.Loop() {
 		_, _, _ = s.Scan()
+	}
+}
+
+// MON-04: how many connections end with a program, only for the own account.
+func TestMON04_OpenConnections(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	count := func() int {
+		t.Helper()
+		all, err := new(OwnScanner).Scan()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, o := range all {
+			if o.ID == os.Getpid() {
+				return o.Connections
+			}
+		}
+		t.Fatal("this program is missing")
+		return 0
+	}
+	before := count() // one that only listens does not count
+	a, err := net.Dial("tcp", l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	b, err := l.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if n := count(); n != before+2 { // both ends are here
+		t.Fatalf("%d before, %d now", before, n)
 	}
 }

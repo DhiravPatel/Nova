@@ -1,0 +1,176 @@
+@git
+! Nothing was changed in your files.
+fatal: not a git repository (or any of the parent directories): .git | This folder is not under version control. | - | Go to the folder of the project, or begin with git init. | git
+fatal: repository '*' not found || remote: Repository not found. | The address is wrong, or you have no access. | - | Check the address. Private projects look the same as missing ones. | git
+fatal: Authentication failed for '*' || remote: Invalid username or password. || Support for password authentication was removed | The sign-in was refused. Most hosts want a token in place of the password. | - | Connect the host again with a token or a key. | git
+git@*: Permission denied (publickey). || fatal: Could not read from remote repository. | The host does not know your key. | - | Add your public key at the host. | git
+! [rejected] * (non-fast-forward) || ! [rejected] * (fetch first) || Updates were rejected because the remote contains work that you do not have locally || Updates were rejected because the tip of your current branch is behind | Others have sent something that you do not have yet. | Nothing was sent. | Receive first, then send again. | git
+error: Your local changes to the following files would be overwritten by merge: * || would be overwritten by checkout | You have changes in files that the other state changes as well. | - | Commit them or put them aside first. | git
+error: The following untracked working tree files would be overwritten by * | New files of yours have the same names as files of the other state. | - | Move or rename them first. | git
+CONFLICT (content): Merge conflict in * || Automatic merge failed; fix conflicts and then commit the result. | Both sides changed the same lines. | The combination stands still until you decide. Nothing is lost. | Solve each conflict, or cancel the combination. | git
+CONFLICT (modify/delete): * || CONFLICT (add/add): * | One side changed a file that the other removed, or both made it. | The combination stands still until you decide. | Choose which one stays. | git
+You are in 'detached HEAD' state || HEAD detached at * | You look at an old state and are on no branch. | New commits would belong to no branch. | Make a branch here if you want to keep work. | git
+fatal: refusing to merge unrelated histories | Both projects have no common beginning. | - | Check whether the address is the right one. | git
+error: failed to push some refs to '*' | The host refused. The reason stands above. | Nothing was sent. | Read the lines before. | git
+remote: error: GH006: Protected branch update failed for * || protected branch hook declined | The branch accepts changes only by a request. | Nothing was sent. | Send another branch and open a request. | git
+remote: error: File * is * MB; this exceeds GitHub's file size limit of 100.00 MB || GH001: Large files detected. | A file is too large for the host. | Nothing was sent. | Take it out of the commits, or use Git LFS. | git
+remote: error: GH013: Repository rule violations found for * || Push cannot contain secrets | The host found a secret in your commits. | Nothing was sent. | Change the secret, and take it out of the commits. | git
+fatal: unable to access '*': Could not resolve host: * | The host cannot be found. | - | Test the connection and the DNS. | network
+fatal: unable to access '*': SSL certificate problem: * | The certificate of the host cannot be checked. | - | Add the authority of the host. Do not switch the check off. | git
+error: RPC failed; * || fatal: early EOF || fatal: the remote end hung up unexpectedly | The connection ended in the middle, often because of much data. | - | Try again, or fetch only the newest state. | git
+fatal: Unable to create '*/index.lock': File exists. || Another git process seems to be running in this repository | Another git runs, or one was cut off. | - | Wait. If nothing runs, remove the lock. | git
+fatal: detected dubious ownership in repository at '*' | The folder belongs to another account. | git refuses, so that a foreign project runs nothing. | Give the folder to your account, or name it under safe.directory. | files
+error: pathspec '*' did not match any file(s) known to git | There is no file or branch with this name. | - | Fetch first, and check the spelling. | git
+fatal: bad object * || error: object file * is empty || fatal: loose object * is corrupt | The history on this disk is damaged, often after a hard stop. | Commits that were only here may be lost. | Clone the project again beside it. | git
+fatal: couldn't find remote ref * | The branch does not exist at the host. | - | Check its name. | git
+fatal: 'origin' does not appear to be a git repository | No address of a host is set. | - | Connect the project with a host. | git
+fatal: The current branch * has no upstream branch. | The branch was never sent. | Nothing was sent. | Send it once with --set-upstream. | git
+Please tell me who you are. || fatal: unable to auto-detect email address | Git does not know your name and address for commits. | Nothing was recorded. | Set your name and address in Git. | git
+fatal: bad config line * in file * | The settings of git are damaged. | Git does nothing. | Correct the line. | editor
+warning: LF will be replaced by CRLF in * || CRLF will be replaced by LF | The line ends are being changed. | Only the ends of the lines change. | Settle it with .gitattributes. | -
+nothing to commit, working tree clean | Nothing has changed since the last commit. | This is no failure. | Nothing has to be done. | -
+
+@node
+! The program or the installation ended.
+npm ERR! code ERESOLVE || npm error code ERESOLVE || unable to resolve dependency tree | Two packages want different versions of a third one. | Nothing was installed. | Choose versions that fit each other. | projects
+npm ERR! code EACCES || npm error code EACCES | npm may not write in this folder, often because of an earlier sudo. | Nothing was installed. | Give the folder back to your account. Do not use sudo. | files
+npm ERR! code ENOENT || npm ERR! enoent ENOENT: no such file or directory, open '*/package.json' | There is no package.json in this folder. | Nothing was installed. | Go to the folder of the project. | projects
+npm ERR! code E404 || npm error 404 Not Found - GET * | The package does not exist, or it is private. | Nothing was installed. | Check the name, or sign in to the registry. | projects
+npm ERR! code EINTEGRITY | The fetched package differs from the lock file. | Nothing was installed. | Do not ignore it. Empty the cache and try again. | projects
+npm ERR! code ELIFECYCLE || npm ERR! Exit status * | A script of the project ended with a failure. | It stopped there. | The reason stands above. | projects
+npm ERR! code EBADENGINE || npm WARN EBADENGINE Unsupported engine || Unsupported engine | The package wants another version of Node. | It may fail. | Choose the wanted version for the project. | projects
+`npm ci` can only install packages when your package.json and package-lock.json are in sync | The lock file is older than package.json. | Nothing was installed. | Run npm install once and commit the lock file. | projects
+npm ERR! code ENOTFOUND || npm ERR! network * | The registry cannot be reached. | Nothing was installed. | Test the connection to the internet. | network
+ENOTEMPTY: directory not empty, rename '*/node_modules/*' | An installation was cut off. | The packages are incomplete. | Install them again from nothing. | projects
+Error: Cannot find module '*' || ERR_MODULE_NOT_FOUND || MODULE_NOT_FOUND | The package is not installed, or the path is wrong. | - | Install the packages of the project. | projects
+SyntaxError: Cannot use import statement outside a module || Error [ERR_REQUIRE_ESM]: * || require is not defined in ES module scope | Two ways of loading code are mixed. | - | Set "type": "module" in package.json, or change the import. | editor
+SyntaxError: Unexpected token '*' || SyntaxError: Unexpected token | The code has a mistake, or Node is too old for it. | - | Look at the named line and the version of Node. | editor
+SyntaxError: Unexpected token '<', "<!DOCTYPE "... is not valid JSON || Unexpected token < in JSON at position 0 | A page came back where data was expected, mostly an error page. | - | Look what the address really answers. | logs
+Unexpected end of JSON input | The data was cut off or empty. | - | Look at the source of the data. | -
+TypeError: Cannot read properties of undefined (reading '*') || TypeError: Cannot read property '*' of undefined | The code expects something that is not there. | The request or the program failed. | The first line of the own code below it names the place. | editor
+TypeError: * is not a function | Something else has this name, or the import is wrong. | The request or the program failed. | Look at the import. | editor
+ReferenceError: * is not defined | A name was never declared. | The request or the program failed. | Check spelling and imports. | editor
+FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory || JavaScript heap out of memory | Node has used up the memory it allows itself. | - | Raise --max-old-space-size, or look for a leak. | monitor
+UnhandledPromiseRejection: * || [UnhandledPromiseRejection | A failure was not caught. | The program ends. | Catch it, and read its reason. | editor
+Error: listen EADDRINUSE: address already in use * | The port is already taken, often by an older start. | The program does not listen. | End the older one, or choose another port. | network
+Error: listen EACCES: permission denied * | Ports below 1024 need more rights. | The program does not listen. | Use a higher port and connect a domain to it. | domains
+Error: ENOSPC: System limit for number of file watchers reached | The program watches more files than the system allows. | It no longer sees changes. | Raise fs.inotify.max_user_watches, or watch fewer folders. | terminal
+error:0308010C:digital envelope routines::unsupported || ERR_OSSL_EVP_UNSUPPORTED | An old tool wants methods that new versions of Node no longer have. | - | Update the tool, for example webpack. | projects
+gyp ERR! find Python || gyp ERR! stack Error: * || node-gyp rebuild | A package wants to be built here and lacks the tools. | The package was not installed. | Install build-essential and python3. | packages
+sh: 1: *: not found || sh: *: command not found | A script calls a program that is not installed. | It stopped there. | Install the packages of the project, also those for development. | projects
+Module not found: Error: Can't resolve '*' in '*' || Failed to resolve import "*" from "*" | The build does not find a file or package. | Nothing was built. | Check path, capitals and installed packages. | projects
+TS2307: Cannot find module '*' or its corresponding type declarations. | TypeScript does not find the package or its types. | The check failed. | Install the package, or its @types. | projects
+TS2322: Type '*' is not assignable to type '*'. | The value has another kind than the place expects. | The check failed. | Look at both kinds. | editor
+TS2339: Property '*' does not exist on type '*'. | The kind has no such property. | The check failed. | Check the spelling or the kind. | editor
+ERR_PNPM_OUTDATED_LOCKFILE || ERR_PNPM_* | pnpm stopped. The words after the number name the reason. | Nothing was installed. | Run pnpm install once, and commit the lock file. | projects
+Your lockfile needs to be updated, but yarn was run with `--frozen-lockfile`. || YN0028 | The lock file is older than package.json. | Nothing was installed. | Run yarn install once, and commit the lock file. | projects
+Error: Could not find a production build in the '.next' directory. | The program was started before it was built. | - | Build it first. | projects
+Invalid Host header || Blocked request. This host ("*") is not allowed. | The development server does not know the name of the page. | The page does not open. | Allow the name in its settings. | previews
+ERR_INVALID_URL || TypeError: Invalid URL | An address is empty or incomplete. | - | Look whether a variable is missing. | projects
+Error: self-signed certificate in certificate chain || SELF_SIGNED_CERT_IN_CHAIN | The other side uses an own authority. | - | Name its certificate in NODE_EXTRA_CA_CERTS. | -
+Error: socket hang up | The other side closed the connection without an answer. | One request failed. | Look at the log of the other side. | logs
+Error: read ECONNRESET | The other side cut the connection. | One request failed. | Look at the log of the other side. | logs
+
+@python
+! The program or the installation ended.
+ModuleNotFoundError: No module named '*' || ImportError: No module named * | The package is not installed in this environment. | - | Install it in the environment of the project. | projects
+ImportError: cannot import name '*' from '*' | The installed version does not have this name, or two files import each other. | - | Check the version and the names of your own files. | projects
+error: externally-managed-environment | The Python of the system must not be changed by pip. | Nothing was installed. | Make an environment for the project. | projects
+ERROR: Could not find a version that satisfies the requirement * || ERROR: No matching distribution found for * | The package does not exist for this version of Python. | Nothing was installed. | Check the name and the version of Python. | projects
+ERROR: Could not build wheels for *, which is required to install pyproject.toml-based projects || error: subprocess-exited-with-error || Failed building wheel for * | The package has to be built here and lacks tools. | Nothing was installed. | Install build-essential and python3-dev, or a version that is ready made. | packages
+ERROR: Cannot install * because these package versions have conflicting dependencies. || ResolutionImpossible | Two packages want different versions of a third one. | Nothing was installed. | Loosen one of the versions. | projects
+error: command 'gcc' failed || fatal error: Python.h: No such file or directory | The tools for building are missing. | Nothing was installed. | Install build-essential and python3-dev. | packages
+ERROR: THESE PACKAGES DO NOT MATCH THE HASHES FROM THE REQUIREMENTS FILE. | The fetched package differs from the expected one. | Nothing was installed. | Do not ignore it. Find out why it differs. | projects
+IndentationError: * || TabError: inconsistent use of tabs and spaces in indentation | The lines are indented wrongly. | - | Use four spaces everywhere. | editor
+SyntaxError: invalid syntax | The code has a mistake, or Python is too old for it. | - | Look at the named line and the one before. | editor
+NameError: name '*' is not defined | A name was never declared. | - | Check spelling and imports. | editor
+TypeError: '*' object is not * || TypeError: unsupported operand type(s) for * | A value has another kind than expected, often None. | - | Look where the value comes from. | editor
+AttributeError: '*' object has no attribute '*' || AttributeError: module '*' has no attribute '*' | The thing has no such part. Often a file of yours has the name of a package. | - | Check the kind and the names of your files. | editor
+KeyError: * | A key or a variable of the environment is missing. | - | Set the variable, or use get. | projects
+IndexError: list index out of range | The list is shorter than expected. | - | Check for an empty list. | editor
+ValueError: * | A value has the right kind but does not fit. | - | The words behind it name the value. | editor
+RecursionError: maximum recursion depth exceeded | A function calls itself without an end. | - | Look at the condition for its end. | editor
+MemoryError | The program wanted more memory than there is. | - | Work on smaller parts. | monitor
+UnicodeDecodeError: '*' codec can't decode byte * | The text is written in another encoding. | - | Name the encoding, mostly utf-8. | editor
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0) | The answer was empty or no JSON. | - | Look at what really came back. | logs
+requests.exceptions.SSLError: * || ssl.SSLCertVerificationError: * | The certificate of the other side cannot be checked. | No connection was made. | Update certifi, or name the own authority. | -
+requests.exceptions.ConnectionError: * || urllib3.exceptions.MaxRetryError: * | The other side cannot be reached. | No connection was made. | Test the connection. | network
+OSError: [Errno 98] Address already in use | The port is already taken. | The program does not listen. | End the older one, or choose another port. | network
+django.core.exceptions.ImproperlyConfigured: * | A setting of Django is missing or wrong. | - | The words behind it name the setting. | projects
+DisallowedHost at / || Invalid HTTP_HOST header: '*'. You may need to add '*' to ALLOWED_HOSTS. | Django does not know the name of the page. | Visitors see 400. | Add the name to ALLOWED_HOSTS. | projects
+django.db.utils.OperationalError: * || sqlalchemy.exc.OperationalError: * | The database does not answer or refuses. | - | The words behind it are those of the database. Look them up as well. | databases
+django.db.utils.ProgrammingError: relation "*" does not exist || You have * unapplied migration(s). | The tables are older than the code. | - | Run the migrations. | projects
+[CRITICAL] WORKER TIMEOUT (pid:*) || Worker (pid:*) was sent SIGKILL! Perhaps out of memory? | A request took too long or needed too much memory. | This request failed, the program goes on. | Look for the slow request. | logs
+jinja2.exceptions.TemplateNotFound: * | The page template does not exist at this place. | One page failed. | Check the folder templates. | files
+
+@php
+! The page is empty or shows an error.
+PHP Fatal error: Uncaught Error: Call to undefined function *() | An extension of PHP is missing. | - | Install the package of the extension. | packages
+PHP Fatal error: Allowed memory size of * bytes exhausted (tried to allocate * bytes) || Allowed memory size of * bytes exhausted | The page needs more memory than allowed. | - | Raise memory_limit, or load less at once. | editor
+PHP Fatal error: Maximum execution time of * seconds exceeded || Maximum execution time of * seconds exceeded | The page needs too long. | - | Look for the slow part. | logs
+PHP Parse error: syntax error, unexpected * | The code has a mistake. | - | Look at the named line. | editor
+PHP Warning: require(*): Failed to open stream: No such file or directory || require(vendor/autoload.php): Failed to open stream | The packages of the project are not installed. | - | Run composer install. | projects
+SQLSTATE[HY000] [2002] Connection refused || SQLSTATE[HY000] [2002] * | The database does not answer at this address. | - | Check address and service. Inside a container, localhost is the container. | databases
+SQLSTATE[HY000] [1045] Access denied for user '*' | The password of the database is wrong. | - | Check the settings of the page. | databases
+Error establishing a database connection | WordPress cannot reach its database. | The whole site is down. | Check that the database runs, and the settings in wp-config.php. | databases
+The stream or file "*/storage/logs/laravel.log" could not be opened | Laravel may not write in its folder. | - | Give storage and bootstrap/cache to the account of PHP. | files
+No application encryption key has been specified. | Laravel lacks its key. | - | Make one with php artisan key:generate. | projects
+419 Page Expired | The form was open for too long, or cookies do not reach the page. | Nothing was stored. | Load the page again. | -
+server reached pm.max_children setting (*), consider raising it | All places for requests are in use. | Visitors wait. | Look for slow pages first. | monitor
+Your requirements could not be resolved to an installable set of packages. | The versions of the packages contradict each other, or PHP has another version. | Nothing was installed. | Read the numbered problems below it. | projects
+
+@java
+! The program ended or failed at this place.
+java.lang.OutOfMemoryError: Java heap space || java.lang.OutOfMemoryError: GC overhead limit exceeded | The memory that Java allows itself is used up. | - | Raise -Xmx, but keep it below the limit of the container. | monitor
+java.lang.OutOfMemoryError: Metaspace || java.lang.OutOfMemoryError: unable to create native thread | Too many classes or threads. | - | Look for a leak, or raise the limit. | monitor
+java.lang.NullPointerException | The code expects something that is not there. | One request or the program failed. | The first own line below it names the place. | editor
+java.lang.ClassNotFoundException: * || java.lang.NoClassDefFoundError: * | A library is missing. | - | Check the dependencies. | projects
+java.lang.UnsupportedClassVersionError: * | The program needs a newer Java. | It does not start. | Install the wanted version. | projects
+java.net.BindException: Address already in use | The port is already taken. | The program does not listen. | End the older one, or choose another port. | network
+java.sql.SQLException: * || org.postgresql.util.PSQLException: * | The database refuses or does not answer. | - | The words behind it are those of the database. | databases
+Error: Unable to access jarfile * | The file does not exist at this place. | It does not start. | Check the path. | files
+
+@go
+! The program ended or was not built.
+panic: runtime error: invalid memory address or nil pointer dereference || [signal SIGSEGV: segmentation violation * | The code uses something that is not there. | The program ends. | The first own file below it names the place. | editor
+panic: runtime error: index out of range [*] with length * | A list is shorter than expected. | The program ends. | Look at the named line. | editor
+fatal error: all goroutines are asleep - deadlock! | All parts wait for each other. | The program ends. | Look at channels and locks. | editor
+go: cannot find main module, but found * || go.mod file not found in current directory or any parent directory | The folder is no project of Go. | Nothing was built. | Go to the folder with go.mod. | projects
+cannot find package "*" || no required module provides package * | A package is missing in go.mod. | Nothing was built. | Run go mod tidy. | projects
+context deadline exceeded | Something took longer than allowed. | This one step failed. | Look what it was waiting for. | logs
+
+@other
+! This one step failed.
+error while loading shared libraries: *: cannot open shared object file: No such file or directory | A library that the program needs is missing. | The program does not start. | Install the package that holds the library. | packages
+version `GLIBC_*' not found (required by *) | The program was made for a newer system. | The program does not start. | Take a version for your system, or run it in a container. | containers
+rsync error: some files/attrs were not transferred (see previous errors) (code 23) | Some files could not be read or written. | The others were transferred. | The lines above name the files. | files
+rsync: connection unexpectedly closed (* bytes received so far) | The other side ended, or rsync is not installed there. | The transfer is incomplete. | Install rsync on both sides, and try again. | packages
+curl: (6) Could not resolve host: * | There is no address for this name. | - | Check the spelling and the DNS. | network
+curl: (7) Failed to connect to * port * after * ms: * | Nobody answers at this address and port. | - | Check service and firewall. | network
+curl: (22) The requested URL returned error: * | The server answered with a failure. | - | Look the number up. | -
+curl: (28) Operation timed out after * milliseconds with * bytes received || curl: (28) * | It took too long. | - | Test the connection. | network
+curl: (35) * | The encryption could not be agreed on. | - | Check the port and the versions. | -
+curl: (51) * || curl: (60) SSL certificate problem: * | The certificate cannot be checked. | - | Renew it, or add its authority. Do not switch the check off. | domains
+curl: (52) Empty reply from server | The program closed the connection without an answer. | - | Look at its log. | logs
+curl: (56) Recv failure: Connection reset by peer | The other side cut the connection. | - | Look at its log. | logs
+tar: Exiting with failure status due to previous errors || tar: Cannot open: * | Some files could not be read or written. | The archive may be incomplete. | The lines above name the files. | files
+gzip: stdin: not in gzip format || tar: This does not look like a tar archive | The file is something else, perhaps an error page that was saved. | Nothing was unpacked. | Look at the first lines of the file. | files
+unzip: cannot find or open * || End-of-central-directory signature not found | The file is missing, incomplete or no zip archive. | Nothing was unpacked. | Fetch it again. | files
+mount: *: wrong fs type, bad option, bad superblock on *, missing codepage or helper program, or other error | The disk has no file system that is known here, or it is damaged. | The disk is not mounted. | Look at its content under Disks. Do not format it if data may be on it. | disks
+mount: *: special device * does not exist || can't find UUID=* | The disk is not connected, or it got another mark. | The disk is not mounted. | Compare /etc/fstab with the list of disks. | disks
+umount: *: target is busy. | A program still uses the disk. | It stays mounted. | Find the program and end it. | disks
+crontab: * errors in crontab file, can't install. || bad minute || bad command | A line of the schedule is written wrongly. | The old schedule stays. | Five fields come before the command. | automation
+make: *** No rule to make target '*'. Stop. | There is no such target, or the folder is wrong. | Nothing was built. | Look at the names in the Makefile. | projects
+make: *** [*] Error * | A command of the build ended with a failure. | The build stopped. | The reason stands above. | projects
+-bash: syntax error near unexpected token '*' || syntax error: unexpected end of file | A quotation mark or bracket is missing. | The command did not run. | Look at quotation marks and brackets. | terminal
+-bash: !*: event not found | The exclamation mark has a meaning of its own in the shell. | The command did not run. | Put the text in single quotation marks. | terminal
+bad interpreter: No such file or directory || /bin/bash^M: bad interpreter | The first line of the script names a program that does not exist, often because of line ends of Windows. | The script did not run. | Save it with line ends of Linux. | editor
+ufw: command not found || Firewall not enabled (skipping reload) | This firewall is not installed or not switched on. | Nothing was changed. | NOVA shows which firewall runs here. | security
+COMPOSER_* || Composer could not find a composer.json file in * | The folder is no project of PHP. | Nothing was installed. | Go to the folder of the project. | projects
+ERROR: for * Cannot start service *: * | A service of the stack did not start. The reason stands at the end. | The others may run. | Look up the last part as well. | containers
+bundler: command not found: * || Could not find * in any of the sources || Bundler::GemNotFound | The gems of the project are not installed. | - | Run bundle install. | projects
+PG::ConnectionBad: * || ActiveRecord::ConnectionNotEstablished | The database does not answer. | - | Check its service and address. | databases
+ActiveRecord::PendingMigrationError | The tables are older than the code. | The page does not open. | Run the migrations. | projects
+A server is already running. Check */tmp/pids/server.pid. | The program runs, or it was cut off. | It does not start a second time. | Look whether it runs. Otherwise remove the file. | files
+error[E*]: * || error: could not compile `*` | The code of Rust has a mistake. | Nothing was built. | rustc --explain with the number says more. | editor
+error: linker `cc` not found | The tools for building are missing. | Nothing was built. | Install build-essential. | packages

@@ -1,0 +1,42 @@
+{
+  "intro": "See what runs in the background, and start it again when it stops.",
+  "parts": [
+    {
+      "at": "search",
+      "text": "Finds a service by its name."
+    },
+    {
+      "at": "column.state",
+      "text": "Whether it runs. Failed ones need a look."
+    },
+    {
+      "at": "column.since",
+      "text": "Since when. A short time can mean that it keeps stopping."
+    },
+    {
+      "at": "column.memory",
+      "text": "How much memory it takes."
+    }
+  ],
+  "words": [
+    {
+      "word": "Service",
+      "text": "A program that runs without a window and can start with the server."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "See why a service stopped",
+      "to": "do:services/failed"
+    },
+    {
+      "text": "Let my program run all the time",
+      "to": "do:services/new"
+    },
+    {
+      "text": "Restart the server",
+      "to": "do:services/power"
+    }
+  ],
+  "article": "services"
+}

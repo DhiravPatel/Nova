@@ -99,6 +99,8 @@ func TestGIT04_T02_SecretFoundAndMarked(t *testing.T) {
 		t.Fatalf("%s", raw)
 	}
 	in["harmless"] = []string{found.Findings[0].Mark}
+	b.Dev.Refused("git.commit", in, "", "INVALID") // everybody can read why
+	in["reason"] = "A value for tests"
 	b.Dev.Do("git.commit", in, "", nil)
 }
 

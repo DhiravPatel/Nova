@@ -67,7 +67,8 @@ type module struct {
 	k   *core.Kernel
 	now func() time.Time
 	// local reads without the helper, for tests exchangeable
-	local func() (*stoapi.Facts, error)
+	local   func() (*stoapi.Facts, error)
+	swapNow func() (used, total int64, ok bool)
 
 	mu     sync.Mutex
 	facts  *stoapi.Facts
@@ -83,13 +84,16 @@ var volatile = []string{`
 CREATE TABLE sto_samples (disk TEXT NOT NULL, hour TEXT NOT NULL, used INTEGER NOT NULL, PRIMARY KEY (disk, hour)) STRICT, WITHOUT ROWID;
 CREATE TABLE sto_warned (disk TEXT NOT NULL, kind TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (disk, kind)) STRICT;
 CREATE TABLE sto_maps (person TEXT NOT NULL, path TEXT NOT NULL, at TEXT NOT NULL, map TEXT NOT NULL, PRIMARY KEY (person, path, at)) STRICT;
+`, `
+CREATE TABLE sto_swap (hour TEXT PRIMARY KEY, least INTEGER NOT NULL, most INTEGER NOT NULL, total INTEGER NOT NULL) STRICT, WITHOUT ROWID;
+CREATE TABLE sto_weekly (at TEXT PRIMARY KEY) STRICT, WITHOUT ROWID;
 `}
 
 // Register adds the module to Core.
 func Register(k *core.Kernel) error { _, err := register(k); return err }
 
 func register(k *core.Kernel) (*module, error) {
-	m := &module{k: k, now: time.Now, rescue: map[string]bool{}, said: map[string]bool{}, maps: map[string]*running{}}
+	m := &module{k: k, now: time.Now, swapNow: swapNow, rescue: map[string]bool{}, said: map[string]bool{}, maps: map[string]*running{}}
 	m.local = func() (*stoapi.Facts, error) {
 		l, err := disks.List()
 		return &stoapi.Facts{Disks: l, Unmounted: []disks.Part{}, Deleted: []disks.OpenDeleted{}}, err
@@ -109,6 +113,10 @@ func register(k *core.Kernel) (*module, error) {
 	core.Handle(k, core.Action{Name: "disks.list", Feature: "STO-01"}, m.list)
 	m.counting()
 	m.rescuing()
+	m.preparing()
+	if err := m.tidying(); err != nil {
+		return nil, err
+	}
 	k.OnStart(func(ctx context.Context) error { k.Go(m.look); return nil })
 	k.Every(20*time.Second, m.look)
 	return m, nil
@@ -248,6 +256,7 @@ func (m *module) look(ctx context.Context) {
 		_, _ = m.k.Volatile.Exec(ctx, `INSERT INTO sto_samples VALUES (?,?,?) ON CONFLICT DO UPDATE SET used=excluded.used`, key(d), hour, d.Used)
 	}
 	_, _ = m.k.Volatile.Exec(ctx, `DELETE FROM sto_samples WHERE hour < ?`, m.now().UTC().AddDate(0, 0, -keepDays-1).Format("2006-01-02T15"))
+	m.noteSwap(ctx)
 	for _, d := range m.of(ctx, f, 30) {
 		m.tell(ctx, d)
 	}

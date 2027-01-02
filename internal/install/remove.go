@@ -24,6 +24,7 @@ import (
 	"github.com/nova-desktop/nova/internal/entrance"
 	"github.com/nova-desktop/nova/internal/fault"
 	web "github.com/nova-desktop/nova/internal/helper/entrance"
+	"github.com/nova-desktop/nova/internal/helper/safety"
 	"github.com/nova-desktop/nova/internal/paths"
 )
 
@@ -205,6 +206,15 @@ func (r *remover) gone(kind, name string) error {
 
 // stop ends first what watches and starts things, then what serves them.
 func (r *remover) stop() error {
+	k := safety.Here()
+	k.Dir = filepath.Join(r.d.State, "helper", "safety")
+	back, err := k.ReturnAll(r.ctx, who())
+	for _, b := range back {
+		fmt.Fprintln(r.out, "  Nobody had confirmed this change yet, so the state from before is back: "+b)
+	}
+	if err != nil { // NOVA can still go; the person has to look
+		fmt.Fprintln(r.out, "  A change that nobody had confirmed could not be taken back completely. Check SSH and the firewall: "+err.Error())
+	}
 	patterns := []string{"nova-updater-resume.service", "nova-updater.service", "nova-updater-watch.service", "nova-helper.socket", "nova-helper.service",
 		"nova-core.socket", "nova-core.service", "nova-web.service", "nova-private.service", "nova-preview.service", "nova-broker.socket", "nova-broker.service",
 		"nova-sender.socket", "nova-sender.service", "nova-data.socket", "nova-data.service", "nova-names.socket", "nova-names.service",

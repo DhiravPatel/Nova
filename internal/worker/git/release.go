@@ -80,7 +80,7 @@ func (m *Module) talk(ctx context.Context, r *Repo, at Address, access Access, a
 	if err != nil {
 		return answer{}, err
 	}
-	a, err := m.run(ctx, call{repo: r, args: args, env: env, own: door.own(), limit: time.Hour, still: silent})
+	a, err := m.run(ctx, call{repo: r, args: args, env: env, own: door.own(), conf: door.conf, limit: time.Hour, still: silent})
 	door.end(err == nil && a.code == 0)
 	if err != nil {
 		return a, err
@@ -403,7 +403,7 @@ func (m *Module) moduleNames(ctx context.Context, r *Repo, inner, blob string) m
 func (m *Module) within(ctx context.Context, r *Repo, inner, path, name string) (*Repo, string, error) {
 	base := inner
 	if base == "" {
-		base = filepath.Join(r.Dir, ".git")
+		base = r.common
 	}
 	look := func(root, rel string) (string, bool) {
 		d, err := safefs.Open(safefs.Name(root))
@@ -436,7 +436,7 @@ func (m *Module) within(ctx context.Context, r *Repo, inner, path, name string) 
 
 // judge is open for the folder of a repository inside.
 func (m *Module) judge(ctx context.Context, git string, trusted bool) (*Repo, error) {
-	r := &Repo{Dir: git, Trusted: trusted}
+	r := &Repo{Dir: git, Trusted: trusted, git: git, common: git}
 	if trusted {
 		return r, nil
 	}

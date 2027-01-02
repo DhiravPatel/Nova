@@ -65,6 +65,10 @@ func Unavailable(part string) *Fault {
 	return New(503, "PART-UNAVAILABLE", part+" does not answer right now.", "Try again in a few seconds. Your projects keep running.")
 }
 
+// CoreAway is Unavailable for Core itself. What only follows the state of the
+// server is asked again by the page as soon as Core is back.
+func CoreAway() *Fault { return Unavailable("NOVA's core").With("part", "core") }
+
 func (f *Fault) clone() *Fault {
 	n := *f
 	n.Data = make(map[string]any, len(f.Data)+1)

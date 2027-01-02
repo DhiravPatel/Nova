@@ -127,7 +127,7 @@ const (
 
 // Check refuses what no reader should try.
 func (q *Query) Check() error {
-	bad := func(m string) error { return fault.Invalid("text", m) }
+	bad := func(m string) *fault.Fault { return fault.Invalid("text", m) }
 	if q.From < 0 || q.To < 0 || q.Hits < 0 || q.Hits > mostHits || q.Step < 0 || q.Bytes < 0 || q.Step > 0 && q.Step < int64(time.Second) {
 		return fault.Invalid("period", "Choose a period.")
 	}
@@ -149,7 +149,7 @@ func (q *Query) Check() error {
 	}
 	if q.Expr != "" {
 		if _, err := regexp.Compile("(?i)" + q.Expr); err != nil {
-			return bad("This pattern cannot be read.").(*fault.Fault).WithDetail(err.Error())
+			return bad("This pattern cannot be read.").WithDetail(err.Error())
 		}
 	}
 	return nil

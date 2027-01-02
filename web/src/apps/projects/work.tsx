@@ -1,6 +1,7 @@
+import { UsersRound } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { useT } from '@/i18n';
-import { openApp, useAction, useStream, type Fault, type Job } from '@/sdk';
+import { openApp, useAction, useHere, useStream, type Fault, type Job } from '@/sdk';
 import { Button, Dialog, JobProgress, Notice, State as Mark, streamState } from '@/ui';
 import type { LivePart, Project } from './types.ts';
 
@@ -22,7 +23,7 @@ export function PartMark({ part }: { part: LivePart }) {
   return <Mark tone={n.reason === 'exit' && n.code === 0 ? 'off' : 'danger'}>{t(`ended.${n.reason!}`, { code: String(n.code) })}</Mark>;
 }
 
-const tones = { creating: 'busy', incomplete: 'warning', ready: 'off', running: 'success', degraded: 'danger' } as const;
+const tones = { creating: 'busy', incomplete: 'warning', ready: 'off', running: 'success', degraded: 'danger', archived: 'off' } as const;
 export function ProjectMark({ project }: { project: Project }) {
   const t = useT('prj');
   return project.busy ? <Mark tone="busy">{t('state.busy')}</Mark> : <Mark tone={tones[project.state]}>{t(`state.${project.state}`)}</Mark>;
@@ -75,4 +76,11 @@ export function useStack() {
     const word = (id: string) => (t.has(`stack.${id}`) ? t(`stack.${id}`) : id);
     return [...new Set([p.framework, p.language].filter(Boolean).map(word))].join(', ');
   }, [t]);
+}
+
+/** Who else has the project open now (COL-01). */
+export function Others({ id }: { id: string }) {
+  const t = useT('prj');
+  const l = useHere('project', id);
+  return l.length ? <span className="inline-flex items-center gap-1 text-small text-soft"><UsersRound size={14} aria-hidden /><span className="max-w-40 truncate">{t('people.open', { names: l.map((p) => p.name).join(', ') })}</span></span> : null;
 }

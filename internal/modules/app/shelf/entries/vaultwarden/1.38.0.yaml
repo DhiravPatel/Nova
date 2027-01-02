@@ -1,0 +1,19 @@
+services:
+  web:
+    image: vaultwarden/server:1.38.0-alpine@sha256:2a74f1a9c84a5c51a516e506628b0ceadc4b86d59612857a724f4a0f91aa9707
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      DOMAIN: "${NOVA_URL}"
+      ADMIN_TOKEN: "${ADMIN_TOKEN}"
+      SIGNUPS_ALLOWED: "false"
+    volumes:
+      - data:/data
+    healthcheck:
+      test: ["CMD", "/healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+volumes:
+  data: {}

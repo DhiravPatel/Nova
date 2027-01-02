@@ -378,3 +378,17 @@ func TestTRM10_KeysAndImport(t *testing.T) {
 		t.Fatal("the import ran a command")
 	}
 }
+
+// An identity that could not be taken out is not reported as forgotten.
+func TestTRM10_ForgetTellsFailures(t *testing.T) {
+	r := Remote{Dir: t.TempDir()}
+	if err := r.Forget("a.example", 22); err != nil {
+		t.Error("nothing was known, which is fine:", err)
+	}
+	if err := os.Mkdir(r.own(), 0o700); err != nil { // cannot be read as a file
+		t.Fatal(err)
+	}
+	if r.Forget("a.example", 22) == nil {
+		t.Error("it says that the identity is forgotten")
+	}
+}

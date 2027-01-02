@@ -8,7 +8,7 @@ import { KeepDialog } from './Keep.tsx';
 import { PlanState } from './Overview.tsx';
 import { PlanForm } from './PlanForm.tsx';
 import type { Overview, Plan, Test } from './types.ts';
-import { HealthMark, keepWords, targetName, useGo } from './work.tsx';
+import { HealthMark, isVolume, keepWords, targetName, useGo } from './work.tsx';
 
 export function PlanPage({ o, id }: { o: Overview; id: string }) {
   const t = useT('bkp');
@@ -36,7 +36,7 @@ export function PlanPage({ o, id }: { o: Overview; id: string }) {
         {covers.length === 0 ? <p className="text-soft">{t('plan.coversNothing')}</p> : (
           <List label={t('plan.covers')} items={covers} itemKey={(c) => `${c.kind} ${c.id} ${c.dir ?? ''}`} render={(c) => (
             <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-              <span className="min-w-0 [overflow-wrap:anywhere]">{c.kind === 'records' ? t('kind.records') : c.kind === 'database' ? t('part.database', { name: display(c.name) }) : display(c.kind === 'folder' ? (c.dir ?? c.name) : c.name)}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{c.kind === 'records' ? t('kind.records') : c.kind === 'database' ? t(isVolume(c.id) ? 'part.volume' : 'part.database', { name: display(c.name) }) : display(c.kind === 'folder' ? (c.dir ?? c.name) : c.name)}</span>
               <span className="text-small text-soft">{c.last ? t('plan.coverLast', { time: format.ago(c.last) }) : t('plan.coverNever')}</span>
               {!!c.also?.length && <span className="w-full text-small text-soft">{t('plan.also', { list: format.list(c.also) })}</span>}
             </div>

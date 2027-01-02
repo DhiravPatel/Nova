@@ -1,0 +1,54 @@
+{
+  "intro": "See what protects this server, and what to do next.",
+  "parts": [
+    {
+      "at": "section.score",
+      "text": "What helps the most, in the right order."
+    },
+    {
+      "at": "section.firewall",
+      "text": "Which doors are open, and for whom."
+    },
+    {
+      "at": "section.outside",
+      "text": "What the internet really reaches."
+    },
+    {
+      "at": "section.ssh",
+      "text": "How people sign in to the server itself."
+    },
+    {
+      "at": "section.blocks",
+      "text": "Addresses that tried too often and are kept out."
+    },
+    {
+      "at": "section.signins",
+      "text": "Who was here, and what was new about it."
+    },
+    {
+      "at": "section.weaknesses",
+      "text": "Installed programs with known security holes."
+    }
+  ],
+  "words": [
+    {
+      "word": "Firewall",
+      "text": "Decides which connections from outside are let in."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "See what to do first",
+      "to": "do:security/score"
+    },
+    {
+      "text": "Close a port",
+      "to": "do:security/firewall"
+    },
+    {
+      "text": "See who signed in",
+      "to": "do:security/signins"
+    }
+  ],
+  "article": "security"
+}

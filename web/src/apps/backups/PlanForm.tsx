@@ -6,7 +6,7 @@ import { display } from '@/shared/names';
 import { Bytes, Button, Checkbox, Choice, Dialog, Disclosure, Field, Form, IconButton, Notice, NumberInput, Segmented, Select, TextArea, TextInput } from '@/ui';
 import { KeepFields } from './Keep.tsx';
 import type { Estimate, Every, Folder, Keep, Often, Overview, Plan, PlanOut, Size } from './types.ts';
-import { clock, keepWords, targetName, useProjects } from './work.tsx';
+import { clock, isVolume, keepWords, targetName, useProjects } from './work.tsx';
 
 interface Thing { key: string; name: string; input: { project: string } | { folder: Folder } }
 
@@ -120,7 +120,7 @@ export function PlanForm({ o, plan, onDone, onCancel }: { o: Overview; plan?: Pl
           ))}
           {servers.map((d) => (
             <li key={`database ${d.id}`} className="py-1.5">
-              {everything ? <span className="[overflow-wrap:anywhere]">{t('what.database', { name: display(d.name) })}</span> : <Checkbox label={t('what.database', { name: display(d.name) })} hint={t('what.databaseHint')} checked={databases.includes(d.id)} onChange={(v) => setDatabases(toggle(databases, d.id, v))} />}
+              {everything ? <span className="[overflow-wrap:anywhere]">{t(isVolume(d.id) ? 'part.volume' : 'what.database', { name: display(d.name) })}</span> : <Checkbox label={t(isVolume(d.id) ? 'part.volume' : 'what.database', { name: display(d.name) })} hint={t(isVolume(d.id) ? 'what.volumeHint' : 'what.databaseHint')} checked={databases.includes(d.id)} onChange={(v) => setDatabases(toggle(databases, d.id, v))} />}
             </li>
           ))}
           <li className="py-1.5"><Checkbox label={t('kind.records')} hint={t('what.recordsHint')} checked={records} onChange={setRecords} /></li>

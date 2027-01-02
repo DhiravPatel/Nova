@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/godbus/dbus/v5"
+	"golang.org/x/sys/unix"
 
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/modules/svc/units"
@@ -90,6 +91,36 @@ type monotonic struct {
 	Usec uint64
 }
 
+// clocks are the moments at which the timer runs out, up after systemd started.
+// Each time systemd reads its definitions again, for example because a package
+// is installed, it counts OnActiveSec from the beginning, so that the old state
+// would come back later and later. OnStartupSec names a fixed moment. But a
+// moment that passes while systemd reads is skipped; for that there is the
+// other one.
+func clocks(up, d time.Duration) []monotonic {
+	return []monotonic{{"OnStartupSec", uint64((up + d).Microseconds())}, {"OnActiveSec", uint64((d + 5*time.Second).Microseconds())}}
+}
+
+// uptime is the time since systemd started, by the clock that nobody can set.
+func uptime(ctx context.Context, b *units.Bus) (time.Duration, error) {
+	var x dbus.Variant
+	err := b.Conn().Object("org.freedesktop.systemd1", "/org/freedesktop/systemd1").CallWithContext(ctx, "org.freedesktop.DBus.Properties.Get", 0,
+		"org.freedesktop.systemd1.Manager", "UserspaceTimestampMonotonic").Store(&x)
+	if err != nil {
+		return 0, err
+	}
+	began, ok := x.Value().(uint64)
+	var now unix.Timespec
+	if err := unix.ClockGettime(unix.CLOCK_MONOTONIC, &now); err != nil {
+		return 0, err
+	}
+	up := time.Duration(now.Nano()) - time.Duration(began)*time.Microsecond
+	if !ok || up < 0 {
+		return 0, errors.New("the start of systemd is not known")
+	}
+	return up, nil
+}
+
 func v(x any) dbus.Variant { return dbus.MakeVariant(x) }
 
 // Arm starts a timer that belongs to systemd and writes the unit for a start
@@ -122,13 +153,17 @@ func (m *Linux) Arm(ctx context.Context, d time.Duration) error {
 	for _, n := range []string{timer + ".timer", timer + ".service"} {
 		_ = b.ResetFailed(ctx, n) // of an earlier change
 	}
+	up, err := uptime(ctx, b)
+	if err != nil {
+		return err
+	}
 	service := []property{{"Description", v("NOVA safety timer: puts the state from before back")}, {"Type", v("oneshot")}, {"CollectMode", v("inactive-or-failed")},
 		{"ExecStart", v([]start{{m.Program, []string{m.Program, "safety-return"}, false}})}}
 	if len(m.Env) > 0 {
 		service = append(service, property{"Environment", v(m.Env)})
 	}
 	props := []property{{"Description", v("NOVA safety timer")}, {"CollectMode", v("inactive-or-failed")}, {"RemainAfterElapse", v(false)}, {"AccuracyUSec", v(uint64(100_000))},
-		{"TimersMonotonic", v([]monotonic{{"OnActiveSec", uint64(d.Microseconds())}})}}
+		{"TimersMonotonic", v(clocks(up, d))}}
 	for try := 0; ; try++ {
 		err = b.Transient(ctx, timer+".timer", props, []aux{{timer + ".service", service}})
 		var e dbus.Error

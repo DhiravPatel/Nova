@@ -1,7 +1,7 @@
 import type { Job } from '@/sdk';
 import { defineMock, fault, type MockStream } from '@/mock';
-import { versions } from './mock-versions.ts';
-import type { DepsOut, Env, Environment, Look, LivePart, Needs, Plan, Project, Runtimes, Row, Template, VariableSet } from './types.ts';
+import { versions } from './versions.fixture.ts';
+import type { DepsOut, Env, Environment, Look, LivePart, Member, Members, MemberSet, Needs, Plan, Project, Ready, ReadyPoint, RestPlan, Runtimes, Row, Template, VariableSet } from './types.ts';
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 const home = '/home/robin/projects';
@@ -115,6 +115,10 @@ export default defineMock((api) => {
     emit('project.variables-changed', { kind: 'project', id: p.id, name: p.name });
     return x.secret ? { stored: [{ id: 's9', env: 'development', version: 1, new: true }] } : { before: { development: was?.value ?? null } };
   });
+  handle('projects.variables.earlier', () => ({ values: [
+    { value: 'https://shop.example', at: new Date(Date.now() - 3_600_000).toISOString(), by: 'Ada' },
+    { value: 'http://localhost:3000', at: new Date(Date.now() - 86_400_000).toISOString(), by: 'Ben' },
+  ] }));
   handle('projects.variables.file', (i) => ({ file: (i as { file: string }).file, count: 1, absent: ['MAIL_TOKEN'] }));
   handle('projects.start', (i) => {
     const p = need(i);
@@ -149,6 +153,45 @@ s.send({ seq: 1, live: true, entries: ['▲ Next.js 16', '✓ Ready in 1.2 s', '
     const f = { kind: 'folder', name: p.dir, bytes: 48_200_000 };
     return done(p, 'projects.delete', `Delete “${p.name}”`, { removed: [{ kind: 'programs' }, { kind: 'ports' }, ...(folder ? [f] : []), { kind: 'entry', name: p.name }], stayed: folder ? [] : [f], ...(folder && { undo: 'u2' }) });
   });
+
+  let members: Member[] = [
+    { person: 'robin', name: 'Robin Example', role: 'Owner', account: true, whole: true, single: false, self: true, may: false }, { person: 'kim', name: 'Kim Example', role: 'Developer', account: true, whole: false, single: false, self: false, may: true },
+  ];
+  const others: Member[] = [{ person: 'lee', name: 'Lee Example', account: false, whole: false, single: false, self: false, may: true }];
+  handle('projects.members', (): Members => ({ members, may: true, roles: ['Developer', 'Operator', 'Viewer', 'Guest'], people: others.filter((o) => !members.some((x) => x.person === o.person)), roster: true, account: 'robin' }));
+  handle('projects.members.set', (i): MemberSet => {
+    const x = i as { person: string; role: string; anyway?: boolean };
+    const was = members.find((y) => y.person === x.person) ?? others.find((y) => y.person === x.person)!;
+    if (x.role === 'Developer' && !was.account && !x.anyway) throw fault('PRJ-07-E1', `${was.name} has no account on this server.`, { next: 'Terminal and files need one.', status: 409, data: { name: was.name, manage: true } });
+    members = [...members.filter((y) => y !== was), { ...was, role: x.role }];
+    emit('project.member-changed', { kind: 'project', id: need(i).id, name: '' });
+    return { person: was.person, name: was.name, before: was.role ?? '', role: x.role };
+  });
+  handle('projects.members.remove', (i, c): MemberSet => {
+    const was = members.find((y) => y.person === (i as { person: string }).person)!;
+    c.confirm('Disrupt', was.name);
+    members = members.filter((y) => y !== was);
+    emit('project.member-changed', { kind: 'project', id: need(i).id, name: '' });
+    return { person: was.person, name: was.name, before: was.role ?? '', role: '' };
+  });
+  let points: ReadyPoint[] = [{ id: 'backup', state: 'open' }, { id: 'secrets', state: 'ok' }, { id: 'logs', state: 'ok' }, { id: 'certificate', state: 'unknown', reason: { code: 'PRJ-13-E1', message: 'The certificate could not be checked.' } as never }];
+  let level: Ready['level'] | '' = '';
+  const ready = (): Ready => ({ level: level || 'public', own: !!level, ready: points.every((x) => x.state === 'ok' || x.decided), points });
+  handle('projects.readiness', ready);
+  handle('projects.readiness.level', (i) => { level = (i as { level: Ready['level'] }).level; return ready(); });
+  handle('projects.readiness.decide', (i) => {
+    const x = i as { point: string; as: string; note: string };
+    points = points.map((y) => (y.id === x.point ? { ...y, decided: x.as ? { as: x.as as 'elsewhere', note: x.note, by: 'Robin Example', at: ago(0) } : undefined } : y));
+    return ready();
+  });
+  handle('projects.rest.look', (i): RestPlan => { const p = need(i); return { project: p.id, name: p.name, parts: p.parts.map((x) => x.name), ports: p.ports.map((x) => x.port), apps: [], addresses: ['www.example.org'], depends: p.id === 'website1' ? [{ name: 'shop-api', what: 'port', says: 'shop-api uses port 3000 of website.' }] : [], uses: [], backups: true }; });
+  handle('projects.rest', (i, c) => {
+    const p = need(i);
+    c.confirm('Disrupt', p.name);
+    put(p, { state: 'archived', parts: p.parts.map((x) => ({ ...x, wanted: false, now: undefined })) });
+    return done(p, 'projects.rest', `Put “${p.name}” to rest`, { project: p.id, copy: 'c1', stopped: ['web'], ports: [3000], notes: [] });
+  });
+  handle('projects.wake', (i) => { const p = need(i); up(p); return done(p, 'projects.wake', `Wake “${p.name}”`, { project: p.id, stopped: [], ports: [], notes: [] }); });
 
   let last: DepsOut = { manager: 'npm', changed: 312, total: 312, ms: 18_400, ran: [], asks: [{ package: 'sharp', commands: ['node install/check'], known: false }], weaknesses: [{ package: 'lodash', severity: 'high', fix: true }], checked: true, loose: false, undo: true };
   let use = '24.1.0';

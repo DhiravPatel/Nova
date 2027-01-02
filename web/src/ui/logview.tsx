@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowDown, ArrowUp, ArrowDownToLine, Download, Minus, OctagonX, TriangleAlert, WrapText } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowDownToLine, ChevronRight, Download, Minus, OctagonX, TriangleAlert, WrapText } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { saveText } from '@/sdk/files.ts';
 import { format } from '@/sdk/format.ts';
@@ -28,6 +28,10 @@ export interface LogEntry {
   cut?: number;
   /** So many lines were left out here because they came too fast. */
   skipped?: number;
+  /** Place of the entry, for its details. */
+  pos?: string;
+  /** Values that were asked for as columns. */
+  fields?: Record<string, string>;
 }
 export interface LogMessage {
   seq: number;
@@ -37,6 +41,8 @@ export interface LogMessage {
   resumed?: boolean;
   looked?: number;
   rate?: number;
+  /** Keys of the sources, in their order. */
+  keys?: string[];
 }
 
 export interface LogViewProps {
@@ -55,6 +61,12 @@ export interface LogViewProps {
   again?: string;
   /** Name of a saved file. */
   fileName: string;
+  /** Opens the details of an entry; it gets a button then. */
+  onEntry?: (e: LogEntry) => void;
+  /** Sees every message as well, for what only the caller understands. */
+  onMessage?: (m: LogMessage) => void;
+  /** The caller chooses the levels in `input`. */
+  ownLevels?: boolean;
 }
 
 const MOST = 20_000;
@@ -114,7 +126,7 @@ function Marked({ text, words }: { text: string; words: string }) {
 }
 
 /** Shows and follows a log. Used for services, files and containers. */
-export function LogView({ label, stream, input, children, empty, ended, again, fileName }: LogViewProps) {
+export function LogView({ label, stream, input, children, empty, ended, again, fileName, onEntry, onMessage, ownLevels }: LogViewProps) {
   const c = useCore();
   const conn = useConnection();
   const box = useRef<HTMLDivElement>(null);
@@ -159,6 +171,7 @@ export function LogView({ label, stream, input, children, empty, ended, again, f
   }, [conn.lostAt]);
 
   const s = useStream<LogMessage>(stream, full, (m) => {
+    onMessage?.(m);
     const st = store.current;
     let added = 0;
     for (const e of m.entries) {
@@ -249,7 +262,7 @@ export function LogView({ label, stream, input, children, empty, ended, again, f
       <Toolbar label={c('log.bar')}>
         {children}
         <div className="w-44"><SearchInput value={mark} onChange={setMark} landmark={false} label={c('log.mark')} /></div>
-        <Select small label={c('log.level.label')} value={level} onChange={setLevel} options={[{ value: 'all', label: c('log.level.all') }, { value: 'warnings', label: c('log.level.warnings') }, { value: 'errors', label: c('log.level.errors') }]} />
+        {!ownLevels && <Select small label={c('log.level.label')} value={level} onChange={setLevel} options={[{ value: 'all', label: c('log.level.all') }, { value: 'warnings', label: c('log.level.warnings') }, { value: 'errors', label: c('log.level.errors') }]} />}
         {mark && <Button small variant={only ? 'primary' : undefined} aria-pressed={only} onClick={() => setOnly(!only)}>{c('log.only')}</Button>}
         <Toolbar.Space />
         <Toolbar.Group label={c('log.tools')}>
@@ -280,7 +293,7 @@ export function LogView({ label, stream, input, children, empty, ended, again, f
                   return (
                     <div key={i.key} data-index={i.index} ref={v.measureElement} style={{ transform: `translateY(${i.start}px)` }} className="absolute inset-x-0 top-0">
                       <LogRow row={x} wrap={wrap} mark={mark} active={x.key === active} sources={info.sources} open={open.has(x.key)}
-                        toggle={() => setOpen((o) => { const n = new Set(o); if (!n.delete(x.key)) n.add(x.key); return n; })} showAll={() => setAll(true)} />
+                        toggle={() => setOpen((o) => { const n = new Set(o); if (!n.delete(x.key)) n.add(x.key); return n; })} showAll={() => setAll(true)} onEntry={onEntry} />
                     </div>
                   );
                 })}
@@ -305,7 +318,7 @@ export function LogView({ label, stream, input, children, empty, ended, again, f
   );
 }
 
-function LogRow({ row, wrap, mark, active, sources, open, toggle, showAll }: { row: Row; wrap: boolean; mark: string; active: boolean; sources: string[]; open: boolean; toggle: () => void; showAll: () => void }) {
+function LogRow({ row, wrap, mark, active, sources, open, toggle, showAll, onEntry }: { row: Row; wrap: boolean; mark: string; active: boolean; sources: string[]; open: boolean; toggle: () => void; showAll: () => void; onEntry?: (e: LogEntry) => void }) {
   const c = useCore();
   const e = row.entry;
   if (row.divider !== undefined) return <div role="separator" className="flex items-center gap-2 px-2 py-1 text-accent"><span className="h-px flex-1 bg-accent" />{format.exact(row.divider)}<span className="h-px flex-1 bg-accent" /></div>;
@@ -331,12 +344,14 @@ function LogRow({ row, wrap, mark, active, sources, open, toggle, showAll }: { r
       {many && <span className={cx('w-24 shrink-0 truncate font-semibold', sourceColor[(e.source ?? 0) % sourceColor.length])} title={sources[e.source ?? 0]}>{sources[e.source ?? 0]}</span>}
       {e.from && <span className="hidden max-w-40 shrink-0 truncate text-soft @2xl:block">{e.from}</span>}
       <div className={text}>
+        {e.fields && Object.entries(e.fields).map(([k, x]) => <span key={k} className="mr-2 rounded-sm bg-hover px-1"><span className="text-soft">{k}</span> {x}</span>)}
         <Marked text={e.text} words={mark} />
         {e.cut ? <span className="text-warning"> {c('log.cut', { size: format.bytes(e.cut) })}</span> : null}
         {row.times > 1 && <span className="ml-2 rounded-sm border border-current/35 px-1 text-soft">{c('log.times', { count: row.times })}</span>}
         {more.map((x) => <div key={x.id}><Marked text={x.text} words={mark} /></div>)}
         {long && <div><Button small variant="quiet" aria-expanded={open} onClick={toggle}>{open ? c('log.less') : c('log.more', { count: row.more.length })}</Button></div>}
       </div>
+      {onEntry && e.pos && <button type="button" aria-label={c('log.details')} title={c('log.details')} onClick={() => onEntry(e)} className="sticky right-0 flex h-[1.55em] w-7 shrink-0 items-center justify-center rounded-sm bg-sunken text-soft hover:bg-hover hover:text-ink pointer-coarse:h-9 pointer-coarse:w-9"><ChevronRight size={15} aria-hidden /></button>}
     </div>
   );
 }

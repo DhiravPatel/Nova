@@ -41,7 +41,18 @@ func (m *module) loadMark(ctx context.Context) error {
 func (m *module) look() core.Data {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	d := core.Data{"name": m.mark.Name, "label": m.mark.Label, "colour": m.mark.Colour, "production": m.mark.Label == "production"}
+	d := core.Data{"name": m.mark.Name, "label": m.mark.Label, "colour": m.mark.Colour, "production": m.mark.Label == "production", "zone": m.serverZone()}
+	off, view := []string{}, []string{}
+	for code, s := range m.states() {
+		if s == stateOff {
+			off = append(off, code)
+		} else {
+			view = append(view, code)
+		}
+	}
+	slices.Sort(off)
+	slices.Sort(view)
+	d["off"], d["viewOnly"] = off, view
 	if low, known := m.wanted(); known {
 		d["lowMemory"] = low
 	}

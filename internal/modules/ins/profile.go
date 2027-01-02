@@ -839,10 +839,6 @@ func (r *roads) clean(c *core.Ctx) {
 	}
 }
 
-type profileIn struct {
-	ID string `json:"id"`
-}
-
 func (r *roads) byID(id string) *row { return r.first(func(x *row) bool { return x.ID == id }) }
 
 type RestoreIn struct {
@@ -1039,12 +1035,34 @@ func (r *roads) unconfirmed(c *core.Ctx, x *row) {
 	if !x.Seen && x.public() {
 		why := closedPort(x, x.Port)
 		f = f.With("cause", why.Message).With("rule", why.Data["rule"])
+		if o, ok := core.Use[outerGuard](r.m.k, "cld"); ok {
+			f = atProvider(f, o.Reach(c, "tcp", x.Port), x.Port)
+		}
 	}
 	if err := r.withdraw(c, x, failed, f); err != nil {
 		r.m.k.Log.Error("the unconfirmed address could not be stored as closed", "err", err)
 		return
 	}
 	_ = c.Record("failed", core.Data{"new": brief(&x.Profile), "error": f.Code})
+}
+
+// outerGuard knows the firewall of the provider, if the account is linked
+// (CLD-03).
+type outerGuard interface {
+	Reach(ctx context.Context, proto string, port int) string
+}
+
+// atProvider replaces the guess about the firewall of the provider by what it
+// really says. Without a link nothing is known and the guess stays.
+func atProvider(f *fault.Fault, who string, port int) *fault.Fault {
+	switch who {
+	case "nobody":
+		return f.With("cause", "The firewall of your provider lets nobody in on port "+strconv.Itoa(port)+". You can open it in the app Cloud.")
+	case "everyone":
+		// The rule is there already, so it would be the wrong advice.
+		return f.With("cause", "The firewall of your provider lets port "+strconv.Itoa(port)+" in, so the cause lies elsewhere. Look at the firewall of this server under Security.").With("rule", nil)
+	}
+	return f
 }
 
 // closedPort is INS-06-E2 with the rule that a cloud firewall needs.

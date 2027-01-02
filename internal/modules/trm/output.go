@@ -3,6 +3,7 @@ package trm
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -49,8 +50,9 @@ type ShareIn struct {
 	Project string `json:"project,omitempty"` // only for people of this project
 }
 
+// Object is in the audit log, so a title says nothing that looks like a secret.
 func (in ShareIn) Object() core.Object {
-	return core.Object{Kind: "output", Name: in.Title, Project: in.Project}
+	return core.Object{Kind: "output", Name: net.Text(in.Title), Project: in.Project}
 }
 
 type Share struct {
@@ -74,10 +76,12 @@ func (m *module) registerOutput() {
 	})
 	core.Handle(k, core.Action{Name: "terminal.save", Feature: "TRM-05", Risk: core.Change}, m.save)
 	core.Stream(k, core.Action{Name: "terminal.output", Feature: "TRM-05"}, func(c *core.Ctx, in trm.OutputIn, s *rpc.Stream) error {
-		if err := m.mayTouch(c, in.ID); err != nil {
+		o, _, err := m.view(c, in.ID)
+		if err != nil {
 			return err
 		}
-		call, err := core.Open(c, c.Worker(), "term.output", in)
+		defer o.over()
+		call, err := core.Open(o.c, o.c.Worker(), "term.output", in)
 		if err != nil {
 			return err
 		}
@@ -139,6 +143,9 @@ func (m *module) share(c *core.Ctx, in ShareIn) (Share, error) {
 	if err := checkName(in.Title); err != nil {
 		return Share{}, fault.Invalid("title", "Use up to 60 visible characters.")
 	}
+	if net.Text(in.Title) != in.Title {
+		return Share{}, fault.Invalid("title", "This looks like a secret. Choose another title.")
+	}
 	if in.Hours < 1 || in.Hours > 30*24 {
 		return Share{}, fault.Invalid("hours", "Choose from one hour to 30 days.")
 	}
@@ -174,7 +181,7 @@ func (m *module) shared(c *core.Ctx, in IDIn) (Share, error) {
 	var sealed []byte
 	err := m.k.DB().QueryRowContext(c, `SELECT person,title,project,sealed,made_at,until FROM trm_shares WHERE id=? AND until>?`, in.ID, core.Now()).
 		Scan(&person, &s.Title, &s.Project, &sealed, &s.MadeAt, &s.Until)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return s, fault.New(404, "TRM-SHARE-GONE", "This part of an output is no longer shared.", "Ask the person who sent the link.")
 	}
 	if err != nil {

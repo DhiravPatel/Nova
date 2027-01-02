@@ -96,28 +96,53 @@ func answerAsCore(ctx context.Context, program string, args ...string) ([]byte, 
 	return out.Bytes(), nil
 }
 
-// Count copies the records first, because only root reads the stored ones and
-// root itself never opens a database of Core.
-func (s *server) Count(ctx context.Context, records string) (n Counts, err error) {
+// lend copies stored records for Core's account, because only root reads the
+// stored ones and root itself never opens a database of Core.
+func (s *server) lend(records string) (dir string, err error) {
 	uid, gid, err := setup.UID(setup.CoreAccount)
 	if err != nil {
-		return n, err
+		return "", err
 	}
 	tmp, err := os.MkdirTemp(Dir(s.d), "count-")
 	if err != nil {
-		return n, err
+		return "", err
 	}
-	defer os.RemoveAll(tmp)
 	l, _ := filepath.Glob(filepath.Join(records, "records.db*"))
 	for _, f := range l {
 		to := filepath.Join(tmp, filepath.Base(f))
 		if err := errors.Join(install.CopyFile(f, to, 0o600), os.Chown(to, uid, gid)); err != nil {
-			return n, err
+			return "", errors.Join(err, os.RemoveAll(tmp))
 		}
 	}
 	if err := os.Chown(tmp, uid, gid); err != nil {
+		return "", errors.Join(err, os.RemoveAll(tmp))
+	}
+	return tmp, nil
+}
+
+// Carry runs while Core is stopped.
+func (s *server) Carry(ctx context.Context, present string, onlyTunnel bool) error {
+	now, what := "-", "all"
+	if onlyTunnel {
+		what = "tunnel"
+	}
+	if present != "" {
+		tmp, err := s.lend(present)
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(tmp)
+		now = filepath.Join(tmp, "records.db")
+	}
+	return asCore(ctx, "/proc/self/exe", "carry-records", filepath.Join(s.d.Core(), "records.db"), now, what)
+}
+
+func (s *server) Count(ctx context.Context, records string) (n Counts, err error) {
+	tmp, err := s.lend(records)
+	if err != nil {
 		return n, err
 	}
+	defer os.RemoveAll(tmp)
 	b, err := answerAsCore(ctx, "/proc/self/exe", "count-records", filepath.Join(tmp, "records.db"))
 	if err != nil {
 		return n, err

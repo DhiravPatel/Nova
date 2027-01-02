@@ -85,7 +85,9 @@ func Restart(ctx context.Context, between func() error) error {
 		berr = between()
 	}
 	_, err := Systemctl(ctx, append([]string{"start"}, Parts...)...)
-	_, werr := Systemctl(ctx, "try-restart", "nova-worker@*.service")
+	// The part for a private network only runs if that way is chosen. With a
+	// pattern an earlier version without this unit is no error.
+	_, werr := Systemctl(ctx, "try-restart", "nova-worker@*.service", "nova-private*.service")
 	return errors.Join(berr, err, werr)
 }
 

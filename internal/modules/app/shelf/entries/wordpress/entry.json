@@ -1,0 +1,57 @@
+{
+ "id": "wordpress",
+ "name": "WordPress",
+ "purpose": "for a website or a blog that several people write",
+ "words": [
+  "website",
+  "blog",
+  "pages",
+  "homepage"
+ ],
+ "icon": "web",
+ "licence": "GPL-2.0",
+ "home": "https://wordpress.org",
+ "source": "https://github.com/WordPress/wordpress-develop",
+ "people": 100,
+ "arch": [
+  "amd64",
+  "arm64",
+  "arm",
+  "386",
+  "riscv64"
+ ],
+ "web": {
+  "service": "web",
+  "port": 80
+ },
+ "account": {
+  "kind": "setup",
+  "text": "Its first page asks for the name of the website and for your account.",
+  "path": "/wp-admin/install.php"
+ },
+ "secrets": [
+  {
+   "name": "DB_PASSWORD",
+   "length": 40
+  }
+ ],
+ "export": "Under “Tools”, “Export”: pages, posts and comments as a file that other WordPress sites can read.",
+ "versions": [
+  {
+   "version": "7.2.0",
+   "date": "2026-12-19",
+   "small": false,
+   "changes": [],
+   "file": "7.2.0.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "7.2.0",
+  "arch": "arm64",
+  "rest": 230,
+  "most": 230,
+  "seconds": 17,
+  "space": 1646
+ }
+}

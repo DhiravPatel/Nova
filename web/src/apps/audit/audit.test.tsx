@@ -47,22 +47,23 @@ it('AUD-01 searches with the words of the sentences, which the server does not k
   await waitFor(() => expect(view.params().text).toBe('to the trash'));
   await waitFor(() => expect(screen.queryByText('Saved the file docker-compose.yml')).toBeNull());
   const asked = server.log.filter((l) => l.action === 'audit.list').at(-1)!.input as { actions: string[] };
-  expect(asked.actions).toEqual(['files.trash']);
+  expect(asked.actions).toContain('files.trash');
+  expect(asked.actions.every((a) => /trash/.test(a) || a === 'runtimes.unused.remove')).toBe(true);
   expect(screen.getAllByText('Moved old-photos to the trash').length).toBeGreaterThan(0);
 });
 
 it('AUD-01 filters by object and goes back', async () => {
   const { view } = await open({ entry: 'e2000' });
   await user.click(await screen.findByRole('button', { name: 'Show everything about this object' }));
-  await waitFor(() => expect(view.params()).toEqual({ object: 'FIL:old-photos', objectName: 'old-photos' }));
+  await waitFor(() => expect(view.params()).toMatchObject({ object: 'FIL:old-photos', objectName: 'old-photos', time: 'all' }));
   await user.click(await screen.findByRole('button', { name: 'Show all objects' }));
-  expect(view.params()).toEqual({});
+  expect(view.params()).toEqual({ time: 'all' });
 });
 
 it('AUD-01 says that nothing matches and offers everything', async () => {
   const { view } = await open({ text: 'zzz' });
   await user.click((await screen.findAllByRole('button', { name: 'Clear search' })).at(-1)!);
-  await waitFor(() => expect(view.params()).toEqual({}));
+  await waitFor(() => expect(view.params()).toEqual({ time: 'all' }));
 });
 
 it('AUD-01 checks the chain', async () => {
@@ -84,4 +85,47 @@ it('AUD-04 shows a broken chain before everything else', async () => {
   expect((await screen.findByRole('alert')).textContent).toContain('changed from outside of NOVA');
   await user.click(screen.getByRole('button', { name: 'Show the check' }));
   expect((await screen.findByRole('dialog')).textContent).toMatch(/4 entries between .* are missing/);
+});
+
+it('AUD-02 compares in a table, and keeps a filter', async () => {
+  const { server, view } = await open({ result: 'refused' });
+  await user.click(await screen.findByRole('radio', { name: 'Table' }));
+  await waitFor(() => expect(view.params().form).toBe('table'));
+  expect(await problems()).toEqual([]);
+  await user.click(screen.getByRole('button', { name: 'Saved filters' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Save this filter' }));
+  await user.type(within(await screen.findByRole('dialog')).getByLabelText(/^Name/), 'Refused');
+  await user.click(screen.getByRole('button', { name: 'Save this filter' }));
+  await waitFor(() => expect(server.log.find((l) => l.action === 'audit.filters.save')?.input).toEqual({ name: 'Refused', shared: false, chosen: { result: 'refused', form: 'table' } }));
+});
+
+it('AUD-03 tells the life of one thing, with all its names and what happened elsewhere', async () => {
+  await open({ history: 'file:FIL:old-photos', name: 'old-photos' });
+  expect(await screen.findByText(/Names so far: old-photos.*photos/)).toBeTruthy();
+  expect(screen.getByText('Changed elsewhere, for example in a terminal')).toBeTruthy();
+  expect(screen.getByText('Its creation lies before NOVA was installed.')).toBeTruthy();
+  expect(await problems()).toEqual([]);
+});
+
+it('AUD-06 shows what a rule means, and warns before a shorter time', async () => {
+  const { server } = await open({ rules: true });
+  const d = await screen.findByRole('dialog');
+  const days = await within(d).findByLabelText(/Keep entries for/);
+  await user.clear(days);
+  await user.type(days, '20');
+  await user.click(within(d).getByRole('button', { name: 'Save the rules' }));
+  expect(server.log.some((l) => l.action === 'audit.rules.set')).toBe(false);
+  await user.clear(days);
+  await user.type(days, '90');
+  expect(within(d).getByText(/All Owners are told/)).toBeTruthy();
+  expect(await problems()).toEqual([]);
+  await user.click(within(d).getByRole('button', { name: 'Save the rules' }));
+  await waitFor(() => expect(server.log.find((l) => l.action === 'audit.rules.set')?.input).toMatchObject({ keepDays: 90, addresses: 'shortened' }));
+});
+
+it('AUD-06 shows people what is stored about them', async () => {
+  await open({ mine: true });
+  await user.click(await screen.findByRole('button', { name: 'What is stored' }));
+  expect((await screen.findByRole('dialog')).textContent).toContain('203.0.113.0/24');
+  expect(await problems()).toEqual([]);
 });

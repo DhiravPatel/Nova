@@ -39,8 +39,8 @@ it('RUN05: names who is affected, what changes, and offers a trial, a date and a
 });
 
 it('RUN05: who may not change the server sees no buttons for the calendar', async () => {
-  await mock(projects);
-  onlyPermissions('projects.read', 'runtimes.read');
+  const s = await mock(projects);
+  onlyPermissions(s, ['projects.read', 'runtimes.read']);
   await renderApp(app, { texts, params: { runtimes: true } });
   expect(await screen.findByText(/A person who may change the settings/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Update calendar' })).toBeNull();

@@ -113,7 +113,6 @@ type shelf struct {
 	tags  map[string][]byte
 	kinds map[string]string
 	user  string
-	slow  bool
 }
 
 func (s *shelf) ServeHTTP(w http.ResponseWriter, r *http.Request) {

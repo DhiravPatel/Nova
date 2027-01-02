@@ -1,0 +1,46 @@
+{
+  "intro": "Keep your way in safe, and see where you are signed in.",
+  "parts": [
+    {
+      "at": "tabs.methods",
+      "text": "How you prove that it is you: passkeys, apps with codes, and the password."
+    },
+    {
+      "at": "tabs.sessions",
+      "text": "Every browser that is signed in as you. End one that you do not recognise."
+    },
+    {
+      "at": "tabs.devices",
+      "text": "Browsers that NOVA knows, and where you learn of a new one."
+    },
+    {
+      "at": "tabs.lock",
+      "text": "Hides the screen when you leave. Programs go on meanwhile."
+    },
+    {
+      "at": "tabs.tokens",
+      "text": "Lets a program work here in your name, with only the rights that you choose."
+    }
+  ],
+  "words": [
+    {
+      "word": "Passkey",
+      "text": "A key on your device that opens with your fingerprint, face or code. Nobody can copy it from you with a false page."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Add a passkey",
+      "to": "do:account/methods"
+    },
+    {
+      "text": "Create recovery codes",
+      "to": "do:account/recovery"
+    },
+    {
+      "text": "End a session",
+      "to": "do:account/sessions"
+    }
+  ],
+  "article": "account"
+}

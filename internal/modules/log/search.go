@@ -98,7 +98,8 @@ type hunt struct {
 	from    time.Time
 	to      time.Time
 	step    time.Duration
-	begun   time.Time
+	asked   time.Time // never changes
+	begun   time.Time // when it ran, after others; held by mu
 	cancel  context.CancelFunc
 
 	mu      sync.Mutex
@@ -230,9 +231,10 @@ func (m *Module) join(c *core.Ctx, in SearchIn, q scan.Query, a, b time.Time, sr
 	m.hmu.Lock()
 	defer m.hmu.Unlock()
 	h = m.hunts[key]
-	if h == nil || time.Since(h.begun) > shareFor {
+	if h == nil || time.Since(h.asked) > shareFor {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Context), 2*searchLimit*time.Second)
-		h = &hunt{m: m, q: q, src: src, columns: in.Columns, from: a, to: b, begun: time.Now(), cancel: cancel, bars: map[int64]*scan.Count{}}
+		now := time.Now()
+		h = &hunt{m: m, q: q, src: src, columns: in.Columns, from: a, to: b, asked: now, begun: now, cancel: cancel, bars: map[int64]*scan.Count{}}
 		h.q.Hits, h.q.To = hitsShown, b.UnixNano()
 		if !a.IsZero() {
 			h.q.From = a.UnixNano()

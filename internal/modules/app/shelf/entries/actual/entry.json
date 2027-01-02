@@ -1,0 +1,51 @@
+{
+ "id": "actual",
+ "name": "Actual Budget",
+ "purpose": "for a household budget that stays at home",
+ "words": [
+  "budget",
+  "money",
+  "accounts",
+  "finance",
+  "household"
+ ],
+ "icon": "money",
+ "licence": "MIT",
+ "home": "https://actualbudget.org",
+ "source": "https://github.com/actualbudget/actual",
+ "people": 470,
+ "arch": [
+  "amd64",
+  "arm64",
+  "arm"
+ ],
+ "web": {
+  "service": "web",
+  "port": 5006
+ },
+ "account": {
+  "kind": "setup",
+  "text": "The first visitor chooses the password for the whole server."
+ },
+ "secrets": [],
+ "https": true,
+ "export": "In each budget under “Settings”, “Export data”: a file that every Actual can open.",
+ "versions": [
+  {
+   "version": "26.12.0",
+   "date": "2026-12-01",
+   "small": false,
+   "changes": [],
+   "file": "26.12.0.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "26.12.0",
+  "arch": "arm64",
+  "rest": 56,
+  "most": 56,
+  "seconds": 6,
+  "space": 338
+ }
+}

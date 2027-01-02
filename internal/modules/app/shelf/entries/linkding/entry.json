@@ -1,0 +1,57 @@
+{
+ "id": "linkding",
+ "name": "linkding",
+ "purpose": "for bookmarks that are found again, with tags",
+ "words": [
+  "bookmarks",
+  "links",
+  "favourites",
+  "read later"
+ ],
+ "icon": "bookmark",
+ "licence": "MIT",
+ "home": "https://linkding.link/",
+ "source": "https://github.com/sissbruecker/linkding",
+ "people": 128,
+ "arch": [
+  "amd64",
+  "arm64",
+  "arm"
+ ],
+ "web": {
+  "service": "web",
+  "port": 9090
+ },
+ "account": {
+  "kind": "generated",
+  "user": "admin",
+  "secret": "LD_SUPERUSER_PASSWORD",
+  "text": "Sign in with this name and the password that NOVA has made.",
+  "path": "/login"
+ },
+ "secrets": [
+  {
+   "name": "LD_SUPERUSER_PASSWORD",
+   "length": 32
+  }
+ ],
+ "export": "In its settings under “Export”, all bookmarks as a file that every browser can read.",
+ "versions": [
+  {
+   "version": "1.47.0",
+   "date": "2026-09-13",
+   "small": false,
+   "changes": [],
+   "file": "1.47.0.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "1.47.0",
+  "arch": "arm64",
+  "rest": 183,
+  "most": 183,
+  "seconds": 6,
+  "space": 242
+ }
+}

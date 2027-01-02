@@ -1,0 +1,19 @@
+services:
+  web:
+    image: sissbruecker/linkding:1.47.0-alpine@sha256:04e67acd04f1f1b3edd1bdd36fcf0dd5efaf8cdd99444e14be92c608575fa87a
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      LD_SUPERUSER_NAME: "admin"
+      LD_SUPERUSER_PASSWORD: "${LD_SUPERUSER_PASSWORD}"
+      LD_CSRF_TRUSTED_ORIGINS: "${NOVA_URL}"
+    volumes:
+      - data:/etc/linkding/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9090/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+volumes:
+  data: {}

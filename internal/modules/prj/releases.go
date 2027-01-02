@@ -40,8 +40,10 @@ type applications interface {
 	Restart(c *core.Ctx, project, app string) error
 }
 
+// A project at rest is offered like one that can only be read: nothing is
+// released from it, and its schedules wait (PRJ-11).
 func placeOf(p *Project) ReleasePlace {
-	return ReleasePlace{p.ID, p.Name, p.Account, p.Person, p.Dir, p.Trusted, p.ReadOnly, p.Parts}
+	return ReleasePlace{p.ID, p.Name, p.Account, p.Person, p.Dir, p.Trusted, p.ReadOnly || p.State == archived, p.Parts}
 }
 
 // Get returns a project without a question for rights.

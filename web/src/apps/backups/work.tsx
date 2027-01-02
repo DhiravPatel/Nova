@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useT, type T } from '@/i18n';
 import { can, format, useAction, useRun, useWindow, useWish, type Job } from '@/sdk';
 import { State, type Act } from '@/ui';
-import type { Copy, Cover, Health, Keep, Overview, Plan, PlanView, Rating, Target } from './types.ts';
+import type { Copy, Cover, Health, Keep, Overview, Place, Plan, PlanView, Rating, Target } from './types.ts';
 
 export const live = ['backup.*', 'job.*', 'project.*'];
 /** What lies on the server itself, waiting for a target. */
@@ -39,6 +39,9 @@ export function keepWords(t: T, k: Keep): string {
 /** Minutes after midnight as they are written: 02:30. The time is that of the server. */
 export const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 export const whenWords = (t: T, p: Pick<Plan, 'every' | 'at' | 'weekday'>) => t(`when.${p.every}`, { time: clock(p.at), day: t(`day.${p.weekday}`), minute: p.at % 60 });
+
+/** Volumes of containers take the same way as databases (CTR-18). */
+export const isVolume = (id: string) => id.startsWith('volume-');
 
 /** All projects, or databases with a server of their own, that the overview knows, once each. */
 export function useProjects(o: Overview, kind: 'project' | 'database' = 'project'): Cover[] {
@@ -96,4 +99,13 @@ export function Rated({ rating }: { rating: Rating }) {
       ))}
     </ul>
   );
+}
+
+/** What the server connects to for this place, for the test of the connection (NET-02). A folder needs none. Nothing but the address is passed on. */
+export function reachOf(p: Place): { target?: string; port?: number } {
+  if (p.kind === 'sftp') return { target: p.host, port: p.port ?? 22 };
+  if (p.kind !== 's3' || !p.endpoint) return {};
+  const e = p.endpoint.trim();
+  const u = URL.parse(/^https?:\/\//i.test(e) ? e : `https://${e}`);
+  return u?.hostname ? { target: `${u.protocol}//${u.host}` } : {};
 }

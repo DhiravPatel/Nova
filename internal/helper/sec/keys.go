@@ -64,7 +64,7 @@ func strength(k ssh.PublicKey) (bits int, weak bool) {
 			return 0, true
 		}
 		return r.N.BitLen(), r.N.BitLen() < 3072
-	case t == ssh.InsecureKeyAlgoDSA:
+	case t == ssh.InsecureKeyAlgoDSA: //nolint:staticcheck // known in order to call it weak
 		return 1024, true
 	case strings.Contains(t, "nistp384"):
 		return 384, false
@@ -302,7 +302,7 @@ func (h *helper) keyAdd(c *ops.Call, in secapi.KeyAdd) (out secapi.KeyAdded, err
 		return out, fault.Invalid("key", "This is a certificate. Paste the public key itself.")
 	}
 	bits, weak := strength(k)
-	if k.Type() == ssh.InsecureKeyAlgoDSA || weak && bits < 2048 {
+	if k.Type() == ssh.InsecureKeyAlgoDSA || weak && bits < 2048 { //nolint:staticcheck // known in order to refuse it
 		return out, fault.New(422, "SEC-WEAK-KEY", "This key is too weak to protect a server.", "Create a new one, for example of the kind ed25519.").With("field", "key")
 	}
 	if !ownerForm.MatchString(in.Owner) {

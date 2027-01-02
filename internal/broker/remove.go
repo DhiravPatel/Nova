@@ -283,7 +283,7 @@ func (e *engine) copyOut(ctx context.Context, id, p string, w *tar.Writer) error
 		if err := w.WriteHeader(h); err != nil {
 			return err
 		}
-		if _, err := io.Copy(w, r); err != nil {
+		if _, err := io.Copy(w, r); err != nil { //nolint:gosec // goes on to the person piece by piece, not compressed, and ends with copyLimit
 			return err
 		}
 	}

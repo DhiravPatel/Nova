@@ -267,12 +267,12 @@ func (m *Module) Open(ctx context.Context, in OpenIn, recv func() (Say, error), 
 			}
 		}
 	})
-	talk := make(chan error, 1)
+	talk := make(chan struct{})
 	go func() { // recv ends with the stream
+		defer close(talk)
 		for {
 			x, err := recv()
 			if err != nil {
-				talk <- err
 				return
 			}
 			s.hear(ctx, x)

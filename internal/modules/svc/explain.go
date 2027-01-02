@@ -295,33 +295,40 @@ func With(text string, values map[string]string) (string, error) {
 	return s, nil
 }
 
-// difference names the settings that change, for the audit log. Values of
-// variables are left out.
+// difference names the settings that change, for the audit log. Variables are
+// named and their values are left out, but a new value still counts as a
+// change.
 func difference(before, after string) (out []string) {
-	read := func(text string) []string {
+	type line struct{ raw, shown string }
+	read := func(text string) (x []line) {
 		l, _ := unitfile.Parse(text)
-		var x []string
 		for _, s := range l {
-			if s.Key == "Environment" {
-				n, _, _ := strings.Cut(strings.Trim(s.Value, `"'`), "=")
-				s.Value = n + "=…"
+			if s.Key != "Environment" {
+				x = append(x, line{s.Key + "=" + s.Value, redact.New(nil).Text(s.Key + "=" + s.Value)})
+				continue
 			}
-			x = append(x, s.Key+"="+redact.New(nil).Text(s.Value))
+			words, _ := unitfile.Words(s.Value)
+			for _, w := range words {
+				n, _, _ := strings.Cut(w, "=")
+				x = append(x, line{"Environment=" + w, "Environment=" + n + "=…"})
+			}
+			if len(words) == 0 {
+				x = append(x, line{"Environment=", "Environment="})
+			}
 		}
 		return x
 	}
 	a, b := read(before), read(after)
 	out = []string{}
-	for _, x := range a {
-		if !slices.Contains(b, x) {
-			out = append(out, "- "+x)
+	add := func(sign string, l, other []line) {
+		for _, x := range l {
+			if !slices.ContainsFunc(other, func(y line) bool { return y.raw == x.raw }) {
+				out = append(out, sign+x.shown)
+			}
 		}
 	}
-	for _, x := range b {
-		if !slices.Contains(a, x) {
-			out = append(out, "+ "+x)
-		}
-	}
+	add("- ", a, b)
+	add("+ ", b, a)
 	return out[:min(len(out), 50)]
 }
 
@@ -355,7 +362,7 @@ func (m *Module) setSettings(c *core.Ctx, in SetIn) (core.JobInfo, error) {
 	if err != nil {
 		return none, err
 	}
-	text := now.Text
+	var text string
 	if in.Text != nil {
 		text = *in.Text
 	} else if text, err = With(now.Text, in.Values); err != nil {

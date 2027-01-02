@@ -358,6 +358,9 @@ func (m *Module) finish(c *core.Ctx, in finishIn) (*Outside, error) {
 	for _, d := range out.Doors {
 		if (d.Verdict == unexpected || d.Verdict == danger) && !told[d.Port] {
 			told[d.Port] = true
+			if m.meant("tcp", d.Port) {
+				continue // it stays in the result, and wakes nobody
+			}
 			c.EmitFor("exposure.found", doorObject("tcp", d.Port), core.Data{"port": d.Port, "service": d.Kind.ID, "program": d.Program, "expected": d.Expected})
 		}
 	}

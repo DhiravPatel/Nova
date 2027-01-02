@@ -52,7 +52,7 @@ test('windows by mouse: move, resize, snap, and the same place after a reload', 
   await page.mouse.move(2, 300, { steps: 8 });
   await page.mouse.up();
   const d = await box(page);
-  expect([d.x, d.width]).toEqual([0, 640]);
+  expect([d.x, d.width]).toEqual([0, 636]); // a gap of 8 lies between two halves
   await page.getByRole('button', { name: 'Enlarge' }).click();
   expect((await box(page)).width).toBe(1280);
 });
@@ -66,7 +66,7 @@ test('windows by keyboard: halves, whole area, move, next window, close', async 
   expect(await box(page)).toEqual(a);
   await page.keyboard.press('Alt+ArrowRight');
   await page.keyboard.press('Alt+ArrowRight');
-  expect(Math.round((await box(page)).x)).toBe(427);
+  expect(Math.round((await box(page)).x)).toBe(431); // two thirds, with half the gap
 
   await page.getByRole('button', { name: /^Window menu/ }).press('Enter');
   await page.getByRole('menuitem', { name: 'Move with the keyboard' }).press('Enter');

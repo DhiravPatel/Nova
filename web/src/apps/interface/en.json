@@ -1,0 +1,186 @@
+{
+  "app": {
+    "title": "Interface",
+    "command": {
+      "functions": "Look up a function of the interface",
+      "functionsWords": "api, developers, reference, openapi, rest, program, script, integration",
+      "recent": "Do this by interface",
+      "recentWords": "api, example, curl, script, what i just did",
+      "uses": "Functions that end",
+      "usesWords": "api, deprecated, trial, old functions, tokens"
+    }
+  },
+  "tab": {
+    "functions": "Functions",
+    "recent": "What you just did",
+    "uses": "Endings and trials"
+  },
+  "search": "Search by purpose, for example “restart”",
+  "module": "Part",
+  "everything": "Everything",
+  "border": "Width of the list",
+  "back": "All functions",
+  "mayNot": "Not for you",
+  "state": {
+    "trial": "On trial",
+    "ending": "Ends"
+  },
+  "ends": {
+    "after": "It stays until {day} at least, and is gone in version {version}.",
+    "version": "It ends with version {version}.",
+    "use": "Use {name} instead."
+  },
+  "gone": "{name} no longer exists.",
+  "nothing": {
+    "title": "No function fits.",
+    "body": "Use fewer or other words, for example the name of the button.",
+    "all": "Show everything"
+  },
+  "start": {
+    "title": "Everything on the screen, for programs",
+    "body": "Each function has the same rights, checks and records as its button. Choose one to see what it needs, and try it.",
+    "address": "Address of the interface",
+    "limit": "{count, plural, one {Each token can send # request in a minute.} other {Each token can send # requests in a minute.}} The limit is in Settings.",
+    "promise": "This is version {version}. Within a version nothing is removed or changes its meaning. New fields can appear at any time: a program has to ignore those that it does not know.",
+    "save": "Save the description",
+    "saveBody": "One file in the OpenAPI format, for other tools and for reading without a connection. It holds nothing about this server except the version of NOVA."
+  },
+  "recent": {
+    "about": "Choose one to see how a program does the same. Secrets and long texts are left out. The list is gone when you lock the screen or reload the page.",
+    "emptyTitle": "Nothing yet",
+    "emptyBody": "Change something in NOVA, for example start a project, and come back. It is listed here as a program would do it.",
+    "less": "Secrets and long texts are not filled in. Add them yourself."
+  },
+  "uses": {
+    "token": "Access token",
+    "function": "Function",
+    "person": "Person",
+    "ends": "What happens",
+    "count": "Requests",
+    "last": "Last time",
+    "open": "It can change at any time.",
+    "ending": "Programs that use functions that end",
+    "endingBody": "Change these before the function is gone. Only your own tokens are listed, unless you manage people.",
+    "endingNone": "No program uses a function that ends.",
+    "trial": "Programs that use functions on trial",
+    "trialBody": "These functions can still change. Look at them after each update.",
+    "trialNone": "No program uses a function on trial.",
+    "announced": "Announced endings",
+    "gone": "Functions that no longer exist"
+  },
+  "trial": {
+    "title": "This function is on trial.",
+    "body": "It can change or disappear with any version. Do not build on it yet."
+  },
+  "ending": {
+    "title": "This function ends."
+  },
+  "missing": {
+    "title": "You do not have the right for this.",
+    "body": "It needs: {right}."
+  },
+  "fact": {
+    "right": "Right",
+    "anybody": "Every signed-in person, for what belongs to them",
+    "risk": "Effect",
+    "confirm": "Confirmation",
+    "confirmYes": "The name of the object has to be repeated",
+    "confirmNo": "None",
+    "command": "Command line"
+  },
+  "risk": {
+    "View": "Reads only",
+    "Change": "Changes something that can be changed back",
+    "Disrupt": "Can interrupt something",
+    "Destroy": "Can lose something for good",
+    "Critical": "Could hand over or lock out the server"
+  },
+  "try": {
+    "title": "Try it",
+    "about": "This sends a real request to this server. What it changes stays changed.",
+    "by": "Try with",
+    "me": "My own rights",
+    "token": "An access token",
+    "secret": "Access token",
+    "secretHint": "It is sent once with each try and stored nowhere.",
+    "secretMissing": "Enter the token first.",
+    "file": "This function moves a file. Try it with the example below.",
+    "noFields": "This function takes no fields.",
+    "wrong": "One field is not correct yet.",
+    "send": "Send",
+    "ask": "Send {name}?",
+    "askBody": "This is no exercise. The request changes this server.",
+    "askToken": "This is no exercise. The request changes {object}.",
+    "verb": "Send it",
+    "keep": "Do not send it",
+    "took": "Answered in {time} milliseconds.",
+    "more": "The answer is longer; only its beginning is shown.",
+    "answer": "Answer"
+  },
+  "enough": {
+    "body": "A token with only this would have been enough for the request:",
+    "not": "You lack this right yourself, so no token of yours can have it.",
+    "any": "No special right is needed.",
+    "make": "Create such a token"
+  },
+  "example": {
+    "title": "As a program",
+    "about": "The token is read from the variable NOVA_TOKEN. Never write it into a program.",
+    "language": "Language of the example",
+    "object": "NAME OF THE OBJECT"
+  },
+  "fields": {
+    "title": "Fields",
+    "none": "This function takes no fields."
+  },
+  "field": {
+    "name": "Field",
+    "type": "Kind",
+    "pick": "Choose an object of this server, or enter its identity.",
+    "open": "Not set",
+    "yes": "Yes",
+    "no": "No",
+    "list": "One in each line.",
+    "json": "{name}, as JSON",
+    "jsonHint": "Lists stand in square brackets, objects in curly ones.",
+    "jsonWrong": "This is not correct JSON."
+  },
+  "answer": {
+    "title": "Answer",
+    "about": "It stands in “data”.",
+    "show": "{count, plural, one {Show # field} other {Show # fields}}",
+    "none": "The answer is empty or has no fixed form."
+  },
+  "errors": {
+    "title": "Errors of this function",
+    "about": "Each error also has a sentence and the next step. Decide by the number, never by the sentence.",
+    "none": "It only has the errors that every function has: a wrong value, a missing right, too many requests."
+  },
+  "modules": {
+    "DEP": "Releases",
+    "DOM": "Domains",
+    "DBS": "Databases",
+    "INS": "Installation",
+    "IAM": "Sign-in and sessions",
+    "PRM": "People and roles",
+    "DSK": "Desktop",
+    "FIL": "Files",
+    "TRM": "Shells",
+    "EDT": "Editor",
+    "GIT": "Source control",
+    "PRJ": "Projects",
+    "SCR": "Secrets",
+    "RUN": "Runtimes and packages",
+    "CTR": "Containers",
+    "PRV": "Previews and ports",
+    "MON": "Monitoring",
+    "SVC": "Services",
+    "LOG": "Logs",
+    "ALR": "Alerts",
+    "BKP": "Copies of NOVA’s records",
+    "STO": "Disks",
+    "AUD": "Audit log",
+    "SET": "Settings",
+    "UPD": "Updates of NOVA"
+  }
+}

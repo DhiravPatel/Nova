@@ -383,6 +383,7 @@ func (k *keeper) order(r Request) string {
 		if r.Text == "" || strings.ContainsFunc(r.Text, func(c rune) bool { return c < 0x20 || c >= 0x7f && c < 0xa0 }) || !utf8.ValidString(r.Text) {
 			return NotFit
 		}
+		k.look() // what was seen last can be older than the end of the last command
 		if k.info.Busy || k.heed.run != nil || time.Since(k.heed.typed) < 2*time.Second || k.heed.start != "" || len(k.input) > 0 || k.info.Raised != nil && (k.info.Raised.Over || !time.Now().Before(k.info.Raised.Until)) {
 			return IsBusy
 		}

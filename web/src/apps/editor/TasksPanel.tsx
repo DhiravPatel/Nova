@@ -30,7 +30,8 @@ export function useTasks(project: string | null) {
     } catch (e) {
       const f = toFault(e);
       if (f.code === 'EDT-18-E1') {
-        const a = await ask({ title: f.message, body: t('tasks.missing', { names: format.list((f.data?.['managers'] as string[] | undefined) ?? []) }), verb: t('tasks.install'), other: { verb: t('tasks.anyway') }, keep: t('tasks.notNow') });
+        const names = (f.data?.['managers'] as string[] | undefined) ?? [];
+        const a = await ask({ title: f.message, body: names.length ? t('tasks.missing', { names: format.list(names) }) : f.next, verb: t('tasks.install'), other: { verb: t('tasks.anyway') }, keep: t('tasks.notNow') });
         if (a === 'yes') openApp('projects', { project, tab: 'dependencies' });
         return a === 'other' ? start(task, true) : false;
       }

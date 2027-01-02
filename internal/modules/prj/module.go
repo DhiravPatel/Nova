@@ -44,6 +44,7 @@ type Module struct {
 	followed map[string]bool // accounts whose parts are watched
 	starting map[string]*attempt
 	ears     map[chan struct{}]bool
+	due      map[string]bool // whose readiness is looked at again in a moment
 }
 
 type attempt struct{ cancel context.CancelFunc }
@@ -76,6 +77,7 @@ type View struct {
 	Owner string  `json:"owner"`
 	Mine  bool    `json:"mine"` // same Linux account, so everything works
 	Busy  bool    `json:"busy"` // is being started
+	Runs  bool    `json:"runs"` // may start and stop it, also from another account (PRJ-07)
 	Ports []Entry `json:"ports"`
 }
 
@@ -188,8 +190,9 @@ func Register(k *core.Kernel) error {
 	if err != nil {
 		return err
 	}
-	m := &Module{k: k, gallery: gallery, all: map[string]*Project{}, followed: map[string]bool{}, starting: map[string]*attempt{}, ears: map[chan struct{}]bool{}}
+	m := &Module{k: k, gallery: gallery, all: map[string]*Project{}, followed: map[string]bool{}, starting: map[string]*attempt{}, ears: map[chan struct{}]bool{}, due: map[string]bool{}}
 	k.Provide("run.projects", forRun{m})
+	k.Provide("prj", m) // ForApp, for the App store
 	k.Provide("prj.ports", Ports{m})
 	k.Provide("prj.labels", Labels{m})
 	k.Provide("prj.folders", folders{m})
@@ -322,6 +325,7 @@ func Register(k *core.Kernel) error {
 	})
 	core.Handle(k, read("projects.environment", "PRJ-06"), m.environment)
 	core.Handle(k, core.Action{Name: "projects.variables.set", Feature: "PRJ-06"}, m.setVariable)
+	core.Handle(k, core.Action{Name: "projects.variables.earlier", Feature: "PRJ-06", Permission: "projects.edit", Risk: core.View}, m.earlier)
 	core.Handle(k, core.Action{Name: "projects.variables.file", Feature: "PRJ-06"}, m.variablesFile)
 
 	core.Handle(k, core.Action{Name: "projects.continue", Feature: "PRJ-01", Permission: "projects.run", Risk: core.Change}, m.start)
@@ -330,13 +334,17 @@ func Register(k *core.Kernel) error {
 	core.Handle(k, core.Action{Name: "projects.restart", Feature: "PRJ-04"}, m.restart)
 	core.Stream(k, core.Action{Name: "projects.log", Feature: "PRJ-04", Permission: "projects.read", Risk: core.View}, func(c *core.Ctx, in LogIn, s *rpc.Stream) error {
 		p, err := m.reach(c, in.Project)
+		w := c
 		if err != nil {
-			return err
+			// A member with another account reads what the programs write.
+			if p, w, err = m.running(c, in.Project); err != nil {
+				return err
+			}
 		}
 		if p.part(in.Part) == nil {
 			return fault.NotFound()
 		}
-		return m.log(c, p, in, s)
+		return m.log(w, p, in, s)
 	})
 
 	core.Handle(k, read("projects.ports", "PRJ-14"), func(c *core.Ctx, _ struct{}) ([]PortRow, error) {
@@ -387,7 +395,9 @@ func Register(k *core.Kernel) error {
 		return m.plan(c, p), nil
 	})
 	core.Handle(k, core.Action{Name: "projects.delete", Feature: "PRJ-12"}, m.remove)
-	return nil
+	m.registerMembers()
+	m.registerRest()
+	return m.registerReadiness()
 }
 
 func stopFirst() error {
@@ -439,6 +449,9 @@ func (m *Module) view(c *core.Ctx, p *Project) View {
 	v := View{Project: p, Mine: c.Person.Account != "" && c.Person.Account == p.Account, Ports: Ports{m}.Of(p.ID)}
 	if o, err := m.k.IDs.Person(c, p.Person); err == nil {
 		v.Owner = o.Name
+	}
+	if _, _, err := m.running(c, p.ID); err == nil {
+		v.Runs = c.MayIn("projects.run", p.ID)
 	}
 	m.mu.RLock()
 	v.Busy = m.starting[p.ID] != nil

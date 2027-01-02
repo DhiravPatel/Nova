@@ -155,6 +155,19 @@ func (m *Module) guard(c *core.Ctx, _ struct{}) (guardOut, error) {
 	return out, nil
 }
 
+// Violations are containers that the rules would not allow today, for the
+// security score. sure is false while an engine does not answer.
+func (m *Module) Violations() (names []string, sure bool) {
+	_, sure = m.Doors()
+	m.every(func(r *Row) {
+		if refused, _ := guard.Stops(r.Findings, false, true); len(refused) > 0 {
+			names = append(names, r.Name)
+		}
+	})
+	slices.Sort(names)
+	return names, sure
+}
+
 type GuardIn struct {
 	Policy guard.Policy `json:"policy"`
 }

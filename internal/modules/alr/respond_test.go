@@ -22,6 +22,10 @@ type fullMon struct {
 	past    []history.Point
 	times   []time.Time
 	trouble []mon.Trouble
+
+	near      []mon.Near
+	blind     bool
+	undecided []string
 }
 
 func (f *fullMon) Curves() []mon.Curve {

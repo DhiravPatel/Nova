@@ -35,7 +35,7 @@ function PlanRow({ part: p }: { part: Part }) {
       {p.image && <span className="text-small text-soft"><Code>{p.image}</Code>{p.fetch && ` ${t('stacks.fetch')}`}</span>}
       {p.changed.length > 0 && <span className="text-small">{t('stacks.changed', { names: p.changed.join(', ') })}</span>}
       {p.foreign && p.action !== 'keep' && <span className="text-small text-soft">{t('stacks.foreign')}</span>}
-      {p.build && <span className="text-small text-danger">{t('stacks.noBuild')}</span>}
+      {p.build && <span className="text-small">{t('stacks.builds')}</span>}
       {!!p.keeps?.length && <span className="text-small text-soft">{t('stacks.keeps', { names: p.keeps.join(', ') })}</span>}
     </div>
   );

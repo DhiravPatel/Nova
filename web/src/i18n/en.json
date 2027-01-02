@@ -62,7 +62,7 @@
     "interrupted": "This job was interrupted by a restart."
   },
   "format": {
-    "justNow": "just now", "soon": "in a moment", "exactBytes": "{value} bytes",
+    "justNow": "just now", "soon": "in a moment", "exactBytes": "{value} bytes", "serverTime": "On the server: {time}",
     "days": "{count, plural, one {# day} other {# days}} {hours} h"
   },
   "notice": { "undo": "Undo", "undone": "Undone.", "region": "Messages" },
@@ -181,6 +181,8 @@
     "banner": "{seconds, plural, =0 {Connection lost. Trying again now. Your running tasks continue on the server.} one {Connection lost. Trying again in # second. Your running tasks continue on the server.} other {Connection lost. Trying again in # seconds. Your running tasks continue on the server.}}",
     "now": "Try now",
     "restarted": "The server restarted and is back. Open windows were refreshed.",
+    "goesDown": "{seconds, plural, one {This server restarts in # second. Save your work.} other {This server restarts in # seconds. Save your work.}}",
+    "goesOff": "{seconds, plural, one {This server is switched off in # second. Save your work.} other {This server is switched off in # seconds. Save your work.}}",
     "newVersion": "A new version is running. Reload when you are ready.",
     "reload": "Reload"
   },
@@ -260,7 +262,7 @@
     "rebuilding": "Search is catching up. Results may be incomplete.", "failed": "Files and projects could not be searched. Applications and actions are shown.",
     "gone": "“{name}” no longer exists. The list was refreshed.", "noApp": "No application here can show “{name}”.",
     "scope": "Where to search", "project": "This project first", "server": "Whole server",
-    "kinds": { "app": "Application", "action": "Action", "window": "Open window", "desktop": "Desktop", "file": "File", "folder": "Folder", "project": "Project", "container": "Container", "service": "Service", "setting": "Setting", "help": "Help", "stack": "Stack", "person": "Person" },
+    "kinds": { "app": "Application", "action": "Action", "window": "Open window", "desktop": "Desktop", "file": "File", "folder": "Folder", "project": "Project", "container": "Container", "service": "Service", "setting": "Setting", "help": "Help", "article": "Help", "stack": "Stack", "person": "Person" },
     "more": "More for {name}", "back": "Back to results", "windows": "Find an open window", "noWindows": "No window is open."
   },
   "notes": {
@@ -282,11 +284,22 @@
     "listMenu": "Menu of the active row", "listOpen": "Open the active row", "listSelect": "Select the active row", "listAll": "Select all rows"
   },
   "cmd": { "words": { "settings": "theme, dark, light, contrast, text size, dock, density, appearance", "shortcuts": "keys, keyboard, help", "server": "label, production, colour, name", "signOut": "log out, leave, end session", "reopen": "undo close, restore window", "jobs": "tasks, progress, uploads", "notes": "messages, alerts" }, "reopen": "Reopen the last closed window", "closeAll": "Close all windows" },
+  "help": {
+    "show": "Show the command", "hide": "Hide the command", "copyLine": "Copy command {number}", "terminal": "Open in the terminal", "snippet": "Save as a snippet",
+    "blanks": "Replace the words in capitals before you run it.", "differs": "What NOVA does besides:", "noCommand": "There is no counterpart in the terminal for this.",
+    "lookUp": "Look it up",
+    "view": {
+      "calm": "Calm", "normal": "Normal", "complete": "Complete", "title": "How much is shown", "line": "View: {view}", "all": "Like all windows",
+      "now": { "calm": "This window shows less now. Warnings and costs stay.", "normal": "This window shows the normal amount now.", "complete": "This window shows everything now." },
+      "often": "You often open details here.", "oftenBody": "The complete view shows them from the start.", "offer": "Show everything in this window",
+      "moreColumns": "{count, plural, one {Show # more column} other {Show # more columns}}", "lessColumns": "Show fewer columns"
+    }
+  },
   "log": {
     "bar": "Choices for this log", "tools": "Tools for this log", "mark": "Mark words", "only": "Only these lines",
     "level": { "label": "Levels", "all": "All levels", "warnings": "Errors and warnings", "errors": "Only errors" },
     "is": { "error": "Error:", "warning": "Warning:" },
-    "previous": "Go to the previous error or mark", "next": "Go to the next error or mark", "divide": "Draw a dividing line here", "wrap": "Break long lines", "cause": "Probable cause:", "bad": "From the output for errors:", "save": "Save these lines as a file", "noHits": "There is no error or mark to go to.", "noLines": "There are no lines yet.",
+    "previous": "Go to the previous error or mark", "next": "Go to the next error or mark", "details": "Details of this entry", "divide": "Draw a dividing line here", "wrap": "Break long lines", "cause": "Probable cause:", "bad": "From the output for errors:", "save": "Save these lines as a file", "noHits": "There is no error or mark to go to.", "noLines": "There are no lines yet.",
     "fresh": "{count, plural, one {# new line} other {# new lines}}", "toEnd": "Go to the end",
     "resumed": "{count, plural, one {The stream was interrupted for # second. The gap was filled.} other {The stream was interrupted for # seconds. The gap was filled.}}",
     "skipped": "{count, plural, one {# line came too fast and is not shown.} other {# lines came too fast and are not shown.}}", "showAll": "Show everything", "sample": "Show a sample",

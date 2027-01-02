@@ -1,5 +1,5 @@
 import { defineMock, fault } from '@/mock';
-import type { Area, Disk, Gain, SizeMap, Writer } from './types.ts';
+import type { Area, Block, Disk, Gain, SizeMap, Spare, SwapState, Writer } from './types.ts';
 
 const G = 1e9;
 export default defineMock(({ handle, emit, job }) => {
@@ -71,5 +71,102 @@ export default defineMock(({ handle, emit, job }) => {
   handle('disks.hold', ({ pid, name, hold }, c) => {
     c.confirm('Disrupt', name);
     writers = writers.map((w) => (w.pid === pid ? { ...w, held: hold, perSecond: hold ? 0 : 80e6 } : w));
+  });
+
+  /* ---- disks, swap space and the guided clean-up ---- */
+  const block = (b: Partial<Block> & { name: string }): Block => ({ kind: 'disk', size: 500 * G, media: 'ssd', content: 'empty', mounts: [], mark: `m-${b.name}`, ...b });
+  let blocks: Block[] = [
+    block({ name: 'vda', size: 120 * G, media: 'virtual', content: 'partitions', system: true }),
+    block({ name: 'vda1', kind: 'part', parent: 'vda', size: 64 * G, media: 'virtual', content: 'ext4', mounts: ['/'], system: true, grow: { more: 56 * G, steps: ['partition', 'filesystem'] } }),
+    block({ name: 'sdb', size: 4100 * G, media: 'hdd', content: 'partitions' }),
+    block({ name: 'sdb1', kind: 'part', parent: 'sdb', size: 4000 * G, media: 'hdd', content: 'ext4', mounts: ['/srv/backup'], ours: true, grow: { more: 100 * G, steps: [], way: 'sdb2', wayKind: 'swap' } }),
+    block({ name: 'sdc', model: 'Samsung 870', serial: 'S5Y1NX0R' }),
+    block({ name: 'sdd', size: 1000 * G, content: 'xfs', label: 'photos' }),
+    block({ name: 'sde', size: 200 * G, media: 'network', content: 'cluster', remote: true }),
+  ];
+  let swap: SwapState = { possible: true, own: 0, total: 0, used: 0, others: 0, memory: 2.07 * G, available: 0.9 * G, eager: 60, rare: false, free: 6.2 * G, media: 'virtual', most: 4 * 2 ** 30 };
+  handle('disks.devices', () => ({
+    blocks, kinds: ['ext4', 'xfs', 'btrfs'], swap, advice: 2 * 2 ** 30, week: swap.total ? { hours: 160, busy: 3, most: 0.4 * G } : { hours: 0, busy: 0, most: 0 },
+    places: { '': '/srv/disk1', projects: '/srv/projects', databases: '/srv/databases', containers: '/srv/containers', copies: '/srv/copies' },
+  }));
+  /** A job that is over after a moment. */
+  const soon = (kind: string, title: string, name: string, end: () => unknown, event?: string) => {
+    const id = `${kind}-${Date.now()}`;
+    const j = { id, kind, title, feature: 'STO-05', object: { kind: 'disk', id: name, name } };
+    setTimeout(() => {
+      job({ ...j, state: 'succeeded', result: end() });
+      if (event) emit(event, j.object);
+    }, 300);
+    return job({ ...j, state: 'running' });
+  };
+  const judged = (device: string, mark: string) => {
+    const b = blocks.find((x) => x.name === device);
+    if (b?.mark !== mark) throw fault('STO-CHANGED', 'This disk is not in the state that was shown.', { next: 'Look at it again before you decide.' });
+    return b;
+  };
+  for (const action of ['disks.add', 'disks.mount']) {
+    handle(action, ({ device, mark, place, kind }, c) => {
+      const b = judged(device, mark);
+      c.confirm('Critical', device);
+      c.fresh();
+      if (place === '/srv/full') throw fault('STO-PLACE-FULL', 'This folder has content, which would be hidden by the disk.', { next: 'Choose a new folder, and move the content to the disk afterwards.' });
+      return soon(action, `Prepare the disk ${device}`, device, () => {
+        blocks = blocks.map((x) => (x === b ? { ...b, content: kind ?? b.content, mounts: [place], ours: true, mark: `${mark}+` } : x));
+        list = [...list, disk({ id: device, device, mount: place, type: kind ?? b.content, kind: 'ssd', system: false, total: b.size, used: 0.1 * G, free: b.size - 0.1 * G, reserved: 0, percent: 0, warn: false, held: [], forecast: { days: 0, perDay: 0 } })];
+        return { device, size: b.size, kind: kind ?? b.content, place };
+      }, 'disk.added');
+    });
+  }
+  handle('disks.unmount', ({ place }, c) => {
+    c.confirm('Critical', place);
+    c.fresh();
+    blocks = blocks.map((x) => (x.mounts.includes(place) ? { ...x, mounts: [], ours: false, grow: undefined } : x));
+    list = list.filter((d) => d.mount !== place);
+    return { place };
+  });
+  handle('disks.grow', ({ device, mark, place, more }, c) => {
+    const b = judged(device, mark);
+    c.confirm('Critical', place);
+    c.fresh();
+    return soon('disks.grow', `Enlarge ${place}`, place, () => {
+      const by = more ?? b.grow!.more;
+      blocks = blocks.map((x) => (x === b ? { ...b, size: b.size + by, grow: undefined } : x));
+      list = list.map((d) => (d.mount === place ? { ...d, total: d.total + by, free: d.free + by } : d));
+      return { device, place, before: b.size, after: b.size + by };
+    }, 'disk.grown');
+  });
+  handle('disks.swap', ({ size, rare }) => {
+    if (size && (size < 2 ** 28 || size > 2 ** 33)) throw fault('INVALID', 'Choose 256 MB to 8 GB.', { status: 422 });
+    return soon('disks.swap', 'Change the swap space', 'swap space', () => {
+      const before = { size: swap.own, rare: swap.rare };
+      swap = { ...swap, own: size, total: size, rare };
+      return { ...swap, before };
+    });
+  });
+  let spares: Spare[] = [
+    { id: 'c1', kind: 'cache', path: '/home/robin/.cache', size: 0.8 * G, files: 20_400, level: 'harmless' },
+    { id: 'c2', kind: 'packages', path: '/var/cache/apt/archives', size: 0.6 * G, files: 210, level: 'harmless', stays: 'packages' },
+    { id: 'c3', kind: 'trash', path: '/home/robin/.local/share/nova/trash', size: 2.4 * G, files: 1210, level: 'sensible' },
+    { id: 'c4', kind: 'projectLogs', path: '/home/robin/shop', size: 11.2 * G, files: 3, level: 'sensible', stays: 'project' },
+    { id: 'c5', kind: 'forgotten', path: '/home/robin/old/holiday.mov', size: 3.1 * G, files: 1, level: 'thorough', owner: 'robin', changedAt: '2024-03-01T10:00:00Z', readAt: '2024-05-01T10:00:00Z' },
+    { id: 'c6', kind: 'newLarge', path: '/home/robin/import.sql', size: 1.9 * G, files: 1, level: 'thorough', owner: 'robin', changedAt: new Date(Date.now() - 86_400_000).toISOString(), stays: 'new' },
+  ];
+  handle('disks.cleanup.look', ({ mount, level = 'harmless' }) => {
+    const order = ['harmless', 'sensible', 'thorough'];
+    if (!order.includes(level)) throw fault('INVALID', 'Choose harmless, sensible or thorough.', { status: 422 });
+    const d = list.find((x) => x.mount === (mount ?? '/'))!;
+    const items = d.mount === '/' ? spares.filter((x) => order.indexOf(x.level) <= order.indexOf(level)) : [];
+    return { disk: d, items, possible: items.reduce((n, x) => n + (x.stays ? 0 : x.size), 0), need: Math.max(0, d.used - 0.8 * (d.used + d.free)), weekly: false };
+  });
+  handle('disks.cleanup.run', ({ mount, ids }, c) => {
+    c.confirm('Destroy', mount);
+    c.fresh();
+    return soon('disks.cleanup', `Clean up ${mount}`, mount, () => {
+      const gone = spares.filter((x) => ids.includes(x.id) && !x.stays);
+      spares = spares.filter((x) => !gone.includes(x));
+      const freed = gone.reduce((n, x) => n + x.size, 0);
+      free(freed);
+      return { freed, gained: freed, free: list[0]!.free, files: gone.length, left: 0 };
+    }, 'disk.cleaned');
   });
 });

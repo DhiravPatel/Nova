@@ -1,0 +1,46 @@
+{
+  "intro": "Get your data back after a mistake or a loss.",
+  "parts": [
+    {
+      "at": "tab.overview",
+      "text": "Your plans: what is copied, when and where to, and whether it can be restored."
+    },
+    {
+      "at": "tab.copies",
+      "text": "Every copy. Look inside and bring back single files."
+    },
+    {
+      "at": "tab.places",
+      "text": "Where copies lie, and the key that opens them."
+    },
+    {
+      "at": "run.now",
+      "text": "Makes a copy at once, for example before a big change."
+    },
+    {
+      "at": "plan.tested",
+      "text": "When NOVA last proved that a copy can be restored."
+    }
+  ],
+  "words": [
+    {
+      "word": "Restore test",
+      "text": "NOVA brings a copy back for a trial and compares it. A copy that was never tried is only a hope."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Restore a file",
+      "to": "do:backups/restore"
+    },
+    {
+      "text": "Set up a backup",
+      "to": "do:backups/plan"
+    },
+    {
+      "text": "Back up now",
+      "to": "do:backups/now"
+    }
+  ],
+  "article": "backups"
+}

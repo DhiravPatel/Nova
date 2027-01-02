@@ -1,10 +1,11 @@
-import { Ellipsis, RotateCw, SquareArrowOutUpRight } from 'lucide-react';
+import { Ellipsis, RotateCw, Share2, SquareArrowOutUpRight } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
-import { isCancelled, toFault, useWindow, wish, type Fault } from '@/sdk';
+import { isCancelled, toFault, useCan, useWindow, wish, type Fault } from '@/sdk';
 import { Button, Empty, FaultNotice, IconButton, Menu, Notice, Progress, Segmented, TextInput, Toolbar } from '@/ui';
 import { LIMITS, NoAnswer } from './border.ts';
 import { keepPlace, TunnelHint, useOpen } from './parts.tsx';
+import { Share } from './Share.tsx';
 import type { Open } from './types.ts';
 
 type Width = 'full' | 'tablet' | 'phone';
@@ -17,6 +18,8 @@ export function Preview({ port, gate }: { port: number; gate: number }) {
   const t = useT('prv');
   const { params, setParams, setTitle, phone } = useWindow();
   const { open, inTab } = useOpen();
+  const mayShare = useCan('previews.share');
+  const [share, setShare] = useState(false);
   const path = String(params.path ?? '/');
   const name = params.name === 'outside' ? 'outside' as const : 'local' as const;
   const [typed, setTyped] = useState(path);
@@ -96,12 +99,15 @@ export function Preview({ port, gate }: { port: number; gate: number }) {
         {!phone && <Segmented label={t('width.label')} value={width} onChange={setWidth} options={(['full', 'tablet', 'phone'] as const).map((w) => ({ value: w, label: t(`width.${w}`) }))} />}
         <Menu trigger={<IconButton icon={Ellipsis} label={t('more')} />} items={[
           { label: t('openTab'), icon: SquareArrowOutUpRight, run: tab },
+          { label: t('share.verb'), icon: Share2, disabledReason: mayShare ? undefined : t('share.right'), run: () => setShare(true) },
+          'divider',
           { label: t('name.local'), checked: name === 'local', run: () => setParams({ name: undefined }) },
           { label: t('name.outside'), checked: name === 'outside', run: () => setParams({ name: 'outside' }) },
           'divider',
           { label: t('who'), run: () => setParams({ conflict: port }) },
         ]} />
       </Toolbar>
+      {share && <Share port={port} path={path} name={name} onClose={() => setShare(false)} />}
       {said === 'blocked' && <div className="p-(--pad)"><Notice tone="warning" title={t('said.blocked')} action={{ label: t('openTab'), run: tab }}>{t('said.blockedBody')}</Notice></div>}
       {over.includes(said as 'closed') && <div className="p-(--pad)"><Notice title={t('said.over')} action={{ label: t('again'), run: again }} /></div>}
       {state === 'silent' && <div className="p-(--pad)"><TunnelHint gate={gate} retry={again} /></div>}

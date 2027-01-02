@@ -10,9 +10,11 @@ export interface Looked { name: string; digest: string; platforms: string[]; ser
 export interface Pulled { id: string; name: string; digest: string; size: number; before?: string; beforeDigest?: string; same?: boolean }
 export interface Layers { layers: { command: string; size: number; at?: string }[]; arch: string; user: string }
 export interface Registry { id: string; address: string; user: string; project?: string; at: string; by: string }
+/** A password that "docker login" left readable in a file of the person's own account. */
+export interface SignIn { file: string; entry: string; address: string; user: string }
 export interface Follow { follow: 'fixes' | 'small' | 'exact'; how: 'tell' | 'window'; from: number; to: number }
 export interface Newer {
-  engine: string; name: string; container: string; image: string; have: string; target?: string; digest?: string; kind?: 'same' | 'fixes' | 'small'; large?: string; skipped?: boolean; stack?: string; checked: boolean; follow: Follow; fault?: string; at: string;
+  engine: string; name: string; container: string; image: string; have: string; target?: string; digest?: string; kind?: 'same' | 'fixes' | 'small'; large?: string; skipped?: boolean; stack?: string; checked: boolean; follow: Follow; fault?: string; at: string; notes?: string;
 }
 export interface Updated { name: string; before: string; after: string; result: 'updated' | 'reversed' | 'failed'; copies: Record<string, string>; fault?: Fault }
 export interface Update { id: string; engine: string; name: string; container?: string; before: string; after: string; result: Updated['result']; error?: string; copies: Record<string, string>; at: string; by: string; back: boolean }

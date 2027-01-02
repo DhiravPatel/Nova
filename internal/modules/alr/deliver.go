@@ -18,9 +18,10 @@ import (
 
 const together = 3 * time.Second // alerts within this time share a message
 
-// pauses between two attempts. After the last one the channel counts as
-// failed.
-var pauses = []time.Duration{10 * time.Second, time.Minute, 5 * time.Minute, 15 * time.Minute, time.Hour}
+// pauses between two attempts. They reach over a day, because a network that
+// was away for a night must not cost an alert; after the last one the message
+// counts as failed.
+var pauses = []time.Duration{10 * time.Second, time.Minute, 5 * time.Minute, 15 * time.Minute, time.Hour, 2 * time.Hour, 4 * time.Hour, 8 * time.Hour, 12 * time.Hour}
 
 func (m *Module) look() (name, label string) {
 	if fn, ok := core.Use[func() core.Data](m.k, "server.look"); ok {
@@ -81,9 +82,8 @@ func (m *Module) flush(ctx context.Context, now time.Time) {
 		}
 		last[t.ID] = t
 	}
-	m.group = nil
 	chs, err := m.channels(ctx, `WHERE removed_at='' AND proven_at<>''`)
-	if err != nil {
+	if err != nil { // the next look tries again
 		m.k.Log.Error("channels cannot be read", "err", err)
 		return
 	}
@@ -96,6 +96,8 @@ func (m *Module) flush(ctx context.Context, now time.Time) {
 			last[t.ID] = t
 		}
 	}
+	var puts []delivery
+	kept := map[*Window][]Kept{}
 	for _, ch := range chs {
 		bundles := map[string][]told{}
 		var names []string
@@ -113,8 +115,10 @@ func (m *Module) flush(ctx context.Context, now time.Time) {
 			}
 			if quiet != nil && (t.Severity != Critical || quiet.Hold) {
 				if t.what == "open" || t.what == "again" {
-					quiet.Kept = append(quiet.Kept, Kept{core.FormatTime(now), t.Rule, t.Title, t.Severity, t.Object})
-					m.saveWindow(ctx, quiet)
+					k := Kept{core.FormatTime(now), t.Rule, t.Title, t.Severity, t.Object}
+					if !slices.Contains(kept[quiet], k) { // somebody can have several channels
+						kept[quiet] = append(kept[quiet], k)
+					}
 				}
 				continue
 			}
@@ -125,11 +129,53 @@ func (m *Module) flush(ctx context.Context, now time.Time) {
 			bundles[b] = append(bundles[b], t)
 		}
 		for _, b := range names {
-			l := bundles[b]
-			if err := m.enqueue(ctx, ch.ID, m.message(kindOf(l), l)); err != nil {
-				m.k.Log.Error("delivery was not stored", "err", err)
+			parts := [][]told{bundles[b]}
+			if ch.Kind == "pagerduty" { // it needs every alert, not their number
+				parts = slices.Collect(slices.Chunk(bundles[b], mostAlerts))
+			}
+			for _, l := range parts {
+				d, err := m.delivery(ch.ID, m.message(kindOf(l), l))
+				if err != nil {
+					m.k.Log.Error("a message cannot be written", "err", err)
+					continue
+				}
+				puts = append(puts, d)
 			}
 		}
+	}
+	// The deliveries and the note that they are written belong together: after a
+	// restart nothing is missing and nothing is said twice.
+	err = m.k.Tx(context.WithoutCancel(ctx), func(tx *sql.Tx) error {
+		for _, d := range puts {
+			if err := d.insert(tx.Exec); err != nil {
+				return err
+			}
+		}
+		for _, id := range order {
+			if _, err := tx.Exec(`UPDATE alr_alert SET info=json_remove(info,'$.untold') WHERE id=?`, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil { // the next look tries again
+		m.k.Log.Error("deliveries were not stored", "err", err)
+		return
+	}
+	m.group = nil
+	for _, a := range m.live {
+		if slices.Contains(order, a.ID) {
+			a.Untold = nil
+		}
+	}
+	for w, l := range kept {
+		if l = l[:min(len(l), max(0, mostKept-len(w.Kept)))]; len(l) > 0 {
+			w.Kept = append(w.Kept, l...)
+			m.saveWindow(ctx, w)
+		}
+	}
+	if len(puts) > 0 {
+		m.postman()
 	}
 }
 
@@ -160,17 +206,33 @@ func (m *Module) enqueue(ctx context.Context, channel string, msg Message) error
 
 // put is enqueue and returns the identity of the delivery.
 func (m *Module) put(ctx context.Context, channel string, msg Message) (string, error) {
-	b, err := json.Marshal(msg)
+	d, err := m.delivery(channel, msg)
 	if err != nil {
 		return "", err
 	}
-	id, now := core.NewID(), core.FormatTime(m.now())
-	_, err = m.k.Records.Exec(context.WithoutCancel(ctx), `INSERT INTO alr_delivery VALUES (?,?,?,?,?,'waiting',?,?,0,?,'','')`, id, channel, now, msg.Kind, msg.Severity, msg.Subject(), string(b), now)
+	err = d.insert(func(q string, args ...any) (sql.Result, error) {
+		return m.k.Records.Exec(context.WithoutCancel(ctx), q, args...)
+	})
+	m.postman()
+	return d.ID, err
+}
+
+func (m *Module) delivery(channel string, msg Message) (delivery, error) {
+	b, err := json.Marshal(msg)
+	now := core.FormatTime(m.now())
+	return delivery{ID: core.NewID(), Channel: channel, At: now, Kind: msg.Kind, Severity: msg.Severity, Title: msg.Subject(), NextAt: now, message: string(b)}, err
+}
+
+func (d *delivery) insert(exec func(string, ...any) (sql.Result, error)) error {
+	_, err := exec(`INSERT INTO alr_delivery VALUES (?,?,?,?,?,'waiting',?,?,0,?,'','')`, d.ID, d.Channel, d.At, d.Kind, d.Severity, d.Title, d.message, d.NextAt)
+	return err
+}
+
+func (m *Module) postman() {
 	select {
 	case m.post <- struct{}{}:
 	default:
 	}
-	return id, err
 }
 
 type delivery struct {
@@ -283,29 +345,72 @@ func (m *Module) channelTurn(ctx context.Context, id string, l []delivery) {
 		if err != nil {
 			return
 		}
-		if n >= limit {
-			next := core.FormatTime(core.ParseTime(oldest.String).Add(time.Hour + time.Second))
-			for _, d := range rest {
-				m.setDelivery(ctx, d.ID, "waiting", d.Attempts, next, "", nil)
+		rest = m.join(ctx, rest, ch.Kind == "pagerduty") // it counts every alert
+		if free := max(0, limit-n); len(rest) > free {
+			next := m.now().Add(10 * time.Minute) // more than the limit at once
+			if t := core.ParseTime(oldest.String).Add(time.Hour + time.Second); free == 0 && t.After(m.now()) {
+				next = t
 			}
-			rest = nil
-		} else if len(rest) > 1 && rest[len(rest)-1].Attempts == 0 {
-			rest = m.join(ctx, rest)
+			for _, d := range rest[free:] {
+				m.setDelivery(ctx, d.ID, "waiting", d.Attempts, core.FormatTime(next), "", nil)
+			}
+			rest = rest[:free]
 		}
 	}
-	for _, d := range append(critical, rest...) {
+	// After a night without a network many critical ones can wait as well. They
+	// are joined too, but never so that one of them is only counted.
+	for _, d := range append(m.join(ctx, critical, true), rest...) {
 		if ctx.Err() != nil || !m.attempt(ctx, ch, d) {
 			return
 		}
 	}
 }
 
-// join puts waiting messages into the last one.
-func (m *Module) join(ctx context.Context, l []delivery) []delivery {
-	var all Message
-	for i, d := range l {
+// join puts waiting messages with alerts into as few as possible. Others, such
+// as a summary, stay by themselves. whole: every alert has to keep its place.
+func (m *Module) join(ctx context.Context, l []delivery, whole bool) []delivery {
+	var out, run []delivery
+	known := map[string]bool{}
+	flush := func() {
+		if len(run) > 1 {
+			run = m.combine(ctx, run)
+		}
+		out = append(out, run...)
+		run = nil
+		clear(known)
+	}
+	var single []delivery
+	for _, d := range l {
 		var msg Message
 		if json.Unmarshal([]byte(d.message), &msg) != nil || len(msg.Alerts) == 0 {
+			single = append(single, d)
+			continue
+		}
+		more := 0
+		for _, a := range msg.Alerts {
+			if !known[a.ID] {
+				more++
+			}
+		}
+		if whole && len(known)+more > mostAlerts {
+			flush()
+		}
+		for _, a := range msg.Alerts {
+			known[a.ID] = true
+		}
+		run = append(run, d)
+	}
+	flush()
+	return append(out, single...)
+}
+
+func (m *Module) combine(ctx context.Context, l []delivery) []delivery {
+	var all Message
+	tried := 0
+	for i, d := range l {
+		tried = max(tried, d.Attempts)
+		var msg Message
+		if json.Unmarshal([]byte(d.message), &msg) != nil {
 			return l
 		}
 		if i == 0 {
@@ -325,9 +430,6 @@ func (m *Module) join(ctx context.Context, l []delivery) []delivery {
 		}
 		all.More += msg.More
 	}
-	if n := len(all.Alerts) - mostAlerts; n > 0 {
-		all.Alerts, all.More = all.Alerts[:mostAlerts], all.More+n
-	}
 	slices.SortStableFunc(all.Alerts, func(a, b AlertInMail) int {
 		w := func(x AlertInMail) int {
 			if x.What == "resolved" {
@@ -337,9 +439,14 @@ func (m *Module) join(ctx context.Context, l []delivery) []delivery {
 		}
 		return w(b) - w(a)
 	})
+	if n := len(all.Alerts) - mostAlerts; n > 0 {
+		all.Alerts, all.More = all.Alerts[:mostAlerts], all.More+n
+	}
 	last := l[len(l)-1]
 	b, _ := json.Marshal(all)
 	last.message, last.Title = string(b), all.Subject()
+	// A new alert does not inherit the last attempt of an old one.
+	last.Attempts = min(tried, len(pauses)-3)
 	err := m.k.Tx(ctx, func(tx *sql.Tx) error {
 		for _, d := range l[:len(l)-1] {
 			if _, err := tx.Exec(`UPDATE alr_delivery SET state='combined' WHERE id=?`, d.ID); err != nil {

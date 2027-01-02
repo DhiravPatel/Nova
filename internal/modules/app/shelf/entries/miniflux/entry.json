@@ -1,0 +1,80 @@
+{
+ "id": "miniflux",
+ "name": "Miniflux",
+ "purpose": "for reading feeds without distraction",
+ "words": [
+  "news",
+  "rss",
+  "feeds",
+  "reader"
+ ],
+ "icon": "news",
+ "licence": "Apache-2.0",
+ "home": "https://miniflux.app",
+ "source": "https://github.com/miniflux/v2",
+ "people": 336,
+ "arch": [
+  "amd64",
+  "arm64",
+  "arm",
+  "riscv64"
+ ],
+ "web": {
+  "service": "web",
+  "port": 8080
+ },
+ "account": {
+  "kind": "generated",
+  "user": "admin",
+  "secret": "ADMIN_PASSWORD",
+  "text": "Sign in with this name and the password that NOVA has made."
+ },
+ "secrets": [
+  {
+   "name": "ADMIN_PASSWORD",
+   "length": 32
+  },
+  {
+   "name": "DB_PASSWORD",
+   "length": 40
+  }
+ ],
+ "export": "In its settings under “Feeds”, “Export”: all feeds as OPML.",
+ "versions": [
+  {
+   "version": "2.3.7",
+   "date": "2026-12-24",
+   "small": true,
+   "changes": [
+    {
+     "text": "Scripts of your own that use its interface for programs must send the header “Content-Type: application/json” now.",
+     "attention": true
+    },
+    {
+     "text": "If you use Gotify, it has to be turned on for each new feed.",
+     "attention": true
+    },
+    {
+     "text": "Broken feeds in an OPML file are skipped and reported. They no longer stop the import."
+    }
+   ],
+   "file": "2.3.7.yaml"
+  },
+  {
+   "version": "2.3.6",
+   "date": "2026-11-29",
+   "small": false,
+   "changes": [],
+   "file": "2.3.6.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "2.3.7",
+  "arch": "arm64",
+  "rest": 63,
+  "most": 63,
+  "seconds": 11,
+  "space": 492
+ }
+}

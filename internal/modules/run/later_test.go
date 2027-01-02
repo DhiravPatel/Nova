@@ -7,9 +7,14 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -84,9 +89,9 @@ func TestRUN04_EnvironmentOfAProject(t *testing.T) {
 	b.Dev.Do("projects.trust", M{"project": id, "trusted": true}, "", nil)
 	b.Dev.Refused("projects.environment.make", M{"project": id, "place": "/tmp"}, "", "INVALID")
 	b.As("Operator").Refused("projects.environment.make", M{"project": id}, "", "NO-PERMISSION")
-	var got []wrun.DepsIn
+	var asked kept[[]wrun.DepsIn]
 	ops.Stream(b.Worker, "run.env-make", func(_ *ops.Call, in wrun.DepsIn, s *rpc.Stream) error {
-		got = append(got, in)
+		asked.set(append(asked.get(), in))
 		return s.Send(wrun.EnvMsg{Env: &wrun.Env{State: wrun.EnvOK, Place: in.Place, Version: in.Runtime}})
 	})
 	if j := b.Job(b.Dev, "projects.environment.make", M{"project": id, "place": "central"}, ""); j.State != "succeeded" {
@@ -94,7 +99,7 @@ func TestRUN04_EnvironmentOfAProject(t *testing.T) {
 	}
 	// The place is remembered.
 	b.Job(b.Dev, "projects.environment.make", M{"project": id}, "")
-	if len(got) != 2 || got[0].Place != "central" || got[1].Place != "central" || !got[1].Fresh || got[1].Runtime != "3.11.9" {
+	if got := asked.get(); len(got) != 2 || got[0].Place != "central" || got[1].Place != "central" || !got[1].Fresh || got[1].Runtime != "3.11.9" {
 		t.Errorf("%+v", got)
 	}
 	var n run.NeedsOut
@@ -212,11 +217,18 @@ func TestRUN05_CalendarFromAFileAndTheInternet(t *testing.T) {
 	boss.Refused("runtimes.calendar.import", M{"text": string(old)}, "", "RUN-CALENDAR-OLD")
 	// A fetch that fails leaves everything as it is.
 	lists, lost := []json.RawMessage{json.RawMessage(`{"v1":{}}`)}, errors.New("no network")
-	ops.Handle(b.Worker, "run.calendar", func(*ops.Call, struct{}) ([]json.RawMessage, error) { return lists, lost })
+	var mu sync.Mutex
+	ops.Handle(b.Worker, "run.calendar", func(*ops.Call, struct{}) ([]json.RawMessage, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return lists, lost
+	})
 	if _, err := boss.Try("runtimes.calendar.update", M{}, ""); err == nil {
 		t.Error("the failure was not told")
 	}
+	mu.Lock()
 	lost = nil
+	mu.Unlock()
 	boss.Refused("runtimes.calendar.update", M{}, "", "RUN-CALENDAR")
 	b.Dev.Do("runtimes.support", M{}, "", &s)
 	if s.Origin != "signed" {
@@ -232,14 +244,23 @@ func older() cal.Calendar {
 	return c
 }
 
+// kept holds what a part was asked; the test reads it from another goroutine.
+type kept[T any] struct {
+	mu sync.Mutex
+	v  T
+}
+
+func (k *kept[T]) set(v T) { k.mu.Lock(); defer k.mu.Unlock(); k.v = v }
+func (k *kept[T]) get() T  { k.mu.Lock(); defer k.mu.Unlock(); return k.v }
+
 func mustJSON(v any) []byte { b, _ := json.Marshal(v); return b }
 
 func TestRUN05_Trial(t *testing.T) {
 	b, id := python(t, true)
 	usageOf(b)
-	var got wrun.TrialIn
+	var asked kept[wrun.TrialIn]
 	ops.Stream(b.Worker, "run.trial", func(_ *ops.Call, in wrun.TrialIn, s *rpc.Stream) error {
-		got = in
+		asked.set(in)
 		return s.Send(wrun.TrialMsg{Out: &wrun.TrialOut{Version: in.Version, Stage: "check", Check: wrun.CheckOut{OK: true, Command: "pytest"}}})
 	})
 	ops.Handle(b.Worker, "run.install", func(*ops.Call, wrun.VersionIn) (rt.Installed, error) { return rt.Installed{}, nil })
@@ -249,7 +270,7 @@ func TestRUN05_Trial(t *testing.T) {
 	j := b.Job(b.Dev, "projects.runtimes.trial", M{"project": id, "lang": "python", "version": "3.11.9"}, "")
 	var o wrun.TrialOut
 	_ = json.Unmarshal(j.Result, &o)
-	if j.State != "succeeded" || !o.Check.OK || got.Version != "3.11.9" || got.Use["python"] != "3.11.9" {
+	if got := asked.get(); j.State != "succeeded" || !o.Check.OK || got.Version != "3.11.9" || got.Use["python"] != "3.11.9" {
 		t.Errorf("%+v %+v", j.Error, got)
 	}
 }
@@ -258,20 +279,24 @@ func TestRUN06_TrashAndRights(t *testing.T) {
 	b, _ := python(t, true)
 	usageOf(b, wrun.Item{Kind: "version", ID: "python 3.11.9", Lang: "python", Version: "3.11.9", Name: "Python 3.11.9", Users: []wrun.Use{{Kind: "service", Name: "reports"}}},
 		wrun.Item{Kind: "version", ID: "python 3.12.1", Lang: "python", Version: "3.12.1", Name: "Python 3.12.1", Users: []wrun.Use{}})
-	discarded := 0
+	var discarded atomic.Int32
 	ops.Handle(b.Worker, "run.discard", func(_ *ops.Call, in wrun.DiscardIn) (wrun.Trashed, error) {
-		discarded++
+		discarded.Add(1)
 		return wrun.Trashed{ID: "abcdefgh", Kind: "version", Lang: "python", Version: "3.12.1", Name: "Python 3.12.1", Size: 7, Until: "2020-01-01T00:00:00Z"}, nil
 	})
+	var mu sync.Mutex
 	emptied := []wrun.TrashIn{}
+	sofar := func() []wrun.TrashIn { mu.Lock(); defer mu.Unlock(); return slices.Clone(emptied) }
 	ops.Handle(b.Worker, "run.trash-empty", func(_ *ops.Call, in wrun.TrashIn) (wrun.RemoveOut, error) {
+		mu.Lock()
+		defer mu.Unlock()
 		emptied = append(emptied, in)
 		return wrun.RemoveOut{Freed: 7}, nil
 	})
 	both := M{"items": []M{{"kind": "version", "id": "python 3.12.1"}, {"kind": "version", "id": "python 3.11.9"}}}
 	f := b.Dev.Refused("runtimes.unused.remove", both, "", "RUN-06-E1")
-	if !strings.Contains(f.Message, "reports") || discarded != 0 {
-		t.Error(f.Message, discarded)
+	if !strings.Contains(f.Message, "reports") || discarded.Load() != 0 {
+		t.Error(f.Message, discarded.Load())
 	}
 	one := M{"items": []M{{"kind": "version", "id": "python 3.12.1"}}}
 	b.As("Viewer").Refused("runtimes.unused.remove", one, "", "NO-PERMISSION")
@@ -282,12 +307,12 @@ func TestRUN06_TrashAndRights(t *testing.T) {
 	}
 	module(b).Daily(context.Background())
 	module(b).Daily(context.Background())
-	if len(emptied) != 1 || !emptied[0].Old {
-		t.Errorf("%+v", emptied)
+	if e := sofar(); len(e) != 1 || !e[0].Old {
+		t.Errorf("%+v", e)
 	}
 	b.Dev.Do("runtimes.trash.empty", M{}, "", nil)
-	if len(emptied) != 2 || emptied[1].Old {
-		t.Errorf("%+v", emptied)
+	if e := sofar(); len(e) != 2 || e[1].Old {
+		t.Errorf("%+v", e)
 	}
 }
 
@@ -303,7 +328,10 @@ func TestRUN08_ListDecisionsAndDailyCheck(t *testing.T) {
 	attacked.Attacked, dev.Dev = "2026-12-01", true
 	l, at, asked := []weak.Finding{finding("GHSA-3", "deep", "high", ""), finding("GHSA-4", "small", "low", "2.0.0"), dev, attacked}, time.Now(), 0
 	var fail error
+	var mu sync.Mutex
 	ops.Stream(b.Worker, "run.weak", func(_ *ops.Call, in wrun.DirIn, s *rpc.Stream) error {
+		mu.Lock()
+		defer mu.Unlock()
 		if asked++; fail != nil {
 			return fail
 		}
@@ -316,7 +344,10 @@ func TestRUN08_ListDecisionsAndDailyCheck(t *testing.T) {
 	}
 	// Projects that nobody has checked are left alone.
 	module(b).Daily(context.Background())
-	if asked != 0 {
+	mu.Lock()
+	n := asked
+	mu.Unlock()
+	if n != 0 {
 		t.Fatal("asked without a wish")
 	}
 	viewer := b.As("Viewer")
@@ -358,9 +389,13 @@ func TestRUN08_ListDecisionsAndDailyCheck(t *testing.T) {
 	b.Dev.Refused("projects.weaknesses.level", M{"project": id, "level": "awful"}, "", "INVALID")
 
 	// E1: the data are old, and the last attempt did not work.
+	mu.Lock()
 	at = time.Now().AddDate(0, 0, -9)
+	mu.Unlock()
 	module(b).Daily(context.Background())
+	mu.Lock()
 	fail = fault.Unavailable("network")
+	mu.Unlock()
 	module(b).Daily(context.Background())
 	b.Dev.Do("projects.weaknesses", M{"project": id}, "", &r)
 	if r.Warning == nil || r.Warning.Code != "RUN-08-E1" || !strings.Contains(r.Warning.Message, "9 days") || r.Problem == "" || len(r.List) != 4 {
@@ -372,5 +407,56 @@ func TestRUN08_ListDecisionsAndDailyCheck(t *testing.T) {
 	}
 	if s, ok, err := w.Weaknesses(context.Background(), id); err != nil || !ok || !s.Old || s.Count["critical"] != 1 || s.Urgent != 1 {
 		t.Errorf("%+v %v %v", s, ok, err)
+	}
+}
+
+// The upgrade is worked out by the worker and lies on a branch of its own. What
+// is upgraded comes from the last result, never from the wish.
+func TestRUN08_Branch(t *testing.T) {
+	b, id := python(t, true)
+	dir := filepath.Join(b.Home, "api")
+	git := func(args ...string) string {
+		t.Helper()
+		x := exec.Command("git", args...)
+		x.Dir = dir
+		out, err := x.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s", out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	b.Put("api/requirements.txt", "left==1.0.0\n")
+	b.Dev.Do("git.author.set", M{"name": "Chen", "email": "chen@example.org"}, "", nil)
+	b.Dev.Do("git.init", M{"project": id}, "", nil)
+	f := finding("GHSA-1", "left", "high", "1.2.3")
+	f.Manager, f.Version, f.File, f.Direct = "pip", "1.0.0", "requirements.txt", true
+	ops.Stream(b.Worker, "run.weak", func(_ *ops.Call, in wrun.DirIn, s *rpc.Stream) error {
+		return s.Send(wrun.WeakMsg{Out: &wrun.WeakOut{Locks: []weak.Lock{}, Total: 1, Result: weak.Result{At: time.Now(), Findings: []weak.Finding{f}}}})
+	})
+	var upgrade kept[wrun.UpgradeIn]
+	ops.Handle(b.Worker, "run.weak-upgrade", func(_ *ops.Call, in wrun.UpgradeIn) (wrun.UpgradeOut, error) {
+		upgrade.set(in)
+		return wrun.UpgradeOut{Files: []wrun.UpgradeFile{{Path: "requirements.txt", Text: "left==1.2.3\n"}}, Changes: []wrun.Change{}, Parents: []string{}}, nil
+	})
+	b.Job(b.Dev, "projects.weaknesses.check", M{"project": id}, "")
+	in := M{"project": id, "weakness": "GHSA-1", "package": "left", "version": "1.0.0", "file": "requirements.txt"}
+	b.As("Viewer").Refused("projects.weaknesses.branch", in, "", "NO-PERMISSION")
+	for _, k := range []string{"weakness", "package", "version", "file"} {
+		bad := maps.Clone(in)
+		bad[k] = "../--evil"
+		b.Dev.Refused("projects.weaknesses.branch", bad, "", "NOT-FOUND")
+	}
+	before := git("rev-parse", "HEAD")
+	if j := b.Job(b.Dev, "projects.weaknesses.branch", in, ""); j.State != "succeeded" {
+		t.Fatalf("%+v", j.Error)
+	}
+	if asked := upgrade.get(); asked.Package != "left" || asked.To != "1.2.3" || asked.Manager != "pip" {
+		t.Errorf("%+v", asked)
+	}
+	if s := git("show", "nova/upgrade-left-1.2.3:requirements.txt"); s != "left==1.2.3" {
+		t.Error(s)
+	}
+	if git("rev-parse", "HEAD") != before || git("status", "--porcelain") != "" {
+		t.Error("the working folder was changed")
 	}
 }

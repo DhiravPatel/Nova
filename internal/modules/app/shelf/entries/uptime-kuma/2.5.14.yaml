@@ -1,0 +1,15 @@
+services:
+  web:
+    image: louislam/uptime-kuma:2.5.14-slim-rootless@sha256:ce95bc850984678ef0b622154b7393bdca0bdaa90a21e1171ce37fe41af637e2
+    restart: unless-stopped
+    mem_limit: 512m
+    volumes:
+      - data:/app/data
+    healthcheck:
+      test: ["CMD", "extra/healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+volumes:
+  data: {}

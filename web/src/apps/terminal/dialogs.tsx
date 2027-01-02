@@ -1,55 +1,170 @@
-import { Eye, OctagonX, Trash2 } from 'lucide-react';
+import { Cog, Eye, OctagonX, ScanEye as Eyes, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
-import { useAction, useWish } from '@/sdk';
-import { clipboardPrograms, readerMode, shellName, type ShellInfo, type TerminalChoices, type TerminalPrefs } from '@/shared/terminal';
-import { Button, Checkbox, Dialog, Field, Form, List, NumberInput, SearchInput, Select, State, Switch, Table, TextInput, Time, View, type Column } from '@/ui';
+import { ask, can, invalidate, isCancelled, notify, notifyFault, openApp, toFault, useAction, useCan, useWish, wish, type Ask } from '@/sdk';
+import { clipboardPrograms, filesIn, readerMode, shellName, type ShellInfo, type TerminalChoices, type TerminalPrefs } from '@/shared/terminal';
+import { Badge, Button, Bytes, Checkbox, Dialog, Field, Form, List, NumberInput, SearchInput, Segmented, Select, State, Switch, Table, TextInput, Time, View, type Column } from '@/ui';
 import type { Saved } from './layout.ts';
 
 export interface Arrangement { name: string; tabs: Saved[] }
 
-/** All shells of the person, attached or not. */
-export function Shells({ home, here, onShow, onClose }: { home?: string; here: string[]; onShow: (id: string) => void; onClose: () => void }) {
+interface Fact { id: string; account: string; program: string; busy: boolean; raised: boolean; remote: boolean; startedAt: string; activeAt: string; viewers: number; memory: number }
+interface Others { people: { id: string; name: string; state: string; shells: Fact[]; silent?: boolean }[] }
+
+/** Editors can hold text that exists nowhere else. */
+const EDITORS = new Set(['vim', 'vi', 'nvim', 'nano', 'emacs', 'micro', 'hx', 'joe', 'mcedit', 'ne']);
+
+/** Ends shells politely first. Force is offered only for one that did not stop within ten seconds (TRM-16). */
+function useEnd(action: 'terminal.end' | 'terminal.endOther') {
+  const t = useT('trm');
+  const [busy, setBusy] = useState(false);
+  return {
+    busy,
+    async run(l: { id: string; name: string; program: string; busy: boolean; person?: string }[]) {
+      const one = l[0]!;
+      const unsaved = l.filter((i) => i.busy && EDITORS.has(i.program)).map((i) => i.program);
+      const words: Ask = {
+        title: l.length > 1 ? t('list.endMany', { count: l.length }) : t('list.endTitle', { name: one.name }),
+        body: [l.length > 1 ? t('list.endNames', { names: l.map((i) => i.name).join(', ') }) : '', t('list.endBody'), unsaved.length ? t('list.unsaved', { program: [...new Set(unsaved)].join(', ') }) : ''].filter(Boolean).join(' '),
+        verb: l.length > 1 ? t('list.endChosen') : t('list.end'), keep: t('list.keep'),
+      };
+      // The server asks about each one; the person has already seen all names in one question.
+      if (l.length > 1 && (await ask(words)) !== 'yes') return;
+      setBusy(true);
+      let ended = 0;
+      for (const i of l) {
+        const input = { id: i.id, name: i.name, ...(i.person ? { person: i.person } : {}) };
+        try {
+          await wish(action, { ...input, how: 'politely' }, { ask: words, ...(l.length > 1 ? { confirm: { object: i.name } } : {}) });
+          ended++;
+        } catch (e) {
+          const f = toFault(e);
+          if (isCancelled(f)) break;
+          if (f.code !== 'TRM-16-E1') {
+            notifyFault(f);
+            continue;
+          }
+          try {
+            await wish(action, { ...input, how: 'now' }, { ask: { title: t('list.forceTitle', { name: i.name }), body: `${f.message} ${t('list.forceBody')}`, verb: t('list.force'), keep: t('list.keep'), danger: true } });
+            ended++;
+          } catch (x) {
+            if (!isCancelled(x)) notifyFault(x);
+          }
+        }
+      }
+      setBusy(false);
+      invalidate(['terminal.list', 'terminal.everyone']);
+      if (ended) notify({ tone: 'success', text: l.length > 1 ? t('list.endedMany', { count: ended }) : t('list.endedNow', { name: one.name }) });
+    },
+  };
+}
+
+/** All shells of the person, attached or not, and for administrators facts about those of others. */
+export function Shells({ home, here, onShow, onClose }: { home?: string; here: string[]; onShow: (id: string, how?: 'take' | 'watch') => void; onClose: () => void }) {
+  const t = useT('trm');
+  const [of, setOf] = useState<'mine' | 'all'>('mine');
+  const manage = useCan('people.manage');
+  return (
+    <Dialog open onClose={onClose} size="large" title={t('list.title')} description={t('list.about')}>
+      <div className="flex h-[60dvh] flex-col gap-3">
+        {manage && <Segmented<'mine' | 'all'> label={t('list.of')} value={of} onChange={setOf} options={[{ value: 'mine', label: t('list.mine') }, { value: 'all', label: t('list.others') }]} />}
+        {of === 'mine' ? <Mine home={home} here={here} onShow={onShow} /> : <Everyone />}
+      </div>
+    </Dialog>
+  );
+}
+
+function Mine({ home, here, onShow }: { home?: string; here: string[]; onShow: (id: string, how?: 'take' | 'watch') => void }) {
   const t = useT('trm');
   const [search, setSearch] = useState('');
+  const [chosen, setChosen] = useState<string[]>([]);
   const list = useWish<{ shells: ShellInfo[]; limit: number }>('terminal.list', {}, { on: 'terminal.*', everyMs: 5000, keep: true });
-  const end = useAction<{ id: string; name: string }, ShellInfo>('terminal.end', {
-    invalidate: 'terminal.list',
-    done: (_, i) => t('list.endedNow', { name: i.name }),
-    ask: (i) => ({ title: t('list.endTitle', { name: i.name }), body: t('list.endBody'), verb: t('list.end'), keep: t('list.keep') }),
-  });
+  const end = useEnd('terminal.end');
   const name = (i: ShellInfo) => shellName(i, home);
   const state = (i: ShellInfo) => (i.state === 'ended' ? t('list.ended') : i.busy ? t('list.busy') : i.endsAt ? t('list.closing') : t('list.idle'));
   const columns: Column<ShellInfo>[] = [
-    { id: 'name', header: t('list.name'), value: name },
+    { id: 'name', header: t('list.name'), value: name, cell: (i) => <span className="flex items-center gap-2"><span className="truncate">{name(i)}</span>{i.raised && <Badge tone="danger">{t('root.badge')}</Badge>}{i.remote && <Badge tone="info">{i.remote}</Badge>}</span> },
     { id: 'state', header: t('list.state'), value: state, cell: (i) => <State tone={i.state === 'ended' ? 'neutral' : i.overdue ? 'warning' : 'success'}>{i.overdue ? t('list.overdue') : state(i)}</State>, width: 170 },
-    { id: 'views', header: t('list.views'), value: (i) => i.viewers, align: 'end', width: 80, hideBelow: 620 },
-    { id: 'started', header: t('list.started'), value: (i) => i.startedAt, cell: (i) => <Time at={i.startedAt} />, width: 130 },
-    { id: 'size', header: t('list.size'), value: (i) => `${i.cols} × ${i.rows}`, width: 90, hideBelow: 700 },
+    { id: 'memory', header: t('list.memory'), value: (i) => i.memory ?? 0, cell: (i) => (i.memory ? <Bytes value={i.memory} binary /> : '–'), align: 'end', width: 100, hideBelow: 620 },
+    { id: 'views', header: t('list.views'), value: (i) => i.viewers, align: 'end', width: 80, hideBelow: 700 },
+    { id: 'active', header: t('list.active'), value: (i) => i.activeAt, cell: (i) => <Time at={i.activeAt} />, width: 130 },
+    { id: 'started', header: t('list.started'), value: (i) => i.startedAt, cell: (i) => <Time at={i.startedAt} />, width: 130, hideBelow: 760 },
   ];
   const words = search.trim().toLowerCase();
+  const open = (i: ShellInfo) => onShow(i.id, here.includes(i.id) || !i.viewers ? undefined : 'take');
+  const of = (i: ShellInfo) => ({ id: i.id, name: name(i), program: i.program, busy: i.busy });
   return (
-    <Dialog open onClose={onClose} size="large" title={t('list.title')} description={t('list.about')}>
-      <div className="flex h-[50dvh] flex-col gap-3">
+    <>
+      <div className="flex flex-wrap items-center gap-2">
         <SearchInput label={t('list.search')} value={search} onChange={setSearch} />
-        <div className="min-h-0 flex-1">
-          <View state={list} isEmpty={(l) => !l.shells.some((i) => fits(i, words, name))} search={words ? { text: search, clear: () => setSearch('') } : undefined} empty={{ title: t('list.none'), body: t('list.noneBody') }}>
-            {(l) => {
-              // Shells that ended stay readable for a day; the oldest comes first, because the limit is about them.
-              const rows = l.shells.filter((i) => fits(i, words, name)).sort((a, b) => a.state.localeCompare(b.state) * -1 || a.startedAt.localeCompare(b.startedAt));
-              return (
-                <Table label={t('list.title')} rows={rows} rowKey={(i) => i.id} columns={columns} fileName={false} onOpen={(i) => onShow(i.id)}
-                  summary={t('list.count', { count: l.shells.filter((i) => i.state === 'running').length, limit: l.limit })}
-                  menu={([i]) => [
-                    { label: here.includes(i!.id) ? t('list.go') : t('list.show'), icon: Eye, run: () => onShow(i!.id) },
-                    ...(i!.state === 'running' ? [{ label: t('list.end'), icon: OctagonX, danger: true, run: () => end.run({ id: i!.id, name: name(i!) }) }] : []),
-                  ]} />
-              );
-            }}
-          </View>
-        </div>
+        <span className="flex-1" />
+        {chosen.length > 0 && <Button icon={OctagonX} busy={end.busy} onClick={() => { const l = (list.data?.shells ?? []).filter((i) => chosen.includes(i.id) && i.state === 'running'); if (l.length) void end.run(l.map(of)); }}>{t('list.endChosen')}</Button>}
       </div>
-    </Dialog>
+      <div className="min-h-0 flex-1">
+        <View state={list} isEmpty={(l) => !l.shells.some((i) => fits(i, words, name))} search={words ? { text: search, clear: () => setSearch('') } : undefined} empty={{ title: t('list.none'), body: t('list.noneBody') }}>
+          {(l) => {
+            // The one that nobody has touched for longest comes first; what has ended stays readable for a day.
+            const rows = l.shells.filter((i) => fits(i, words, name)).sort((a, b) => a.state.localeCompare(b.state) * -1 || a.activeAt.localeCompare(b.activeAt) || (b.memory ?? 0) - (a.memory ?? 0));
+            return (
+              <Table label={t('list.title')} rows={rows} rowKey={(i) => i.id} columns={columns} fileName={false} onOpen={open} selectable selection={chosen} onSelection={setChosen}
+                summary={t('list.count', { count: l.shells.filter((i) => i.state === 'running').length, limit: l.limit })}
+                menu={(some) => {
+                  const i = some[0]!;
+                  const run = some.filter((x) => x.state === 'running');
+                  const away = !here.includes(i.id) && i.viewers > 0 && i.state === 'running';
+                  return [
+                    ...(some.length > 1 ? [] : away ? [
+                      { label: t('list.take'), icon: Eye, run: () => onShow(i.id, 'take') },
+                      { label: t('list.watch'), icon: Eyes, run: () => onShow(i.id, 'watch') },
+                    ] : [{ label: here.includes(i.id) ? t('list.go') : t('list.show'), icon: Eye, run: () => onShow(i.id) }]),
+                    ...(some.length === 1 && i.state === 'running' && i.busy && !i.raised && !i.remote && can('services.create') ? [{ label: t('list.service'), icon: Cog, run: () => void openApp('services', { create: true, command: i.program, dir: i.folder }) }] : []),
+                    ...(run.length ? [{ label: run.length > 1 ? t('list.endChosen') : t('list.end'), icon: OctagonX, danger: true, run: () => end.run(run.map(of)) }] : []),
+                  ];
+                }} />
+            );
+          }}
+        </View>
+      </div>
+      {chosen.length === 1 && <Preview id={chosen[0]!} name={list.data?.shells.filter((i) => i.id === chosen[0]).map(name)[0] ?? ''} />}
+    </>
+  );
+}
+
+/** The last lines are usually enough to decide. */
+function Preview({ id, name }: { id: string; name: string }) {
+  const t = useT('trm');
+  const tail = useWish<{ lines: string[]; screen: boolean }>('terminal.preview', { id });
+  return (
+    <section aria-label={t('list.last', { name })} className="h-36 shrink-0 overflow-auto rounded-md border border-line bg-sunken p-2">
+      <View state={tail} isEmpty={(x) => !x.lines.some((l) => l.trim())} empty={{ title: t('list.nothingYet') }} skeleton="text">
+        {(x) => <pre className="font-mono text-small">{x.lines.join('\n')}</pre>}
+      </View>
+    </section>
+  );
+}
+
+/** Numbers and names of programs, never a folder, a name or output. */
+function Everyone() {
+  const t = useT('trm');
+  const list = useWish<Others>('terminal.everyone', {}, { on: 'terminal.*', keep: true });
+  const end = useEnd('terminal.endOther');
+  type Row = Fact & { person: string; who: string; left: boolean };
+  const columns: Column<Row>[] = [
+    { id: 'who', header: t('tape.person'), value: (r) => r.who, cell: (r) => <span className="flex items-center gap-2"><span className="truncate">{r.who}</span>{r.left && <Badge tone="warning">{t('list.left')}</Badge>}</span> },
+    { id: 'program', header: t('list.program'), value: (r) => r.program, cell: (r) => <span className="flex items-center gap-2"><span className="truncate">{r.program}</span>{r.raised && <Badge tone="danger">{t('root.badge')}</Badge>}</span> },
+    { id: 'memory', header: t('list.memory'), value: (r) => r.memory, cell: (r) => <Bytes value={r.memory} binary />, align: 'end', width: 100 },
+    { id: 'active', header: t('list.active'), value: (r) => r.activeAt, cell: (r) => <Time at={r.activeAt} />, width: 130, hideBelow: 560 },
+  ];
+  const silent = (list.data?.people ?? []).filter((p) => p.silent).map((p) => p.name);
+  return (
+    <div className="min-h-0 flex-1">
+      <View state={list} isEmpty={(o) => !o.people.some((p) => p.shells.length)} empty={{ title: t('list.nobody') }} partial={silent.length ? { missing: t('list.silent', { names: silent.join(', ') }), retry: list.retry } : null}>
+        {(o) => (
+          <Table label={t('list.others')} fileName={false} columns={columns} rowKey={(r) => r.id} rows={o.people.flatMap((p) => p.shells.map((s) => ({ ...s, person: p.id, who: p.name, left: p.state !== 'active' })))}
+            menu={([r]) => [{ label: t('list.end'), icon: OctagonX, danger: true, run: () => end.run([{ ...r!, name: r!.program }]) }]} />
+        )}
+      </View>
+    </div>
   );
 }
 const fits = (i: ShellInfo, words: string, name: (i: ShellInfo) => string) => !words || `${name(i)} ${i.folder} ${i.program}`.toLowerCase().includes(words);
@@ -90,9 +205,11 @@ export function Rename({ info, onDone, onClose }: { info: ShellInfo; onDone: (i:
   );
 }
 
-export function Settings({ prefs, onPrefs, onClose }: { prefs: TerminalPrefs; onPrefs: (p: TerminalPrefs) => void; onClose: () => void }) {
+export function Settings({ prefs, history, onPrefs, onClose }: { prefs: TerminalPrefs; history: boolean; onPrefs: (p: TerminalPrefs) => void; onClose: () => void }) {
   const t = useT('trm');
   const set = useAction<Partial<TerminalPrefs>, TerminalPrefs>('terminal.setPrefs', { onDone: onPrefs });
+  const remember = useAction<{ on: boolean }>('terminal.history.remember', { invalidate: ['terminal.choices', 'terminal.history'] });
+  const [files, setFiles] = useState(filesIn.get);
   const [reader, setReader] = useState(readerMode.get);
   const [programs, setPrograms] = useState(clipboardPrograms.list);
   return (
@@ -104,6 +221,10 @@ export function Settings({ prefs, onPrefs, onClose }: { prefs: TerminalPrefs; on
         </Field>
         <Field label={t('settings.size')} required><NumberInput value={prefs.fontSize} min={8} max={32} unit={t('settings.pixels')} onChange={(v) => v !== null && v >= 8 && v <= 32 && void set.run({ fontSize: v })} /></Field>
         <Switch checked={prefs.copyOnSelect} onChange={(v) => void set.run({ copyOnSelect: v })} label={t('settings.copy')} />
+        <Switch checked={history} onChange={(on) => void remember.run({ on })} label={t('settings.history')} hint={t('settings.historyHint')} />
+        <Field label={t('settings.files')} hint={t('settings.filesHint')} required>
+          <Select value={files} onChange={(v) => { filesIn.set(v); setFiles(v); }} options={[{ value: 'editor', label: t('settings.editor') }, { value: 'files', label: t('settings.manager') }]} />
+        </Field>
         <Switch checked={reader} onChange={(v) => { readerMode.set(v); setReader(v); }} label={t('settings.reader')} hint={t('settings.readerHint')} />
         {programs.length > 0 && (
           <div>

@@ -15,7 +15,7 @@ export interface Raised {
 }
 export interface RaisedAnswer { reason: string; unchecked: boolean }
 export interface KeptVersion { id: string; at: string; by: string; reason: string; size: number; version: string }
-export interface RaisedWritten extends Raised { path: string; version: string; size: number; checked?: string; same?: boolean }
+export interface RaisedWritten extends Raised { path: string; version: string; size: number; checked?: string; same?: boolean; /** The version from before, for the way back. */ kept?: string }
 
 interface Protected extends Raised { path: string; content: string; version: string; size: number; modifiedAt: string; mode: string; owner: string }
 

@@ -26,7 +26,7 @@ var (
 	neverEnd = regexp.MustCompile(`(?i)\.(key|pem|p12|pfx|jks|kdbx|db|sqlite3?|env|conf|cnf|ini|ya?ml|json|sql|bak|dump|tar|tgz|zip)$`)
 )
 
-func refusedPath(why string) error {
+func refusedPath(why string) *fault.Fault {
 	return fault.New(403, "LOG-REFUSED", "This file cannot be read as a log.", why)
 }
 

@@ -15,6 +15,8 @@ export default defineMock(({ handle, stream, emit }) => {
     [`${root}/src/app.ts`]: { text: Array.from({ length: 60 }, (_, i) => (i === 11 ? 'const port = process.env.PORT;' : `// line ${i + 1}`)).join('\n') + '\n', at: at() },
     [`${root}/src/server.ts`]: { text: 'import { app } from "./app";\n\napp.listen(8080, () => {\n  console.log("ready");\n});\n', at: at() },
     [`${root}/logo.png`]: { text: '', at: at(), binary: true },
+    [`${root}/data.bin`]: { text: '', at: at(), binary: true },
+    [`${root}/node_modules/left/index.js`]: { text: 'module.exports = pad;\n', at: at() },
     [`${root}/access.log`]: { text: Array.from({ length: 3000 }, (_, i) => `10.0.0.${i % 255} GET /item/${i} 200`).join('\n') + '\n', at: at(), size: 943_718_400 },
     '/etc/nginx/nginx.conf': { text: 'user www-data;\nworker_processes auto;\n\nhttp {\n  server_tokens off;\n}\n', at: at(), owner: 'root', readOnly: true },
     '/home/robin/notes.txt': { text: 'Remember the milk\n', at: at() },
@@ -42,12 +44,11 @@ export default defineMock(({ handle, stream, emit }) => {
     const start = dir === '/' ? '/' : `${dir}/`;
     const names = new Map<string, boolean>();
     for (const p of files.keys()) if (p.startsWith(start)) { const [n, ...more] = p.slice(start.length).split('/'); names.set(n!, more.length > 0); }
-    if (dir === root) names.set('node_modules', true);
     if (!names.size) throw fault('NOT-FOUND', 'This folder does not exist, or you do not have access to it.', { status: 404 });
     const entries = [...names].map(([name, folder]) => ({ name, folder, heavy: name === 'node_modules' })).sort((a, b) => Number(b.folder) - Number(a.folder) || a.name.localeCompare(b.name));
     return { path: dir, entries, total: entries.length, writable: true };
   });
-  handle('editor.files', ({ path }) => ({ files: [...files.keys()].filter((p) => p.startsWith(`${path}/`)).map((p) => p.slice(path.length + 1)), left: 1 }));
+  handle('editor.files', ({ path }) => ({ files: [...files.keys()].filter((p) => p.startsWith(`${path}/`) && !p.includes('/node_modules/')).map((p) => p.slice(path.length + 1)), left: 1 }));
   handle('editor.save', async ({ path, base, draft }, c) => {
     const text = await textOf(c);
     const f = files.get(path);
@@ -119,6 +120,82 @@ export default defineMock(({ handle, stream, emit }) => {
   });
   handle('files.elevated.versions', ({ path }) => (kept.get(path) ?? []).map(({ text: _, ...v }) => v));
   handle('files.elevated.restore', ({ path, id, reason }) => write(path, kept.get(path)!.find((v) => v.id === id)!.text, files.get(path), reason));
+  // ---- the project and its helpers ----
+  const place = { path: root, project: 'p1', name: 'shop', root, trusted: false };
+  const helper = { id: 'typescript', title: 'TypeScript', exts: ['ts', 'tsx', 'js'], installed: true, needMB: 400 };
+  handle('editor.place', ({ path }) => (path === root ? place : { path, trusted: false }));
+  handle('editor.trust', ({ trusted }) => Object.assign(place, { trusted }));
+  handle('projects.trust', ({ trusted }) => void Object.assign(place, { trusted }));
+  handle('editor.helpers', ({ path }) => ({ ...(path === root ? place : { path, trusted: false }), helpers: [helper], freeMB: 1500, totalMB: 4096, budgetMB: 375, ask: 'ask' }));
+  handle('editor.helper.choose', () => place);
+  handle('editor.helper.install', () => ({ id: 'j', state: 'succeeded' }));
+  const symbols = () => [...files].flatMap(([p, f]) => f.text.split('\n').flatMap((text, i) => { const m = /(?:const|function|class) (\w+)/.exec(text); return m ? [{ name: m[1]!, kind: 'value', path: p.slice(root.length + 1), line: i + 1, col: text.indexOf(m[1]!), text }] : []; })).filter((s) => !s.path.startsWith('..'));
+  handle('editor.symbols', ({ query }) => ({ symbols: symbols().filter((s) => s.name.includes(query)) }));
+  handle('editor.define', ({ name }) => ({ symbols: symbols().filter((s) => s.name === name) }));
+  handle('editor.outline', ({ path, text }) => ({ symbols: String(text).split('\n').flatMap((l, i) => (l.startsWith('#') ? [{ name: l.replace(/^#+ /, ''), kind: 'heading', path, line: i + 1, col: 0 }] : [])) }));
+  stream('editor.search', ({ text, path }: { text: string; path: string }, s) => {
+    const l = [...files].filter(([p, f]) => p.startsWith(`${path}/`) && !p.includes('/node_modules/') && !f.size).map(([p, f]) => ({ path: p.slice(path.length + 1), version: version(f), hits: f.text.split('\n').flatMap((x, i) => { const at = x.indexOf(text); return at < 0 ? [] : [{ line: i + 1, col: at, len: text.length, text: x, at }]; }) })).filter((f) => f.hits.length);
+    s.send({ files: l, done: { searched: files.size, files: l.length, hits: l.reduce((n, f) => n + f.hits.length, 0), left: 1, large: 0, slow: [] } });
+  });
+  let undo = new Map<string, string>();
+  handle('editor.replace', ({ path, text, with: put, files: chosen }) => {
+    const [done, left]: [{ path: string; version: string }[], { path: string; why: string }[]] = [[], []];
+    undo = new Map();
+    for (const c of chosen as { path: string; version: string; skip: number[] }[]) {
+      const p = `${path}/${c.path}`;
+      const f = need(p);
+      if (version(f) !== c.version) { left.push({ path: c.path, why: 'changed' }); continue; }
+      undo.set(p, f.text);
+      let n = -1;
+      f.text = f.text.split('\n').map((l) => (l.includes(text) && !c.skip.includes(++n) ? l.replace(text, put) : l)).join('\n');
+      done.push({ path: c.path, version: version(f) });
+    }
+    return { point: done.length ? 'pt1' : undefined, files: done, hits: done.length, kept: left };
+  });
+  handle('editor.replace.undo', () => { const l = [...undo]; for (const [p, x] of l) need(p).text = x; undo = new Map(); return { files: l.map(([p]) => ({ path: p.slice(root.length + 1), version: 'v' })), hits: l.length, kept: [] }; });
+  handle('editor.replacements', () => ({ points: undo.size ? [{ id: 'pt1', at: at(), find: 'old', with: 'new', files: [...undo] }] : [] }));
+  handle('editor.apply', ({ files: l }) => ({ point: 'pt2', files: l.map((f: { path: string }) => ({ path: f.path, version: 'v' })), hits: 1, kept: [] }));
+  handle('editor.check', ({ file }) => ({ problems: [{ path: file || 'src/server.ts', line: 3, col: 1, severity: 'warning', message: 'Unexpected console statement.', code: 'no-console', source: 'ESLint' }], ran: ['ESLint'], missing: ['Ruff'], failed: [] }));
+  handle('editor.output.read', () => ({ problems: [{ path: 'src/app.ts', line: 12, col: 7, severity: 'error', message: 'Type is not a number.', source: 'TypeScript' }], ran: [], missing: [], failed: [] }));
+  handle('editor.format', ({ file, text, tool }) => {
+    if (!place.trusted) throw fault('EDT-NOT-TRUSTED', 'This folder is not trusted, so nothing of it is run.', { status: 403 });
+    if (!/\.[jt]s$/.test(file)) return { tool: '', text, range: 'all', choices: [] };
+    if (!tool) return { tool: '', text, range: 'all', choices: ['Prettier', 'Biome'] };
+    if (text.includes('broken')) throw fault('EDT-08-E1', 'The file cannot be formatted, because line 1 is incomplete.', { status: 422, data: { line: 1 } });
+    return { tool, text: text.replace(/ +$/gm, '').replaceAll("'", '"').trimEnd() + '\n', range: 'all', choices: [] };
+  });
+  handle('editor.desktop', ({ path }) => ({ account: 'robin', host: 'shop.example.com', port: 22, path, name: 'Shop', ssh: 'open' }));
+  handle('editor.picture', () => ({ type: 'image/png', data: 'iVBORw0KGgo=' }));
+  // ---- how it looks ----
+  const style: { mine: Record<string, unknown>; here: Record<string, unknown> } = { mine: {}, here: {} };
+  handle('editor.style', ({ path }) => ({ mine: { ...style.mine }, here: path ? { ...style.here } : {}, ...(path ? { root: path } : {}) }));
+  handle('editor.style.save', ({ path, here, values }) => {
+    const o = here ? style.here : style.mine;
+    for (const [k, v] of Object.entries(values as object)) if (v === null) delete o[k]; else o[k] = v;
+    return { mine: { ...style.mine }, here: path ? { ...style.here } : {}, ...(path ? { root: path } : {}) };
+  });
+  // ---- tasks ----
+  const states = new Map<string, Record<string, unknown>>();
+  const tasks = [{ id: 't1', name: 'test', command: 'npm run test', does: 'tsc', from: 'package.json', group: 'test' }, { id: 't2', name: 'start', command: 'node src/server.ts', from: 'own', group: 'start', server: true }];
+  const written = { lines: [{ n: 1, at: 0, s: 'err', t: 'src/app.ts(12,7): error TS2322' }], problems: [{ path: 'src/app.ts', line: 12, col: 7, severity: 'error', message: 'Type is not a number.', code: 'TS2322', source: 'TypeScript' }] };
+  const followers = new Set<{ task: string; send(d: unknown): void }>();
+  handle('editor.tasks', () => ({ tasks, states: [...states.values()], trusted: place.trusted, missing: [] }));
+  handle('editor.task.start', ({ project, task }) => {
+    const s = { project, task, name: tasks.find((x) => x.id === task)!.name, phase: 'ended', reason: 'failed', code: 2, ports: [], startedAt: at(), endedAt: at() };
+    states.set(task, s);
+    for (const f of followers) if (f.task === task) f.send({ ...written, state: s });
+    return { id: 'job', state: 'succeeded' };
+  });
+  handle('editor.task.stop', ({ task }) => states.get(task));
+  handle('editor.task.save', () => ({ tasks, states: [], trusted: place.trusted, missing: [] }));
+  handle('editor.task.remove', () => ({ tasks, states: [], trusted: place.trusted, missing: [] }));
+  stream('editor.task.follow', ({ task }: { task: string }, s) => {
+    const f = { task, send: s.send };
+    followers.add(f);
+    s.send({ ...(states.has(task) ? written : { lines: [], problems: [] }), state: states.get(task) });
+    return () => followers.delete(f);
+  });
+  stream('editor.task.changes', () => {});
   /** Somebody else changes or deletes a file; for tests and for trying it out. */
   const outside = (path: string, text: string | null) => {
     if (text === null) files.delete(path);

@@ -1,5 +1,5 @@
 import { useT } from '@/i18n';
-import { ask, drafts, isCancelled, notifyFault, notify, toFault } from '@/sdk';
+import { ask, drafts, isCancelled, notifyFault, notify, toFault, useWish } from '@/sdk';
 import { CodeBlock, Notice, State } from '@/ui';
 import { NoAnswer, openPreview, type OpenInput } from './border.ts';
 import type { Open, Port, Reach } from './types.ts';
@@ -23,11 +23,14 @@ export const keepPlace = (w: 'window' | 'tab') => drafts.set('prv-where', w);
 /** The gate did not answer: with a tunnel, its port is usually missing there. */
 export function TunnelHint({ gate, retry }: { gate: number; retry: () => void }) {
   const t = useT('prv');
+  // The browser's end of the tunnel can have another number than NOVA has on the server.
+  const { data: c } = useWish<{ port: number; sshPort: number; account: string; address: string }>('ins.connection.get', {});
   const here = Number(location.port) || 8443;
+  const to = c?.account && c.address ? `${c.sshPort === 22 ? '' : `-p ${c.sshPort} `}${c.account}@${c.address}` : t('tunnel.server');
   return (
     <Notice tone="warning" title={t('tunnel.title')} action={{ label: t('again'), run: retry }}>
       <p>{t('tunnel.body', { port: String(gate) })}</p>
-      <div className="mt-2 text-ink"><CodeBlock label={t('tunnel.command')} wrap text={`ssh -L ${here}:127.0.0.1:${here} -L ${gate}:127.0.0.1:${gate} ${t('tunnel.server')}`} /></div>
+      <div className="mt-2 text-ink"><CodeBlock label={t('tunnel.command')} wrap text={`ssh -L ${here}:127.0.0.1:${c?.port ?? here} -L ${gate}:127.0.0.1:${gate} ${to}`} /></div>
     </Notice>
   );
 }

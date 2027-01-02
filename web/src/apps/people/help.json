@@ -1,0 +1,46 @@
+{
+  "intro": "Decide who may use NOVA here, and what each person may do.",
+  "parts": [
+    {
+      "at": "tabs.people",
+      "text": "Everybody who can sign in."
+    },
+    {
+      "at": "tabs.access",
+      "text": "What you may do, and how to ask for more."
+    },
+    {
+      "at": "tabs.requests",
+      "text": "Wishes for access that wait for an answer."
+    },
+    {
+      "at": "tabs.roles",
+      "text": "What each role may do."
+    },
+    {
+      "at": "tabs.ownership",
+      "text": "Who this server belongs to."
+    }
+  ],
+  "words": [
+    {
+      "word": "Role",
+      "text": "A set of rights with a name. It can cover the whole server or one project."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Invite somebody",
+      "to": "do:people/invite"
+    },
+    {
+      "text": "See why I may not do something",
+      "to": "do:people/access"
+    },
+    {
+      "text": "Compare the roles",
+      "to": "do:people/roles"
+    }
+  ],
+  "article": "people"
+}

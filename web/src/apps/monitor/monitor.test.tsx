@@ -70,6 +70,7 @@ it('MON04: ends a program after one question and explains a vital one', async ()
   await user.click(await screen.findByRole('button', { name: 'Actions for python3' }));
   await user.click(await screen.findByRole('menuitem', { name: 'End program' }));
   expect(await screen.findByText(/It belongs to Session of robin\./)).toBeTruthy();
+  expect(screen.getByText(/2 connections are open and would end with it\./)).toBeTruthy();
   await user.click(await screen.findByRole('button', { name: 'End python3' }));
   expect(await screen.findByText('python3 has ended.')).toBeTruthy();
   expect(s.log.filter((l) => l.action === 'mon.program.end').at(-1)!.input).toMatchObject({ id: 2044, how: 'ask', name: 'python3' });

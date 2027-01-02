@@ -1,4 +1,5 @@
 import { lazy, StrictMode, Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import { accentFor, type Theme } from '@/sdk/colour.ts';
 import { useLook } from '@/sdk/look.ts';
 import { me } from '@/sdk/me.ts';
 import { completeSignIn, session, startSession } from '@/sdk/session.ts';
@@ -33,12 +34,14 @@ function useAppearance() {
       root.dataset['calm'] = l.motion === 'none' ? 'none' : String(l.motion === 'reduced' || (l.motion === 'device' && less.matches));
       root.dataset['density'] = l.density;
       root.style.setProperty('--text-size', String(l.textSize));
+      const a = l.accent ? accentFor(l.accent, root.dataset['theme'] as Theme) : null;
+      for (const [k, v] of [['--accent', a?.text], ['--accent-fill', a?.fill], ['--on-accent', a?.onFill], ['--tint', a?.tint]] as const) if (v) root.style.setProperty(k, v); else root.style.removeProperty(k);
     };
     apply();
     const all = [dark, more, less];
     all.forEach((m) => m.addEventListener('change', apply));
     return () => all.forEach((m) => m.removeEventListener('change', apply));
-  }, [l.theme, l.motion, l.density, l.textSize]);
+  }, [l.theme, l.motion, l.density, l.textSize, l.accent]);
   useLayoutEffect(() => {
     if (server) document.documentElement.style.setProperty('--server', colourOf(server));
   }, [server]);

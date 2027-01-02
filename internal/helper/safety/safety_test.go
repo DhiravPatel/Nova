@@ -238,3 +238,37 @@ func TestSVC11_DamagedRecordHidesNothing(t *testing.T) {
 		t.Error("a change began although the records cannot be read")
 	}
 }
+
+// Before NOVA is removed nothing may stay that only waits for a yes.
+func TestSVC11_ReturnAllBeforeRemoval(t *testing.T) {
+	k, f, _ := keeper(t)
+	ctx := context.Background()
+	if l, err := k.ReturnAll(ctx, "root"); err != nil || l != nil {
+		t.Fatal(l, err)
+	}
+	if _, err := os.Stat(k.Dir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("it made a folder", err)
+	}
+	p := filepath.Join(t.TempDir(), "sshd.conf")
+	if err := os.WriteFile(p, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := k.Keep(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.UID = -1
+	if _, err := k.Begin(ctx, Change{What: "security.ssh", Object: "ssh", After: time.Minute, Steps: []Step{s, Again("ssh.service")}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte("new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	l, err := k.ReturnAll(ctx, "root")
+	if b, _ := os.ReadFile(p); err != nil || len(l) != 1 || l[0] != "ssh" || string(b) != "old" || f.armed != 0 || len(f.log) != 1 {
+		t.Fatal(l, err, string(b), f.armed, f.log)
+	}
+	if l, err := k.ReturnAll(ctx, "root"); err != nil || l != nil {
+		t.Fatal("twice", l, err)
+	}
+}

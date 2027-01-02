@@ -1,10 +1,13 @@
 package dep
 
 import (
+	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/nova-desktop/nova/internal/catalog"
 	"github.com/nova-desktop/nova/internal/modules/prj"
 	"github.com/nova-desktop/nova/internal/release"
 )
@@ -173,5 +176,45 @@ func TestDEP23_T02_Callers(t *testing.T) {
 	b.m.projectGone(t.Context(), b.project)
 	if b.m.get(a.ID) != nil || b.running(a.ID) != 0 {
 		t.Error("the application outlived its project")
+	}
+}
+
+// What is wrong with the whole server is said before the first strict release,
+// only to people who may see it and only if it was really looked at.
+func TestSEC01_TheServerBeforeAStrictRelease(t *testing.T) {
+	b := start(t)
+	a := b.env(b.app(nil), M{"env": "production", "new": true})
+	var found int
+	var known bool
+	b.Provide("sec.critical", func(context.Context) (int, bool) { return found, known })
+	point := func(role, env string) string {
+		b.T.Helper()
+		var o PointsOut
+		b.As(role).Do("apps.ready", M{"app": a.ID, "env": env}, "", &o)
+		for _, p := range o.Points {
+			if p.ID == "server" {
+				return fmt.Sprint(p.State, " ", p.Required, " ", p.Data["count"])
+			}
+		}
+		return ""
+	}
+	if s := point("Owner", "production"); s != "" {
+		t.Errorf("nothing was checked, but: %s", s)
+	}
+	found, known = 2, true
+	if s := point("Owner", "production"); s != "warning false 2" {
+		t.Errorf("two critical findings: %q", s)
+	}
+	if s := point("Owner", "test"); s != "" {
+		t.Errorf("test is not strict: %s", s)
+	}
+	for _, role := range []string{"Viewer", "Operator", "Developer", "Administrator"} {
+		if s := point(role, "production"); (s != "") != catalog.RoleHas(role, "security.read") {
+			t.Errorf("%s sees %q", role, s)
+		}
+	}
+	found = 0
+	if s := point("Owner", "production"); s != "ok false 0" {
+		t.Errorf("nothing critical: %q", s)
 	}
 }

@@ -461,8 +461,10 @@ func (r Remote) Trust(host string, port int, key string) error {
 func (r Remote) Forget(host string, port int) error {
 	name := knownhosts.Normalize(Hop{Host: host, Port: port}.addr())
 	old, err := os.ReadFile(r.own())
-	if err != nil {
+	if errors.Is(err, os.ErrNotExist) {
 		return nil
+	} else if err != nil {
+		return err
 	}
 	var b bytes.Buffer
 	for l := range strings.Lines(string(old)) {

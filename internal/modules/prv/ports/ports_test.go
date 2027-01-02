@@ -6,6 +6,8 @@ import (
 	"os"
 	"slices"
 	"testing"
+
+	"github.com/nova-desktop/nova/internal/modules/mon/procs"
 )
 
 func ips(s ...string) (l []netip.Addr) {
@@ -105,5 +107,22 @@ func TestPRV01_T01_OwnProgram(t *testing.T) {
 	t.Logf("%d ports", len(l))
 	for _, e := range l {
 		t.Logf("%d %v %s uid=%d %q certain=%v maybe=%v unit=%s only6=%v around=%v->%d", e.Port, e.Addresses, e.Reach, e.UID, e.Program, e.Certain, e.Maybe, e.Unit.ID, e.Only6, e.Around, e.Forwards)
+	}
+}
+
+// A program that a person has started in a terminal of NOVA lives in the
+// control group of the worker and is no part of NOVA.
+func TestPRV01_T01_ProgramOfATerminal(t *testing.T) {
+	worker, core := procs.UnitOf("/system.slice/system-nova\\x2dworker.slice/nova-worker@robin.service"), procs.UnitOf("/system.slice/nova-web.service")
+	if u := theirs(worker, 1000); u.Kind != "session" || u.UID != 1000 {
+		t.Errorf("a door in a terminal: %+v", u)
+	}
+	if u := theirs(core, 999); u.Kind != "nova" {
+		t.Errorf("a door of NOVA: %+v", u)
+	}
+	for name, want := range map[string]string{"node": "session", "nova": "nova", "nova-keeper": "nova", "": "nova"} {
+		if u := talker(worker, name, 1000); u.Kind != want {
+			t.Errorf("a connection of %q: %+v", name, u)
+		}
 	}
 }

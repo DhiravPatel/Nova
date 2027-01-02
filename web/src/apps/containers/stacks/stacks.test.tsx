@@ -14,7 +14,7 @@ vi.mock('./FileEditor.tsx', () => ({ default: ({ value, onChange, label }: { val
 
 const user = userEvent.setup();
 async function start(params = {}, permissions?: string[]) {
-  const s = await mock(containers);
+  const s = await mock(containers, ({ handle }) => handle('projects.list', () => ({ projects: [{ id: 'p1', name: 'Shop' }] })));
   Object.assign(s, { confirmed: Date.now() + 300_000 });
   startFeeds();
   if (permissions) onlyPermissions(s, permissions);
@@ -76,6 +76,33 @@ it('CTR22 T01: only the changed part is listed as new, and a faster person is sh
   await user.click(await screen.findByRole('button', { name: 'Carry out the changes' }));
   await user.click(await screen.findByRole('button', { name: 'Update shop' }));
   await waitFor(() => expect(r.server.log.findLast((l) => l.action === 'stacks.apply')).toMatchObject({ input: { base: 3 }, confirm: { object: 'shop' } }));
+});
+
+it('CTR22 T01: news of somebody else never take away the text that is being written', async () => {
+  await start({ stack: 'docker/shop', page: 'file' });
+  const mine = 'services:\n  web:\n    image: mine:1\n';
+  await write(mine);
+  await wish('test.stack', { version: 3, event: true });
+  expect(await screen.findByText('Sam Example changed this stack meanwhile.')).toBeTruthy();
+  expect((screen.getByLabelText('Text of compose.yaml') as HTMLTextAreaElement).value).toBe(mine);
+});
+
+it('CTR22 T04: takes the file of the project, writes it back and suggests the commit', async () => {
+  const r = await start({ page: 'new' });
+  await user.type(await screen.findByLabelText(/^Name of the stack/), 'blog');
+  await user.click(await screen.findByRole('combobox', { name: /^Project/ }));
+  await user.click(await screen.findByRole('option', { name: 'Shop' }));
+  expect(await screen.findByText('Also there: compose.prod.yaml')).toBeTruthy();
+  expect(await problems()).toEqual([]);
+  await user.click(screen.getByRole('button', { name: 'Use deploy/compose.yaml' }));
+  expect((screen.getByLabelText('Text of compose.yaml') as HTMLTextAreaElement).value).toContain('shop-web:2.9');
+  await user.click(screen.getByRole('checkbox', { name: 'Also write this text into the project' }));
+  await user.type(await screen.findByLabelText(/^DB_PASSWORD/), 'x');
+  await screen.findAllByText('Will be created');
+  await user.click(screen.getByRole('button', { name: 'Start the stack' }));
+  await user.click(await screen.findByRole('button', { name: 'Start blog' }));
+  expect(await screen.findByText('The file of the project was changed: deploy/compose.yaml')).toBeTruthy();
+  expect(r.server.log.findLast((l) => l.action === 'stacks.apply')).toMatchObject({ input: { project: 'p1', folder: 'deploy', write: true } });
 });
 
 it('CTR22 T02: a change by hand has to be decided', async () => {

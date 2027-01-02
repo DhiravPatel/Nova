@@ -488,6 +488,9 @@ func (m *Module) attempt(ctx context.Context, l *live, n int, resumed bool) *fau
 	run := l.run
 	m.mu.Unlock()
 	d := run.draft
+	if d.What.Kind == Nova {
+		return m.does(ctx, l, resumed)
+	}
 	// The system's own means end work that is too long. This one is only for
 	// the case that a worker never answers again.
 	bound, cancel := context.WithTimeout(ctx, time.Duration(d.Limits.Seconds)*time.Second+silence+time.Minute)

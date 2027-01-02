@@ -165,7 +165,7 @@ func (m *Module) Usage(ctx context.Context, in UsageIn) (UsageOut, error) {
 	if err := ctx.Err(); err != nil {
 		return out, err
 	}
-	m.services(find, add)
+	all := m.services(find, add)
 	schedules(ctx, find, add)
 	processes(find, add)
 	home, _ := os.UserHomeDir()
@@ -192,7 +192,7 @@ func (m *Module) Usage(ctx context.Context, in UsageIn) (UsageOut, error) {
 			}
 			if len(x.Users) == 0 {
 				x.State = Perhaps
-				if noted && now.Sub(last) > quiet {
+				if all && noted && now.Sub(last) > quiet {
 					x.State = Unused
 				}
 			}
@@ -223,16 +223,21 @@ func (m *Module) projectEnv(p Owner) (Env, bool) {
 	return e, e.State != EnvNone
 }
 
-// services reads the files of systemd and the programs that NOVA keeps.
-func (m *Module) services(find func(string) []string, add func(string, Use)) {
+// services reads the files of systemd and the programs that NOVA keeps. all is
+// false if a folder could not be read: then nothing is certainly unused.
+func (m *Module) services(find func(string) []string, add func(string, Use)) (all bool) {
+	all = true
 	home, _ := os.UserHomeDir()
 	for _, dir := range []string{"/etc/systemd/system", "/etc/systemd/user", filepath.Join(home, ".config/systemd/user")} {
 		files := 0
 		_ = filepath.WalkDir(dir, func(p string, e fs.DirEntry, err error) error {
-			if err != nil || files > 5000 {
+			if errors.Is(err, fs.ErrNotExist) {
 				return nil
 			}
-			files++
+			if files++; err != nil || files > 5000 {
+				all = false
+				return nil //nolint:nilerr // the others are still read, and all tells it
+			}
 			if n := e.Name(); e.Type().IsRegular() && (strings.HasSuffix(n, ".service") || strings.HasSuffix(n, ".conf")) {
 				unit := n
 				if strings.HasSuffix(n, ".conf") { // a drop-in of x.service.d
@@ -258,6 +263,7 @@ func (m *Module) services(find func(string) []string, add func(string, Use)) {
 			add(k, Use{"service", id, title})
 		}
 	}
+	return all
 }
 
 func schedules(ctx context.Context, find func(string) []string, add func(string, Use)) {

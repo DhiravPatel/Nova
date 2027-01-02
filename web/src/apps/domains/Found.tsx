@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { useT, type T } from '@/i18n';
 import { can, invalidate, useAction, useRun, useWish } from '@/sdk';
 import { display } from '@/shared/names';
-import { Button, Card, Dialog, Empty, FaultNotice, Form, JobProgress, KeyValue, Notice, Page, Section, State, Toolbar, View } from '@/ui';
+import { Badge, Button, Card, Dialog, Empty, FaultNotice, Form, JobProgress, KeyValue, Notice, Page, Section, State, Toolbar, View } from '@/ui';
 import { Holders, useRole } from './Entrance.tsx';
-import type { Address, Found, FoundSite, Overview, Server } from './types.ts';
+import type { Address, Adopted, Found, FoundSite, Overview, Server } from './types.ts';
 import { waysWords } from './Ways.tsx';
 import { BrokenNotice, FilePlace, inContainer, OpenFolders, reads, serverName } from './work.tsx';
 
@@ -15,13 +15,19 @@ export function FoundPage({ o }: { o: Overview }) {
   const find = useAction<Record<string, never>, Found>('domains.find', { invalidate: 'domains.overview', done: (r) => t('found.done', { count: r.servers.reduce((n, s) => n + s.sites.length, 0) }) });
   return (
     <Page padded toolbar={<Toolbar label={t('found.title')}><p className="min-w-0 flex-1 text-soft">{t('found.body')}</p><Button icon={RefreshCw} busy={find.busy} onClick={() => find.run({})}>{t('found.again')}</Button></Toolbar>}>
-      {!o.servers.length ? <Empty title={t('found.none')} body={t('found.noneBody')} /> : o.servers.map((s) => <OneServer key={`${s.kind} ${s.config}`} s={s} />)}
+      {!o.servers.length ? <Empty title={t('found.none')} body={t('found.noneBody')} /> : o.servers.map((s) => <OneServer key={`${s.kind} ${s.config}`} s={s} adopted={o.adopted?.filter((x) => x.kind === s.kind) ?? []} />)}
       {o.holders.length > 0 && <Section title={t('holder.title')}><Holders list={o.holders} /></Section>}
     </Page>
   );
 }
 
-function OneServer({ s }: { s: Server }) {
+/** Somebody put it into the list of adopted things. That only marks it. */
+function AdoptedMark({ a }: { a?: Adopted }) {
+  const t = useT('dom');
+  return a ? <Badge>{a.projectName ? t('found.adoptedWith', { project: display(a.projectName) }) : t('found.adopted')}</Badge> : null;
+}
+
+function OneServer({ s, adopted }: { s: Server; adopted: Adopted[] }) {
   const t = useT('dom');
   const role = useRole(s);
   const name = serverName(t, s.kind);
@@ -43,7 +49,7 @@ function OneServer({ s }: { s: Server }) {
         {!s.sites.length && !where && <p className="text-soft">{t('found.noSites')}</p>}
         <ul aria-label={t('found.sites', { server: name })} className="grid gap-3 @3xl:grid-cols-2">
           {s.sites.map((x) => (
-            <li key={`${x.file} ${x.line}`} className="min-w-0"><Card title={x.names.map(display).join(', ') || t('found.noName')}>
+            <li key={`${x.file} ${x.line}`} className="min-w-0"><Card title={x.names.map(display).join(', ') || t('found.noName')} actions={<AdoptedMark a={adopted.find((a) => a.file === x.file && a.line === x.line)} />}>
               <KeyValue items={[
                 { label: t('col.target'), value: x.targets.map(display).join(', ') || '–' },
                 { label: t('found.ports'), value: x.ports.join(', ') || '–' },

@@ -120,7 +120,7 @@ func TestTRM09_Arguments(t *testing.T) {
 	c.Env = []string{"LANG=de_DE.UTF-8", "LD_PRELOAD=/tmp/x.so", "PATH=/home/ana/bin"}
 	raise(&c, RaisedIn{Minutes: 500})
 	all := strings.Join(c.Args, "\n")
-	if strings.Contains(all, "LD_PRELOAD") || strings.Contains(all, "/home/ana") || !strings.Contains(all, "RuntimeMaxSec=7800") || !strings.Contains(all, "LANG=de_DE") || c.Word == "" {
+	if strings.Contains(all, "LD_PRELOAD") || strings.Contains(all, "/home/ana") || !strings.Contains(all, "RuntimeMaxSec=7800") || !strings.Contains(all, "LANG=de_DE") || !strings.HasSuffix(all, "--\n/bin/sh\n-c\n"+guard) || c.Word == "" {
 		t.Fatal(all)
 	}
 	if time.Until(c.Raised.Until) > raisedMost {

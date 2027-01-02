@@ -1,0 +1,40 @@
+{
+  "intro": "Bring a new version to your visitors, and the old one back if it is worse.",
+  "parts": [
+    {
+      "at": "home.search",
+      "text": "Finds an application by its name."
+    },
+    {
+      "at": "col.live",
+      "text": "The version that visitors see now."
+    },
+    {
+      "at": "col.address",
+      "text": "Where visitors find it."
+    },
+    {
+      "at": "col.state",
+      "text": "Whether it works."
+    },
+    {
+      "at": "col.last",
+      "text": "When something was last released."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Release an application",
+      "to": "do:releases/release"
+    },
+    {
+      "text": "Go back to the version before",
+      "to": "do:releases/back"
+    },
+    {
+      "text": "Prepare a first release",
+      "to": "do:releases/prepare"
+    }
+  ],
+  "article": "releases"
+}

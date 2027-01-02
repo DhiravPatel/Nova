@@ -1,7 +1,7 @@
-import { ArrowDown, ArrowUp, Clock, File, Folder, FolderSearch, House, MoreHorizontal, Pause, Pin, Play, Star, Tag, Trash2, TriangleAlert } from 'lucide-react';
+import { ArrowDown, ArrowUp, Box, Clock, File, Folder, FolderSearch, House, MoreHorizontal, Pause, Pin, Play, Star, Tag, Trash2, TriangleAlert } from 'lucide-react';
 import { useState, type DragEvent, type ReactNode } from 'react';
 import { useT } from '@/i18n';
-import { droppedFiles, holdsFiles, pinObject, startFileDrag, useWish, type FileRef } from '@/sdk';
+import { can, droppedFiles, holdsFiles, openApp, pinObject, startFileDrag, useWish, type FileRef } from '@/sdk';
 import { Button, Dialog, Disclosure, envColours, Field, Form, IconButton, LineButton, Menu, Popover, Select, TextInput, View, type MenuItem } from '@/ui';
 import { FolderTree } from './dialogs.tsx';
 import { change, clearRecent, colours, dropLabel, favour, forget, nearest, pauseRecent, saveLabel, useMarks } from './marks.ts';
@@ -90,12 +90,39 @@ export function Side({ path, go, openTab }: Props) {
           {!!m?.recent.length && <Button small variant="quiet" icon={Clock} onClick={clearRecent}>{t('side.clear')}</Button>}
         </div>
       </Part>
+      {can('volumes.manage') && <Part title={t('side.volumes')}><Volumes /></Part>}
       <Part title={t('tree.label')} open><div className="h-80"><FolderTree label={t('tree.label')} selected={path} onSelect={(p) => p !== path && go(p)} /></div></Part>
       {dialog?.is === 'name' && <NameDialog f={dialog.f} onClose={close} />}
       {dialog?.is === 'place' && <PlaceDialog f={dialog.f} onClose={close} />}
       {dialog?.is === 'label' && <LabelDialog label={dialog.l} projects={m?.projects ?? []} onClose={close} />}
       {dialog?.is === 'items' && <ItemsDialog label={dialog.l} onClose={close} visit={(p, f) => { close(); visit(p, f); }} />}
     </nav>
+  );
+}
+
+interface Volume { name: string; kind: string; label?: string; nameless?: boolean }
+
+/** Volumes of containers. Their files lie behind the engine, so the containers show them. Asked only when somebody looks. */
+function Volumes() {
+  const t = useT('fil');
+  const look = useWish<{ engines: { kind: string; name: string; use: string }[] }>('containers.list', {}, { on: ['engine.*'] });
+  const engines = (look.data?.engines ?? []).filter((e) => e.use === 'full' || e.use === 'view');
+  if (look.data && !engines.length) return <p className="px-3 text-small text-soft">{t('side.noEngine')}</p>;
+  return <View state={look} skeleton="text">{() => <>{engines.map((e) => <VolumesOf key={e.kind} engine={e.kind} name={engines.length > 1 ? e.name : undefined} />)}</>}</View>;
+}
+
+function VolumesOf({ engine, name: title }: { engine: string; name?: string }) {
+  const t = useT('fil');
+  const state = useWish<{ volumes: Volume[] }>('volumes.list', { engine }, { on: ['volume.*', 'engine.*'] });
+  return (
+    <View state={state} skeleton="text">
+      {(d) => {
+        const list = d.volumes.filter((v) => v.kind === 'local');
+        return list.length
+          ? <ul aria-label={title ? `${t('side.volumes')}: ${title}` : t('side.volumes')}>{list.map((v) => <Line key={v.name} icon={Box} text={v.label || (v.nameless ? v.name.slice(0, 12) : v.name)} title={v.name} note={title} run={() => void openApp('containers', { section: 'volumes', on: engine, volume: v.name, path: undefined })} />)}</ul>
+          : <p className="px-3 text-small text-soft">{t('side.noVolumes')}</p>;
+      }}
+    </View>
   );
 }
 

@@ -253,7 +253,7 @@ func TestMON03_T01_StreamOfPrograms(t *testing.T) {
 	me := coretest.Account
 	b.sp.Extra = []procs.Program{{ID: 7001, Start: 5, Name: "app", Account: me, Group: "service:a.service", CPU: 3, Read: -1, Write: -1}}
 	ops.Handle(b.Worker, OpOwn, func(*ops.Call, struct{}) ([]procs.Own, error) {
-		return []procs.Own{{Key: procs.Key{ID: 7001, Start: 5}, File: "/home/x/real-file", Read: 10, Write: 20}}, nil
+		return []procs.Own{{Key: procs.Key{ID: 7001, Start: 5}, File: "/home/x/real-file", Read: 10, Write: 20, Connections: 3}}, nil
 	})
 	s := b.As("Operator").Stream("mon.programs", map[string]any{"show": "all"})
 	read := func() (m message) {
@@ -275,7 +275,7 @@ func TestMON03_T01_StreamOfPrograms(t *testing.T) {
 		if strings.Contains(p.Line, "secret") {
 			t.Fatalf("a secret in %q", p.Line)
 		}
-		if p.ID == 7001 && (p.File != "/home/x/real-file" || p.Write != 20) {
+		if p.ID == 7001 && (p.File != "/home/x/real-file" || p.Write != 20 || p.Connections != 3) {
 			t.Fatalf("%+v", p)
 		}
 	}

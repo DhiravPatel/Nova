@@ -1,8 +1,8 @@
-import { ArrowLeft, Download, File, Folder, FolderPlus, Link2, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, File, FilePen, Folder, FolderPlus, Link2, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
-import { ask, download, format, invalidate, notify, notifyFault, upload, useAction, useCan, useWindow, useWish, wish } from '@/sdk';
-import { Breadcrumbs, Button, Dialog, Field, FileButton, Form, IconButton, Notice, Page, Progress, Table, TextInput, Time, Toolbar, View, type MenuItem } from '@/ui';
+import { ask, download, format, invalidate, notify, notifyFault, upload, useAction, useCan, useUnsaved, useWindow, useWish, wish, toFault, type Fault } from '@/sdk';
+import { Breadcrumbs, Button, Dialog, DialogView, Field, FileButton, Form, IconButton, Notice, Page, Progress, Table, TextArea, TextInput, Time, Toolbar, View, type MenuItem } from '@/ui';
 import { Body } from '../frame.tsx';
 import type { Entry, Files } from './types.ts';
 
@@ -20,6 +20,7 @@ export function Browse({ engine, name, full, back }: { engine: string; name: str
   const [more, setMore] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(false);
   const [asking, setAsking] = useState<{ what: 'folder' } | { what: 'rename'; entry: Entry } | null>(null);
+  const [edit, setEdit] = useState('');
   const [sending, setSending] = useState<{ name: string; sent: number; total: number } | null>(null);
   const change = useAction<{ engine: string; name: string; path: string; do: string; to?: string }, Files>('volumes.files.change', {
     invalidate: 'volumes.files', done: (_, i) => (i.do === 'remove' ? t('vfiles.removed', { name: i.path.split('/').at(-1)! }) : null), undo: (o, i) => (o.undo ? { action: 'volumes.files.change', input: { ...at, path: i.path, do: 'undo', to: o.undo } } : null), onDone: () => setMore([]),
@@ -51,7 +52,7 @@ export function Browse({ engine, name, full, back }: { engine: string; name: str
     invalidate('volumes.files');
   };
   const menu = ([e]: Entry[]): MenuItem[] => (!e ? [] : [
-    { label: t('vfiles.save'), icon: Download, run: () => open(e), disabledReason: e.kind === 'file' ? undefined : t('vfiles.onlyFiles') }, { label: t('vfiles.rename'), icon: Pencil, run: () => setAsking({ what: 'rename', entry: e }), disabledReason: why },
+    { label: t('vfiles.save'), icon: Download, run: () => open(e), disabledReason: e.kind === 'file' ? undefined : t('vfiles.onlyFiles') }, { label: t('vfiles.edit'), icon: FilePen, run: () => setEdit(join(path, e.name)), disabledReason: why ?? (e.kind !== 'file' ? t('vfiles.onlyFilesEdit') : e.size > 2 ** 20 ? t('vfiles.tooLarge') : undefined) }, { label: t('vfiles.rename'), icon: Pencil, run: () => setAsking({ what: 'rename', entry: e }), disabledReason: why },
     'divider', { label: t('vfiles.remove'), icon: Trash2, danger: true, run: () => void change.run({ ...at, path: join(path, e.name), do: 'remove' }), disabledReason: why },
   ]);
   const parts = path ? path.split('/') : [];
@@ -86,8 +87,49 @@ export function Browse({ engine, name, full, back }: { engine: string; name: str
           )}
         </View>
       </Body>
+      {edit && <EditText at={{ ...at, path: edit }} onClose={() => setEdit('')} />}
       {asking && <NameOf asking={asking} taken={all.map((e) => e.name)} busy={change.busy} onClose={() => setAsking(null)} go={async (n) => { const ok = await change.run(asking.what === 'folder' ? { ...at, path: join(path, n), do: 'folder' } : { ...at, path: join(path, asking.entry.name), do: 'rename', to: join(path, n) }); if (ok) setAsking(null); }} />}
     </Page>
+  );
+}
+
+/** Changes a text file. What a program wrote into it meanwhile is never overwritten. */
+function EditText({ at, onClose }: { at: { engine: string; name: string; path: string }; onClose: () => void }) {
+  const t = useT('ctr');
+  const name = at.path.split('/').at(-1)!;
+  const state = useWish<{ text: string; version: string }>('volumes.files.text', at);
+  const [text, setText] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [fault, setFault] = useState<Fault | null>(null);
+  const old = state.data;
+  // The field knows only one kind of line end, so the file gets its own back.
+  const crlf = !!old && old.text.includes('\r\n') && !/[^\r]\n/.test(old.text);
+  const shown = old?.text.replaceAll('\r\n', '\n') ?? '';
+  const dirty = text !== undefined && text !== shown;
+  useUnsaved(dirty && !busy ? { name } : null);
+  // What is read now would be too old the next time.
+  useEffect(() => () => invalidate('volumes.files.text'), []);
+  const save = async () => {
+    if (!old || text === undefined) return;
+    setBusy(true); setFault(null);
+    try {
+      const body = new Blob([crlf ? text.replaceAll('\n', '\r\n') : text]);
+      const o = await upload<{ undo?: string }>('volumes.files.write', { ...at, size: body.size, version: old.version }, body);
+      invalidate('volumes.files');
+      notify({ tone: 'success', text: t('vfiles.saved', { name }), ...(o?.undo && { undo: () => wish('volumes.files.change', { ...at, do: 'undo', to: o.undo }).then(() => invalidate('volumes.files'), notifyFault) }) });
+      onClose();
+    } catch (x) {
+      setFault(toFault(x));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open size="large" onClose={onClose} title={t('vfiles.editOf', { name })} description={t('vfiles.editBody')}>
+      <DialogView state={state} skeleton="text">
+        {() => <Form submit={t('vfiles.keep')} busy={busy} fault={fault} onCancel={onClose} disabledReason={dirty ? undefined : t('vfiles.noChange')} onSubmit={() => void save()}><TextArea mono autoFocus rows={18} label={t('vfiles.textOf', { name })} value={text ?? shown} onChange={setText} /></Form>}
+      </DialogView>
+    </Dialog>
   );
 }
 

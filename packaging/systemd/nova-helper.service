@@ -31,3 +31,6 @@ RestrictAddressFamilies=AF_UNIX AF_NETLINK
 IPAddressDeny=any
 CapabilityBoundingSet=~CAP_SYS_MODULE CAP_SYS_RAWIO CAP_SYS_BOOT CAP_SYS_TIME CAP_SYS_PTRACE CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_NET_BROADCAST CAP_SYS_CHROOT CAP_SYS_TTY_CONFIG CAP_MKNOD CAP_IPC_LOCK CAP_IPC_OWNER CAP_LEASE CAP_MAC_ADMIN CAP_MAC_OVERRIDE CAP_BPF CAP_PERFMON CAP_WAKE_ALARM CAP_BLOCK_SUSPEND CAP_SYS_PACCT
 UMask=0077
+# The volume manager holds itself in memory while a volume stands still for a
+# moment (STO-06). Otherwise it could wait for the disk that it has stopped.
+LimitMEMLOCK=64M

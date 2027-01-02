@@ -5,6 +5,7 @@ package alr
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -41,9 +42,10 @@ type Module struct {
 	days    map[string]forecast
 	crashes map[string][]time.Time
 	group   []told
-	news    []told           // what the desktop has to learn after this look
-	after   []func()         // to be run without the lock
-	own     map[string]*Rule // rules that people have written
+	news    []told            // what the desktop has to learn after this look
+	after   []func()          // to be run without the lock
+	own     map[string]*Rule  // rules that people have written
+	watches map[string]*watch // searches in the logs for own rules
 	floods  floods
 	windows []*Window
 	was     map[string]bool // windows that were open at the last look
@@ -87,6 +89,7 @@ func (m *Module) register(k *core.Kernel) error {
 	}
 	m.k, m.box, m.wake, m.post = k, box, make(chan struct{}, 1), make(chan struct{}, 1)
 	m.held, m.pending, m.live, m.quick = map[string]*held{}, map[string]*Alert{}, map[string]*Alert{}, map[string]bool{}
+	m.watches = map[string]*watch{}
 	m.own, m.was, m.floods = map[string]*Rule{}, map[string]bool{}, floods{By: byCause, Repeat: repeatOften}
 	m.over, m.days, m.crashes, m.watchers = map[string]override{}, map[string]forecast{}, map[string][]time.Time{}, map[chan struct{}]struct{}{}
 	changed := func(context.Context) { m.poke() }
@@ -137,6 +140,7 @@ func (m *Module) register(k *core.Kernel) error {
 			}
 		})
 		k.Go(m.deliver)
+		k.Every(lookAtLogs, m.lookLogs)
 		k.Go(m.signs)
 		k.Every(time.Hour, func(ctx context.Context) { m.clean(ctx); m.regular(ctx); m.weekly(ctx) })
 		return nil
@@ -173,7 +177,9 @@ func (m *Module) set() string {
 }
 
 func (m *Module) limits(r *Rule) limits {
-	if o := r.Own; o != nil {
+	if o := r.Own; o != nil && o.Condition == onLog { // the time is that of the count
+		return limits{on: o.On, threshold: o.Threshold}
+	} else if o != nil {
 		return limits{on: o.On, threshold: o.Threshold, after: time.Duration(o.ForSeconds) * time.Second}
 	}
 	return r.limits(m.set(), m.over[r.ID])
@@ -187,6 +193,12 @@ func (m *Module) possible(r *Rule) bool {
 	case "MON":
 		if m.mon == nil {
 			return false
+		}
+		if r.ID == nearLimit {
+			now, ok := m.mon.Now()
+			_, can := m.mon.(limited)
+			_, ctr := core.Use[mon.Labeller](m.k, "ctr.labels")
+			return can && ctr && ok && now.Machine.Groups
 		}
 		if r.Sourced {
 			_, ok := m.mon.(interface{ Troubles() []mon.Trouble })
@@ -282,6 +294,44 @@ func (m *Module) listen() {
 	on("secret.rotated", func(e core.Event) { m.Clear(secretEnds, e.Object) })
 	m.listenOwn()
 	m.listenWindows()
+	k.On("person.removed", m.gone)
+}
+
+// gone: a person has left. Their quiet times end with them. Their channels
+// stay, because often a whole team reads them and a missing way is worse; but
+// only people can know whose mailbox it is, so they are asked.
+func (m *Module) gone(ctx context.Context, e core.Event) {
+	id, _ := e.Data["person"].(string)
+	if id == "" {
+		return
+	}
+	m.mu.Lock()
+	for _, w := range slices.Clone(m.windows) {
+		if w.For == forPerson && w.Target.ID == id {
+			m.closeWindow(ctx, w)
+		}
+	}
+	m.mu.Unlock()
+	l, err := m.channels(ctx, `WHERE removed_at='' AND person=? ORDER BY name`, id)
+	if err != nil {
+		m.k.Log.Error("channels cannot be read", "err", err)
+		return
+	}
+	d, ok := deskOf(m.k)
+	if !ok || len(l) == 0 {
+		return
+	}
+	names := []string{}
+	for _, ch := range l[:min(len(l), 5)] {
+		names = append(names, `"`+ch.Name+`"`)
+	}
+	body := "Alerts still go to " + strings.Join(names, ", ")
+	if n := len(l) - len(names); n > 0 {
+		body += fmt.Sprintf(" and %d more", n)
+	}
+	_ = d.TellAll(ctx, dsk.Note{Cause: "alr:left:" + id, Need: "alerts.channels", Severity: dsk.Warning, Kind: dsk.KindNews, Module: "ALR",
+		Title: named(e.Object, "Somebody") + " has left. Do their ways for alerts still lead to the right people?", Body: body + ".",
+		Object: core.Object{Kind: "alert-channels", ID: "channels", Name: "Channels"}})
 }
 
 func (m *Module) container(e core.Event) {

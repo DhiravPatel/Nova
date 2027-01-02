@@ -301,4 +301,8 @@ CREATE TABLE iam_move_link (
 CREATE UNIQUE INDEX iam_move_link_one ON iam_move_link(move, person) WHERE state = 'open';
 CREATE TRIGGER iam_move_link_once BEFORE UPDATE OF state ON iam_move_link WHEN OLD.state <> 'open'
 BEGIN SELECT RAISE(ABORT, 'a link works once'); END;
+`, `
+-- On encrypted ways the cookie has the prefix "__Host-". A session from before
+-- (0) may keep its old cookie until it ends, a new one is never taken from it.
+ALTER TABLE iam_session ADD COLUMN prefixed INTEGER NOT NULL DEFAULT 0 CHECK (prefixed IN (0,1));
 `}

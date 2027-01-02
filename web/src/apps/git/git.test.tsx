@@ -34,10 +34,11 @@ it('GIT04 T01 T03 T06: asks for the name, stops at secrets, records and takes ba
   await user.type(within(d).getByLabelText(/^Email/), 'robin@example.org');
   await user.click(within(d).getByRole('button', { name: 'Save and continue' }));
   await user.click(await screen.findByRole('checkbox', { name: /src\/config.ts:1: aws key is harmless/ }));
+  await user.type(screen.getByLabelText(/Why is it harmless/), 'Key of a test account');
   expect(await problems()).toEqual([]);
   await user.click(screen.getByRole('button', { name: 'Commit 3 files' }));
   expect(await screen.findByText('No changes')).toBeTruthy();
-  expect(s.log.filter((l) => l.action === 'git.commit').at(-1)?.input).toMatchObject({ all: true, harmless: ['m1'] });
+  expect(s.log.filter((l) => l.action === 'git.commit').at(-1)?.input).toMatchObject({ all: true, harmless: ['m1'], reason: 'Key of a test account' });
   await user.click(await screen.findByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(s.log.some((l) => l.action === 'git.commit.undo')).toBe(true));
 });

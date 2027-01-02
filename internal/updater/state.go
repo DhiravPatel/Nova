@@ -49,6 +49,15 @@ type State struct {
 	// records that could keep them may be replaced by older ones.
 	Why  string `json:"why,omitempty"`
 	Lost *Loss  `json:"lost,omitempty"`
+	// Tunnel closes every address except the SSH tunnel before the other
+	// version starts.
+	Tunnel bool `json:"tunnel,omitempty"`
+	// After is a copy of the records from the moment of an automatic return.
+	// It names what was withdrawn since the update.
+	After string `json:"after,omitempty"`
+	// Replaced is set before the records of an earlier time are put in place.
+	// They say nothing about what was withdrawn since.
+	Replaced bool `json:"replaced,omitempty"`
 }
 
 func (s State) Over() bool {
@@ -82,9 +91,12 @@ type Status struct {
 	Notices       *Notices  `json:"notices,omitempty"`
 	Previous      *Previous `json:"previous,omitempty"`
 	// Earlier are the versions before Previous, newest first (UPD-07).
-	Earlier     []Previous `json:"earlier,omitempty"`
-	VersionsKey string     `json:"versionsKey,omitempty"` // an announced replacement
-	NoticesKey  string     `json:"noticesKey,omitempty"`
+	Earlier []Previous `json:"earlier,omitempty"`
+	// Sums are size and checksum of the stored packages, out of the signed
+	// list from which they came. A list names old versions no longer one day.
+	Sums        map[string]Package `json:"sums,omitempty"`
+	VersionsKey string             `json:"versionsKey,omitempty"` // an announced replacement
+	NoticesKey  string             `json:"noticesKey,omitempty"`
 }
 
 // Dir is the Updater's own folder. Only root writes there.
@@ -124,6 +136,9 @@ type Task struct {
 	// translated where possible.
 	Records string `json:"records,omitempty"`
 	Why     string `json:"why,omitempty"`
+	// Tunnel limits NOVA to the SSH tunnel before the earlier version starts,
+	// because it has a hole that is being attacked (UPD-07-E2).
+	Tunnel bool `json:"tunnel,omitempty"`
 }
 
 func SaveTask(d paths.Dirs, t Task) error {

@@ -117,7 +117,13 @@ func (m *module) history(c *core.Ctx, in HistoryIn) (HistoryOut, error) {
 			args = append(args, w.Kind, w.ID, like(`"`+n+`"`))
 		}
 	}
-	where := `(` + about + `) AND NOT EXISTS (SELECT 1 FROM audit b WHERE b.id=a.id AND b.seq<a.seq)`
+	// The first row stands for its action. What is made gets its identity only
+	// while it is made, so there the first row that knows it stands for all.
+	earlier := `b.object_id<>''`
+	if in.Kind == "project" {
+		earlier, args = `(`+earlier+` OR b.project=?)`, append(args, in.ID)
+	}
+	where := `(` + about + `) AND NOT EXISTS (SELECT 1 FROM audit b WHERE b.id=a.id AND b.seq<a.seq AND ` + earlier + `)`
 	if in.Show != "all" {
 		where += ` AND a.risk<>'View'`
 	}

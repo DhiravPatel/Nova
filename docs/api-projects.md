@@ -36,7 +36,7 @@ Why programs run the way they do: `decisions/projects-run.md`. "job" means that 
 - Part: `{id, name, kind?: static, command, dir?, port, health?, memoryMB?, number?, real?, wanted, now?: {phase: starting|ready|waiting|ended, reason?: stop|exit|crash|memory|lost|start, code, restarts, listen?, startedAt, readyAt?, endedAt?, detail?}}`.
   `number` is the reserved port, `real` the one that the program really uses.
 - Fault data: `PRJ-01-E2 {name, path}`, `PRJ-01-E3 {needs, free}`, `PRJ-04-E1 {port, part, project, free}`, `PRJ-04-E2 {part, code, reason, lines}`, `PRJ-04-E3`/`PRJ-02-E2 {variables}`, `PRJ-05-E1 {apps}`, `PRJ-EXISTS {project}`.
-- Who sees a project: people whose rights cover it (`projects.read` on the project or on the whole server, `api-people.md`). Everybody else gets `NOT-FOUND`, for every action. Whoever creates a project without having a right on all of them gets the role Developer on it. The Linux account decides only whether files can be used: `PRJ-OTHER-ACCOUNT`.
+- Who sees a project: people whose rights cover it (`projects.read` on the project or on the whole server, `api-people.md`). Everybody else gets `NOT-FOUND`, for every action. Somebody without `projects.read` anywhere gets `NO-PERMISSION` before NOVA looks, and the same words for a project that never existed, so neither answer tells that one exists. Whoever creates a project without having a right on all of them gets the role Developer on it. The Linux account decides only whether files can be used: `PRJ-OTHER-ACCOUNT`.
 
 ### Offered to other modules (`core.Use`)
 

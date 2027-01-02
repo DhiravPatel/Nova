@@ -26,13 +26,19 @@ import (
 )
 
 const (
+	// Cookie holds the session, and has the prefix below on encrypted ways.
 	Cookie = "nova_session"
 	// DeviceCookie marks a browser that signed in before (IAM-09).
 	DeviceCookie = "nova_device"
-	maxBody      = 8 << 20
-	maxInput     = 32 << 10 // of an address
-	csp          = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-	cspContent   = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src 'self'; frame-ancestors 'self'"
+	// HostPrefix stands before the names of both on encrypted ways. A browser
+	// accepts such a cookie only from this very name, so that no other name of
+	// the same domain can plant one. It demands "Secure", which the tunnel to
+	// http://localhost does not have; there the names stay as they are.
+	HostPrefix = "__Host-"
+	maxBody    = 8 << 20
+	maxInput   = 32 << 10 // of an address
+	csp        = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	cspContent = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src 'self'; frame-ancestors 'self'"
 )
 
 type Server struct {
@@ -44,6 +50,8 @@ type Server struct {
 	// PreviewPort is the port of the Preview Gate, whose pages may be shown in
 	// frames.
 	PreviewPort int
+	// Shares is the socket of the gate for shared previews; empty: none (shares.go).
+	Shares string
 	// TLS is true when the browser's connection is encrypted by this part.
 	TLS bool
 
@@ -198,7 +206,8 @@ func (s *Server) meta(r *http.Request) core.Meta {
 	}
 	m := core.Meta{IP: clientIP(r), Agent: agent, Origin: scheme + "://" + r.Host, Host: r.Host, TLS: s.tls(r), Public: throughOf(r) != nil}
 	if m.Program = isProgram(r); !m.Program {
-		m.Device = cookieOf(r, DeviceCookie)
+		_, m.OldCookie = s.cookie(r, Cookie)
+		m.Device, _ = s.cookie(r, DeviceCookie)
 		m.Idle = r.Header.Get("X-Nova-Idle") == "1"
 	}
 	return m
@@ -206,11 +215,26 @@ func (s *Server) meta(r *http.Request) core.Meta {
 
 // token is what proves who asks: the access token of a program, or the cookie
 // of a browser, never one in place of the other.
-func token(r *http.Request) string {
+func (s *Server) token(r *http.Request) string {
 	if isProgram(r) {
 		return bearer(r)
 	}
-	return cookieOf(r, Cookie)
+	t, _ := s.cookie(r, Cookie)
+	return t
+}
+
+// cookie reads one of our cookies. On an encrypted way one from before the
+// names had a prefix counts as long as there is no other; old says so, and Core
+// takes it only for a session of that time.
+func (s *Server) cookie(r *http.Request, name string) (v string, old bool) {
+	if !s.tls(r) {
+		return cookieOf(r, name), false
+	}
+	if _, err := r.Cookie(HostPrefix + name); err == nil {
+		return cookieOf(r, HostPrefix+name), false
+	}
+	v = cookieOf(r, name)
+	return v, v != ""
 }
 
 func isProgram(r *http.Request) bool { return r.Header.Get("Authorization") != "" }
@@ -291,11 +315,11 @@ func (s *Server) coreErr(ctx context.Context, err error) error {
 		return ctx.Err()
 	}
 	s.Log.Warn("core does not answer", "err", err)
-	return fault.Unavailable("NOVA's core")
+	return fault.CoreAway()
 }
 
 func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
-	out, err := s.ask(r.Context(), core.Wish{Token: token(r), Action: "ins.hello", Meta: s.meta(r)})
+	out, err := s.ask(r.Context(), core.Wish{Token: s.token(r), Action: "ins.hello", Meta: s.meta(r)})
 	if err != nil {
 		writeFault(w, err)
 		return
@@ -306,7 +330,7 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 // description is the interface in the form that other tools read (API-01). The
 // server makes it itself, so it needs no connection to the outside.
 func (s *Server) description(w http.ResponseWriter, r *http.Request) {
-	out, err := s.ask(r.Context(), core.Wish{Token: token(r), Action: "api.describe", Meta: s.meta(r)})
+	out, err := s.ask(r.Context(), core.Wish{Token: s.token(r), Action: "api.describe", Meta: s.meta(r)})
 	if err != nil {
 		writeFault(w, err)
 		return
@@ -332,7 +356,7 @@ func (s *Server) wish(w http.ResponseWriter, r *http.Request) {
 	if h := r.Header.Get("Idempotency-Key"); h != "" && b.Idem == "" {
 		b.Idem = h
 	}
-	out, err := s.ask(r.Context(), core.Wish{Token: token(r), Action: r.PathValue("action"), Input: b.Input, Confirm: b.Confirm, Idem: b.Idem, Meta: s.meta(r)})
+	out, err := s.ask(r.Context(), core.Wish{Token: s.token(r), Action: r.PathValue("action"), Input: b.Input, Confirm: b.Confirm, Idem: b.Idem, Meta: s.meta(r)})
 	if err != nil {
 		writeFault(w, err)
 		return
@@ -357,6 +381,13 @@ func (s *Server) wish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) setCookie(w http.ResponseWriter, r *http.Request, name, v string, age int) {
+	if s.tls(r) {
+		if _, err := r.Cookie(name); err == nil {
+			// The one from before the prefix is over.
+			http.SetCookie(w, &http.Cookie{Name: name, Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+		}
+		name = HostPrefix + name
+	}
 	http.SetCookie(w, &http.Cookie{Name: name, Value: v, Path: "/", MaxAge: age, HttpOnly: true, Secure: s.tls(r), SameSite: http.SameSiteStrictMode}) //nolint:gosec // every flag is set; Secure follows the connection
 }
 
@@ -395,7 +426,7 @@ func (s *Server) up(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	c, err := s.openStream(ctx, core.Wish{Token: token(r), Action: r.PathValue("action"), Input: in, Idem: r.Header.Get("X-Nova-Idem"), Meta: s.meta(r)})
+	c, err := s.openStream(ctx, core.Wish{Token: s.token(r), Action: r.PathValue("action"), Input: in, Idem: r.Header.Get("X-Nova-Idem"), Meta: s.meta(r)})
 	if err != nil {
 		writeFault(w, err)
 		return
@@ -502,7 +533,7 @@ func (s *Server) down(w http.ResponseWriter, r *http.Request) {
 		writeFault(w, err)
 		return
 	}
-	wish := core.Wish{Token: token(r), Action: r.PathValue("action"), Input: in, Meta: s.meta(r), After: rangeFrom(r)}
+	wish := core.Wish{Token: s.token(r), Action: r.PathValue("action"), Input: in, Meta: s.meta(r), After: rangeFrom(r)}
 again:
 	c, err := s.openStream(r.Context(), wish)
 	if err != nil {

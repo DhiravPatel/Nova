@@ -42,6 +42,11 @@ func sweep(t *testing.T) {
 	}
 }
 
+// ownStates leaves out releases that an installed NOVA has on the same machine.
+func ownStates(c *client) []release.State {
+	return slices.DeleteFunc(must[[]release.State](c, release.OpImageStates, nothing{}), func(s release.State) bool { return !strings.HasPrefix(s.App, "brk") })
+}
+
 func realReleases(t *testing.T) *client {
 	c := real(t)
 	sweep(t)
@@ -237,7 +242,7 @@ func TestRealDEP08_TwoReleasesAndTwoApplications(t *testing.T) {
 		t.Error(g)
 	}
 	time.Sleep(300 * time.Millisecond)
-	states := must[[]release.State](c, release.OpImageStates, nothing{})
+	states := ownStates(c)
 	if len(states) != 4 || !slices.ContainsFunc(states, func(s release.State) bool { return s.Env == "staging" && s.Release == relTwo && s.Port == 28104 }) {
 		t.Errorf("%+v", states)
 	}
@@ -346,7 +351,7 @@ func TestRealDEP01_StartLineAndCrashes(t *testing.T) {
 	in.Plan.Start = "exit 4"
 	must[release.State](c, release.OpImageStart, in)
 	time.Sleep(1500 * time.Millisecond)
-	l := must[[]release.State](c, release.OpImageStates, nothing{})
+	l := ownStates(c)
 	if len(l) != 1 || l[0].Restarts == 0 || l[0].Phase == unit.Waiting && (l[0].Code != 4 || l[0].Reason != unit.ByCrash) {
 		t.Errorf("%+v", l)
 	}

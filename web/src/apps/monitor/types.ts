@@ -16,7 +16,7 @@ export interface Mark { at: string; name: string; object: ObjectRef; by?: string
 export type Row = [at: number, low: number | null, average: number | null, high: number | null];
 export interface HistoryOut { stepMs: number; began: string; series: Record<string, Row[]>; before?: Record<string, Row[]>; marks: Mark[]; notice?: Fault }
 export interface Program {
-  id: number; start: number; parent: number; name: string; line: string; uid: number; account: string; file?: string; fileGone?: boolean;
+  id: number; start: number; parent: number; name: string; line: string; uid: number; account: string; file?: string; fileGone?: boolean; connections?: number;
   state: string; threads: number; nice: number; cpu: number; memory: number; read: number; write: number; started: string; group: string; vital: boolean;
 }
 export interface ProgramsMsg {
@@ -76,6 +76,8 @@ export interface NetOut {
 export interface UseOf {
   kind: 'project' | 'shared' | 'others' | 'none' | 'system'; id?: string; name?: string; projects?: string[]; cpu: number; memory: number; read: number; write: number; in: number; out: number;
   cpuShare?: number; memoryShare?: number; cpuTrend?: number; memoryTrend?: number; peakMemory: number; peakCpu: number; peakAt?: string;
+  /** Space of the folder as it was counted at `diskAt`; `diskPart`: some folders could not be read. */
+  disk?: number; diskMore?: number; diskAt?: string; diskPart?: boolean;
 }
 export interface Loose { unit: string; kind: string; name: string; cpu: number; memory: number; projects: string[] }
 export interface UseOut { period: string; shared: string; from: string; until: string; list: UseOf[]; unassigned?: number; loose: Loose[]; notice?: Fault }
@@ -100,8 +102,8 @@ export interface Change {
 }
 export interface Changes { around: string; from: string; until: string; list: Change[]; small: number; hidden: boolean; notice?: Fault }
 
-/** An object as an application wants it: some identities carry their kind in front. */
-export const plainId = (o: ObjectRef): ObjectRef => ({ ...o, id: o.id.replace(new RegExp(`^${o.kind}:`), '') });
+/** An object as an application wants it: some identities carry their kind in front. What belongs to nothing arrives without an identity. */
+export const plainId = (o: Partial<ObjectRef>): ObjectRef => ({ kind: '', name: '', ...o, id: (o.id ?? '').replace(new RegExp(`^${o.kind}:`), '') });
 export const shareName = (t: T, s: { kind: string; name?: string }) => s.name?.replace(/\.service$/, '') || (t.has(`share.${s.kind}`) ? t(`share.${s.kind}`) : t('share.other'));
 export const binary = (v: number | undefined) => format.bytes(v ?? NaN, { binary: true });
 export const millis = (v: number | undefined) => (v === undefined || v < 0 ? format.number(NaN) : format.duration(v));

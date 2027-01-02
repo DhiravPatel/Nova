@@ -65,7 +65,7 @@
   "what": {
     "title": "What", "all": "Everything important", "allHint": "All projects with their databases and settings, also those that are created later.",
     "some": "Only what I choose", "someHint": "New projects are not protected by themselves.", "nothing": "Choose at least one thing.",
-    "database": "Database {name}", "databaseHint": "Databases of a chosen project are always included.",
+    "database": "Database {name}", "databaseHint": "Databases of a chosen project are always included.", "volumeHint": "The files of containers. Volumes of a chosen project are always included.",
     "recordsHint": "People, roles, settings, and the key of the stored secrets. Needed to set up this server again."
   },
   "size": { "measuring": "Being measured …", "unknown": "Size unknown: {why}", "least": "at least {size}", "measure": "Measure sizes" },
@@ -123,7 +123,7 @@
     "remove": "Remove copy", "removeAsk": "Remove the copy of {name}?", "removeBody": "It is deleted at all targets and cannot be brought back. The other copies stay complete.", "keep": "Keep it", "removed": "The copy of {name} was removed."
   },
   "part": {
-    "database": "Database {name}", "version": "Version {version}", "restore": "Restore database",
+    "database": "Database {name}", "version": "Version {version}", "restore": "Restore database", "volume": "Volume {name}", "restoreVolume": "Restore volume",
     "facts": "{count, plural, one {# file} other {# files}}, {size}", "databases": "{count, plural, one {# database.} other {# databases.}}", "missing": "Not in this copy: {why}",
     "failed": "{count, plural, one {# file could not be read and is missing.} other {# files could not be read and are missing.}}", "changed": "{count, plural, one {# file changed while it was copied.} other {# files changed while they were copied.}}",
     "records": "They are used when a server is set up again. This happens on its console with the program “nova-copies” and the words of the key."

@@ -36,6 +36,17 @@ CREATE TABLE prj_variables (
   value TEXT NOT NULL, gone INTEGER NOT NULL, at TEXT NOT NULL, person TEXT NOT NULL,
   PRIMARY KEY (project, env, name, n)
 ) STRICT, WITHOUT ROWID;
+`, `
+CREATE TABLE prj_ready (
+  project TEXT NOT NULL REFERENCES prj_projects(id) ON DELETE CASCADE, point TEXT NOT NULL, -- '' is the level
+  said TEXT NOT NULL, note TEXT NOT NULL, by_name TEXT NOT NULL, at TEXT NOT NULL,
+  PRIMARY KEY (project, point)
+) STRICT, WITHOUT ROWID;
+CREATE TABLE prj_ready_before (project TEXT PRIMARY KEY REFERENCES prj_projects(id) ON DELETE CASCADE, points TEXT NOT NULL) STRICT, WITHOUT ROWID;
+CREATE TABLE prj_rest (
+  project TEXT PRIMARY KEY REFERENCES prj_projects(id) ON DELETE CASCADE, at TEXT NOT NULL, by_name TEXT NOT NULL,
+  address TEXT NOT NULL, copy TEXT NOT NULL, apps TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
 `}
 
 // States of the life cycle (specification 6.7).
@@ -45,6 +56,7 @@ const (
 	ready      = "ready"
 	running    = "running"
 	degraded   = "degraded"
+	archived   = "archived" // put to rest (PRJ-11)
 )
 
 // Every change that is not here is refused. Two are needed beyond the
@@ -53,6 +65,7 @@ const (
 var allowed = map[[2]string]bool{
 	{creating, ready}: true, {creating, incomplete}: true, {incomplete, ready}: true,
 	{ready, running}: true, {ready, degraded}: true, {running, degraded}: true, {degraded, running}: true, {running, ready}: true, {degraded, ready}: true,
+	{ready, archived}: true, {archived, ready}: true,
 }
 
 // Part is one program of a project with its port and its present state.

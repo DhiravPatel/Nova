@@ -1,0 +1,24 @@
+# program | name | where its makers explain it
+linux | Linux | https://man7.org/linux/man-pages/man3/errno.3.html
+systemd | systemd | https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html
+apt | the package manager | https://wiki.debian.org/AptCLI
+ssh | SSH | https://man.openbsd.org/ssh
+tls | the encryption | https://letsencrypt.org/docs/
+dns | DNS | https://man7.org/linux/man-pages/man5/resolv.conf.5.html
+docker | Docker | https://docs.docker.com/engine/
+nginx | nginx | https://nginx.org/en/docs/
+apache | Apache | https://httpd.apache.org/docs/current/
+caddy | Caddy | https://caddyserver.com/docs/
+http | the web | https://developer.mozilla.org/en-US/docs/Web/HTTP/Status
+postgresql | PostgreSQL | https://www.postgresql.org/docs/current/errcodes-appendix.html
+mysql | MySQL or MariaDB | https://dev.mysql.com/doc/mysql-errors/8.0/en/
+sqlite | SQLite | https://www.sqlite.org/rescode.html
+redis | Redis | https://redis.io/docs/latest/
+mongodb | MongoDB | https://www.mongodb.com/docs/manual/reference/error-codes/
+git | Git | https://git-scm.com/docs
+node | Node.js or npm | https://nodejs.org/api/errors.html
+python | Python | https://docs.python.org/3/library/exceptions.html
+php | PHP | https://www.php.net/manual/en/
+java | Java | https://docs.oracle.com/en/java/
+go | Go | https://go.dev/doc/
+other | the program itself |

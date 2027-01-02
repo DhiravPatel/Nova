@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/nova-desktop/nova/internal/core"
@@ -31,10 +32,25 @@ var steps = []string{`
 CREATE TABLE git_authors (person TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL) STRICT, WITHOUT ROWID;
 CREATE TABLE git_marks (dir TEXT NOT NULL, mark TEXT NOT NULL, person TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (dir, mark)) STRICT, WITHOUT ROWID;
 CREATE TABLE git_ways (person TEXT NOT NULL, dir TEXT NOT NULL, on_top INTEGER NOT NULL, PRIMARY KEY (person, dir)) STRICT, WITHOUT ROWID;
+`, `
+ALTER TABLE git_marks ADD COLUMN reason TEXT NOT NULL DEFAULT '';
+ALTER TABLE git_marks ADD COLUMN path TEXT NOT NULL DEFAULT '';
+ALTER TABLE git_marks ADD COLUMN kind TEXT NOT NULL DEFAULT '';
+CREATE TABLE git_finds (dir TEXT PRIMARY KEY, project TEXT NOT NULL, at TEXT NOT NULL, result TEXT NOT NULL) STRICT, WITHOUT ROWID;
+CREATE TABLE git_hosts (
+  id TEXT PRIMARY KEY, host TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('deploy-key','personal-key','token','app')),
+  state TEXT NOT NULL CHECK (state IN ('pending','ready','removed')), person TEXT NOT NULL, project TEXT NOT NULL, secret TEXT NOT NULL, spec TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+CREATE INDEX git_hosts_host ON git_hosts (host, state);
 `}
 
 // Module is offered as "git".
-type Module struct{ k *core.Kernel }
+type Module struct {
+	k  *core.Kernel
+	mu sync.Mutex
+	// open are approvals that wait for the page of a code host, by connection.
+	open map[string]*approval
+}
 
 // ---- inputs and answers ----------------------------------------------------
 
@@ -62,9 +78,14 @@ type DiffIn struct {
 
 type HistoryIn struct {
 	Where
-	Search string `json:"search,omitempty"`
-	Skip   int    `json:"skip,omitempty"`
-	Limit  int    `json:"limit,omitempty"`
+	Search string      `json:"search,omitempty"`
+	Skip   int         `json:"skip,omitempty"`
+	Limit  int         `json:"limit,omitempty"`
+	Author string      `json:"author,omitempty"`
+	Since  string      `json:"since,omitempty"` // a day, as 2028-01-31
+	Until  string      `json:"until,omitempty"`
+	Path   safefs.Name `json:"path,omitempty"`
+	Every  bool        `json:"every,omitempty"` // of all branches
 }
 
 type CommitIn struct {
@@ -80,8 +101,10 @@ type RecordIn struct {
 	Amend   bool       `json:"amend,omitempty"`
 	Skip    bool       `json:"skipChecks,omitempty"`
 	Large   bool       `json:"large,omitempty"`
-	// Harmless are marks of findings that the person has looked at.
+	// Harmless are marks of findings that the person has looked at, with the
+	// reason that everybody can read.
 	Harmless []string `json:"harmless,omitempty"`
+	Reason   string   `json:"reason,omitempty"`
 }
 
 type DiscardIn struct {
@@ -132,6 +155,12 @@ func (in CloneIn) Object() core.Object {
 	return core.Object{Kind: "repository", ID: a.URL, Name: a.Name}
 }
 
+// HistoryOut adds which commits were released, and where they are live.
+type HistoryOut struct {
+	git.History
+	Released map[string]string `json:"released"`
+}
+
 type StatusOut struct {
 	git.Status
 	Dir     safefs.Name `json:"dir"`
@@ -171,7 +200,7 @@ func Register(k *core.Kernel) error {
 	if err != nil {
 		return err
 	}
-	m := &Module{k}
+	m := &Module{k: k, open: map[string]*approval{}}
 	k.Provide("git", m)
 	view := func(name, feature string) core.Action {
 		return core.Action{Name: name, Feature: feature, Permission: "git.use", Risk: core.View}
@@ -199,12 +228,13 @@ func Register(k *core.Kernel) error {
 		}
 		return core.Call[json.RawMessage](c, c.Worker(), "git.diff", git.DiffIn{Ref: p.ref, Path: in.Path, From: in.From, Commit: in.Commit, Spaces: in.Spaces, Around: in.Around})
 	})
-	core.Handle(k, view("git.history", "GIT-03"), func(c *core.Ctx, in HistoryIn) (json.RawMessage, error) {
+	core.Handle(k, view("git.history", "GIT-03"), func(c *core.Ctx, in HistoryIn) (HistoryOut, error) {
 		p, err := m.place(c, in.Where)
 		if err != nil {
-			return nil, err
+			return HistoryOut{}, err
 		}
-		return core.Call[json.RawMessage](c, c.Worker(), "git.history", git.HistoryIn{Ref: p.ref, Search: in.Search, Skip: in.Skip, Limit: in.Limit})
+		h, err := core.Call[git.History](c, c.Worker(), "git.history", git.HistoryIn{Ref: p.ref, Search: in.Search, Skip: in.Skip, Limit: in.Limit, Author: in.Author, Since: in.Since, Until: in.Until, Path: in.Path, Every: in.Every})
+		return HistoryOut{h, m.released(c, p, h.Commits)}, err
 	})
 	core.Handle(k, view("git.commit.files", "GIT-03"), func(c *core.Ctx, in CommitIn) (json.RawMessage, error) {
 		p, err := m.place(c, in.Where)
@@ -225,16 +255,20 @@ func Register(k *core.Kernel) error {
 		if w.Marks, err = m.marks(c, p.ref.Dir); err != nil {
 			return git.Recorded{}, err
 		}
-		if len(in.Harmless) > 200 {
-			return git.Recorded{}, fault.Invalid("harmless", "These are too many.")
+		if err := checkMarks(in.Harmless, in.Reason); err != nil {
+			return git.Recorded{}, err
+		}
+		if w.Prints, err = m.prints(c, p); err != nil {
+			return git.Recorded{}, err
 		}
 		w.Marks = append(w.Marks, in.Harmless...)
 		out, err := core.Call[git.Recorded](c, c.Worker(), "git.commit", w)
 		if err != nil {
+			m.stopped(c, p, err)
 			return out, err
 		}
-		for _, x := range in.Harmless {
-			_, _ = k.Records.Exec(c, `INSERT OR IGNORE INTO git_marks VALUES (?,?,?,?)`, p.ref.Dir.Wire(), x[:min(len(x), 64)], c.Person.ID, core.Now())
+		if err := m.harmless(c, p, in.Harmless, in.Reason, nil); err != nil {
+			return out, err
 		}
 		c.Note("branch", out.Branch)
 		c.Note("commit", out.Commit)
@@ -328,7 +362,11 @@ func Register(k *core.Kernel) error {
 		if err != nil {
 			return git.News{}, err
 		}
-		return exchange[git.News](c, "git.fetch", git.SyncIn{Ref: p.ref, Access: in.Access}, nil)
+		a, err := m.access(c, p, in.Access, false)
+		if err != nil {
+			return git.News{}, err
+		}
+		return exchange[git.News](c, "git.fetch", git.SyncIn{Ref: p.ref, Access: a}, nil)
 	})
 	core.Handle(k, change("git.connect", "GIT-05"), func(c *core.Ctx, in ConnectIn) (git.Address, error) {
 		p, err := m.place(c, in.Where)
@@ -350,7 +388,11 @@ func Register(k *core.Kernel) error {
 		if !ok {
 			return core.JobInfo{}, fault.Spec("GIT-04-E2")
 		}
-		w := git.ReceiveIn{SyncIn: git.SyncIn{Ref: p.ref, Access: in.Access}, OnTop: m.onTop(c, p, in.OnTop), Aside: in.Aside, Author: a, Days: k.Settings.Int(setPoints)}
+		acc, err := m.access(c, p, in.Access, false)
+		if err != nil {
+			return core.JobInfo{}, err
+		}
+		w := git.ReceiveIn{SyncIn: git.SyncIn{Ref: p.ref, Access: acc}, OnTop: m.onTop(c, p, in.OnTop), Aside: in.Aside, Author: a, Days: k.Settings.Int(setPoints)}
 		return k.Jobs.Start(c, m.spec(p, "git.receive", "Receive commits for “%s”", "Nothing changes in the project."), func(j *core.Job) (any, error) {
 			out, err := exchange[git.Received](j.Ctx, "git.receive", w, j)
 			if err != nil {
@@ -369,10 +411,21 @@ func Register(k *core.Kernel) error {
 			return core.JobInfo{}, err
 		}
 		c.Target = p.object
-		w := git.SendIn{SyncIn: git.SyncIn{Ref: p.ref, Access: in.Access}, Path: m.bins(c, p)}
+		acc, err := m.access(c, p, in.Access, true)
+		if err != nil {
+			return core.JobInfo{}, err
+		}
+		w := git.SendIn{SyncIn: git.SyncIn{Ref: p.ref, Access: acc}, Path: m.bins(c, p), Strict: k.Settings.String(setSearch)}
+		if w.Marks, err = m.marks(c, p.ref.Dir); err != nil {
+			return core.JobInfo{}, err
+		}
+		if w.Prints, err = m.prints(c, p); err != nil {
+			return core.JobInfo{}, err
+		}
 		return k.Jobs.Start(c, m.spec(p, "git.send", "Send commits of “%s”", "Either all commits arrive at the code host or none."), func(j *core.Job) (any, error) {
 			out, err := exchange[git.Sent](j.Ctx, "git.send", w, j)
 			if err != nil {
+				m.stopped(j.Ctx, p, err)
 				return nil, err
 			}
 			_ = j.Record("done", core.Data{"branch": out.Target, "count": out.Count})
@@ -387,6 +440,9 @@ func Register(k *core.Kernel) error {
 	core.Handle(k, change("git.clone", "GIT-01"), func(c *core.Ctx, in CloneIn) (core.JobInfo, error) {
 		if _, err := git.ParseAddress(in.Address); err != nil {
 			return core.JobInfo{}, err
+		}
+		if !in.Access.Typed() {
+			return core.JobInfo{}, notTyped()
 		}
 		c.Note("address", in.Object().ID)
 		return k.Jobs.Start(c, core.JobSpec{Kind: "git.clone", Title: "Get “" + in.Object().Name + "”", Object: in.Object(), CanStop: true, StopEffect: "Nothing is left behind."}, func(j *core.Job) (any, error) {
@@ -411,6 +467,10 @@ func Register(k *core.Kernel) error {
 	core.Handle(k, change("git.forget", "GIT-01"), func(c *core.Ctx, _ struct{}) (struct{}, error) {
 		return core.Call[struct{}](c, c.Worker(), "git.forget", struct{}{})
 	})
+	m.registerWork(view, change)
+	m.registerPast(view, change)
+	m.registerFinds(view, change)
+	m.registerHosts(change)
 	return nil
 }
 
@@ -538,7 +598,11 @@ func (m *Module) Clone(j *core.Job, in CloneIn) (git.Cloned, error) {
 			in.Parent = m.k.Settings.String("prj.projects-folder")
 		}
 	}
-	out, err := exchange[git.Cloned](j.Ctx, "git.clone", git.CloneIn{Address: in.Address, Parent: in.Parent, Name: in.Name, Latest: in.Latest, Access: in.Access}, j)
+	acc, err := m.accessTo(j.Ctx, "", in.Address, in.Access, false)
+	if err != nil {
+		return git.Cloned{}, err
+	}
+	out, err := exchange[git.Cloned](j.Ctx, "git.clone", git.CloneIn{Address: in.Address, Parent: in.Parent, Name: in.Name, Latest: in.Latest, Access: acc}, j)
 	if err != nil {
 		return out, err
 	}

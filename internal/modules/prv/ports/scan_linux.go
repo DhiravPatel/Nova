@@ -30,20 +30,24 @@ const (
 func Listeners() ([]Listener, error) {
 	var out []Listener
 	for _, f := range []uint8{unix.AF_INET, unix.AF_INET6} {
-		l, err := ask(f)
+		err := ask(f, 1<<stateListen, 0, func(b []byte) {
+			if l, ok := message(b); ok {
+				out = append(out, l)
+			}
+		})
 		if err != nil {
 			return Table()
 		}
-		out = append(out, l...)
 	}
 	return out, nil
 }
 
-// ask sends one question of sock_diag(7).
-func ask(family uint8) ([]Listener, error) {
+// ask sends one question of sock_diag(7) for all sockets in some states, and
+// hands over each answer.
+func ask(family uint8, states uint32, more uint8, each func([]byte)) error {
 	fd, err := unix.Socket(unix.AF_NETLINK, unix.SOCK_RAW|unix.SOCK_CLOEXEC, unix.NETLINK_SOCK_DIAG)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer unix.Close(fd)
 	_ = unix.SetsockoptTimeval(fd, unix.SOL_SOCKET, unix.SO_RCVTIMEO, &unix.Timeval{Sec: 2})
@@ -53,32 +57,29 @@ func ask(family uint8) ([]Listener, error) {
 	ne.PutUint16(q[4:], 20) // SOCK_DIAG_BY_FAMILY
 	ne.PutUint16(q[6:], unix.NLM_F_REQUEST|unix.NLM_F_DUMP)
 	ne.PutUint32(q[8:], 1)
-	q[16], q[17] = family, unix.IPPROTO_TCP
-	ne.PutUint32(q[20:], 1<<stateListen)
+	q[16], q[17], q[18] = family, unix.IPPROTO_TCP, more
+	ne.PutUint32(q[20:], states)
 	if err := unix.Sendto(fd, q, 0, &unix.SockaddrNetlink{Family: unix.AF_NETLINK}); err != nil {
-		return nil, err
+		return err
 	}
-	var out []Listener
 	buf := make([]byte, 64<<10)
 	for {
 		n, _, err := unix.Recvfrom(fd, buf, 0)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for b := buf[:n]; len(b) >= 16; {
 			size := int(ne.Uint32(b))
 			if size < 16 || size > len(b) {
-				return nil, errors.New("ports: damaged answer of the kernel")
+				return errors.New("ports: damaged answer of the kernel")
 			}
 			switch ne.Uint16(b[4:]) {
 			case unix.NLMSG_DONE:
-				return out, nil
+				return nil
 			case unix.NLMSG_ERROR:
-				return nil, errors.New("ports: the kernel refused the question")
+				return errors.New("ports: the kernel refused the question")
 			}
-			if l, ok := message(b[16:size]); ok {
-				out = append(out, l)
-			}
+			each(b[16:size])
 			b = b[min(len(b), (size+3)&^3):]
 		}
 	}
@@ -269,8 +270,9 @@ func Scan() ([]Entry, error) {
 	return named(group(list, own, func(l Listener) Entry {
 		if i, ok := held[l.Inode]; ok {
 			p, _ := groupPath(all[i].ID)
-			return describe(&all[i], procs.UnitOf(p))
+			return describe(&all[i], theirs(procs.UnitOf(p), l.UID))
 		}
+		unit := theirs(units[l.Cgroup], l.UID)
 		var may []int
 		for _, i := range members[l.Cgroup] {
 			if all[i].UID == l.UID {
@@ -285,13 +287,17 @@ func Scan() ([]Entry, error) {
 		for _, i := range may {
 			if all[i].Name == "docker-proxy" {
 				if h, _ := proxied(all[i].Line); h == l.Port {
-					return describe(&all[i], units[l.Cgroup])
+					return describe(&all[i], unit)
 				}
 			}
 		}
-		may = slices.DeleteFunc(may, func(i int) bool { return all[i].Name == "docker-proxy" })
+		own := units[l.Cgroup].InWorker()
+		may = slices.DeleteFunc(may, func(i int) bool {
+			n := all[i].Name
+			return n == "docker-proxy" || own && (n == "nova" || n == "nova-keeper")
+		})
 		if len(may) == 0 {
-			return Entry{Unit: units[l.Cgroup]}
+			return Entry{Unit: unit}
 		}
 		slices.SortFunc(may, func(a, b int) int { return int(int64(all[a].Start) - int64(all[b].Start)) })
 		var names []string
@@ -301,9 +307,9 @@ func Scan() ([]Entry, error) {
 			}
 		}
 		if len(names) == 1 { // one program, perhaps with workers
-			return describe(&all[may[0]], units[l.Cgroup])
+			return describe(&all[may[0]], unit)
 		}
-		return Entry{Unit: units[l.Cgroup], Maybe: names}
+		return Entry{Unit: unit, Maybe: names}
 	}), accounts), nil
 }
 

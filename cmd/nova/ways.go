@@ -19,6 +19,7 @@ func init() { extra["private"] = runPrivate }
 // The returned function waits for its end.
 func runDoor(ctx context.Context, d paths.Dirs, s *web.Server) func() {
 	path, more := entrance.DoorSocket, []uint32(nil)
+	s.Shares = sharesSocket(d)
 	if d.Dev {
 		path, more = filepath.Join(d.Run, "door.sock"), []uint32{uint32(os.Getuid())} //nolint:gosec // an account number
 	}

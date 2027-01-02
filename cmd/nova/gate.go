@@ -7,6 +7,7 @@ import (
 
 	"github.com/nova-desktop/nova/internal/entrance"
 	"github.com/nova-desktop/nova/internal/paths"
+	"github.com/nova-desktop/nova/internal/preview"
 	"github.com/nova-desktop/nova/internal/preview/gate"
 	"github.com/nova-desktop/nova/internal/rpc"
 )
@@ -21,9 +22,18 @@ func runGate(ctx context.Context, d paths.Dirs, log *slog.Logger) func() {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
+	go preview.RunShares(ctx, preview.Options{Core: rpc.Unix(d.CoreSocket()), Log: log}, sharesSocket(d))
 	go func() {
 		defer close(done)
 		gate.Run(ctx, gate.Options{Core: rpc.Unix(d.CoreSocket()), Log: log, Socket: socket})
 	}()
 	return func() { cancel(); <-done }
+}
+
+// sharesSocket is where the Front Door reaches the gate for shared previews (PRV-03).
+func sharesSocket(d paths.Dirs) string {
+	if d.Dev {
+		return filepath.Join(d.Run, "share.sock")
+	}
+	return preview.ShareSocket
 }

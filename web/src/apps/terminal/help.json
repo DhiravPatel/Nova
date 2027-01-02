@@ -1,0 +1,42 @@
+{
+  "intro": "Talk to the server directly, with your own Linux account.",
+  "parts": [
+    {
+      "at": "start.open",
+      "text": "Begins a shell in your home folder."
+    },
+    {
+      "at": "start.choose",
+      "text": "Begins a shell where your work is."
+    },
+    {
+      "at": "menu.list",
+      "text": "Shells that still run, also after the browser was closed."
+    },
+    {
+      "at": "menu.snippets",
+      "text": "Commands that you have saved."
+    }
+  ],
+  "words": [
+    {
+      "word": "Shell",
+      "text": "The program that reads your commands and runs them."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Go back to a running shell",
+      "to": "do:terminal/list"
+    },
+    {
+      "text": "Find a command from before",
+      "to": "do:terminal/history"
+    },
+    {
+      "text": "Work as root",
+      "to": "do:terminal/elevate"
+    }
+  ],
+  "article": "terminal"
+}

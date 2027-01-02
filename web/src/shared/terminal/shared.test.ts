@@ -3,8 +3,11 @@ import terminalMock from '@/apps/terminal/mock.ts';
 import { wish } from '@/sdk';
 import { live } from '@/sdk/live.ts';
 import { mock } from '@/testing';
+import { find, textOf, whole, type Lines } from './find.ts';
 import { ShellLink, type ShellInfo } from './link.ts';
+import { checker, links } from './links.ts';
 import { checkPaste, clean, marks, mustAsk, toInput } from './paste.ts';
+import { readMark, Steps } from './steps.ts';
 import { absolute, clipboardText, isReply, places, safeUrl, withControl } from './safe.ts';
 
 const open: ShellLink[] = [];
@@ -122,4 +125,85 @@ test('keys of the phone, places in the output', () => {
   expect(at('at 12:30 on localhost:80 and 10.0.0.1:22, https://a.example:443/x')).toEqual([]);
   expect(absolute('../b.ts', '/srv/a', '/home/r')).toBe('/srv/b.ts');
   expect(absolute('~/b', '/srv', '/home/r')).toBe('/home/r/b');
+});
+
+/** Lines as xterm keeps them; "+" in front: the screen has broken the line before. */
+const lines = (l: string[], cols = 20): Lines => ({
+  length: l.length,
+  getLine(y) {
+    const raw = l[y];
+    if (raw === undefined) return undefined;
+    const cells = [...raw.replace(/^\+/, '')].flatMap((c) => (c > '\u2e80' ? [{ c, w: 2 }, { c: '', w: 0 }] : [{ c, w: 1 }]));
+    return {
+      isWrapped: raw.startsWith('+'), length: cols,
+      translateToString: (trim) => { const s = cells.map((x) => x.c).join(''); return trim ? s.trimEnd() : s.padEnd(cols); },
+      getCell: (x) => ({ getChars: () => cells[x]?.c ?? '', getWidth: () => cells[x]?.w ?? 1 }),
+    };
+  },
+});
+
+test('TRM-05: searches from the bottom, across broken lines and wide signs', () => {
+  const b = lines(['error one', 'aaaaaaaaaaaaaaaaaerr', '+or two', '你好 Error'], 20);
+  expect(find(b, 'error', false).hits).toEqual([{ row: 3, col: 5, length: 5 }, { row: 1, col: 17, length: 5 }, { row: 0, col: 0, length: 5 }]);
+  expect(find(b, 'err.r t', true).hits).toEqual([{ row: 1, col: 17, length: 7 }]);
+  expect(find(b, '(', true)).toMatchObject({ hits: [], wrong: true });
+  expect(find(b, 'x*', true).hits).toEqual([]);
+  expect(textOf(b, 1, 4)).toBe('aaaaaaaaaaaaaaaaaerror two\n你好 Error');
+  expect(whole(b, 2).first).toBe(1);
+  const many = lines(Array.from({ length: 100_000 }, (_, i) => `line ${i} of the output`), 80);
+  expect(find(many, 'line 4242 ', false).hits).toHaveLength(1);
+});
+
+test('TRM-05: commands come only from marks with the word of this shell', () => {
+  expect(readMark('other;D;0', 'word')).toBeNull();
+  expect(readMark('D;0', undefined)).toBeNull();
+  expect(readMark('word;C;+;echo a;b', 'word')).toEqual({ kind: 'begin', text: 'echo a;b' });
+  let line = 0;
+  const s = new Steps(() => ({ line }));
+  const run = (text: string, code: number, out: number) => {
+    s.add({ kind: 'prompt', folder: '/srv' });
+    line++;
+    s.add({ kind: 'begin', text });
+    line += out;
+    s.add({ kind: 'end', code });
+  };
+  run('ls', 0, 3);
+  run('false', 1, 0);
+  expect(s.last()).toMatchObject({ text: 'false', code: 1 });
+  expect(s.kept().map((x) => [x.text, x.at.line, x.from.line, x.to?.line])).toEqual([['ls', 0, 1, 4], ['false', 4, 5, 5]]);
+  expect(s.beside(5, -1)?.text).toBe('false');
+  expect(s.beside(4, -1)?.text).toBe('ls');
+  expect(s.folderAt(2)).toBe('/srv');
+});
+
+test('TRM-07: only what exists becomes a link, and hidden signs do not', async () => {
+  const kinds = (x: string) => links(x).map((l) => [l.kind, x.slice(l.from, l.to)]);
+  expect(kinds('see https://example.org/a_(b). or http://localhost:3000/x and 127.0.0.1:8080')).toEqual([['web', 'https://example.org/a_(b)'], ['port', 'http://localhost:3000/x'], ['port', '127.0.0.1:8080']]);
+  expect(kinds('src/app.ts:12:5 - error in ./lib/a.go and README.md')).toEqual([['path', 'src/app.ts:12:5'], ['path', './lib/a.go'], ['path', 'README.md']]);
+  expect(kinds('commit 1a2b3c4d5e at 2024-01-02, 1234567 rows, https://nova@evil.example/x')).toEqual([['commit', '1a2b3c4d5e']]);
+  expect(links('https://a.example/\u202ex').map((l) => l.kind === 'web' && l.url)).toEqual([]);
+  const asked: unknown[] = [];
+  const check = checker(async (i) => { asked.push(i); return { found: [{ text: 'a.go', path: '/srv/a.go', kind: 'file' }], commits: [] }; });
+  const l = links('a.go b.go');
+  expect([...(await check('/srv', l)).values()]).toEqual([{ path: '/srv/a.go', kind: 'file' }, {}]);
+  await check('/srv', links('a.go'));
+  expect(asked).toEqual([{ folder: '/srv', paths: ['a.go', 'b.go'], commits: [] }]);
+});
+
+test('TRM-04: taking over closes the other window, and it does not come back by itself', async () => {
+  const server = await mock(terminalMock);
+  const shell = await wish<ShellInfo>('terminal.open', {});
+  const a = await follow(shell.id);
+  await until(() => a.got.text.includes('$ '));
+  const got = { taken: 0 };
+  const quiet = { onOutput() {}, onPrepare() {}, onReset() {}, onInfo() {}, onSkipped() {}, onLink() {}, onGone() {} };
+  const old = new ShellLink(shell.id, { cols: 80, rows: 24 }, true, { ...quiet, onTaken: () => { got.taken++; } });
+  open.push(old);
+  await until(() => old.info !== null);
+  open.push(new ShellLink(shell.id, { cols: 80, rows: 24 }, true, quiet, { take: true }));
+  await until(() => got.taken === 1);
+  server.drop();
+  live.now();
+  await new Promise((r) => setTimeout(r, 100));
+  expect(got.taken).toBe(1);
 });

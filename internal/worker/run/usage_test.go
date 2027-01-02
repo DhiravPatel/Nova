@@ -136,6 +136,38 @@ func TestRUN06_T_UsersAndTrash(t *testing.T) {
 	}
 }
 
+// A service in a folder that cannot be read may need a version, so nothing is
+// certainly unused.
+func TestRUN06_UnreadFolderOfServices(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root may read every folder")
+	}
+	m := home(t)
+	h, _ := os.UserHomeDir()
+	none := func(string, Use) {}
+	if !m.services(m.finder(), none) {
+		t.Skip("the services of this computer cannot all be read")
+	}
+	shut := filepath.Join(h, ".config/systemd/user/shop.service.d")
+	put(t, shut, map[string]string{"x.conf": "[Service]\n"})
+	if !m.services(m.finder(), none) {
+		t.Error("everything could be read")
+	}
+	if err := os.Chmod(shut, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(shut, 0o755) })
+	if m.services(m.finder(), none) {
+		t.Error("a folder that was not read does not count")
+	}
+	old := 90 * 24 * time.Hour
+	fakeVersion(t, m, "node", "24.1.0", "node", old)
+	u, err := m.Usage(t.Context(), UsageIn{})
+	if x := item(u.Items, KindVersion, "node 24.1.0"); err != nil || x.State != Perhaps {
+		t.Errorf("%+v %v", x, err)
+	}
+}
+
 // A label in the trash cannot send something to another place.
 func TestRUN06_ChangedLabel(t *testing.T) {
 	m := home(t)

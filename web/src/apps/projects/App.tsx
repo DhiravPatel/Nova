@@ -10,7 +10,7 @@ import { Home } from './Home.tsx';
 import { ImportDialog } from './Import.tsx';
 import { RuntimesPage } from './Runtimes.tsx';
 import type { Project } from './types.ts';
-import { isUp, pageOf, ProjectMark, useProjects, useStack, useStop } from './work.tsx';
+import { isUp, Others, pageOf, ProjectMark, useProjects, useStack, useStop } from './work.tsx';
 
 export default function App() {
   const { params, setParams } = useWindow();
@@ -33,7 +33,7 @@ export default function App() {
   );
 }
 
-const urgency = { degraded: 0, incomplete: 1, creating: 2, running: 3, ready: 4 };
+const urgency = { degraded: 0, incomplete: 1, creating: 2, running: 3, ready: 4, archived: 5 };
 
 function ProjectList({ state, open }: { state: ReturnType<typeof useProjects>; open: (id: string) => void }) {
   const t = useT('prj');
@@ -52,7 +52,7 @@ function ProjectList({ state, open }: { state: ReturnType<typeof useProjects>; o
     return [
       { label: t('open'), run: () => open(p.id) },
       ...(page && can('previews.open') ? [{ label: t('home.page'), run: () => openApp('previews', { port: page.real ?? page.number }) }] : []),
-      ...(p.mine && p.trusted && can('projects.run') ? [isUp(p) ? { label: t('stop.go'), icon: SquareStop, run: () => stop({ project: p.id, name: p.name }) } : { label: t('start.go'), icon: Play, run: () => start.run({ project: p.id }) }] : []),
+      ...((p.mine || p.runs) && p.trusted && p.state !== 'archived' && can('projects.run') ? [isUp(p) ? { label: t('stop.go'), icon: SquareStop, run: () => stop({ project: p.id, name: p.name }) } : { label: t('start.go'), icon: Play, run: () => start.run({ project: p.id }) }] : []),
       ...(can('files.read') ? [{ label: t('home.folder'), run: () => openObject({ kind: 'folder', id: p.dir, name: p.name }) }] : []),
       ...(p.mine && can('projects.delete') ? [{ label: t('delete.menu'), danger: true, run: () => setParams({ remove: p.id }, { replace: true }) }] : []),
     ];
@@ -73,7 +73,7 @@ function ProjectList({ state, open }: { state: ReturnType<typeof useProjects>; o
           <Table label={t('app.title')} rows={rows} rowKey={(p) => p.id} fileName={false} sortedByServer onOpen={(p) => open(p.id)} menu={menu} summary={t('list.count', { count: rows.length })}
             columns={[
               { id: 'name', header: t('list.name'), value: (p) => p.name, sortable: false },
-              { id: 'state', header: t('list.state'), value: (p) => p.state, sortable: false, cell: (p) => <ProjectMark project={p} />, width: 170 },
+              { id: 'state', header: t('list.state'), value: (p) => p.state, sortable: false, cell: (p) => <span className="flex flex-wrap items-center gap-x-2"><ProjectMark project={p} /><Others id={p.id} /></span>, width: 190 },
               { id: 'stack', header: t('list.stack'), value: (p) => stackOf(p), sortable: false, width: 150, hideBelow: 620 },
               { id: 'port', header: t('list.port'), value: (p) => p.ports.map((x) => x.actual ?? x.port).join(', '), sortable: false, width: 100, mono: true, hideBelow: 720 },
               { id: 'dir', header: t('home.folderLabel'), value: (p) => display(p.dir), sortable: false, mono: true, width: 260, hideBelow: 960 },

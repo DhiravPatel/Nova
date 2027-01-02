@@ -14,6 +14,7 @@ import { session } from '@/sdk/session.ts';
 import { setTransport } from '@/sdk/transport.ts';
 import { shortcuts, WindowContext, type Params, type WindowHandle } from '@/sdk/window.ts';
 import { Notices, Questions } from '@/shell/Hosts.tsx';
+export { around } from '@/sdk/here.ts';
 
 /** A fresh invented server with a signed-in Owner and a connected live channel. Call it at the start of a test. */
 export async function mock(...parts: ((api: MockApi) => void)[]): Promise<MockServer> {

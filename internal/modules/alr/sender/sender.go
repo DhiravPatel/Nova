@@ -13,6 +13,8 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -43,6 +45,9 @@ const (
 	connectTime = 10 * time.Second
 	wholeTime   = 25 * time.Second
 	redirects   = 3
+
+	mostHeader = 64 << 10 // of an answer from the web
+	mostMail   = 1 << 20  // that a mail server may say in one conversation
 )
 
 // Socket is where the sender listens.
@@ -122,7 +127,7 @@ func Outside(a netip.Addr, own bool) bool {
 func itself(a netip.Addr) bool {
 	l, err := net.InterfaceAddrs()
 	if err != nil {
-		return false
+		return true // not known, so nothing is sent
 	}
 	return slices.ContainsFunc(l, func(x net.Addr) bool {
 		p, err := netip.ParsePrefix(x.String())
@@ -206,6 +211,72 @@ func short(s string) string {
 	return strings.TrimSpace(s)
 }
 
+// scrub takes what is secret out of the words of the other side. Some repeat
+// the address or the key that they refuse, and these words are kept and shown.
+func scrub(s string, secrets ...string) string {
+	slices.SortFunc(secrets, func(a, b string) int { return len(b) - len(a) })
+	for _, x := range secrets {
+		if len(x) >= 4 {
+			s = strings.ReplaceAll(s, x, "…")
+		}
+	}
+	return s
+}
+
+// secretsOf are the parts of a request that nobody may read afterwards.
+func secretsOf(p Post) []string {
+	out := []string{p.URL}
+	add := func(s string) {
+		out = append(out, s, url.PathEscape(s), url.QueryEscape(s), strings.ReplaceAll(s, "/", `\/`))
+	}
+	if u, err := url.Parse(p.URL); err == nil {
+		add(u.Path)
+		add(u.EscapedPath())
+		add(u.RawQuery)
+		for _, x := range strings.Split(u.Path, "/") {
+			if len(x) >= 8 { // shorter ones are words such as "hooks"
+				add(x)
+				add(strings.TrimPrefix(x, "bot"))
+			}
+		}
+		for _, l := range u.Query() {
+			for _, v := range l {
+				add(v)
+			}
+		}
+	}
+	for k, v := range p.Headers {
+		if strings.EqualFold(k, "Authorization") {
+			_, v, _ = strings.Cut(v, " ")
+		}
+		add(v)
+	}
+	var key struct {
+		Key string `json:"routing_key"`
+	}
+	if json.Unmarshal(p.Body, &key) == nil && key.Key != "" {
+		add(key.Key)
+	}
+	return out
+}
+
+// few limits how much the other side may say.
+type few struct {
+	net.Conn
+	left int
+}
+
+var errMuch = errors.New("the other side says too much")
+
+func (f *few) Read(b []byte) (int, error) {
+	if f.left <= 0 {
+		return 0, errMuch
+	}
+	n, err := f.Conn.Read(b[:min(len(b), f.left)])
+	f.left -= n
+	return n, err
+}
+
 // CheckURL accepts only encrypted addresses without a name and password.
 func CheckURL(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
@@ -222,7 +293,7 @@ func (s *Sender) Post(ctx context.Context, p Post) (Sent, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, wholeTime)
 	defer cancel()
-	t := &http.Transport{DialContext: s.dialer(false).DialContext, TLSHandshakeTimeout: connectTime, ResponseHeaderTimeout: wholeTime, DisableKeepAlives: true,
+	t := &http.Transport{DialContext: s.dialer(false).DialContext, TLSHandshakeTimeout: connectTime, ResponseHeaderTimeout: wholeTime, DisableKeepAlives: true, MaxResponseHeaderBytes: mostHeader,
 		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: s.roots}} // no proxy from the environment
 	defer t.CloseIdleConnections()
 	c := &http.Client{Transport: t, CheckRedirect: func(r *http.Request, via []*http.Request) error {
@@ -232,6 +303,7 @@ func (s *Sender) Post(ctx context.Context, p Post) (Sent, error) {
 		if r.Method != http.MethodPost {
 			return fault.New(502, "ALR-REDIRECT", "The address has moved.", "Enter the new address.").WithDetail(short(r.URL.Host))
 		}
+		r.Header.Del("Referer") // it names the first address, which can be a secret
 		_, err := CheckURL(r.URL.String())
 		if r.URL.Host != via[0].URL.Host {
 			// Keys are meant for the first address only.
@@ -251,13 +323,18 @@ func (s *Sender) Post(ctx context.Context, p Post) (Sent, error) {
 	}
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("User-Agent", "NOVA")
+	secrets := secretsOf(p)
 	res, err := c.Do(r)
 	if err != nil {
-		return Sent{}, explain(err)
+		err = explain(err)
+		if f := new(fault.Fault); errors.As(err, &f) && f.Detail != "" {
+			return Sent{}, f.WithDetail(scrub(f.Detail, secrets...))
+		}
+		return Sent{}, err
 	}
 	defer res.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(res.Body, 2048))
-	out := Sent{Status: res.StatusCode, Reply: short(string(b))}
+	out := Sent{Status: res.StatusCode, Reply: short(scrub(string(b), secrets...))}
 	switch {
 	case res.StatusCode < 300:
 		return out, nil
@@ -273,6 +350,15 @@ func (s *Sender) Post(ctx context.Context, p Post) (Sent, error) {
 
 // Mail hands one message to a mail server.
 func (s *Sender) Mail(ctx context.Context, m Mail) (Sent, error) {
+	out, err := s.mail(ctx, m)
+	if f := new(fault.Fault); errors.As(err, &f) && f.Detail != "" {
+		b64 := base64.StdEncoding.EncodeToString
+		return out, f.WithDetail(scrub(f.Detail, m.Password, b64([]byte(m.Password)), b64([]byte("\x00"+m.User+"\x00"+m.Password))))
+	}
+	return out, err
+}
+
+func (s *Sender) mail(ctx context.Context, m Mail) (Sent, error) {
 	from, err := mail.ParseAddress(m.From)
 	if err != nil {
 		return Sent{}, fault.Invalid("from", "This is not an email address.")
@@ -296,10 +382,12 @@ func (s *Sender) Mail(ctx context.Context, m Mail) (Sent, error) {
 		return Sent{}, explain(err)
 	}
 	defer conn.Close()
-	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	raw := conn // the other one changes below
+	stop := context.AfterFunc(ctx, func() { raw.Close() })
 	defer stop()
 	end, _ := ctx.Deadline()
 	_ = conn.SetDeadline(end)
+	conn = &few{conn, mostMail}
 	conf := &tls.Config{ServerName: m.Host, MinVersion: tls.VersionTLS12, RootCAs: s.roots}
 	if m.Security == "tls" {
 		tc := tls.Client(conn, conf)

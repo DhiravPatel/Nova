@@ -116,7 +116,8 @@ func newSelf(m *module) *self {
 }
 
 // question asks a part something that only works if it really works: Core
-// writes and reads a record, and the parts with rights refuse a forged ticket.
+// writes and reads a record, the parts with rights refuse a forged ticket, and the
+// others a question that does not exist.
 func (s *self) question(ctx context.Context, part string) error {
 	k := s.m.k
 	sockets := map[string]string{"helper": k.Dirs.HelperSocket(), "broker": k.Dirs.BrokerSocket()}
@@ -140,7 +141,7 @@ func (s *self) question(ctx context.Context, part string) error {
 		}
 		l, err := ports.Table()
 		if err != nil {
-			return nil // the system does not tell; the question came in through it
+			return nil //nolint:nilerr // the system does not tell; the question came in through it
 		}
 		if !slices.ContainsFunc(l, func(x ports.Listener) bool { return x.Port == port }) {
 			return fault.New(503, "PORT", "Nothing listens on port "+strconv.Itoa(port)+".", "")
@@ -151,7 +152,13 @@ func (s *self) question(ctx context.Context, part string) error {
 	if err == nil {
 		return fault.New(500, "FORGED", "A forged ticket was accepted.", "")
 	}
-	if fault.From(err).Code == "TICKET" {
+	// The other three take no tickets: the kernel shows them that Core asks.
+	// What they do not know they refuse, and that is an answer as well.
+	said := "TICKET"
+	if part == "sender" || part == "data" || part == "names" {
+		said = "NOT-FOUND"
+	}
+	if fault.From(err).Code == said {
 		return nil
 	}
 	return err

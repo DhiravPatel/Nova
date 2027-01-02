@@ -132,11 +132,11 @@ func (a *Asker) itself(x netip.Addr) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if time.Since(a.seen) > 10*time.Second {
-		a.own, a.seen = nil, time.Now()
 		l, err := net.InterfaceAddrs()
 		if err != nil {
 			return true // whoever does not know asks nobody
 		}
+		a.own, a.seen = nil, time.Now()
 		for _, n := range l {
 			if p, err := netip.ParsePrefix(n.String()); err == nil {
 				a.own = append(a.own, clean(p.Addr()))

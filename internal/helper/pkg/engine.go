@@ -123,7 +123,9 @@ func (e *engines) offers(ctx context.Context) []engineOffer {
 		if said, err := e.ask(ctx, aptCache, "policy", "--", "podman"); err == nil {
 			p.Version = candidate(said)
 		}
-		if major, _ := strconv.Atoi(strings.SplitN(p.Version, ".", 2)[0]); major < 4 {
+		// The broker changes nothing in an older one (CTR-01-E2), such as the
+		// 4.9 of Ubuntu 24.04.
+		if major, _ := strconv.Atoi(strings.SplitN(p.Version, ".", 2)[0]); major < 5 {
 			p.Why = "old" // or not offered at all
 		}
 	case id == "amzn": // Docker supports no packages for it; Amazon does

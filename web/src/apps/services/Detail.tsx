@@ -4,7 +4,9 @@ import { useT } from '@/i18n';
 import { canOpenObject, format, openApp, openObject, useCan, useWindow, useWish } from '@/sdk';
 import { Badge, Button, Code, Empty, IconButton, KeyValue, LinkButton, LogView, Menu, Notice, Page, Section, Tabs, Time, Toolbar, View, type MenuItem, type ViewState } from '@/ui';
 import { useAct } from './Act.tsx';
+import { Definition } from './Definition.tsx';
 import { LastLines, StateOf, useWords } from './parts.tsx';
+import { Settings } from './Settings.tsx';
 import type { Details, Listing, Service } from './types.ts';
 
 /** One service: whether it works, what it does, what hangs on it, and what it says. */
@@ -23,7 +25,9 @@ export function Detail({ unit, state, menu, vital }: { unit: string; state: View
     setTitle(title);
     return () => setTitle('');
   }, [title, setTitle]);
-  const tab = params.tab === 'log' && logs ? 'log' : 'about';
+  const own = s?.group === 'personal';
+  const change = edit && !own && s?.vital !== 'core' && s?.vital !== 'nova';
+  const tab = params.tab === 'log' && logs ? 'log' : params.tab === 'definition' && !own ? 'definition' : params.tab === 'settings' && change ? 'settings' : 'about';
   const back = () => setParams({ service: undefined, tab: undefined });
   const links = (l: string[]) => (l.length ? <span className="flex flex-wrap gap-x-3">{l.map((n) => <LinkButton key={n} onClick={() => setParams({ service: n, tab: undefined })}>{n.replace(/\.service$/, '')}</LinkButton>)}</span> : t('none'));
   const d = more.data;
@@ -42,10 +46,10 @@ export function Detail({ unit, state, menu, vital }: { unit: string; state: View
       <View state={state}>
         {() => !s ? <Empty title={t('gone')} body={<Code>{unit}</Code>} action={{ label: t('back'), run: back }} /> : (
           <Tabs label={title} value={tab} onChange={(v) => setParams({ tab: v === 'about' ? undefined : v })}
-            tabs={[{ id: 'about', label: t('tab.about') }, ...(logs && s.group !== 'personal' ? [{ id: 'log', label: t('tab.log') }] : [])]}>
+            tabs={[{ id: 'about', label: t('tab.about') }, ...(logs && s.group !== 'personal' ? [{ id: 'log', label: t('tab.log') }] : []), ...(own ? [] : [{ id: 'definition', label: t('tab.definition') }]), ...(change ? [{ id: 'settings', label: t('tab.settings') }] : [])]}>
             {tab === 'log' ? (
               <LogView fileName={s.name} label={t('logOf', { name: title })} stream="logs.follow" input={{ kind: 'service', name: s.unit }} empty={{ title: t('logEmpty') }} />
-            ) : (
+            ) : tab === 'definition' ? <div className="h-full overflow-auto p-(--pad)"><Definition service={s} /></div> : tab === 'settings' ? <div className="h-full overflow-auto p-(--pad)"><Settings service={s} /></div> : (
               <div className="flex h-full flex-col gap-6 overflow-auto p-(--pad)">
                 {s.exit && (
                   <Notice tone={s.state === 'failed' ? 'danger' : 'warning'} title={s.exit.text} action={logs && s.group !== 'personal' ? { label: t('job.log'), run: () => setParams({ tab: 'log' }) } : undefined}>
@@ -53,6 +57,7 @@ export function Detail({ unit, state, menu, vital }: { unit: string; state: View
                     {s.state === 'failed' && s.group !== 'personal' && <div className="mt-2 text-ink"><LastLines unit={s.unit} /></div>}
                   </Notice>
                 )}
+                {s.missing && <Notice tone="warning" title={t('mode.missingShort')}>{t('mode.missing')}</Notice>}
                 {s.vital && <Notice tone="info" title={t('protectedTitle')}>{t(`vital.${s.vital}`)} {t(locked ? 'vital.locked' : 'vital.timer')}</Notice>}
                 {words.what(s) && <p className="text-read">{words.what(s)}</p>}
                 <KeyValue items={[
@@ -60,7 +65,7 @@ export function Detail({ unit, state, menu, vital }: { unit: string; state: View
                   { label: t('column.since'), value: s.since ? <Time at={s.since} as="dateTime" /> : t('unknown') },
                   { label: t('column.memory'), value: s.memory ? format.bytes(s.memory, { binary: true }) : t('none') },
                   { label: t('restarts'), value: format.number(s.restarts) },
-                  { label: t('atStart'), value: s.atStart === 'enabled' ? t('yes') : s.atStart === 'disabled' ? t('no') : t('byOthers') },
+                  { label: t('atStart'), value: t(`mode.${s.mode}`) },
                   { label: t('unit'), value: <Code>{s.unit}</Code>, copy: s.unit },
                   ...(s.project ? [{ label: t('project'), value: canOpenObject({ kind: 'project', id: s.project.id, name: s.project.name }) ? <LinkButton onClick={() => openObject({ kind: 'project', id: s.project!.id, name: s.project!.name })}>{s.project.name}</LinkButton> : s.project.name }] : []),
                   ...(d?.ports.length ? [{ label: t('ports'), value: <span className="flex flex-wrap gap-2">{d.ports.map((p) => <LinkButton key={p} onClick={() => openApp('previews', { tab: undefined, search: String(p) })}>{p}</LinkButton>)}</span> }] : []),

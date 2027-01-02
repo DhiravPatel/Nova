@@ -308,7 +308,7 @@ func (m *Module) lookAtCloud(ctx context.Context) {
 			if o.Estimated {
 				detail = "This is estimated from the measured use, because the provider is not linked."
 			}
-			l.trouble = &Trouble{Rule: "burst-allowance-nearly-used-up", Object: core.Object{Kind: "server", ID: "server"}, Value: math.Round(v), Detail: detail, Since: since}
+			l.trouble = &Trouble{Rule: burstRule, Object: core.Object{Kind: "server", ID: "server"}, Value: math.Round(v), Detail: detail, Since: since}
 		}
 	}
 	l.out = o

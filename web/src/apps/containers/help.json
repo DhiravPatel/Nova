@@ -1,0 +1,50 @@
+{
+  "intro": "Run programs that bring everything they need, apart from the rest of the server.",
+  "parts": [
+    {
+      "at": "section.containers",
+      "text": "Single programs, and whether they run."
+    },
+    {
+      "at": "section.stacks",
+      "text": "Several containers that belong together, described in one file."
+    },
+    {
+      "at": "section.images",
+      "text": "What containers are made from."
+    },
+    {
+      "at": "section.volumes",
+      "text": "Where their data lie. They stay when a container goes."
+    },
+    {
+      "at": "section.networks",
+      "text": "Which containers can talk to each other."
+    },
+    {
+      "at": "section.cleanup",
+      "text": "What takes space and is not used any more."
+    }
+  ],
+  "words": [
+    {
+      "word": "Image",
+      "text": "A ready package of a program. A container is a running copy of it."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Start a container",
+      "to": "do:containers/create"
+    },
+    {
+      "text": "Bring back a removed container",
+      "to": "do:containers/removed"
+    },
+    {
+      "text": "See what NOVA refuses, and why",
+      "to": "do:containers/guard"
+    }
+  ],
+  "article": "containers"
+}

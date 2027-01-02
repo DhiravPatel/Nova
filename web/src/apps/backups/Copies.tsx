@@ -6,7 +6,7 @@ import { display } from '@/shared/names';
 import { Badge, Button, Bytes, Empty, KeyValue, List, Notice, Page, Section, Select, State, Time, Toolbar, View } from '@/ui';
 import { RestoreProject } from './Restore.tsx';
 import type { Copies, Copy, Fate, Overview, Part } from './types.ts';
-import { CopyMark, live, targetName, useExpected, useGo, useProjects } from './work.tsx';
+import { CopyMark, isVolume, live, targetName, useExpected, useGo, useProjects } from './work.tsx';
 
 /** "Only 90 percent of the usual files are left", as a sentence. */
 function unusualWords(t: T, u: string) {
@@ -131,13 +131,14 @@ function Inside({ c, o }: { c: Copy; o: Overview }) {
           {c.parts.map((p) => (
             <li key={`${p.kind} ${p.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
               <div className="min-w-0 flex-1 basis-56">
-                <p className="font-semibold [overflow-wrap:anywhere]">{p.kind === 'records' ? t('kind.records') : p.kind === 'database' ? t('part.database', { name: display(p.name) }) : display(p.kind === 'folder' ? (p.dir ?? p.name) : p.name)}</p>
-                {p.error ? <State tone="danger">{t('part.missing', { why: p.error.message })}</State> : p.kind === 'database' ? <p className="text-soft">{p.version && `${t('part.version', { version: p.version })} · `}{format.bytes(p.bytes)}</p> : <p className="text-soft">{t('part.facts', { count: p.files, size: format.bytes(p.bytes) })}{p.databases > 0 && ` ${t('part.databases', { count: p.databases })}`}</p>}
+                <p className="font-semibold [overflow-wrap:anywhere]">{p.kind === 'records' ? t('kind.records') : p.kind === 'database' ? t(isVolume(p.id) ? 'part.volume' : 'part.database', { name: display(p.name) }) : display(p.kind === 'folder' ? (p.dir ?? p.name) : p.name)}</p>
+                {p.error ? <State tone="danger">{t('part.missing', { why: p.error.message })}</State> : p.kind === 'database' ? <p className="text-soft">{p.version && !isVolume(p.id) && `${t('part.version', { version: p.version })} · `}{format.bytes(p.bytes)}</p> : <p className="text-soft">{t('part.facts', { count: p.files, size: format.bytes(p.bytes) })}{p.databases > 0 && ` ${t('part.databases', { count: p.databases })}`}</p>}
                 {p.failed > 0 && <State tone="warning">{t('part.failed', { count: p.failed })}</State>}
                 {p.changed > 0 && <p className="text-small text-soft">{t('part.changed', { count: p.changed })}</p>}
                 {p.kind === 'records' && <p className="text-small text-soft">{t('part.records')}</p>}
               </div>
-              {!p.error && p.kind === 'database' && readable && can('backups.restore') && listApps().some((a) => a.id === 'databases') && <Button icon={DatabaseBackup} onClick={() => openApp('databases', { ...clear, restore: p.id, copy: c.id })}>{t('part.restore')}</Button>}
+              {!p.error && isVolume(p.id) && readable && can('backups.restore') && can('volumes.manage') && <Button icon={DatabaseBackup} onClick={() => openApp('containers', { section: 'volumes', volume: undefined, restore: p.id.slice('volume-'.length), copy: c.id })}>{t('part.restoreVolume')}</Button>}
+              {!p.error && p.kind === 'database' && !isVolume(p.id) && readable && can('backups.restore') && listApps().some((a) => a.id === 'databases') && <Button icon={DatabaseBackup} onClick={() => openApp('databases', { ...clear, restore: p.id, copy: c.id })}>{t('part.restore')}</Button>}
               {!p.error && readable && p.kind !== 'records' && p.kind !== 'database' && <div className="flex flex-wrap gap-2">
                 <Button icon={FolderOpen} onClick={() => go({ copy: c.id, kind: p.kind, part: p.id })}>{t('browse.open')}</Button>
                 {p.kind === 'project' && can('backups.restore') && <Button icon={FolderSync} onClick={() => setPart(p)}>{t('project.open')}</Button>}

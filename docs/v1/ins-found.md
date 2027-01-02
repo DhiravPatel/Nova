@@ -2,6 +2,13 @@
 
 The page "What I found" is in Getting started. It is reached from the first steps (setting `ins.adoption-on-first-run`), from Projects ("Adopt what is here") and from Settings, For this server, Installation and first run.
 
+## State
+| Feature | State | What is missing |
+|---|---|---|
+| INS-13 Find what already runs on the server | complete | – |
+
+Trial on an installed package: `web/e2e-real/found.spec.ts`, not yet run.
+
 ## Actions
 All need `server.adopt` on the whole server. Programs cannot use them.
 
@@ -40,7 +47,7 @@ Two configurations clash (INS-13-E3) if both want one port and at most one of th
 - Event `resource.adopted` with kind, location and project, once for each thing.
 - Releasing a project removes its references, and its entry if adopting had made it (`projects.forget`). PRJ refuses while the project runs.
 
-A reference gives nobody a right. Modules ask `core.Use[…](k, "ins.found")`: `Placed(kind, location)` and `OnChange(fn)`. Containers and Services show the project there. The locations:
+A reference gives nobody a right. Modules ask `core.Use[…](k, "ins.found")`: `Placed(kind, location)` and `OnChange(fn)`. Containers, Services, Automation and Domains show the project there; the keys are built by `entrance.SiteKey` and `KeyOf` in `internal/worker/ins`, so that both sides agree. The locations:
 
 | Kind | Location |
 |---|---|

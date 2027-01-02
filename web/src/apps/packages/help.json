@@ -1,0 +1,44 @@
+{
+  "intro": "Keep the software of the operating system up to date.",
+  "parts": [
+    {
+      "at": "tab.updates",
+      "text": "What can be renewed. Security comes first."
+    },
+    {
+      "at": "tab.software",
+      "text": "What is installed, and what can be added."
+    },
+    {
+      "at": "tab.restarts",
+      "text": "Programs that still run in their old version."
+    },
+    {
+      "at": "tab.sources",
+      "text": "Where software may come from."
+    },
+    {
+      "at": "tab.automatic",
+      "text": "Lets the system install updates by itself."
+    },
+    {
+      "at": "tab.history",
+      "text": "What was changed, and by whom."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Install security updates",
+      "to": "do:packages/updates"
+    },
+    {
+      "text": "Install a program",
+      "to": "do:packages/install"
+    },
+    {
+      "text": "See what needs a restart",
+      "to": "do:packages/restarts"
+    }
+  ],
+  "article": "packages"
+}

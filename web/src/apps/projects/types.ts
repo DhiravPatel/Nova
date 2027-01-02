@@ -7,12 +7,25 @@ export interface Now {
 }
 export interface LivePart extends Part { number?: number; real?: number; wanted: boolean; now?: Now }
 export interface PortRow { port: number; part: string; name: string; running: boolean; open: boolean; actual?: number }
-export type State = 'creating' | 'incomplete' | 'ready' | 'running' | 'degraded';
+export type State = 'creating' | 'incomplete' | 'ready' | 'running' | 'degraded' | 'archived';
 export type Missing = 'choice' | 'trust' | 'runtime' | 'dependencies' | 'variables';
 export interface Project {
   id: string; name: string; dir: string; account: string; source: 'template' | 'folder' | 'repository' | 'archive'; origin: string; language: string; framework: string; state: State; missing?: Missing;
   trusted: boolean; readOnly: boolean; autoStart: boolean; decided: boolean; startedBy?: string; createdAt: string; activeAt: string; parts: LivePart[]; owner: string; mine: boolean; busy: boolean; ports: PortRow[];
+  /** May start and stop it, also from another account (PRJ-07). */
+  runs?: boolean;
 }
+
+export interface Member { person: string; name: string; role?: string; account: boolean; whole: boolean; single: boolean; self: boolean; may: boolean; until?: string }
+export interface Members { members: Member[]; may: boolean; roles: string[]; people: Member[]; roster: boolean; account?: string }
+export interface MemberSet { person: string; name: string; before: string; role: string }
+
+export interface ReadyPoint { id: string; state: 'ok' | 'open' | 'unknown'; data?: Record<string, unknown>; reason?: Fault; decided?: { as: 'elsewhere' | 'not-needed'; note: string; by: string; at: string } }
+export interface Ready { level: 'personal' | 'public' | 'important'; own: boolean; ready: boolean; points: ReadyPoint[]; brief?: boolean }
+
+export interface Link { name: string; what: string; says: string }
+export interface RestPlan { project: string; name: string; parts: string[]; ports: number[]; apps: { app: string; name: string; env: string }[]; addresses: string[]; depends: Link[]; uses: Link[]; backups: boolean }
+export interface Rested { project: string; copy?: string; stopped: string[]; ports: number[]; notes: string[] }
 export interface Template {
   id: string; version: string; title: string; summary: string; stack: { language: string; framework: string }; memoryMB: number; buildMB: number; seconds: number; runtime?: { lang: string; range: string };
   questions: { id: string; label: string; start: string }[]; dependencies: string[]; parts: Part[]; contains: string[]; files?: { path: string; content: string }[];
@@ -79,3 +92,6 @@ export interface Report {
   project: string; checked: boolean; at?: string; tried?: string; warning?: Fault; problem?: string; reachable: string[]; level: Severity; dev: 'apart' | 'yes' | 'no'; own: boolean;
   locks: { file: string; manager: string; problem?: string; loose?: number }[]; total: number; private: number; unknown: number; attacks?: string; list: Weakness[]; devList: Weakness[]; below: number; aside: Kept[];
 }
+
+/** One value that stood in a variable; the newest comes first. */
+export interface Earlier { value: string; gone?: boolean; at: string; by: string }

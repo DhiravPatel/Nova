@@ -13,6 +13,7 @@ import (
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/helper/pkg/pkgapi"
+	"github.com/nova-desktop/nova/internal/modules/alr"
 )
 
 // Preview is a plan with what it means for this server.
@@ -207,6 +208,26 @@ type carried struct {
 	Copy    []core.Object  `json:"copy"`
 	Restart bool           `json:"restart"`
 	Title   string         `json:"title"`
+	// Stops are the things that an update interrupts on purpose.
+	Stops []core.Object `json:"stops,omitempty"`
+	By    string        `json:"by,omitempty"`
+}
+
+// stops names what runs with the packages, for the quiet time of the alerts.
+func stops(l []Use) []core.Object {
+	out := []core.Object{}
+	add := func(o core.Object) {
+		if o.ID != "" && !slices.Contains(out, o) {
+			out = append(out, o)
+		}
+	}
+	for _, u := range l {
+		add(core.Object{Kind: "project", ID: u.Project})
+		if u.Kind == "service" {
+			add(core.Object{Kind: "service", ID: u.Name})
+		}
+	}
+	return out
 }
 
 func (m *Module) note(c *core.Ctx, p *Preview) {
@@ -241,6 +262,7 @@ func (m *Module) note(c *core.Ctx, p *Preview) {
 func (m *Module) start(c *core.Ctx, x carried) (core.JobInfo, error) {
 	var none core.JobInfo
 	m.settle(c)
+	x.By = c.Person.Name
 	if len(x.Copy) == 0 {
 		// Refusals are told at once; what follows goes on without us.
 		if err := m.free(c); err != nil {
@@ -311,6 +333,10 @@ func (m *Module) follow(j *core.Job, x carried) (any, error) {
 		if err := j.Record(phase, d); err != nil {
 			m.k.Log.Error("the result of a change of packages is not in the audit log", "err", err)
 		}
+	}
+	if a, ok := core.Use[*alr.Module](m.k, "alerts"); ok && len(x.Stops) > 0 {
+		// What is still broken afterwards is reported then.
+		defer a.Pause(j, alr.Work{Key: "packages", Objects: x.Stops, For: time.Hour, Reason: "the update of packages", By: x.By})()
 	}
 	copies := []string{}
 	if x.Run == "" {
@@ -568,7 +594,7 @@ func (m *Module) changing() {
 		if in.Restore == "copies" && !p.Restore.Copies {
 			return core.JobInfo{}, fault.Invalid("restore", "No project uses these packages, or no place for copies is set up.")
 		}
-		x := carried{Title: "Updating " + titled(p), Restart: !in.Keep, Copy: []core.Object{}, Apply: pkgapi.ApplyIn{Plan: p.ID, Do: p.Do, Hold: true, New: in.Settings == "new", Removes: len(p.Remove) > 0}}
+		x := carried{Title: "Updating " + titled(p), Restart: !in.Keep, Copy: []core.Object{}, Stops: stops(p.Uses), Apply: pkgapi.ApplyIn{Plan: p.ID, Do: p.Do, Hold: true, New: in.Settings == "new", Removes: len(p.Remove) > 0}}
 		if p.Do == pkgapi.Back {
 			x.Title = "Going back with " + titled(p)
 		}

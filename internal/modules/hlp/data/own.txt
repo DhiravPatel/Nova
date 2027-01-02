@@ -1,0 +1,44 @@
+# Numbers that many parts of NOVA use. One line each:
+#   number | cause | effect | solution | application
+AUDIT | NOVA cannot write its audit log, mostly because the disk is full. | Nothing was done. NOVA changes nothing that it cannot record. | Free space on the disk, then try again. | disks
+CONFIRM | The action changes or ends something, so NOVA asks first. | Nothing was done yet. | Read what will happen, and confirm it with the name that is shown. | -
+IDENTITY | The action is so strong that NOVA wants to know again who you are. | Nothing was done yet. | Use your passkey, or your password with a code. | account
+INVALID | A value in the form does not fit: it is empty, too long, or of another kind. | Nothing was done. | Read the sentence beside the field, and correct the value. | -
+NO-PERMISSION | None of your roles allows this, or not for this object. | Nothing was done. | Ask an administrator for the right. The window offers a button for it. | people
+NOT-FOUND | The thing does not exist any more, or you may not see it. NOVA says the same in both cases on purpose. | Nothing was done. | Check the name, or ask an administrator. | -
+SIGNED-OUT | Your session has ended: after a time without use, at another place, or by an administrator. | Typed text is kept in the page. | Sign in again. | account
+LOCKED | The screen was locked, by you or after a time without use. | Everything goes on behind it. | Unlock it with your passkey or password. | account
+WITHDRAWN | Your right ended while the window was open. | The window gets nothing new. | Ask an administrator if you still need it. | people
+MODULE-OFF | An administrator has switched this part of NOVA off on this server. | Nothing was done. | Ask an administrator. Parts are switched in the settings of the server. | settings
+MODULE-VIEW | An administrator has set this part of NOVA to only showing things. | Nothing was done. | Ask an administrator. Parts are switched in the settings of the server. | settings
+PART-UNAVAILABLE | One part of NOVA does not run or is starting again. | Nothing was done. Your projects do not depend on it. | Wait a few seconds and try again. If it stays, look at the health of NOVA. | updates
+TOO-SLOW | The server needed longer than allowed for this step. | The step was stopped. It is possible that a part of it was done. | Look at the load of the server, then try again. | monitor
+TOO-MANY | More requests came in a short time than NOVA accepts, or too many tabs are open. | The newest request was refused. | Close some tabs or wait a little. | -
+TOO-LARGE | The content is larger than this place accepts. | Nothing was stored. | Use a smaller file, or upload it in Files. | files
+INTERNAL | Something happened that nobody foresaw. This is a mistake in NOVA. | It is not certain how far it came. Look at the object before you repeat it. | Try again. If it stays, report the problem with this number. | -
+STOPPED | The action was stopped, by a person or because the browser left. | What was done until then stays. | Start it again when you need it. | -
+JOB-INTERRUPTED | NOVA was restarted while the job was running. | The job has stopped in the middle. | Look at the object, then start the job again. | -
+JOB-FIXED | The job is at a step that must not be cut off. | It goes on. | Wait for its end. | -
+JOB-OVER | The job had already finished. | Its result stays. | Look at the result in the list of jobs. | -
+MARK-UNKNOWN | The same wish was sent twice, and the answer to the first one is gone. | The first wish was carried out or refused. It was not done twice. | Load the window again and look at the state. | -
+SAFETY-BUSY | Another change that could lock you out is still waiting for a yes. | Nothing new was changed. | Confirm the earlier change or take it back first. | security
+SAFETY-NO-PROOF | NOVA wants to see one new connection before it keeps the change. | The change is still on trial and goes back by itself. | Connect a second time from another window, then confirm. | security
+SAFETY-OVER | The time for the confirmation is over. | The old state is back. | Make the change again, and confirm it in time. | security
+SAFETY-NOT-YET | The change is still being carried out. | Nothing has to be confirmed yet. | Wait a few seconds. | security
+SAFETY-NO-WITNESS | NOVA cannot see who has signed in, so it cannot tell whether you still get in. | The change was not kept. | Look at the health of NOVA. | updates
+UNDO-LATE | The thing was changed again after the action that should be undone. | Nothing was undone, so that the newer change is not lost. | Look at the history, and change it by hand. | audit
+CHANGED | Somebody or something changed it after you opened it. | Nothing was overwritten. | Load it again and repeat your change. | -
+ORIGIN | The request came from another page than the desktop of NOVA. | It was refused. This protects you from foreign pages. | Open NOVA under its own address. | -
+HOST | NOVA was opened under a name that it does not know. | Nothing was shown. | Use the address from the setup, or add the name under the ways to this server. | welcome
+SAFE-MODE | NOVA runs with the smallest set of parts after a problem. | Projects keep running. | Use the tunnel, find the cause, and end safe mode. | updates
+UNSUPPORTED | This system lacks something that the function needs. | Nothing was done. | Look at the supported systems. | -
+UNKNOWN-OPERATION | Two parts of NOVA have different versions, mostly in the middle of an update. | Nothing was done. | Wait for the end of the update and load the page again. | updates
+TICKET | A part of NOVA got a request without a valid permit. | It was refused. | Load the page again. If it stays, report it. | -
+TOKEN | The access token is misspelt, has expired, or was withdrawn. | The program was refused. | Make a new token. | account
+TOKEN-NETWORK | The access token only works from certain networks. | The program was refused. | Use it from there, or make another token. | account
+TOKEN-PAUSED | The access token was paused. | The program was refused. | Let it go on, or make a new one. | account
+NOT-FOR-PROGRAMS | The action is reserved for a person at the screen. | The program was refused. | Do it in the desktop. | -
+NO-ACCOUNT | Your identity in NOVA has no Linux account yet. | Files, terminal and projects are not available. | Ask an administrator to link an account. | people
+DISPLAY | This browser was connected as a display that only shows things. | Nothing was changed. | Use another device for changes. | -
+OFFLINE | The browser has no connection to the server. | Your running tasks go on there. Typed text is kept. | Check your network. NOVA connects again by itself. | -
+OUTCOME-UNKNOWN | The connection broke after the wish was sent. | It may have been carried out. | Look at the object before you repeat it. | -

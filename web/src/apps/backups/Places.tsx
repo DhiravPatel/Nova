@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { useT } from '@/i18n';
 import { can, format, useAction } from '@/sdk';
 import { display } from '@/shared/names';
+import { TestConnection } from '@/shared/network';
 import { Bytes, Button, Card, Dialog, KeyValue, Notice, Page, Section, State, Time } from '@/ui';
 import { ChangeKey, EnterWords, KeySteps, TryWords } from './Keys.tsx';
 import { TargetForm } from './Target.tsx';
 import type { Overview, Target } from './types.ts';
-import { Rated } from './work.tsx';
+import { Rated, reachOf } from './work.tsx';
 
 const address = (x: Target) => (x.place.kind === 's3' ? `${x.place.endpoint ?? ''}/${x.place.bucket ?? ''}` : x.place.kind === 'sftp' ? `${x.place.user ?? ''}@${x.place.host ?? ''}` : display(x.place.folder ?? ''));
 
@@ -59,6 +60,7 @@ function TargetCard({ x, may, onEdit }: { x: Target; may: boolean; onEdit: () =>
     <Card title={x.name} actions={<State tone={x.error ? 'danger' : 'success'}>{t(x.error ? 'target.fails' : 'target.answers')}</State>}>
       <p className="text-small text-soft [overflow-wrap:anywhere]">{t(`target.is.${x.place.kind}`)} · {address(x)}</p>
       {x.error && <Notice tone="danger" title={x.error.message}>{x.error.next} {x.errorAt && <Time at={x.errorAt} />}</Notice>}
+      {x.error && <div><TestConnection {...reachOf(x.place)} /></div>}
       <p>{t('count.copies', { count: x.copies })} · <Bytes value={x.bytes} />{x.look && x.look.free >= 0 && ` · ${t('target.free', { size: format.bytes(x.look.free) })}`}</p>
       {x.expires > 0 && <p>{t('target.expiresAfter', { count: x.expires })}</p>}
       <Rated rating={x.rating} />

@@ -1,5 +1,5 @@
 import { fault, type MockApi } from '@/mock';
-import type { Checked, File, Issue, Part, Stack, StackDetail, StackPlan, Version, Wish } from './types.ts';
+import type { Checked, File, FromProject, Issue, Part, Stack, StackDetail, StackPlan, Version, Wish } from './types.ts';
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 const id = (n: number) => String(n).padStart(2, '0').repeat(32);
@@ -44,6 +44,7 @@ export function stacks({ handle, emit, job }: MockApi) {
     return { ...d, current: v, versions: d.versions.map((x) => ({ ...x, files: undefined })) };
   });
   handle('stacks.check', check);
+  handle('stacks.files', (): FromProject => ({ folders: [{ folder: 'deploy', files: [{ name: 'compose.yaml', text: text.replace('2.4', '2.9') }], more: ['compose.prod.yaml'] }], repository: true, writable: true }));
   const apply = (risky: boolean) => (i: Wish, c: { confirm(risk: string, object: string): void; fresh(): void }) => {
     const old = kept.get(`${i.engine}/${i.name}`);
     const p = check(i);
@@ -58,10 +59,10 @@ export function stacks({ handle, emit, job }: MockApi) {
       const bad = files.some((f) => f.text.includes('broken'));
       const result = Object.fromEntries(p.services.map((s, k) => [s, bad && k === 0 ? 'failed' : 'healthy']));
       const v = version((old?.version ?? 0) + 1, files, 'Robin Example', ago(0), result);
-      kept.set(`${i.engine}/${i.name}`, { engine: i.engine, name: i.name, project: i.project, env: i.env, files: [], services: p.services, running: p.services.length - (bad ? 1 : 0), all: p.services.length, version: v.n, at: v.at, by: v.by, secrets: [...new Set([...(old?.secrets ?? []), ...Object.keys(i.secrets ?? {})])], current: v, versions: [v, ...(old?.versions ?? [])] });
+      kept.set(`${i.engine}/${i.name}`, { engine: i.engine, name: i.name, project: i.project, env: i.env, folder: i.folder, files: [], services: p.services, running: p.services.length - (bad ? 1 : 0), all: p.services.length, version: v.n, at: v.at, by: v.by, secrets: [...new Set([...(old?.secrets ?? []), ...Object.keys(i.secrets ?? {})])], current: v, versions: [v, ...(old?.versions ?? [])] });
       emit('stack.deployed', { kind: 'stack', id: `${i.engine}/${i.name}`, name: i.name });
-      if (bad) job({ ...j, state: 'failed', error: { code: 'CTR-21-E3', message: `${p.services.length - 1} of ${p.services.length} parts are running. “${p.services[0]}” stopped with an error.`, next: 'Read its last lines, or go back to the earlier version.', status: 422, data: { parts: p.services.map((s) => ({ service: s, action: 'create', state: result[s], container: { engine: i.engine, id: id(7), name: s }, ...(result[s] === 'failed' && { detail: 'exec: not found' }) })) } } });
-      else job({ ...j, state: 'succeeded', result: { id: 's', version: v.n, parts: [] } });
+      if (bad) job({ ...j, state: 'failed', error: { code: 'CTR-21-E3', message: `${p.services.length - 1} of ${p.services.length} parts are running. “${p.services[0]}” stopped with an error.`, next: 'Read its last lines, or go back to the earlier version.', status: 422, data: { version: v.n, parts: p.services.map((s) => ({ service: s, action: 'create', state: result[s], container: { engine: i.engine, id: id(7), name: s }, ...(result[s] === 'failed' && { detail: 'exec: not found' }) })) } } });
+      else job({ ...j, state: 'succeeded', result: { id: 's', version: v.n, parts: [], written: i.write ? files.map((f) => `${i.folder ? `${i.folder}/` : ''}${f.name}`) : [], repository: !!i.write } });
     }, 30);
     return first;
   };
@@ -82,10 +83,11 @@ export function stacks({ handle, emit, job }: MockApi) {
     return first;
   });
   /** For tests: somebody else was faster, or changed a container in a terminal. */
-  handle('test.stack', (i: { version?: number; byHand?: boolean }) => {
+  handle('test.stack', (i: { version?: number; byHand?: boolean; event?: boolean }) => {
     if (i.byHand) byHand = true;
     const d = kept.get('docker/shop')!;
-    if (i.version) { const v = version(i.version, [{ name: 'compose.yaml', text: text.replace('2.4', '2.5') }], 'Sam Example', ago(2), {}); kept.set('docker/shop', { ...d, version: i.version, current: v, versions: [v, ...d.versions] }); }
+    if (i.version) { const v = version(i.version, [{ name: 'compose.yaml', text: text.replace('2.4', '2.5') }], 'Sam Example', ago(2), {}); kept.set('docker/shop', { ...d, version: i.version, at: v.at, by: v.by, current: v, versions: [v, ...d.versions] }); }
+    if (i.event) emit('stack.deployed', { kind: 'stack', id: 'docker/shop', name: 'shop' });
     return {};
   });
 }

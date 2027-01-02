@@ -1,7 +1,7 @@
 import { fault, type MockApi } from '@/mock';
 import type { Net, Tested } from '../networks/types.ts';
 import type { Entry, Volume } from '../volumes/types.ts';
-import type { Follow, Image, Newer, Registry, Update } from './types.ts';
+import type { Follow, Image, Newer, Registry, SignIn, Update } from './types.ts';
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 const id = (n: number) => String(n).padStart(2, '0').repeat(32);
@@ -113,6 +113,16 @@ export function things({ handle, emit, job }: MockApi) {
     registries = [...registries.filter((x) => x.address !== i.address), r];
     return r;
   });
+  let found: SignIn[] = [{ file: '.docker/config.json', entry: 'https://index.docker.io/v1/', address: 'docker.io', user: 'robin' }];
+  handle('registries.found', () => ({ found }));
+  handle('registries.take', (i, c) => {
+    c.fresh();
+    const s = found.find((x) => x.entry === i.entry)!;
+    const r = { id: `g${++n}`, address: s.address, user: s.user, at: ago(0), by: 'Robin Example' };
+    registries = [...registries, r];
+    if (i.forget) found = [];
+    return { ...r, forgotten: !!i.forget };
+  });
   handle('registries.remove', (i, c) => {
     c.confirm('Disrupt', i.name);
     registries = registries.filter((r) => r.id !== i.id);
@@ -130,6 +140,9 @@ export function things({ handle, emit, job }: MockApi) {
   handle('volumes.create', (i) => { volumes = [...volumes, volume(i.name, { label: i.label, seen: { empty: true, files: 0, sure: true, at: '', names: [] } })]; return { engine: 'docker', name: i.name }; });
   handle('volumes.label', (i) => { volumes = volumes.map((v) => (v.name === i.name ? { ...v, label: i.label } : v)); return {}; });
   handle('volumes.copy', (i) => work('volumes.copy', `Copy ${i.name}`, () => { volumes = [...volumes, { ...volumes.find((v) => v.name === i.name)!, name: i.to, label: undefined, users: [] }]; return {}; }));
+  handle('volumes.copies', (i) => ({ copies: i.name === 'old_db' ? [{ copy: 'c1', name: 'Yesterday', at: ago(90000), version: '1', bytes: 4e9 }] : [], ...(i.name === 'shop_data' && { why: 'database' }) }));
+  handle('volumes.backup', (i) => work('backups.run', `Back up ${i.name}`, () => { volumes = volumes.map((v) => (v.name === i.name ? { ...v, backup: ago(0) } : v)); return {}; }));
+  handle('volumes.restore', (i) => work('volumes.restore', `Bring back ${i.name}`, () => { volumes = [...volumes, volume(i.to)]; return {}; }));
   handle('volumes.remove', (i, c) => {
     const v = volumes.find((x) => x.name === i.name)!;
     if (!v.seen?.empty && !i.data) throw fault('CTR-18-E2', 'This volume is unused but holds 4 GB that look like a database.', { next: 'Copy it first if you are not sure.' });
@@ -153,6 +166,8 @@ export function things({ handle, emit, job }: MockApi) {
     if (i.do === 'folder') files = { ...files, [dir]: [{ name, kind: 'folder', size: 0, mode: '0755', uid: 0, gid: 0, at: ago(0) }, ...l] };
     return {};
   });
+  const words = 'one\r\ntwo\r\n';
+  handle('volumes.files.text', () => ({ text: words, version: `v${words.length}` }));
   handle('volumes.close', () => ({}));
 
   // ---- Networks ----
@@ -182,6 +197,7 @@ export function things({ handle, emit, job }: MockApi) {
   ] as { kind: string; id: string; name: string; size: number; why: string; keep?: string; mine?: boolean }[];
   handle('clean.look', () => ({ items: spare, store: 1e9, nothing: false }));
   handle('clean.keep', (i) => { spare = spare.map((s) => (s.id === i.id ? { ...s, keep: i.keep ? 'marked' : undefined, mine: i.keep } : s)); return {}; });
+  handle('clean.schedule', (_, c) => { c.confirm('Destroy', 'Docker'); c.fresh(); return { id: 'clean1' }; });
   handle('clean.run', (i, c) => {
     c.confirm('Destroy', 'Docker');
     c.fresh();

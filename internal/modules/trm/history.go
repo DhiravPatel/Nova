@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
+	"errors"
 
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/fault"
@@ -53,12 +54,11 @@ func (m *module) pastKey(ctx context.Context, person string) (key []byte, err er
 	}
 	err = m.k.Tx(ctx, func(tx *sql.Tx) error {
 		var s []byte
-		switch err := tx.QueryRow(`SELECT sealed FROM trm_past WHERE person=?`, person).Scan(&s); err {
-		case nil:
+		switch err := tx.QueryRow(`SELECT sealed FROM trm_past WHERE person=?`, person).Scan(&s); {
+		case err == nil:
 			key, err = box.Open(s, person)
 			return err
-		case sql.ErrNoRows:
-		default:
+		case !errors.Is(err, sql.ErrNoRows):
 			return err
 		}
 		key = make([]byte, past.KeySize)

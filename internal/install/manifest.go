@@ -21,7 +21,8 @@ import (
 type Manifest struct {
 	Package   string    `json:"package"`
 	Accounts  []Account `json:"accounts"`
-	Units     []string  `json:"units"` // switched on, in this order
+	Units     []string  `json:"units"`  // switched on, in this order
+	Chosen    []string  `json:"chosen"` // switched on only by a choice of a person, never by the installation
 	Folders   []string  `json:"folders"`
 	Ports     []Port    `json:"ports"`
 	Untouched string    `json:"untouched"`

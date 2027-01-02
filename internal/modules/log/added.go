@@ -238,6 +238,7 @@ func (m *Module) filesAdd(c *core.Ctx, in AddIn) (Added, error) {
 		return Added{}, err
 	}
 	a := Added{ID: core.NewID(), Path: in.Path, Name: in.Name, Project: in.Project, Helper: in.Helper, Age: in.Age, At: core.Now(), By: c.Person.Name, Account: c.Person.Account}
+	c.Target = a.place() // its history begins with this entry
 	c.Note("path", a.Path)
 	c.Note("project", m.projectName(a.Project))
 	c.Note("helper", a.Helper)
@@ -280,6 +281,7 @@ func (m *Module) managed(c *core.Ctx, id string, removed bool) (Added, error) {
 	}
 	for _, a := range l {
 		if a.ID == id && c.MayAt("logs.manage", a.place()) {
+			c.Target = a.place() // for its history
 			return a, nil
 		}
 	}

@@ -1,5 +1,10 @@
 package entrance
 
+import (
+	"strconv"
+	"strings"
+)
+
 // What reading the settings of a present web server finds (DOM-10). Reading
 // never changes, reloads or runs anything.
 
@@ -30,4 +35,14 @@ type Unread struct {
 	File string `json:"file"`
 	Line int    `json:"line"`
 	Text string `json:"text"` // the rule, at most 200 characters, without values that look like secrets
+}
+
+// SiteKey names a website for the list of adopted things (INS-13). It stays the
+// same when lines are added above it.
+func SiteKey(kind, file string, names []string, ports []int) string {
+	key := kind + ":" + file + ":" + strings.Join(names, ",")
+	if (len(names) == 0 || names[0] == "*") && len(ports) > 0 {
+		key += ":" + strconv.Itoa(ports[0])
+	}
+	return key
 }

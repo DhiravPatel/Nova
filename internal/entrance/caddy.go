@@ -135,11 +135,7 @@ func caddySite(p *page, s *State, l Layout, x *site) {
 	}
 	p.put(`route {`)
 	if x.number() {
-		hosts := make([]string, len(x.names))
-		for i, n := range x.names {
-			hosts[i] = n // Caddy compares without brackets
-		}
-		p.put(`@foreign not host %s`, strings.Join(hosts, " "))
+		p.put(`@foreign not host %s`, strings.Join(x.names, " ")) // Caddy compares without brackets
 		p.put(`abort @foreign`)
 	}
 	caddyStart(p)

@@ -2,6 +2,18 @@
 
 The page *Updates* has two parts: *Versions* (right `server.update`) and *Health* (right `server.settings`). Reasons for the decisions: `docs/decisions/updates.md`.
 
+## State
+| Feature | State | What is missing |
+|---|---|---|
+| UPD-03 Choose a channel | complete | – |
+| UPD-05 See the health of NOVA itself | complete | – |
+| UPD-06 Start in safe mode | complete | – |
+| UPD-07 Go back to an earlier version | complete | The system's package manager can still raise NOVA: holding a package is no action of the helper. |
+| UPD-10 Collect facts for support | complete | – |
+| INS-15 Repair an installation | complete | – |
+
+Trials on an installed package: `web/e2e-real/upd.spec.ts`, not yet run.
+
 ## Actions
 | Action | Feature | Input | Note |
 |---|---|---|---|
@@ -26,9 +38,9 @@ Events: `nova.unhealthy` (kind `part`, once until the part answers again), `nova
 | `upd.safe-mode` | `func() bool` | offered |
 | `upd.facts` | `upd.SupportFacts` | offered to Help: files that a person has already read and stored |
 | `modules.left-out` | `[]string` | offered by `internal/modules` |
-| `ins.tunnel-only` | `func(context.Context) error` | used when going back to a version with an attacked hole |
+| `ins.tunnel-only` | `func(context.Context) error` | used (offered by INS) when going back to a version with an attacked hole |
 | `ins.public` | `func() bool` | used |
-| `aut.missed` | `func(context.Context, time.Time, time.Time) ([]string, error)` | used: schedules that did not run during safe mode. Without it the list stays empty |
+| `aut.missed` | `func(context.Context, time.Time, time.Time) ([]string, error)` | used (offered by AUT): schedules that did not run during safe mode, or only later |
 
 ## Channel (UPD-03)
 The setting `ins.installation-channel` counts. The console asks Core and takes the channel of `release.json` if Core does not answer. A server never goes back because of a channel: a slower channel takes effect once it has caught up.
@@ -36,7 +48,9 @@ The setting `ins.installation-channel` counts. The console asks Core and takes t
 ## Earlier versions (UPD-07)
 The last three versions stay for 30 days, each with its package and the records of that time. Before anything changes, the earlier program reads a copy of the present records. If it can, the present records are kept (*translated*); otherwise only the records of that time are offered. The loss is counted in days, people, projects and entries of the audit log.
 
-If the earlier version has a hole that is being attacked, a separate yes is needed, and NOVA is limited to the tunnel.
+If the earlier version has a hole that is being attacked, a separate yes is needed, and NOVA is limited to the tunnel. The Updater closes the addresses in the records once more before that version starts (`Task.Tunnel`), so it also holds without Core.
+
+Before the stored package is installed, its size and checksum are compared with those of the signed list (`Status.Sums`). The records of that time learn what was withdrawn since (`carry-records`, `internal/updater/carry.go`): people, rights, tokens, sessions, passwords and passkeys, invitations, addresses. If one of both fails, nothing or the present version runs.
 
 ```sh
 sudo nova update --back                                  # the version before

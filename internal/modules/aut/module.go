@@ -51,6 +51,9 @@ type Module struct {
 	boot func() string
 	wake chan struct{}
 
+	// starting guards booted: one start of the server counts once.
+	starting sync.Mutex
+
 	mu   sync.Mutex
 	all  map[string]*item
 	busy int
@@ -102,6 +105,7 @@ func register(k *core.Kernel) (*Module, error) {
 	m.registerAdopt()
 	k.Provide("aut", m)
 	k.Provide("aut.programs", programs{m})
+	k.Provide("aut.missed", m.missedIn)
 	k.On("person.removed", func(ctx context.Context, _ core.Event) { m.sweep(ctx) })
 	for _, n := range []string{"project.archived", "project.deleted"} {
 		k.On(n, func(ctx context.Context, _ core.Event) { m.sweep(ctx) })
@@ -144,6 +148,8 @@ func (m *Module) start(ctx context.Context) error {
 
 // booted starts what runs after every start of the server.
 func (m *Module) booted(ctx context.Context) {
+	m.starting.Lock()
+	defer m.starting.Unlock()
 	now := m.boot()
 	before, err := m.known(ctx, "boot")
 	if err != nil || now == "" || now == before {
@@ -235,7 +241,7 @@ func (m *Module) holds(ctx context.Context, s Schedule) (string, *core.Person) {
 	if f := fault.From(err); err != nil && f.Code != "NOT-FOUND" {
 		return heldUnknown, nil
 	}
-	if err != nil || p.State != "active" || p.Account == "" {
+	if err != nil || p.State != "active" || p.Account == "" && s.What.Kind != Nova {
 		return HeldOwner, nil
 	}
 	if s.Project != "" {
@@ -259,6 +265,10 @@ func (m *Module) holds(ctx context.Context, s Schedule) (string, *core.Person) {
 // may tells whether a person has the rights that a schedule needs.
 func (m *Module) may(p *core.Person, s *Schedule) bool {
 	o := s.object()
+	if s.What.Kind == Nova {
+		own, ok := m.own(&s.What)
+		return ok && m.k.MayAt(p, manage, o) && own.May(p, s.What.Input)
+	}
 	return m.k.MayAt(p, manage, o) && (s.What.Kind == Request || m.k.MayAt(p, shell, o))
 }
 

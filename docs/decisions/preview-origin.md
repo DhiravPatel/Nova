@@ -19,7 +19,7 @@ The gate relies on this but does not trust it alone:
    each request before it goes to the application, and out of each `Set-Cookie` that comes back. The header is split by hand, because
    Go's parser silently skips what it does not like. Answers before the answer (103) are dropped, because the proxy would pass on
    their headers unfiltered.
-2. **The desktop's name is refused.** If a request carries `nova_session`, NOVA is in use under this name, and nothing is passed on.
+2. **The desktop's name is refused.** If a request carries `nova_session` (with or without `__Host-`), NOVA is in use under this name, and nothing is passed on.
 3. **Only the two local names are served.** Another `Host` (DNS rebinding) gets 421.
 4. **Foreign pages may only open, not act.** `Sec-Fetch-Site`/`Origin` are checked; WebSockets must come from the preview's own origin.
 5. **The connection goes to a loopback address only**, checked in Core, on receipt in the gate, and when dialling. No names, no
@@ -81,3 +81,5 @@ The report comes from the person's browser and can be forged by that person, who
 
 Known limits: cookies that an application sets by script without attributes are dropped inside a frame; Safari does not take `Secure`
 cookies from an `http` address, and the page then offers a tab. The tunnel has to carry port 8444 as well.
+
+Previews that are shared with others go another way, with a public name of their own: `shared-previews.md`.

@@ -4,10 +4,12 @@ import { accessDialog } from '@/sdk/access.ts';
 import { notifyFault } from '@/sdk/action.ts';
 import { dismissNotice, notices, type ShownNotice } from '@/sdk/notices.ts';
 import { questions, type Question } from '@/sdk/questions.ts';
+import { help, openHelp } from '@/sdk/help.ts';
 import { useStore } from '@/sdk/store.ts';
 import { cx, toneText, useCore } from '@/ui/base.ts';
-import { Button, CodeBlock, Dialog, Disclosure, Field, IconButton, TextInput } from '@/ui';
+import { Button, CodeBlock, CommandBehind, Dialog, Disclosure, Field, IconButton, TextInput } from '@/ui';
 import { IdentityCheck } from '@/gate/identity.tsx';
+import { AlsoHere } from './Here.tsx';
 
 const AccessDialogs = lazy(() => import('./Access.tsx'));
 
@@ -28,6 +30,8 @@ function NoticeCard({ notice: n }: { notice: ShownNotice }) {
   const tone = n.tone ?? 'neutral';
   const Icon = icon[tone];
   const [held, setHeld] = useState(false);
+  const helps = useStore(help, (h) => !!h);
+  const learning = useStore(help, (h) => !!h?.learning);
   const left = useRef(n.forMs);
   useEffect(() => {
     if (!n.forMs || held) return;
@@ -45,7 +49,9 @@ function NoticeCard({ notice: n }: { notice: ShownNotice }) {
       <div className="min-w-0 flex-1">
         <p className="[overflow-wrap:anywhere]">{n.text}</p>
         {n.body && <p className="mt-0.5 [overflow-wrap:anywhere] text-soft">{n.body}</p>}
-        {n.detail && <Disclosure title={c('fault.number', { code: n.detail.split('\n')[0]! })}><CodeBlock text={n.detail} label={c('fault.number', { code: n.detail.split('\n')[0]! })} wrap maxHeight="8rem" /></Disclosure>}
+        {n.detail && <Disclosure title={c('fault.number', { code: n.detail.split('\n')[0]! })}><CodeBlock text={n.detail} label={c('fault.number', { code: n.detail.split('\n')[0]! })} wrap maxHeight="8rem" />
+          {helps && <Button small className="mt-2" onClick={() => { dismissNotice(n.id); openHelp({ error: n.detail!.split('\n')[0] }); }}>{c('help.lookUp')}</Button>}</Disclosure>}
+        {learning && n.behind && <CommandBehind {...n.behind} />}
         {n.action && <Button small className="mt-2" onClick={() => { dismissNotice(n.id); void n.action!.run(); }}>{n.action.label}</Button>}
       </div>
       {n.undo && <Button small icon={Undo2} onClick={() => { dismissNotice(n.id); void Promise.resolve(n.undo!()).catch(notifyFault); }}>{c('notice.undo')}</Button>}
@@ -72,6 +78,7 @@ function AskDialog({ q }: { q: Extract<Question, { kind: 'ask' }> }) {
   const [tried, setTried] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
+  const behind = useStore(help, (h) => !!a.behind && !!h?.commands.includes(a.behind.action));
   const yes = () => {
     if (typed !== undefined && text.trim() !== typed) {
       setTried(true);
@@ -89,7 +96,8 @@ function AskDialog({ q }: { q: Extract<Question, { kind: 'ask' }> }) {
         <Button variant={a.danger ? 'danger' : 'primary'} onClick={yes}>{a.verb}</Button>
       </>
     }>
-      {(a.losses?.length || typed !== undefined) && (
+      {q.object && <AlsoHere name={q.object} />}
+      {(a.losses?.length || typed !== undefined || behind) && (
         <div className="flex flex-col gap-4">
           {!!a.losses?.length && (
             <div>
@@ -107,6 +115,7 @@ function AskDialog({ q }: { q: Extract<Question, { kind: 'ask' }> }) {
               <TextInput ref={field} mono value={text} onChange={setText} onEnter={() => {}} autoComplete="off" />
             </Field>
           )}
+          {behind && <CommandBehind {...a.behind!} onLeave={() => q.answer('no')} />}
         </div>
       )}
     </Dialog>

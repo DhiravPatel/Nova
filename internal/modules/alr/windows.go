@@ -30,6 +30,7 @@ const (
 	longWindow  = 30 * 24 * time.Hour
 	farWindow   = 366 * 24 * time.Hour
 	mostWindows = 200
+	mostKept    = 200 // alerts that one quiet time remembers
 	// What NOVA opens by itself ends by itself, even if nobody says so.
 	longestAuto = 2 * time.Hour
 )
@@ -149,13 +150,18 @@ func (m *Module) silenced(a *Alert, now time.Time) bool {
 	if a.Rule == channelBad || a.Rule == auditFails {
 		return false
 	}
+	// A project at rest is meant to be silent (PRJ-11). What is still wrong is
+	// reported when it wakes up.
+	if r, ok := core.Use[interface{ Resting(project string) bool }](m.k, "prj.where"); ok && a.Object.Project != "" && planned(a.Rule) && r.Resting(a.Object.Project) {
+		return true
+	}
 	for _, w := range m.windows {
 		if w.For == forPerson || !w.open(now) || !w.covers(a) || a.Severity == Critical && !w.Hold && !w.Auto {
 			continue
 		}
 		if a.State == Pending && !slices.ContainsFunc(w.Kept, func(k Kept) bool {
 			return k.Rule == a.Rule && k.Object.Kind == a.Object.Kind && k.Object.ID == a.Object.ID
-		}) && len(w.Kept) < 200 {
+		}) && len(w.Kept) < mostKept {
 			w.Kept = append(w.Kept, Kept{core.FormatTime(now), a.Rule, a.Title, a.Severity, a.Object})
 			m.saveWindow(context.Background(), w)
 		}
@@ -555,7 +561,13 @@ func (m *Module) windowActions() {
 			*old = *w
 			w = old
 		} else {
-			if len(m.windows) >= mostWindows {
+			n := 0
+			for _, x := range m.windows {
+				if !x.Auto {
+					n++
+				}
+			}
+			if n >= mostWindows {
 				return nil, fault.New(409, "ALR-TOO-MANY", "There are already 200 quiet times.", "Remove some that are over.")
 			}
 			w.ID = core.NewID()
@@ -694,7 +706,7 @@ func (m *Module) Pause(ctx context.Context, w Work) (end func()) {
 	if i := slices.IndexFunc(m.windows, func(o *Window) bool { return o.Key == w.Key && o.open(now) }); i >= 0 {
 		x.ID, x.Kept = m.windows[i].ID, m.windows[i].Kept
 		*m.windows[i] = *x
-	} else if len(m.windows) < mostWindows {
+	} else { // the limit is for what people plan; these end by themselves
 		x.ID = core.NewID()
 		m.windows = append(m.windows, x)
 	}

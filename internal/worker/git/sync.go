@@ -143,7 +143,7 @@ func (m *Module) Clone(ctx context.Context, in CloneIn, step func(Step)) (Cloned
 	if in.Latest {
 		args = append(args, "--depth=1", "--no-shallow-submodules")
 	}
-	a, err := m.run(ctx, call{dir: string(real), args: append(args, "--", at.URL, whole), env: env, own: door.own(), limit: 4 * time.Hour, still: silent, line: follow(step)})
+	a, err := m.run(ctx, call{dir: string(real), args: append(args, "--", at.URL, whole), env: env, own: door.own(), conf: door.conf, limit: 4 * time.Hour, still: silent, line: follow(step)})
 	if err != nil {
 		return out, err
 	}
@@ -230,7 +230,7 @@ func (m *Module) modules(ctx context.Context, r *Repo, door *door, env []string,
 	for _, p := range paths[:min(len(paths), 500)] {
 		args = append(args, string(p))
 	}
-	a, err := m.run(ctx, call{repo: r, args: args, env: env, own: door.own(), limit: 4 * time.Hour, still: silent, line: follow(step)})
+	a, err := m.run(ctx, call{repo: r, args: args, env: env, own: door.own(), conf: door.conf, limit: 4 * time.Hour, still: silent, line: follow(step)})
 	if err != nil {
 		return got, left, err
 	}
@@ -310,7 +310,7 @@ func (m *Module) where(ctx context.Context, r *Repo) (News, Address, error) {
 	n := News{Mine: []Commit{}, Theirs: []Commit{}}
 	n.Branch = m.line(ctx, r, "symbolic-ref", "--quiet", "--short", "HEAD")
 	if n.Branch == "" || !refRule.MatchString(n.Branch) {
-		return n, Address{}, fault.New(409, "GIT-NO-BRANCH", "No branch is active in this repository.", "Change to a branch in a terminal first.")
+		return n, Address{}, fault.New(409, "GIT-NO-BRANCH", "No branch is active in this repository.", "Change to a branch first.")
 	}
 	n.Remote, n.Address = m.remote(ctx, r, n.Branch)
 	if n.Remote == "" {
@@ -324,9 +324,7 @@ func (m *Module) where(ctx context.Context, r *Repo) (News, Address, error) {
 	if n.Target == "" || !refRule.MatchString(n.Target) {
 		n.Target, n.Upstream = n.Branch, false
 	}
-	if _, err := os.Lstat(filepath.Join(r.Dir, ".git", "shallow")); err == nil {
-		n.Shallow = true
-	}
+	n.Shallow = m.shallow(r)
 	return n, *n.Address, nil
 }
 
@@ -377,7 +375,7 @@ func (m *Module) Fetch(ctx context.Context, r *Repo, in SyncIn, step func(Step))
 	if err != nil {
 		return n, err
 	}
-	a, err := m.run(ctx, call{repo: r, args: []string{"fetch", "--progress", "--no-recurse-submodules", "--no-auto-maintenance", "--no-write-fetch-head", "--", n.Remote}, env: env, own: door.own(), limit: time.Hour, still: silent, line: follow(step)})
+	a, err := m.run(ctx, call{repo: r, args: []string{"fetch", "--progress", "--no-recurse-submodules", "--no-auto-maintenance", "--no-write-fetch-head", "--", n.Remote}, env: env, own: door.own(), conf: door.conf, limit: time.Hour, still: silent, line: follow(step)})
 	door.end(err == nil && a.code == 0)
 	if err != nil {
 		return n, err
@@ -426,7 +424,7 @@ func (m *Module) Receive(ctx context.Context, r *Repo, in ReceiveIn, step func(S
 		return out, err
 	}
 	if s.Doing != "" {
-		return out, fault.New(409, "GIT-UNFINISHED", "Another step was begun in this repository and is not finished.", "Finish or cancel it in a terminal.").With("doing", s.Doing)
+		return out, fault.New(409, "GIT-UNFINISHED", "Another step was begun in this repository and is not finished.", "Finish or cancel it first.").With("doing", s.Doing)
 	}
 	out.Count = out.Behind
 	if out.Point, err = m.point(ctx, r, Point{Why: "receive"}, nil); err != nil {
@@ -470,7 +468,7 @@ func (m *Module) Receive(ctx context.Context, r *Repo, in ReceiveIn, step func(S
 			return out, err
 		}
 		if len(conflicts) > 0 {
-			return out, fault.New(409, "GIT-CONFLICT", fmt.Sprintf("Both sides have changed the same lines in %d files.", len(conflicts)), "Nothing was changed here. Combine them in a terminal of the project.").With("files", conflicts)
+			return out, fault.New(409, "GIT-CONFLICT", fmt.Sprintf("Both sides have changed the same lines in %d files.", len(conflicts)), "Nothing was changed here. Combine both lines and decide for each place.").With("files", conflicts)
 		}
 		return out, say(a.msg)
 	}
@@ -506,7 +504,8 @@ type Sent struct {
 
 // Send gives the own commits to the code host. It never overwrites anything
 // there.
-func (m *Module) Send(ctx context.Context, r *Repo, in SyncIn, path []string, step func(Step)) (Sent, error) {
+func (m *Module) Send(ctx context.Context, r *Repo, in SendIn, step func(Step)) (Sent, error) {
+	path := in.Path
 	out := Sent{}
 	n, at, err := m.where(ctx, r)
 	if err != nil {
@@ -520,6 +519,14 @@ func (m *Module) Send(ctx context.Context, r *Repo, in SyncIn, path []string, st
 	if out.Head == "" {
 		return out, fault.New(409, "GIT-NOTHING", "There is no commit to send yet.", "Record your changes first.")
 	}
+	// What was recorded in a terminal was not looked at yet.
+	found, _, err := m.scanPast(ctx, r, in.Prints, nil, "HEAD", "--not", "--remotes")
+	if err != nil {
+		return out, err
+	}
+	if _, stop := judge(found, in.Strict, in.Marks, "GIT-12-E1"); stop != nil {
+		return out, stop
+	}
 	door, env, err := m.door(at, in.Access)
 	if err != nil {
 		return out, err
@@ -532,13 +539,13 @@ func (m *Module) Send(ctx context.Context, r *Repo, in SyncIn, path []string, st
 	if r.Trusted { // the project's own check may work for long without a word
 		quiet = 0
 	}
-	a, err := m.run(ctx, call{repo: r, args: append(args, "--", n.Remote, "refs/heads/"+n.Branch+":refs/heads/"+n.Target), env: env, own: door.own(), hooks: true, path: path, limit: time.Hour, still: quiet, line: follow(step)})
+	a, err := m.run(ctx, call{repo: r, args: append(args, "--", n.Remote, "refs/heads/"+n.Branch+":refs/heads/"+n.Target), env: env, own: door.own(), conf: door.conf, hooks: true, path: path, limit: time.Hour, still: quiet, line: follow(step)})
 	door.end(err == nil && a.code == 0)
 	if err != nil {
 		return out, err
 	}
 	if a.code != 0 {
-		return out, m.notSent(ctx, r, in, door, n, string(a.out), a.msg)
+		return out, m.notSent(ctx, r, in.SyncIn, door, n, string(a.out), a.msg)
 	}
 	out.Upstream, out.Checked = true, true
 	return out, m.compare(ctx, r, &out.News)

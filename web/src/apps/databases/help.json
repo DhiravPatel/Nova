@@ -1,0 +1,40 @@
+{
+  "intro": "See what is in your databases, and how well they are.",
+  "parts": [
+    {
+      "at": "home.search",
+      "text": "Finds a database by its name."
+    },
+    {
+      "at": "home.connected",
+      "text": "Databases that NOVA may open."
+    },
+    {
+      "at": "home.found",
+      "text": "Databases that run here and are not connected yet."
+    },
+    {
+      "at": "col.backup",
+      "text": "When the data were last copied."
+    },
+    {
+      "at": "col.support",
+      "text": "Until when the makers close security holes in this version."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Connect a database",
+      "to": "do:databases/connect"
+    },
+    {
+      "text": "Install a database",
+      "to": "do:databases/install"
+    },
+    {
+      "text": "Read how to undo a change",
+      "to": "article:databases"
+    }
+  ],
+  "article": "databases"
+}

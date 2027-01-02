@@ -463,6 +463,9 @@ func (l *linux) Groups() ([]Group, error) {
 				g.Kills = parseKey(b, "oom_kill")
 			}
 			if containerGroup(p) {
+				if b, err = os.ReadFile(filepath.Join(groupRoot, p, "memory.max")); err == nil {
+					g.Limit = number(b) // "max" is no number and becomes 0
+				}
 				cards[len(out)] = cardsOf(p)
 			}
 			out = append(out, g)

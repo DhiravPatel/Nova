@@ -1,0 +1,44 @@
+{
+  "app": {
+    "title": "Together",
+    "command": { "activity": "What happened in my projects", "activityWords": "activity, history, news, changes, who did, team", "share": "Share a terminal", "shareWords": "pair, show, terminal, shell, together, screen", "guest": "Invite an outside helper", "guestWords": "guest, support, freelancer, contractor, temporary access" }
+  },
+  "tab": { "activity": "Activity", "comments": "Comments", "shells": "Shared shells", "guests": "Guests" },
+  "project": { "label": "Project", "all": "All projects", "choose": "Choose a project", "other": "Another project" },
+  "activity": {
+    "person": "Person", "everybody": "Everybody", "period": "Period", "days": "{count} days", "machines": "Also what NOVA did by itself", "weekly": "Send me a summary every week", "weeklyHint": "It comes on Monday, and holds only what you may see.", "weeklyOn": "You get a summary every Monday.", "weeklyOff": "The weekly summary is off.",
+    "empty": "Nothing has happened yet. Releases, changes and notes will appear here.", "emptyBody": "Only projects that you may see are listed.", "noMatch": "Nothing matches this filter.", "clear": "Clear the filter", "longer": "Look at {count} days", "more": "There is more. Choose a shorter period or one project.", "times": "{count} times", "open": "Open", "openName": "Open {name}"
+  },
+  "comments": {
+    "withDone": "Also done ones", "onProject": "Comment on this project", "pick": "Choose a project", "pickBody": "You can also comment on a file, a release, an alert and more: open it, then choose “Comments” in the menu of its window.", "none": "There are no open comments.", "noneBody": "Comments on this project and its parts will appear here.",
+    "openOn": "Comments on {name}", "all": "All comments", "openCount": "{count} open", "show": "Open it", "first": "Nobody has written anything here.", "firstBody": "Write a question or a note. Everybody who may see this can read it.",
+    "done": "Done", "doneBy": "Done by {name}", "mark": "Mark as done", "reopen": "Open again", "marked": "The comment is done.", "reopened": "The comment is open again.", "edit": "Change the comment", "edited": "changed", "line": "Line {line}", "lineLabel": "Line, if it is about one", "told": "Told: {names}",
+    "remove": "Delete the comment", "removed": "The comment was deleted.", "removeAsk": "Delete this comment?", "removeBody": "Nobody can read it afterwards. This cannot be undone.", "keep": "Keep it",
+    "text": "Comment", "textHint": "{left} characters are left.", "tooLong": "A comment has up to {most} characters.", "send": "Send the comment", "save": "Save the comment", "mention": "Tell somebody", "blind": "Cannot see this", "without": "Do not tell {name}", "giveAccess": "Give access", "hide": "Hide it and send", "noSecret": "It is no secret"
+  },
+  "may": { "own": "owns the shell", "type": "may type", "watch": "only watches" },
+  "shells": {
+    "share": "Share a shell", "none": "No shell is shared now.", "noneBody": "Let others watch one of your shells, or type in it with you. You see who types, and you can end it at any time.", "mine": "You share", "others": "Shared with you", "by": "From {name}", "until": "until {time}", "open": "Open",
+    "people": "People in this shell", "typing": "Types now", "here": "Is here", "away": "Not here", "end": "End sharing", "ended": "The shell is no longer shared.", "letType": "Let them type", "onlyWatch": "Only let them watch", "remove": "Remove", "removeName": "Remove {name}", "add": "Add people"
+  },
+  "share": {
+    "title": "Share a shell", "about": "The others see everything that the shell writes, also secrets that appear in it.", "shell": "Shell", "name": "Name for the others", "nameHint": "They see only this name, and not the folder.", "who": "With whom", "noPeople": "There is nobody who works on the same projects as you.", "nobody": "Choose at least one person.",
+    "may": "What they may do", "watchHint": "They see the output, and their keys do nothing.", "typeHint": "They type in your shell, with all of your rights.", "means": "Whoever types in your shell acts as you.", "meansBody": "The server cannot tell the difference afterwards. They can read and change everything that you can.", "watchMeans": "They see everything that this shell writes from now on.",
+    "raised": "This shell has raised rights.", "raisedOnly": "Others can only watch it.", "minutes": "For how long", "minutesHint": "It also ends when you sign out.", "earlier": "Also show what the shell has written before", "earlierHint": "Look first whether there is something private in it.",
+    "go": "Share the shell", "allow": "Let them in", "ask": "Share this shell with others?", "keep": "Keep it private", "done": "The shell is shared. A bar at the top shows it until you end it.", "gone": "This shell has ended.", "noShell": "You have no open shell.", "noShellBody": "Open one in the terminal first."
+  },
+  "joined": {
+    "back": "To the shared shells", "title": "{title} of {name}", "opening": "Opening the shared shell", "types": "{names} types", "ends": "Ends at", "gone": "This shell is not shared with you.", "goneBody": "Ask its owner to share it again.", "held": "{name} cannot see the shell now.", "heldBody": "Nobody else can type until they are back.", "acts": "What you type here runs with the rights of {name}.",
+    "ended": { "owner": "The owner has ended the sharing.", "time": "The time of this sharing is over.", "session": "The owner has signed out.", "right": "The owner may no longer share shells.", "shell": "The shell has ended.", "removed": "This shell is no longer shared with you.", "over": "This shell is no longer shared with you." }
+  },
+  "help": {
+    "see": "Look only", "seeHint": "They see this project and shells that you share with them. They change nothing.", "together": "Work together with you", "togetherHint": "They can also type in a shell that you share with them, while you watch.", "alone": "Work alone in the project", "aloneHint": "They get an account of their own on the server and the rights of a developer in this project. What programs of the project can read, they can read too."
+  },
+  "guests": {
+    "invite": "Invite a guest", "about": "The guest sees one project and nothing else, and only for this time.", "none": "No guest is here.", "noneBody": "Somebody from outside can help in one project for some hours. Afterwards you get a list of what they did.",
+    "state": { "invited": "Invited", "here": "Has access", "over": "Ended" }, "project": "Project", "projectMissing": "Choose a project.", "name": "Name of the guest", "may": "What they may do", "host": "Invited by", "until": "Until", "time": "For how long", "endedAt": "Ended", "endedBy": "by {name}", "endedSelf": "by its time",
+    "account": "Account of the server", "accountHint": "Leave it empty for a new account with few rights.", "change": "Change", "changeOf": "Change the visit of {name}", "changed": "The visit was changed.", "askChange": "Change what {name} may do?", "end": "End the visit now", "take": "Take the invitation back", "ended": "The visit of {name} has ended.",
+    "ask": "Let {name} into this project?", "keep": "Do not invite", "ready": "The link for {name}", "readyBody": "Send it in a way that only they can read. Whoever opens it first becomes the guest.", "link": "Invitation link", "once": "It is shown only now, and works until {time}.", "local": "This address works only on this computer.", "localBody": "Somebody from outside needs an address of NOVA that they can reach.", "close": "Close",
+    "report": "What happened during the visit", "renew": "Renew these secrets now.", "seen": "was shown to them", "reached": "could be read by programs they ran", "noSecrets": "They did not see any secret of the project through NOVA.", "nothing": "They changed nothing.", "failed": "Did not work", "more": "There is more in the audit log."
+  }
+}

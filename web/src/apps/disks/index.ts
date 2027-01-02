@@ -17,5 +17,7 @@ export default defineApp({
   commands: [
     { id: 'map', title: 'app.command.map', keywords: 'app.command.mapWords', params: { tab: 'map' } },
     { id: 'rescue', title: 'app.command.rescue', keywords: 'app.command.rescueWords', params: { tab: 'rescue' }, permission: 'storage.clean' },
+    { id: 'clean', title: 'app.command.clean', keywords: 'app.command.cleanWords', params: { tab: 'clean' }, permission: 'storage.clean' },
+    { id: 'swap', title: 'app.command.swap', keywords: 'app.command.swapWords', params: { tab: 'swap' } },
   ],
 });

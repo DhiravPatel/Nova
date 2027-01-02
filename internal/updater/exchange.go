@@ -18,16 +18,18 @@ import (
 
 // machine is everything the Updater does to the server. Tests replace it.
 type machine interface {
-	Format() string                                                     // deb or rpm
-	Free() (int64, error)                                               // bytes for packages and copies
-	SaveSelf(to string) error                                           // the running program, for a way back after a power cut
-	CopyLive(ctx context.Context, to string) error                      // a copy of the records while Core works
-	Extract(ctx context.Context, pkg, to string) error                  // the program out of a package
-	Trial(ctx context.Context, program, records string) error           // a program reads a copy of the records
-	Install(ctx context.Context, pkg string) error                      // asks the package manager; older versions too
-	Restart(ctx context.Context, between func() error) error            // between runs while nothing uses the records
-	CopyStopped(to string) error                                        // the records, while Core is stopped
-	Restore(from, aside string) error                                   // the opposite
+	Format() string                                           // deb or rpm
+	Free() (int64, error)                                     // bytes for packages and copies
+	SaveSelf(to string) error                                 // the running program, for a way back after a power cut
+	CopyLive(ctx context.Context, to string) error            // a copy of the records while Core works
+	Extract(ctx context.Context, pkg, to string) error        // the program out of a package
+	Trial(ctx context.Context, program, records string) error // a program reads a copy of the records
+	Install(ctx context.Context, pkg string) error            // asks the package manager; older versions too
+	Restart(ctx context.Context, between func() error) error  // between runs while nothing uses the records
+	CopyStopped(to string) error                              // the records, while Core is stopped
+	Restore(from, aside string) error                         // the opposite
+	// Carry keeps in the restored records what was withdrawn since; see CarryOver.
+	Carry(ctx context.Context, present string, onlyTunnel bool) error
 	Healthy(ctx context.Context, version string, d time.Duration) error // waits up to d
 	Answers(ctx context.Context) bool                                   // the interface answers at all
 	Crashes(ctx context.Context) (int, error)                           // how often systemd had to start a part again
@@ -87,7 +89,7 @@ func (x *exchange) run(ctx context.Context, t Task) error {
 	if t.WatchMin < 2 || t.WatchMin > 60 {
 		return fault.Invalid("watchMinutes", "Enter 2 to 60 minutes.")
 	}
-	x.st = State{ID: time.Now().UTC().Format("20060102T150405.000"), From: x.own, To: t.Version, Back: t.Do == "back", Started: time.Now().UTC(), WatchMin: t.WatchMin, Why: t.Why}
+	x.st = State{ID: time.Now().UTC().Format("20060102T150405.000"), From: x.own, To: t.Version, Back: t.Do == "back", Started: time.Now().UTC(), WatchMin: t.WatchMin, Why: t.Why, Tunnel: t.Tunnel}
 	if err := x.phase(Available); err != nil {
 		return err
 	}
@@ -171,8 +173,11 @@ func (x *exchange) prepare(ctx context.Context) (records string, err error) {
 			return "", errors.New("the version before is not stored any more, so there is no way back to it")
 		}
 		x.st.NewFile, records = p.File, p.Records
-		if _, err := os.Stat(x.st.OldFile); err != nil {
-			return "", fmt.Errorf("the present version %s is not stored, so a failure could not be taken back: %w", x.own, err)
+		if err := genuine(x.d, st, x.st.To, x.m.Format(), x.st.NewFile); err != nil {
+			return "", err
+		}
+		if err := genuine(x.d, st, x.own, x.m.Format(), x.st.OldFile); err != nil {
+			return "", fmt.Errorf("a failure could not be taken back: %w", err)
 		}
 	} else {
 		l, err := trusted(x.d, rel, st)
@@ -197,8 +202,16 @@ func (x *exchange) prepare(ctx context.Context) (records string, err error) {
 			return "", fmt.Errorf("the package of version %s: %w", x.st.To, err)
 		}
 		// Without the present version there would be no way back.
-		if err := x.present(ctx, rel, &l); err != nil {
+		own, err := x.present(ctx, rel, &l, st)
+		if err != nil {
 			return "", fmt.Errorf("the present version %s cannot be stored as the way back: %w", x.own, err)
+		}
+		if st.Sums == nil {
+			st.Sums = map[string]Package{}
+		}
+		st.Sums[x.own], st.Sums[x.st.To] = own, p
+		if err := st.save(x.d); err != nil {
+			return "", err
 		}
 	}
 	if err := x.m.CopyLive(ctx, file(x.d, "trial")); err != nil {
@@ -211,16 +224,16 @@ func (x *exchange) prepare(ctx context.Context) (records string, err error) {
 }
 
 // present makes sure that the package of the running version is stored.
-func (x *exchange) present(ctx context.Context, rel install.Release, l *List) error {
+func (x *exchange) present(ctx context.Context, rel install.Release, l *List, st Status) (Package, error) {
 	if v := l.Find(x.own); v != nil {
 		p, err := v.packageFor(x.m.Format())
 		if err != nil {
-			return err
+			return p, err
 		}
-		return download(ctx, rel, x.own, p, x.st.OldFile)
+		return p, download(ctx, rel, x.own, p, x.st.OldFile)
 	}
-	_, err := os.Stat(x.st.OldFile) // from an earlier update, checked then
-	return err
+	// From an earlier update. The list does not name it any more.
+	return st.Sums[x.own], genuine(x.d, st, x.own, x.m.Format(), x.st.OldFile)
 }
 
 // exchange lets the package manager place the new version while the old one
@@ -238,10 +251,31 @@ func (x *exchange) exchange(ctx context.Context, records string) error {
 		if err := x.st.save(x.d); err != nil {
 			return err
 		}
+		now := ""
 		if records != "" {
-			return x.m.Restore(records, file(x.d, "replaced"))
+			x.st.Replaced = true
+			if err := x.st.save(x.d); err != nil {
+				return err
+			}
+			if err := x.m.Restore(records, file(x.d, "replaced")); err != nil {
+				return err
+			}
+			now = to
+		} else if !x.st.Tunnel {
+			return nil
 		}
-		return nil
+		err := x.m.Carry(ctx, now, x.st.Tunnel)
+		if err == nil {
+			return nil
+		}
+		// The parts start again in any case after this. So the present
+		// version comes back first: the earlier one must not run with rights
+		// that were withdrawn, or open to the internet with a known hole.
+		err = errors.Join(fmt.Errorf("what was withdrawn since could not be kept in the records of that time: %w", err), x.m.Install(ctx, x.st.OldFile))
+		if now != "" {
+			err = errors.Join(err, x.m.Restore(to, file(x.d, "replaced")))
+		}
+		return err
 	})
 }
 
@@ -334,6 +368,17 @@ func (x *exchange) over() {
 	if x.st.Phase == Returned {
 		need = append(need, x.st.OldFile)
 	}
+	kept := len(st.Sums)
+	for v := range st.Sums {
+		if !slices.Contains(need, x.packageFile(v)) {
+			delete(st.Sums, v)
+		}
+	}
+	if len(st.Sums) != kept {
+		if err := st.save(x.d); err != nil {
+			x.log.Warn("cleaning failed", "err", err)
+		}
+	}
 	files, _ := filepath.Glob(file(x.d, "packages/*"))
 	copies, _ := filepath.Glob(file(x.d, "records-*"))
 	for _, f := range append(files, copies...) {
@@ -360,7 +405,29 @@ func (x *exchange) place(ctx context.Context, start bool) error {
 		if x.st.Records == "" {
 			return nil // the new version was never started
 		}
-		return x.m.Restore(x.st.Records, file(x.d, "unhealthy"))
+		if x.st.After == "" && !x.st.Replaced {
+			// A second try must not take the restored records for the last ones.
+			to := file(x.d, "records-"+x.st.ID+"-after")
+			if err := x.m.CopyStopped(to); err != nil {
+				x.log.Warn("the last records could not be copied", "err", err)
+			} else {
+				x.st.After = to
+				if err := x.st.save(x.d); err != nil {
+					x.log.Error("the state cannot be written", "err", err)
+				}
+			}
+		}
+		if err := x.m.Restore(x.st.Records, file(x.d, "unhealthy")); err != nil {
+			return err
+		}
+		if x.st.After != "" {
+			// Returning is more important than this, and the records are at
+			// most one hour old.
+			if err := x.m.Carry(ctx, x.st.After, false); err != nil {
+				x.log.Error("what was withdrawn since the update counts again", "err", err)
+			}
+		}
+		return nil
 	}
 	if !start {
 		return restore()

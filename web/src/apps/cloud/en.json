@@ -1,0 +1,393 @@
+{
+ "app": {
+  "title": "Cloud",
+  "command": {
+   "machine": "Look at this machine",
+   "machineWords": "provider, region, instance, hetzner, aws, digitalocean, metadata",
+   "firewall": "Check the provider's firewall",
+   "firewallWords": "security group, port, open, close, cloud firewall, inbound",
+   "rescue": "Have a way in for emergencies",
+   "rescueWords": "console, serial, rescue, recovery, locked out, print"
+  }
+ },
+ "tab": {
+  "machine": "Machine",
+  "firewall": "Firewall outside",
+  "rescue": "Emergency way in"
+ },
+ "provider": {
+  "aws": "Amazon Web Services",
+  "google": "Google Cloud",
+  "azure": "Microsoft Azure",
+  "hetzner": "Hetzner Cloud",
+  "digitalocean": "DigitalOcean",
+  "other": "Another provider"
+ },
+ "kind": {
+  "password": "password",
+  "secret": "secret",
+  "key": "access key",
+  "token": "token",
+  "private-key": "private key"
+ },
+ "machine": {
+  "at": "A machine of {name} in {place}",
+  "by": "A machine of {name}",
+  "unknown": "This machine does not seem to run in a known cloud.",
+  "unknownWhat": "NOVA measures its size on the server itself and gives general advice.",
+  "cores": "{count, plural, one {# processor core} other {# processor cores}}",
+  "memory": "{memory} of memory",
+  "burst": "It reaches full speed only for a while, then it slows down.",
+  "again": "Ask again",
+  "measured": "Kind and size are measured instead.",
+  "off": "The provider is not asked",
+  "offWhat": "Asking for the description of the machine is switched off in the settings.",
+  "settings": "Open the settings",
+  "secrets": "The start-up data contain secrets",
+  "secretsWhat": "Every program on this server can read them at the provider's inner address: {kinds}. Change them, and take them out of the start-up data.",
+  "facts": "What the provider says",
+  "said": "Asked",
+  "id": "Number at the provider",
+  "kind": "Kind",
+  "region": "Region",
+  "public": "Public addresses",
+  "private": "Private addresses",
+  "startup": "Start-up data",
+  "startupYes": "Present",
+  "startupNo": "None",
+  "role": "Identity",
+  "none": "None",
+  "notTold": "The provider does not say",
+  "unseen": "What cannot be seen from here",
+  "unseenWhat": "The firewall of the provider can only be seen with a link. Costs, traffic and backups there are not shown.",
+  "unseenLinked": "Costs, traffic and backups at the provider are not shown.",
+  "toWall": "Show both firewalls",
+  "toRescue": "Prepare the emergency way in"
+ },
+ "link": {
+  "title": "Access to the provider",
+  "what": "NOVA uses it for the firewall and the setting for the cloud identity, and for nothing else.",
+  "on": "Linked with {name}",
+  "by": "by {name}",
+  "off": "Without a link NOVA cannot see or change the firewall of the provider.",
+  "cannot": "NOVA cannot link this provider. Instructions for its console are shown instead.",
+  "add": "Link the account",
+  "renew": "Replace the access",
+  "remove": "Remove the link",
+  "removeAsk": "Remove the link?",
+  "removeBody": "NOVA deletes the access data. Rules at the provider stay as they are. Also delete the key in the console of the provider.",
+  "keep": "Keep it",
+  "removed": "The access data are deleted.",
+  "to": "Link {name}",
+  "toWhat": "The access data go into Secrets and are never shown again.",
+  "go": "Link and check",
+  "done": "{name} is linked.",
+  "steps": "At the provider",
+  "wide": "This provider has no smaller rights",
+  "wideWhat": "The token counts for the whole project, with all its servers. Put this server into a project of its own if others are in it.",
+  "rights": "Rights for this access",
+  "rightsWhat": "Paste this text as a rule of its own at the new user. It cannot do more than this.",
+  "for": {
+   "read": "to read the rules",
+   "change": "to open and close a door",
+   "own": "to give this server a group of its own",
+   "identity": "to switch off the older way to the cloud identity"
+  },
+  "key": "ID of the access key",
+  "secret": "Secret access key",
+  "token": "Token",
+  "once": "You enter it only once.",
+  "server": "The access is used only for this server ({server}).",
+  "step": {
+   "aws": {
+    "1": "Open IAM and create a user without access to the console.",
+    "2": "Give this user a rule of its own with the text below.",
+    "3": "Create an access key for the user and enter both parts here."
+   },
+   "hetzner": {
+    "1": "Open the Hetzner Console and choose the project of this server.",
+    "2": "Open Security, then API tokens, and create a token with the right to read and write.",
+    "3": "Enter the token here."
+   },
+   "digitalocean": {
+    "1": "Open API in the DigitalOcean control panel and create a new token.",
+    "2": "Choose custom scopes: everything for firewalls, and reading for droplets. Set an end.",
+    "3": "Enter the token here."
+   }
+  }
+ },
+ "gate": {
+  "everyone": "Everyone",
+  "list": "Chosen addresses",
+  "nobody": "Nobody",
+  "unknown": "Not known"
+ },
+ "wall": {
+  "what": "A visitor passes two guards: first the firewall of {name}, then the one of this server. Both must let them in.",
+  "noCloud": "There is no firewall of a provider that NOVA knows. The firewall of this server still counts.",
+  "provider": "your provider",
+  "program": "A program",
+  "silent": "No program listens",
+  "outer": "1. {name}:",
+  "inner": "2. This server:",
+  "from": "From {list}",
+  "add": "Change another door",
+  "edit": "Change outside",
+  "editOf": "Change door {door} at the provider",
+  "toInner": "Firewall of this server",
+  "innerOf": "Show door {door} in the firewall of this server",
+  "toOutside": "Look from outside",
+  "group": {
+   "clash": "The guards disagree",
+   "wide": "Open to everyone, but only for you",
+   "rest": "Other doors"
+  },
+  "groupWhat": {
+   "clash": "One lets visitors in and the other does not. This is the usual reason for “it does not load”.",
+   "wide": "These doors manage the server. Limit them to your own address.",
+   "rest": "Both guards in the order of the way."
+  },
+  "clash": {
+   "inner": "This server would let visitors in, but the provider stops them.",
+   "outer": "The provider lets visitors through, but this server stops them."
+  },
+  "wide": "Everyone can try this door.",
+  "open": "This server has no firewall at the provider",
+  "openWhat": "Every door is open there. Only the firewall of this server protects it. Create a firewall in the console of the provider and give it to this server.",
+  "sharedWhat": "A change in “{name}” counts for all of them.",
+  "none": "There are no doors and no rules for single doors.",
+  "layers": "There are more guards on the way",
+  "layersWhat": "They can also stop visitors. NOVA does not change them: {list}.",
+  "unseen": "These rights are not enough to read: {list}.",
+  "past": "Changes",
+  "asked": "The provider was asked",
+  "unlinked": "NOVA cannot see the firewall of {name}",
+  "unlinkedWhat": "You can change it yourself in the console of the provider. Create a rule for incoming traffic:",
+  "enter": {
+   "proto": "Protocol: {proto}",
+   "port": "Port: {port}",
+   "anyPort": "Port: the door that you want to open",
+   "mine": "Source: {address} for you alone, or 0.0.0.0/0 and ::/0 for everyone",
+   "from": "Source: your own address, or 0.0.0.0/0 and ::/0 for everyone"
+  },
+  "title": "Who may reach door {door} at the provider?",
+  "dialogWhat": "This changes the rules at {name}. The firewall of this server stays as it is.",
+  "port": "Port",
+  "proto": "Protocol",
+  "groupOf": "Group of rules",
+  "groupHint": "The provider has several for this server. A door is open if one of them opens it.",
+  "who": "Who gets in",
+  "whoWhat": {
+   "list": "Right for doors that manage the server.",
+   "everyone": "Right for websites.",
+   "nobody": "The rule for this door is removed."
+  },
+  "addresses": "Addresses or networks",
+  "mine": "Your own address is {address}.",
+  "addressesHint": "One in each line, for example 203.0.113.9 or 2001:db8::/48.",
+  "until": "Until",
+  "time": {
+   "none": "No end",
+   "1h": "For one hour",
+   "8h": "For eight hours",
+   "1d": "For one day",
+   "7d": "For seven days"
+  },
+  "reason": "Reason",
+  "looking": "NOVA is still comparing the rules.",
+  "fill": "Choose a port and who may reach it.",
+  "lostFirst": "You would shut yourself out.",
+  "sharedFirst": "Confirm that the other machines follow.",
+  "lost": "This would shut out {list}",
+  "lostWhat": "These addresses are connected to this server now.",
+  "except": "Let them in as well",
+  "wider": "The door stays open all the same",
+  "widerWhat": "These rules cover more than this door, and NOVA does not change them: {list}",
+  "sharedChange": "They all follow this change. You can give this server a group of its own instead.",
+  "sharedYes": "The other machines may follow",
+  "waits": "You must confirm this change",
+  "waitsWhat": "It closes a way in. If nobody comes in again within three minutes, the old rules return.",
+  "rules": "Rules before and after",
+  "before": "Before",
+  "after": "After",
+  "noRules": "No rule",
+  "go": "Change the rule",
+  "keep": "Leave it as it is",
+  "ask": {
+   "everyone": "Open door {door} to everyone?",
+   "list": "Open door {door} to the chosen addresses?",
+   "nobody": "Close door {door} at the provider?"
+  },
+  "askBody": "It counts within seconds. You can take it back here.",
+  "askWaits": "Keep your present connection open. Then come in again from a second window to confirm.",
+  "done": "Door {door} is changed at the provider.",
+  "doneWaits": "Door {door} is changed. Now confirm it.",
+  "own": "Give this server its own group",
+  "ownAsk": "Give this server its own group of rules?",
+  "ownWhat": "NOVA copies the rules into a new group and uses it for this server. The other machines keep the old one.",
+  "ownOf": "The group that is copied: {name}",
+  "ownDone": "This server has its own group now.",
+  "state": {
+   "sending": "Being sent",
+   "waiting": "Waits",
+   "done": "Active",
+   "returned": "Taken back",
+   "ended": "Ended",
+   "broken": "Failed"
+  },
+  "ends": "ends",
+  "back": "Return to the rules before",
+  "backOf": "Return to the rules before the change of {door}",
+  "backAsk": "Return to the rules before for {door}?",
+  "backWhat": "Only the rules of this door change.",
+  "backDone": "The rules from before are back."
+ },
+ "wait": {
+  "title": "Door {door} was changed. Confirm that you still get in.",
+  "left": "The old rules return in {time}.",
+  "now": "The old rules are returning now.",
+  "how": "Open a new SSH connection, or sign in to NOVA in a private window and confirm there.",
+  "keep": "Keep the change",
+  "back": "Take it back now",
+  "kept": "The change stays.",
+  "taken": "The old rules are back."
+ },
+ "place": {
+  "aws": "In the AWS console: EC2, Instances, this instance, Security. Open the security group, then “Edit inbound rules”.",
+  "google": "In the Google Cloud console: VPC network, Firewall. Create a rule for incoming traffic that counts for this machine.",
+  "azure": "In the Azure portal: Virtual machines, this machine, Networking. Create an inbound port rule.",
+  "hetzner": "In the Hetzner Console: the project, this server, Firewalls. Open the firewall and add an inbound rule.",
+  "digitalocean": "In the DigitalOcean control panel: Networking, Firewalls. Open the firewall of this Droplet and add an inbound rule.",
+  "other": "Look in the console of your provider for “firewall”, “security group” or “network rules”."
+ },
+ "rescue": {
+  "what": "When the network of this server is broken, only the provider can still reach it. Prepare that now and print this page, because then the server cannot show it to you.",
+  "provider": "Provider",
+  "print": "Print the sheet",
+  "unread": "It is not known whether an account has a password",
+  "account": "Create an account only for emergencies:",
+  "accountStep": {
+   "1": "Create a Linux account with a name that only you know, and let it become root.",
+   "2": "Give it a long password and store that in your password manager.",
+   "3": "SSH should refuse passwords, so that this one only counts at the console."
+  },
+  "sheet": "Way in for emergencies: {server}",
+  "accounts": "Accounts with full control and a password",
+  "password": "Password",
+  "passwordWhere": "In the password manager. Write down whose: ________________",
+  "printed": "Printed on",
+  "noSecrets": "This sheet contains no secrets. Keep it where you find it without this server.",
+  "network": "This way still needs the network of the server.",
+  "tried": "Was it tried?",
+  "triedWhat": "Try it once in calm times. NOVA asks again every half year.",
+  "worked": "I tried it, and it works",
+  "failed": "It did not work",
+  "didWork": "{name} got in",
+  "didNot": "{name} did not get in",
+  "again": "It is time to try it again.",
+  "never": "Nobody has tried it yet.",
+  "noted": "The result is noted."
+ },
+ "need": {
+  "password": {
+   "yes": "An account with full control has a password",
+   "no": "No account with full control has a password",
+   "unknown": "It is not known whether an account has a password"
+  },
+  "agent": {
+   "yes": "The program for sessions is installed",
+   "no": "The program for sessions (amazon-ssm-agent) is missing",
+   "unknown": "Check that amazon-ssm-agent is installed"
+  },
+  "identity": {
+   "yes": "The machine has an identity. It must allow sessions",
+   "no": "The machine has no identity at the provider",
+   "unknown": "Check that the machine has an identity that allows sessions"
+  },
+  "switch": {
+   "yes": "The serial console is switched on",
+   "no": "The serial console is switched off",
+   "unknown": "Check at the provider that the serial console is switched on"
+  }
+ },
+ "way": {
+  "aws-serial": {
+   "title": "EC2 serial console",
+   "1": "In the AWS console open EC2, Instances, and choose this instance.",
+   "2": "Choose Connect, then EC2 serial console. Not every kind of machine has it.",
+   "3": "Press Enter and sign in with the emergency account and its password."
+  },
+  "aws-session": {
+   "title": "Session Manager",
+   "1": "In the AWS console open EC2, Instances, and choose this instance.",
+   "2": "Choose Connect, then Session Manager."
+  },
+  "aws-disk": {
+   "title": "Repair the disk at another machine",
+   "1": "Make a snapshot of the disk, then stop the instance. Its public address may change.",
+   "2": "Detach its disk and attach it to a second instance in the same zone.",
+   "3": "Mount it there, repair the files, and unmount it.",
+   "4": "Attach it again under the same name as before, and start the instance."
+  },
+  "google-serial": {
+   "title": "Serial console",
+   "1": "In the Google Cloud console open Compute Engine, VM instances, and choose this machine.",
+   "2": "Edit it and allow the connection to serial ports.",
+   "3": "Connect to the serial console, and sign in with the emergency account and its password."
+  },
+  "google-disk": {
+   "title": "Repair the disk at another machine",
+   "1": "Make a snapshot of the disk, then stop the machine.",
+   "2": "Attach its disk to a second machine in the same zone and mount it there.",
+   "3": "Repair the files, give the disk back as the boot disk, and start the machine."
+  },
+  "azure-serial": {
+   "title": "Serial console",
+   "1": "In the Azure portal open Virtual machines and choose this machine.",
+   "2": "Open Help, then Serial console. Boot diagnostics must be switched on.",
+   "3": "Sign in with the emergency account and its password."
+  },
+  "azure-disk": {
+   "title": "Repair the disk at another machine",
+   "1": "Make a copy of the system disk from a snapshot.",
+   "2": "Attach the copy to a second machine, mount it there and repair the files.",
+   "3": "Exchange the system disk of this machine for the repaired one."
+  },
+  "hetzner-console": {
+   "title": "Console in the browser",
+   "1": "In the Hetzner Console open the project and this server.",
+   "2": "Open the console with the button >_ at the top.",
+   "3": "Sign in with the emergency account and its password. Check the keyboard layout first."
+  },
+  "hetzner-rescue": {
+   "title": "Rescue system",
+   "1": "In the Hetzner Console open this server, then Rescue.",
+   "2": "Enable the rescue system and restart the server. A password for root is shown.",
+   "3": "Connect by SSH as root, mount the disk and repair the files.",
+   "4": "Restart the server. It starts from its own disk again."
+  },
+  "ocean-console": {
+   "title": "Recovery console",
+   "1": "In the DigitalOcean control panel open this Droplet.",
+   "2": "Open Access and launch the Recovery Console.",
+   "3": "Sign in with the emergency account and its password."
+  },
+  "ocean-rescue": {
+   "title": "Recovery system",
+   "1": "In the DigitalOcean control panel open this Droplet, then Recovery.",
+   "2": "Choose to boot from the recovery image, and turn the Droplet off and on.",
+   "3": "Open the Recovery Console, mount the disk and repair the files.",
+   "4": "Choose to boot from the hard drive again, and turn the Droplet off and on."
+  },
+  "other-console": {
+   "title": "Console of the provider",
+   "1": "Look in the console of the provider for “console”, “VNC”, “KVM” or “serial”.",
+   "2": "Sign in with the emergency account and its password."
+  },
+  "other-disk": {
+   "title": "Repair the disk elsewhere",
+   "1": "Ask the provider for a rescue system, or for a way to attach the disk to another machine.",
+   "2": "Mount the disk there, repair the files, and give it back."
+  }
+ }
+}

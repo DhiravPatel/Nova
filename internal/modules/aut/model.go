@@ -226,6 +226,13 @@ func (w *What) check(project string) error {
 	if w.Vars == nil {
 		w.Vars = []Var{}
 	}
+	if w.Kind == Nova {
+		if len(w.Vars) > 0 || w.Source == "" || len(w.Input) > 4000 {
+			return fault.Invalid("what", "This work cannot be scheduled.")
+		}
+		w.Request, w.Shell, w.Dir, w.Env = nil, "", "", ""
+		return nil
+	}
 	if !slices.Contains([]string{Command, Request, Snippet, Task}, w.Kind) {
 		return fault.Invalid("kind", "Choose a command, a snippet, a task or a request.")
 	}
@@ -317,9 +324,4 @@ func (w *What) inputs(in map[string]string) error {
 // same tells whether two kinds of work do the same with the same rights.
 func (d *Draft) same(o *Draft) bool {
 	return d.Project == o.Project && text(d.What) == text(o.What)
-}
-
-// harmless requests can be repeated without doing something twice.
-func harmless(w *What) bool {
-	return w.Request != nil && slices.Contains([]string{"GET", "HEAD", "PUT", "DELETE"}, w.Request.Method)
 }

@@ -125,7 +125,7 @@ func (m *Module) triggerActions() {
 		acc := m.access(c, a)
 		if acc == nil {
 			// Without an own access the question is whether asking works.
-			_, err = core.Call[release.Refs](c, c.WorkerOf(at.Account), release.OpRefs, release.RefsIn{Dir: at.Dir, Host: true})
+			_, err = core.Call[release.Refs](c, c.WorkerOf(at.Account), release.OpRefs, release.RefsIn{Dir: at.Dir, Host: true, Access: m.opener(c, a)})
 			return out, err
 		}
 		out.Host, err = core.Call[release.HostOut](c, c.WorkerOf(at.Account), release.OpHost, release.HostIn{Dir: at.Dir, Access: *acc, Do: "test"})
@@ -153,6 +153,23 @@ func (m *Module) access(ctx context.Context, a *App) *release.Access {
 		return nil
 	}
 	return &release.Access{User: a.Host.User, Secret: v, For: a.Host.Name}
+}
+
+// opener is the access for reading commits: what was entered, or the deploy
+// key of the project (GIT-02). A key opens the repository and nothing else of
+// the host, so questions about checks need what was entered.
+func (m *Module) opener(ctx context.Context, a *App) *release.Access {
+	if acc := m.access(ctx, a); acc != nil {
+		return acc
+	}
+	if g, ok := core.Use[interface {
+		Opener(ctx context.Context, project string) (host, key string, ok bool)
+	}](m.k, "git"); ok {
+		if host, key, ok := g.Opener(ctx, a.Project); ok {
+			return &release.Access{Key: key, For: host}
+		}
+	}
+	return nil
 }
 
 func hostOf(remote string) string {
@@ -291,7 +308,7 @@ func (m *Module) setTrigger(c *core.Ctx, in TriggerIn) (out TriggerOut, err erro
 		return out, fault.New(409, "DEP-HOST-ACCESS", "NOVA cannot ask the code host for the results of its checks yet.", "Enter an access token of the host first, or release after every push.")
 	}
 	// Everything that is there now is old; only what comes next is released.
-	refs, err := core.Call[release.Refs](c, c.WorkerOf(at.Account), release.OpRefs, release.RefsIn{Dir: at.Dir, Host: true, Access: acc})
+	refs, err := core.Call[release.Refs](c, c.WorkerOf(at.Account), release.OpRefs, release.RefsIn{Dir: at.Dir, Host: true, Access: m.opener(c, a)})
 	if err != nil {
 		return out, err
 	}
@@ -574,7 +591,7 @@ func (m *Module) askOne(ctx context.Context, a *App, e Env, q *asking) (next tim
 		return next, err
 	}
 	w, acc := c.WorkerOf(at.Account), m.access(c, a)
-	refs, err := core.Call[release.Refs](c, w, release.OpRefs, release.RefsIn{Dir: at.Dir, Host: true, Access: acc})
+	refs, err := core.Call[release.Refs](c, w, release.OpRefs, release.RefsIn{Dir: at.Dir, Host: true, Access: m.opener(c, a)})
 	if err != nil {
 		return next, err
 	}
@@ -588,7 +605,7 @@ func (m *Module) askOne(ctx context.Context, a *App, e Env, q *asking) (next tim
 	if refs.Refs[i].Commit == t.Last {
 		return next, nil
 	}
-	got, err := core.Call[release.Commits](c, w, release.OpFetch, release.FetchIn{Dir: at.Dir, Ref: t.Branch, Offer: true, Access: acc})
+	got, err := core.Call[release.Commits](c, w, release.OpFetch, release.FetchIn{Dir: at.Dir, Ref: t.Branch, Offer: true, Access: m.opener(c, a)})
 	if err != nil {
 		return next, err
 	}
@@ -687,7 +704,7 @@ func (m *Module) newTag(c *core.Ctx, a *App, e Env, at prj.ReleasePlace, acc *re
 	var tag, commit string
 	var best time.Time
 	for _, t := range fresh[max(0, len(fresh)-20):] {
-		got, err := core.Call[release.Commits](c, c.WorkerOf(at.Account), release.OpFetch, release.FetchIn{Dir: at.Dir, Ref: t, Tag: true, Offer: true, Access: acc})
+		got, err := core.Call[release.Commits](c, c.WorkerOf(at.Account), release.OpFetch, release.FetchIn{Dir: at.Dir, Ref: t, Tag: true, Offer: true, Access: m.opener(c, a)})
 		if err != nil {
 			return err
 		}

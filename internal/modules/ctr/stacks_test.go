@@ -209,9 +209,11 @@ func TestCTR17_T01_AccessToRegistries(t *testing.T) {
 	if r.Address != "ghcr.io" || r.Project != "p1" {
 		t.Errorf("%+v", r)
 	}
+	// Images belong to the whole server, and so does the list of accesses.
+	of(k, "Developer", "p2").Refused("registries.list", struct{}{}, "", "NO-PERMISSION")
 	var l registriesOut
-	of(k, "Developer", "p2").Do("registries.list", struct{}{}, "", &l)
-	if len(l.Registries) != 0 {
+	dev.Do("registries.list", struct{}{}, "", &l)
+	if len(l.Registries) != 1 || l.Registries[0].Project != "p1" {
 		t.Errorf("%+v", l)
 	}
 	// Only for this registry and only for this project.

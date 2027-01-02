@@ -47,8 +47,6 @@ const (
 	suspectFiles = 1_000_000
 )
 
-var errNoArchive = errors.New("no archive")
-
 // entry is one item of an archive, of any format.
 type entry struct {
 	raw    string // as it stands in the archive

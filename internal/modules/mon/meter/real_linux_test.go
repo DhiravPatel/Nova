@@ -2,7 +2,10 @@ package meter
 
 import (
 	"math"
+	"os"
+	"os/exec"
 	"runtime"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -46,6 +49,9 @@ func TestMON01_T01_RealMachine(t *testing.T) {
 	for i, n := range Fixed {
 		v := x.Values[i]
 		t.Logf("%-12s %.2f", n, v)
+		if n == DiskWait && math.IsNaN(v) {
+			continue // nobody asked the disk, so nobody waited
+		}
 		if math.IsNaN(v) && m.Pressure || v < 0 || Percentage(n) && v > 100 {
 			t.Errorf("%s = %v", n, v)
 		}
@@ -128,5 +134,45 @@ func TestMON05_MemoryAddsUp(t *testing.T) {
 	t.Logf("%+v %+v %+v", m, c, s.Hardware())
 	if s.Killed() {
 		t.Log("a program was stopped just now")
+	}
+}
+
+// The limit of a container as the kernel knows it. A passing unit with the name
+// of a container does the same as an engine; it writes nothing below /etc.
+func TestMON05_LimitOfAContainer(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Skip("needs root")
+	}
+	for id, limit := range map[string]string{strings.Repeat("ab", 32): "64M", strings.Repeat("cd", 32): "infinity"} {
+		unit := "docker-" + id + ".scope"
+		c := exec.Command("systemd-run", "--scope", "--quiet", "--collect", "--unit", unit, "-p", "MemoryMax="+limit, "sleep", "60")
+		if err := c.Start(); err != nil {
+			t.Skip(err)
+		}
+		defer func() { _ = exec.Command("systemctl", "stop", unit).Run(); _ = c.Wait() }()
+	}
+	s, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	found := map[string]Group{}
+	for range 50 {
+		l, err := s.Groups()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, g := range l {
+			if containerGroup(g.Path) {
+				found[g.Path[strings.LastIndexByte(g.Path, '-')+1:][:2]] = g
+			}
+		}
+		if len(found) == 2 && found["ab"].Limit > 0 {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if found["ab"].Limit != 64<<20 || found["ab"].Memory == 0 || found["cd"].Path == "" || found["cd"].Limit != 0 {
+		t.Fatalf("%+v", found)
 	}
 }

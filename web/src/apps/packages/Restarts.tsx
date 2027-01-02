@@ -1,8 +1,8 @@
 import { RotateCw } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
-import { can, format, openObject, useAction, useJob, useWindow, useWish, type Job } from '@/sdk';
-import { Badge, Button, CodeBlock, Dialog, JobProgress, KeyValue, Notice, Page, Segmented, State, Table, Toolbar, View, type Column } from '@/ui';
+import { can, format, openObject, useAction, useCan, useJob, useWindow, useWish, type Fault, type Job } from '@/sdk';
+import { Badge, Button, CodeBlock, Dialog, FaultNotice, JobProgress, KeyValue, Notice, Page, Segmented, State, Table, Toolbar, View, type Column } from '@/ui';
 import { has, openService, short, useShop } from './shop.tsx';
 import type { Renewed, Restarts as All, Stale } from './types.ts';
 
@@ -61,19 +61,46 @@ export function Restarts() {
   );
 }
 
-/** The machine itself. NOVA has no action for it in this version, so the way is named. */
+/** What the restart of the server needs to know here; the rest stands in Services (SVC-13). */
+interface Power { server: string; window: string; blocked?: Fault; plan?: { at: string; state: string; action: string } }
+
+/** PKG-06-E1: the machine itself, with a restart that can be planned for a quiet hour. */
 function Server({ r }: { r: All }) {
   const t = useT('packages');
+  const may = useCan('server.power');
   return (
     <Notice tone="warning" title={t('server.title')}>
       <div className="flex flex-col gap-1">
         {r.installed && r.installed !== r.kernel && <p>{t('server.kernel', { from: r.kernel, to: r.installed })}</p>}
         {r.for.length > 0 && <p>{t('server.for', { names: r.for.slice(0, 8).join(', ') })}</p>}
         {r.since && <p>{t('server.since', { date: format.date(r.since) })}</p>}
-        <p>{t('server.how')}</p>
-        <CodeBlock label={t('server.command')} text="sudo systemctl reboot" />
+        {may ? <Planned /> : <p>{t('server.ask')}</p>}
       </div>
     </Notice>
+  );
+}
+
+function Planned() {
+  const t = useT('packages');
+  const state = useWish<Power>('server.power.look', {}, { on: ['server.*', 'job.*'] });
+  const p = state.data;
+  const at = p ? format.dateTime(p.window) : '';
+  const set = useAction<Record<string, unknown>>('server.power.set', {
+    faults: 'inline', invalidate: 'server.power.look',
+    ask: () => ({ title: t('server.planAsk', { at }), body: t('server.planBody'), verb: t('server.planVerb'), keep: t('server.planKeep') }),
+  });
+  const cancel = useAction<Record<string, never>>('server.power.cancel', { faults: 'inline', invalidate: 'server.power.look' });
+  const fault = set.fault ?? cancel.fault;
+  const planned = p?.plan && ['planned', 'blocked', 'going'].includes(p.plan.state) ? p.plan : undefined;
+  return (
+    <>
+      {state.fault && !p && <><p>{t('server.how')}</p><CodeBlock label={t('server.command')} text="sudo systemctl reboot" /></>}
+      {planned && <p className="font-semibold">{t('server.planned', { action: planned.action, at: format.dateTime(planned.at) })}</p>}
+      {fault && <FaultNotice fault={fault} />}
+      {p && <div>{planned
+        ? planned.state !== 'going' && <Button small busy={cancel.busy} onClick={() => void cancel.run({})}>{t('server.cancel')}</Button>
+        : <Button small icon={RotateCw} busy={set.busy} onClick={() => void set.run({ server: p.server, action: 'restart', when: 'window', reason: t('server.reason'), wait: true })}>{t('server.plan', { at })}</Button>}</div>}
+    </>
   );
 }
 

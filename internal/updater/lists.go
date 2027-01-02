@@ -209,6 +209,34 @@ func trusted(d paths.Dirs, rel install.Release, st Status) (l List, err error) {
 	return l, l.check(st.SeenVersions, rel.Built, time.Now())
 }
 
+// genuine compares a stored package with the signed list from which it came.
+// It lies here for weeks, and going back installs it as root. Without a known
+// checksum nothing is installed.
+func genuine(d paths.Dirs, st Status, version, format, path string) error {
+	p, ok := st.Sums[version]
+	if !ok {
+		// The signature counts here, not the age: nothing new is offered.
+		rel, err := install.LoadRelease(d)
+		if err != nil {
+			return err
+		}
+		var l List
+		if raw, err := os.ReadFile(file(d, Versions+".signed.json")); err == nil && open(KindVersions, raw, keys(rel.VersionsKey, st.VersionsKey), &l) == nil {
+			if v := l.Find(version); v != nil {
+				p, err = v.packageFor(format)
+				ok = err == nil
+			}
+		}
+	}
+	if !ok {
+		return fmt.Errorf("the stored package of version %s cannot be checked, because no signed list names it", version)
+	}
+	if err := fits(path, p); err != nil {
+		return fmt.Errorf("the stored package of version %s: %w", version, err)
+	}
+	return nil
+}
+
 func (l *List) Find(version string) *Version {
 	if l == nil {
 		return nil

@@ -119,7 +119,7 @@ func (m *Module) sign(pause time.Duration) []byte {
 		switch a.Rule {
 		case diskFull, diskWill, diskFiles:
 			worse("disk", a.Severity)
-		case memPress, stopped:
+		case memPress, stopped, nearLimit:
 			worse("memory", a.Severity)
 		case svcFailed, unhealthy, restarting:
 			worse("services", a.Severity)

@@ -2,6 +2,18 @@
  "app": {
   "title": "Security",
   "command": {
+   "score": "See the security score",
+   "scoreWords": "audit, check, points, risk, overview, lynis, hardening",
+   "signins": "Look at all sign-ins",
+   "signinsWords": "login, last, who, journal, sudo, session, stranger",
+   "accounts": "Check accounts and administrator rights",
+   "accountsWords": "users, sudoers, sudo, root, passwd, groups, wheel, docker",
+   "weaknesses": "Find known weaknesses",
+   "weaknessesWords": "cve, vulnerability, osv, patch, exploit, scan",
+   "secrets": "Find exposed secrets",
+   "secretsWords": "env, password, key, leak, token, git, scan",
+   "identity": "Protect the cloud identity",
+   "identityWords": "metadata, imds, 169.254.169.254, role, iam, ssrf, aws",
    "firewall": "Manage the firewall",
    "firewallWords": "ufw, firewalld, nftables, port, open, close, block, door",
    "outside": "Look at the server from outside",
@@ -15,11 +27,17 @@
   }
  },
  "section": {
+  "score": "Overview",
   "firewall": "Firewall",
   "outside": "From outside",
   "ssh": "SSH",
   "keys": "SSH keys",
-  "blocks": "Attackers"
+  "blocks": "Attackers",
+  "signins": "Sign-ins",
+  "accounts": "Accounts",
+  "weaknesses": "Weaknesses",
+  "secrets": "Exposed secrets",
+  "identity": "Cloud identity"
  },
  "wait": {
   "title": {
@@ -82,11 +100,28 @@
   "someProgram": "Unknown program",
   "nothing": "Nothing listens here now",
   "container": "Container",
+  "meant": "Meant to be open",
   "by": "Set by {name}.",
   "byNova": "Set in NOVA.",
   "reason": "Reason: {reason}",
   "until": "Until",
-  "cloud": "This is the view of the server itself. Your provider may have a firewall of its own in front of it. “From outside” shows what really arrives."
+  "cloud": "This is the view of the server itself. Your provider may have a firewall of its own in front of it. “From outside” shows what really arrives.",
+  "toCloud": "Show both firewalls"
+ },
+ "shared": {
+  "title": "Shared previews",
+  "what": "These programs are shared through the web server of NOVA. Their own doors can stay closed.",
+  "link": "For everyone with the link, by {name}.",
+  "members": "For people with an account here, by {name}.",
+  "password": "With a password.",
+  "open": "Without a password.",
+  "go": "Show previews"
+ },
+ "itself": {
+  "on": "NOVA closes new ports by itself.",
+  "what": "{name} agreed to it. Each closing still has to be confirmed. Otherwise the port opens again after ten minutes.",
+  "withdraw": "Withdraw",
+  "ended": "NOVA only tells you about new ports."
  },
  "group": {
   "open": "Open to everyone",
@@ -323,7 +358,11 @@
   "noWay": "No way in is proven.",
   "noWayWhat": "Sign in once by SSH with a key, as an account that may become root. Then try again.",
   "overruled": "Another file decides differently for: {list}.",
-  "overruledWhat": "A rule for single accounts stands in one of the other files. NOVA does not change it."
+  "overruledWhat": "A rule for single accounts stands in one of the other files. NOVA does not change it.",
+  "rescue": "Prepare the emergency way in",
+  "rescueMissing": "There is no way in if SSH fails",
+  "rescueUntried": "Nobody has tried the way through the provider",
+  "rescueWhat": "If SSH fails, only the console of the provider is left. Try it before you change SSH."
  },
  "keys": {
   "none": "No SSH keys",
@@ -483,5 +522,778 @@
    "43200": "30 days"
   },
   "done": "{net} is blocked."
+ },
+ "severity": {
+  "critical": "Critical",
+  "high": "High",
+  "medium": "Medium",
+  "low": "Low",
+  "unknown": "Severity unknown"
+ },
+ "aside": {
+  "go": "Leave it for now",
+  "reason": "Reason",
+  "reasonHint": "Everyone who looks after this server can read it.",
+  "reasonNeeded": "Write a reason of at least three letters.",
+  "until": "Look at it again",
+  "untilHint": "Then it appears in the list again.",
+  "for": {
+   "30": "In 30 days",
+   "90": "In 90 days",
+   "180": "In half a year",
+   "365": "In a year"
+  },
+  "done": "Put aside: {name}",
+  "by": "Put aside by {name}: “{reason}”. Returns on",
+  "end": "Count it again",
+  "endOf": "Count again: {name}",
+  "ended": "It counts again."
+ },
+ "score": {
+  "first": "The first check is running. It takes about two minutes.",
+  "firstWhat": "NOVA looks at the doors, sign-ins, accounts, updates and backups of this server. You can also start the check yourself.",
+  "check": "Check now",
+  "of": "of 100",
+  "none": "There is no number yet, because too many checks could not run.",
+  "open": "{count, plural, =0 {No open points.} one {# open point.} other {# open points.}}",
+  "clean": "No known gaps were found.",
+  "notSafe": "A full score means “no known gaps found”. It never means “safe”.",
+  "checked": "Checked",
+  "incomplete": "The number is incomplete. These checks are missing:",
+  "top": "Do these first",
+  "topWhat": "Sorted by what somebody could reach and what they could do with it.",
+  "more": "{count, plural, one {# more point} other {# more points}}",
+  "points": "Open points",
+  "next": "Next step:",
+  "nextLook": "Look at the details.",
+  "old": "This check could not run this time. The entry is from the time before.",
+  "go": "Solve it",
+  "goOf": "Solve: {name}",
+  "asideGo": "Does not apply",
+  "asideOf": "Does not apply: {name}",
+  "asideTitle": "This point does not apply",
+  "asideWhat": "It stops counting until the day that you choose. Everyone who can see this page sees your reason.",
+  "level": "What counts",
+  "levelChange": "Change in the settings",
+  "levelOwn": "(chosen)",
+  "levelAuto": "(follows from how you reach NOVA)",
+  "aside": "{count, plural, one {# point that does not apply} other {# points that do not apply}}",
+  "lower": "{count, plural, one {# point that does not count here} other {# points that do not count here}}",
+  "lowerWhat": "They would count at a stricter level.",
+  "fine": "{count} of {all} checks found nothing",
+  "past": "How the score changed",
+  "change": "{from} → {to}",
+  "partly": "(incomplete)",
+  "whyLevel": "Another level was chosen: {level}.",
+  "whyAside": "An exception began or ended.",
+  "whyNew": "New:",
+  "whySolved": "Solved:",
+  "tries": "Who tries to get in",
+  "toSignins": "Show the sign-ins",
+  "toBlocks": "Show the blocks",
+  "blocked": "{count, plural, one {# network is blocked now.} other {# networks are blocked now.}}"
+ },
+ "level": {
+  "personal": {
+   "name": "Personal",
+   "what": "For a server that only you reach, through a tunnel or a private network."
+  },
+  "public": {
+   "name": "Public",
+   "what": "For a server with visitors from the internet. The look from outside counts too."
+  },
+  "strict": {
+   "name": "Strict",
+   "what": "For servers with data of others. Small points count as well."
+  }
+ },
+ "check": {
+  "door-open": "Dangerous doors",
+  "firewall-basis": "Basis of the firewall",
+  "firewall-unread": "Foreign firewall rules",
+  "outside": "Look from outside",
+  "ssh": "SSH access",
+  "keys": "SSH keys",
+  "blocks": "Blocking of attackers",
+  "accounts": "Linux accounts",
+  "sudo": "Rules for becoming root",
+  "identity": "Cloud identity",
+  "signins": "Sign-ins and their records",
+  "weaknesses": "Known weaknesses",
+  "secrets": "Exposed secrets",
+  "updates": "Updates of the system",
+  "people": "Sign-in of people",
+  "repositories": "Secrets in repositories",
+  "backups": "Backups",
+  "runtimes": "Languages and tools",
+  "containers": "Containers",
+  "nova": "NOVA itself"
+ },
+ "point": {
+  "door-open": {
+   "title": "{program} on port {port} is open to the whole internet.",
+   "why": "Robots find such a door within hours and try every known password.",
+   "next": "Limit the door to your private network or to your own address."
+  },
+  "firewall-basis": {
+   "title": "Every new program is open to the internet at once.",
+   "why": "The firewall has no basis that closes doors nobody has asked for. A mistake in one program is then visible to everyone.",
+   "next": "Turn on the recommended basis of the firewall."
+  },
+  "firewall-unread": {
+   "title": "Some firewall rules cannot be judged.",
+   "why": "{rules, plural, one {# rule of another tool has} other {# rules of other tools have}} a form that NOVA does not understand. So the picture of the doors may be incomplete.",
+   "next": "Look at the doors, and check them from outside."
+  },
+  "outside": {
+   "title": "Port {port} can be reached from outside, although it should not.",
+   "why": "The look from outside found a door that the firewall of this server does not explain.",
+   "next": "Look at the result, and close the door."
+  },
+  "ssh-passwords": {
+   "title": "SSH accepts passwords.",
+   "why": "Robots try passwords day and night. One weak password is enough.",
+   "next": "Give everyone a key, then refuse passwords."
+  },
+  "ssh-root": {
+   "title": "Root may sign in with a password.",
+   "why": "The name “root” is known to every attacker, and it may do everything.",
+   "next": "Refuse root, and sign in with your own account."
+  },
+  "ssh-root-key": {
+   "title": "Root may sign in with a key.",
+   "why": "The records then show only “root” and not who it was.",
+   "next": "Sign in with your own account and become root from there."
+  },
+  "ssh-methods": {
+   "title": "SSH still allows older methods.",
+   "why": "They are not broken today, but newer ones are better and every current program knows them.",
+   "next": "Allow only modern methods."
+  },
+  "key-of-removed-person": {
+   "title": "A key of a removed person still works.",
+   "why": "Whoever has the private half still gets in as {accounts}.",
+   "next": "Remove the key."
+  },
+  "key-without-owner": {
+   "title": "An SSH key has no owner.",
+   "why": "It opens {accounts}, and nobody knows who has it. Keys of former colleagues are the most common forgotten back door.",
+   "next": "Give it a name, or remove it."
+  },
+  "key-weak": {
+   "title": "An SSH key is too short.",
+   "why": "A key of this kind ({kind}, {bits} bits) does not resist for ever.",
+   "next": "Replace it with a new one."
+  },
+  "blocks-off": {
+   "title": "Nobody blocks attackers at the SSH door.",
+   "why": "Whoever guesses passwords may try as often as they like.",
+   "next": "Turn on the watch."
+  },
+  "account-empty-password": {
+   "title": "{account} has an empty password.",
+   "why": "Whoever knows the name of this account can use it without any secret.",
+   "next": "Lock the account, or give it a password."
+  },
+  "second-root": {
+   "title": "{account} is a second root.",
+   "why": "It has the number of root and therefore every right, under a name that nobody expects.",
+   "next": "Find out who made it. If nobody knows, treat it as a break-in."
+  },
+  "service-with-shell": {
+   "title": "The service account {account} can sign in with a password.",
+   "why": "Services need no command line. An attacker who gets this far has one.",
+   "next": "Take away its command line. The page shows how."
+  },
+  "admin-without-person": {
+   "title": "{account} has full control and belongs to nobody in NOVA.",
+   "why": "Nobody is responsible for it, so nobody notices when it is used.",
+   "next": "Link it with a person in People, or lock it."
+  },
+  "account-unused": {
+   "title": "{account} has not been used for 90 days.",
+   "why": "Nobody notices when a forgotten account is taken over.",
+   "next": "Lock it. You can open it again at any time."
+  },
+  "sudo-dangling": {
+   "title": "A rule for becoming root names “{name}”, which does not exist.",
+   "why": "If somebody creates an account or group of this name, it gets these rights at once.",
+   "next": "Remove the line from {files}."
+  },
+  "sudo-hidden-root": {
+   "title": "A rule for “{name}” gives more than it seems.",
+   "why": "These commands can start other programs or write any file, so they mean full control: {commands}",
+   "next": "Limit the rule to a small script of your own."
+  },
+  "sudo-free": {
+   "title": "“{name}” becomes root without a password.",
+   "why": "Every program that runs as this account can take over the server without a question.",
+   "next": "Ask for the password, or limit the rule to single commands."
+  },
+  "startup-secrets": {
+   "title": "The start-up data of this machine contain secrets.",
+   "why": "Every program on this server can read them at the cloud provider’s inner address.",
+   "next": "Change these secrets, and take them out of the start-up data."
+  },
+  "identity-older": {
+   "title": "The older way to the cloud identity is still allowed.",
+   "why": "A website that can be tricked into fetching an address could fetch the keys of your cloud account.",
+   "next": "Allow only the newer way."
+  },
+  "identity-wide": {
+   "title": "The cloud identity of this machine may do too much.",
+   "why": "Whoever gets these keys may use the whole account: {scopes}",
+   "next": "Give the machine only the rights it needs, in the console of the provider."
+  },
+  "identity-open": {
+   "title": "Every program can ask for the cloud identity.",
+   "why": "One weakness in a website is then enough to get the keys of your cloud account.",
+   "next": "Allow only the services that need it."
+  },
+  "records-gap": {
+   "title": "Records of the system are missing.",
+   "why": "Deleting records is among the first things an intruder does. A full disk or a restart can also be the reason.",
+   "next": "Look at the time of the gap, and ask who worked then."
+  },
+  "sign-in-denied": {
+   "title": "Somebody came in as {account}, and it was not its owner.",
+   "why": "The person concerned said so. The sign-in came from {from}.",
+   "next": "Lock the account or remove the key, and look at what happened since."
+  },
+  "weakness": {
+   "title": "{name} has known weaknesses.",
+   "why": "{count, plural, =0 {It is on the list of security updates.} one {# weakness is public. Attackers read the same lists.} other {# weaknesses are public. Attackers read the same lists.}}",
+   "next": "Install the correction, or read what you can do until there is one."
+  },
+  "restart-due": {
+   "title": "{name} still uses an old version.",
+   "why": "The correction is installed, but the running program only takes it after a restart.",
+   "next": "Restart it at a quiet time."
+  },
+  "secret-public": {
+   "title": "Everyone can download {path}.",
+   "why": "The file contains: {kinds}. Nobody can know who has fetched it already.",
+   "next": "Close the file now, then change the secrets in it."
+  },
+  "secret-was-public": {
+   "title": "{path} could be downloaded by everyone.",
+   "why": "Access is closed, but the secrets may be known: {kinds}.",
+   "next": "Change these secrets, then mark the find."
+  },
+  "secret-readable": {
+   "title": "Others can read the secrets in {path}.",
+   "why": "The file contains: {kinds}. Other accounts of this server do not need it.",
+   "next": "Take away the rights of the others."
+  },
+  "update-lists-old": {
+   "title": "The list of updates is old.",
+   "why": "The server does not know which corrections exist.",
+   "next": "Ask for updates now."
+  },
+  "updates-by-hand": {
+   "title": "Security updates wait for somebody.",
+   "why": "Most attacks use holes whose correction has existed for weeks.",
+   "next": "Let NOVA install security updates by itself."
+  },
+  "update-held": {
+   "title": "A security update for {name} is held back.",
+   "why": "Somebody has decided to stay with {from}. The correction is in {to}.",
+   "next": "Look whether the reason still counts."
+  },
+  "person-weak-sign-in": {
+   "title": "{name} signs in with a password only.",
+   "why": "This person may manage the server. One stolen password is enough.",
+   "next": "Ask for a passkey or a second factor."
+  },
+  "secret-in-repository": {
+   "title": "The repository of {name} contains secrets.",
+   "why": "Everyone who has a copy of it has them too, also after they were deleted.",
+   "next": "Change the secrets, then clean up the repository."
+  },
+  "project-without-backup": {
+   "title": "{name} has no backup.",
+   "why": "After an attack, a backup is often the only way back.",
+   "next": "Set up a backup for it."
+  },
+  "backup-old": {
+   "title": "The backup of {name} is old.",
+   "why": "Everything since then would be lost.",
+   "next": "Look why no new one was made."
+  },
+  "runtime-over": {
+   "title": "{language} {version} of {name} gets no corrections any more.",
+   "why": "New holes in it stay open for ever.",
+   "next": "Move the project to a newer version."
+  },
+  "runtime-soon-over": {
+   "title": "{language} {version} of {name} soon gets no corrections any more.",
+   "why": "After {end}, new holes in it stay open.",
+   "next": "Plan the move to a newer version."
+  },
+  "container-risky": {
+   "title": "The container {name} has more rights than it needs.",
+   "why": "Whoever breaks into it may get to the server itself.",
+   "next": "Look at the rule that it breaks."
+  },
+  "nova-hole": {
+   "title": "This version of NOVA has a known hole.",
+   "why": "{name}",
+   "next": "Install the update of NOVA."
+  }
+ },
+ "kind": {
+  "password": "password",
+  "secret": "secret",
+  "key": "access key",
+  "token": "token",
+  "sign-in": "sign-in data",
+  "cookie": "cookie",
+  "signature": "signature",
+  "session": "session",
+  "private-key": "private key",
+  "connection": "address with a password",
+  "repository": "a whole repository",
+  "backup": "a backup"
+ },
+ "visit": {
+  "filter": "What is shown",
+  "show": "Show",
+  "shows": {
+   "successful": "Successful",
+   "failed": "Failed",
+   "all": "All"
+  },
+  "period": "Period",
+  "periods": {
+   "day": "One day",
+   "week": "7 days",
+   "month": "30 days",
+   "quarter": "3 months",
+   "year": "One year"
+  },
+  "everyone": "Show everyone",
+  "older": "older sign-ins. Choose a shorter period to see all of it",
+  "what": "Who came in through NOVA, SSH and the console, and who took the rights of root.",
+  "trouble": "The records of the system could not be read",
+  "gap": "{count, plural, one {Records are missing for a time} other {Records are missing for # times}}",
+  "gapWhat": "NOVA knows that the system wrote records then. A full disk, a cleanup or an intruder can be the reason.",
+  "gapLine": "Between {from} and {to}",
+  "gapStart": "Everything before {to} has disappeared",
+  "list": "Sign-ins",
+  "since": "Recorded since",
+  "first": "No sign-ins recorded yet.",
+  "none": "No sign-in matches.",
+  "failures": "Failed attempts",
+  "failuresWhat": "Only as numbers. Most of them are robots.",
+  "day": "Day",
+  "service": "Where",
+  "attempts": "Attempts",
+  "origins": "Networks",
+  "marksTitle": "What the marks mean",
+  "marksWhat": "A mark shows what is new for this account, not what is rare in general. The place is only the network address. It can change although nobody has moved, for example with a phone. Nothing is marked from the time before NOVA began to record.",
+  "nobody": "Unknown account",
+  "kind": {
+   "nova": "Signed in to NOVA with {method}",
+   "ssh": "Signed in by SSH with {method}",
+   "console": "Signed in at the console of the machine"
+  },
+  "raise": "Took the rights of {as} with {program}",
+  "method": {
+   "publickey": "a key",
+   "password": "a password",
+   "keyboard-interactive/pam": "a password",
+   "passkey": "a passkey",
+   "recovery": "a recovery code",
+   "emergency": "emergency access",
+   "link": "an invitation"
+  },
+  "failed": "Failed",
+  "mark": {
+   "new-place": "New place",
+   "new-key": "New key",
+   "first-use": "First use",
+   "first-raise": "First time as root",
+   "unusual-hour": "Unusual hour"
+  },
+  "full": "Full control",
+  "from": "from {from}",
+  "times": "{count} times,",
+  "lasted": "lasted {time}",
+  "byKey": "named by the key",
+  "wasMine": "Confirmed by the person",
+  "wasOther": "The person says: it was not me",
+  "waiting": "The person was asked",
+  "itWasMe": "It was me",
+  "itWasNot": "It was not me",
+  "ask": "Ask the person",
+  "askOf": "Ask {name} about this sign-in",
+  "asked": "{name} was asked.",
+  "thanks": "Thank you. The mark is settled.",
+  "warned": "The people who look after the server were warned."
+ },
+ "weak": {
+  "first": "The software was not compared yet",
+  "firstWhat": "NOVA compares what is installed with the security updates of your system. It takes about a minute.",
+  "what": "The question is never how many, but which one today.",
+  "check": "Compare now",
+  "settings": "Settings",
+  "oldWhat": "An update of this list failed for some time. The data are from",
+  "trouble": "The last comparison is incomplete",
+  "inside": "Only the security updates of the system are compared",
+  "insideWhat": "Weaknesses without a correction stay unseen. For them, NOVA would have to ask a public list on the internet.",
+  "unsupported": "The public list has no notices for this system",
+  "unsupportedWhat": "NOVA uses the security updates of the system.",
+  "left": "{count, plural, one {The details of # notice are missing} other {The details of # notices are missing}}",
+  "leftWhat": "They follow with the next comparison.",
+  "search": "Search software or a weakness",
+  "nothing": "Nothing matches “{text}”.",
+  "now": "Today",
+  "nowWhat": "Act on these first.",
+  "nowNone": "Nothing is urgent.",
+  "soon": "With the next maintenance",
+  "soonWhat": "They matter, but can wait for a quiet time.",
+  "later": "Later",
+  "laterCount": "{count, plural, one {# more that can wait} other {# more that can wait}}",
+  "aside": "Put aside",
+  "asideCount": "{count, plural, one {# put aside} other {# put aside}}",
+  "seen": "What was compared",
+  "compared": "{count, plural, one {# package} other {# packages}} with the public notices.",
+  "comparedNone": "No package with the public notices.",
+  "lists": "The system’s own list of updates is from",
+  "listsNone": "The system has no list of updates yet.",
+  "attacks": "The list of known attacks is from",
+  "attacksNone": "Known attacks were not compared. That needs the public lists.",
+  "unchecked": "The packages of these projects were never checked: {list}.",
+  "containers": "The software inside of containers is not examined.",
+  "restartOf": "Restart {name}",
+  "attacked": "Used for attacks now",
+  "version": "Installed: {version}",
+  "count": "{count, plural, one {# weakness} other {# weaknesses}}",
+  "running": {
+   "yes": "It is running ({users}).",
+   "no": "It is not running.",
+   "unknown": "It is not known whether it is running."
+  },
+  "world": {
+   "yes": "The internet can reach it.",
+   "no": "The internet cannot reach it.",
+   "unknown": "It is not known whether the internet can reach it."
+  },
+  "because": "Weighs more because: {list}.",
+  "reason": {
+   "attacked": "known attacks",
+   "reachable": "reachable from outside",
+   "severe": "high severity"
+  },
+  "fix": {
+   "update": "Install {to}.",
+   "waiting": "A correction exists ({to}), but your system does not offer it yet.",
+   "none": "There is no correction yet.",
+   "restart": "Restart what still uses the old version: {users}."
+  },
+  "reduce": {
+   "door": "Close its door, or limit it to your own network.",
+   "stop": "Stop it if you do not need it.",
+   "watch": "Look again after the next comparison."
+  },
+  "update": "Show the update",
+  "updateOf": "Show the update for {name}",
+  "project": "Open the project",
+  "projectOf": "Open the project {name}",
+  "service": "Open the service",
+  "serviceOf": "Open the service {name}",
+  "asideGo": "Put aside",
+  "asideOf": "Put {name} aside",
+  "asideTitle": "Put {name} aside",
+  "asideWhat": "It returns on the day that you choose. Until then new weaknesses of the same software are put aside too.",
+  "cut": "{count, plural, other {# more. Search to find them.}}",
+  "outside": "Ask the public lists on the internet",
+  "outsideWhat": "Once a day NOVA sends the names and versions of your system packages to osv.dev, and fetches the list of known attacks from cisa.gov. Nothing else is sent, and no finding ever leaves the server.",
+  "urgent": "What makes something urgent",
+  "urgentWhat": "Each entry says which of them is true.",
+  "urgentNeeded": "Choose at least one.",
+  "save": "Save the settings",
+  "saved": "The settings are saved. They count from the next comparison."
+ },
+ "find": {
+  "what": "A secret in a private folder is where it belongs. Here are those that others can read.",
+  "block": "Refuse its address",
+  "blockOf": "Refuse the address of {path}",
+  "blockDone": "{name} does not hand out this file any more.",
+  "blocked": "The path is refused at {name}.",
+  "unblock": "Allow its address again",
+  "unblockOf": "Allow the address of {path} again",
+  "unblockDone": "The address hands out this file again.",
+  "where": "Search for secrets",
+  "go": "Search now",
+  "whereNeeded": "Choose at least one place.",
+  "place": {
+   "projects": "Projects",
+   "web": "Web folders",
+   "home": "Home folders",
+   "settings": "Settings of the system"
+  },
+  "placeWhat": {
+   "home": "Only what your own account can read.",
+   "settings": "The folder /etc, as far as your own account can read it."
+  },
+  "open": "Others can read these",
+  "openWhat": "The values are never shown or kept.",
+  "none": "Nothing was found in the places that were searched.",
+  "first": "Nobody has searched yet.",
+  "closed": "Closed",
+  "closedWhat": "Access is closed. The secrets themselves may still be known.",
+  "marked": "{count, plural, one {# marked as harmless} other {# marked as harmless}}",
+  "markedName": "Marked as harmless",
+  "searches": "Searches",
+  "never": "NOVA searches projects and web folders once a week.",
+  "weekly": "Weekly search by NOVA",
+  "by": "Search by {name}",
+  "files": "{files} files in: {where}.",
+  "unread": "{count, plural, one {# file could not be read.} other {# files could not be read.}}",
+  "large": "{count, plural, one {# file was too large.} other {# files were too large.}}",
+  "cut": "The search ended early because there was too much.",
+  "example": "Looks like an example",
+  "line": "in line {line}",
+  "who": {
+   "internet": "Everyone on the internet can download it",
+   "web": "The web server hands it out, but the firewall keeps the internet away",
+   "accounts": "All accounts of this server can read it",
+   "group": "The group {group} can read it"
+  },
+  "url": "Its address would be {url}.",
+  "urlAsked": "The web server really hands it out: {url}",
+  "byNova": "Closed by NOVA at once",
+  "byHand": "Closed",
+  "still": "It can still be downloaded",
+  "stillWhat": "The web server runs with the same account or has a copy in memory. Move the file out of the web folder.",
+  "change": "Change these secrets where they come from. Nobody can know who has already fetched them.",
+  "seen": "Found on",
+  "close": "Close access",
+  "closeOf": "Close access to {path}",
+  "closedDone": "Only the owner can read the file now.",
+  "stillDone": "The rights are changed, but the web server still hands the file out.",
+  "back": "Open again",
+  "backOf": "Open {path} again",
+  "backAsk": "Give the old rights back?",
+  "backPublic": "Then everyone on the internet can download the file again.",
+  "backWhat": "Then others can read the file again.",
+  "backKeep": "Keep it closed",
+  "backDone": "The file has its old rights again.",
+  "secrets": "Open the secrets",
+  "secretsOf": "Open the secrets of {name}",
+  "folder": "Show the folder",
+  "folderOf": "Show the folder of {path}",
+  "harmless": "It is harmless",
+  "harmlessOf": "Mark {path} as harmless",
+  "harmlessTitle": "Mark this as harmless",
+  "harmlessWhat": "For example because it is only an example. It returns on the day that you choose."
+ },
+ "acct": {
+  "what": "Every Linux account, and each way to become root.",
+  "show": "Show",
+  "shows": {
+   "people": "People",
+   "services": "Services",
+   "all": "All"
+  },
+  "list": "{count, plural, one {# account} other {# accounts}}",
+  "name": "Accounts",
+  "search": "Search accounts",
+  "nothing": "No account matches “{text}”.",
+  "none": "There are no such accounts.",
+  "missing": "“{name}” in {files}",
+  "noFile": "a file that was not found",
+  "missingNext": "Whoever gets an account or a group of this name would have these rights at once. Remove the lines.",
+  "rules": "Who may become root",
+  "rulesWhat": "The rules of sudo from all files, in words.",
+  "rulesUnread": "The rules could not be read",
+  "rulesNone": "There is no rule.",
+  "files": "Read from: {list}",
+  "changes": "Changes that you can take back",
+  "since": "NOVA has noted sign-ins since",
+  "sinceWhat": "An account is called unused only after 90 days.",
+  "kind": {
+   "person": "Person",
+   "service": "Service",
+   "root": "Root",
+   "nova": "NOVA"
+  },
+  "full": "Full control",
+  "isLocked": "Locked",
+  "isEnded": "Expired",
+  "person": "In NOVA:",
+  "password": {
+   "set": "Has a password",
+   "none": "No password",
+   "empty": "Empty password",
+   "unknown": "Password unknown"
+  },
+  "changed": "of",
+  "shell": "command line {shell}",
+  "noShell": "no command line",
+  "seen": "last seen",
+  "unseen": "no sign-in noted",
+  "because": "Full control because of: {list}.",
+  "way": {
+   "uid": "the number of root",
+   "group": "the group {name}",
+   "owns": "owning {name}",
+   "sudo": "a rule of sudo",
+   "sudo-without-password": "a rule of sudo without a password"
+  },
+  "mark": {
+   "account-empty-password": "Empty password",
+   "second-root": "A second root",
+   "service-with-shell": "A service that can sign in",
+   "admin-without-person": "Full control, but nobody in NOVA",
+   "account-unused": "Not used for 90 days"
+  },
+  "standard": "This is the standard account of {provider}. It may do everything without a password, because the machine is set up with a key only. Safer: an own account for each person, then lock this one.",
+  "askBody": "No file is deleted, and you can take it back here. Programs that are running go on.",
+  "keep": "Leave it",
+  "lock": "Lock",
+  "lockOf": "Lock {name}",
+  "lockAsk": "Lock the account {name}?",
+  "lockGo": "Lock the account",
+  "locked": "{name} lets nobody in any more.",
+  "running": "{count, plural, one {# of its programs is still running.} other {# of its programs are still running.}}",
+  "leave": "Take out of {group}",
+  "leaveOf": "Take {name} out of the group {group}",
+  "leaveAsk": "Take {name} out of the group {group}?",
+  "leaveGo": "Take out of the group",
+  "left": "{name} is not in the group {group} any more. Open sessions keep it until they end.",
+  "toPerson": "Show the person",
+  "toPersonOf": "Show {name} in People",
+  "self": "How to limit it",
+  "selfOf": "How to limit {name}",
+  "selfWhat": "NOVA does not change accounts of the system, because a service may depend on it. Check first what uses it, then type:",
+  "fixed": {
+   "service": "NOVA does not change accounts of the system.",
+   "nova": "NOVA itself needs this account.",
+   "me": "This is the account that you use yourself. Another administrator can lock it.",
+   "last": "This is the last account that can become root, so NOVA does not lock it."
+  },
+  "rule": {
+   "user": "{name}",
+   "group": "Everyone in the group {name}",
+   "everyone": "Everyone",
+   "other": "{name}"
+  },
+  "ruleAll": "{who} may do everything as {as}, with a password.",
+  "ruleAllFree": "{who} may do everything as {as} without a password.",
+  "ruleSome": "{who} may run {count, plural, one {# command} other {# commands}} as {as}, with a password.",
+  "ruleSomeFree": "{who} may run {count, plural, one {# command} other {# commands}} as {as} without a password.",
+  "ruleNot": "{who} is excepted.",
+  "ruleMissing": "This name does not exist",
+  "ruleRoot": "In truth this is full control",
+  "commands": "{count, plural, one {# command} other {# commands}}",
+  "danger": {
+   "starts": "can start any other program",
+   "writes": "can write any file",
+   "pattern": "its words are open, so anything can be added",
+   "writable": "this account can replace the program",
+   "folder": "allows every program of a folder",
+   "edit": "changes a file that decides about rights"
+  },
+  "except": "Not allowed: {list}",
+  "reaches": "Reaches: {list}.",
+  "hosts": "Only for the servers {list}.",
+  "openFile": "Open the file",
+  "openFileOf": "Open {file}",
+  "change": {
+   "locked": "{by} locked {name}",
+   "group": "{by} took {name} out of the group {group}"
+  },
+  "back": "Take back",
+  "backOf": "Take back the change to {name}",
+  "backAsk": {
+   "locked": "Open the account {name} again?",
+   "group": "Put {name} into the group {group} again?"
+  },
+  "backBody": "It gets exactly the rights that it had before.",
+  "backDone": "The former state is back."
+ },
+ "ident": {
+  "what": "Your cloud provider gives this machine keys for your cloud account. Every program that asks gets them, if nobody prevents it.",
+  "state": {
+   "elsewhere": "This server does not run in a cloud with such a service",
+   "none": "This machine has no identity",
+   "unknown": "It is not known whether this machine has an identity"
+  },
+  "stateWhat": {
+   "elsewhere": "There is nothing to protect here. NOVA knows the services of Amazon, Google and Microsoft.",
+   "none": "The provider has not given it any keys, so there is nothing to protect.",
+   "unknown": "The provider has not answered. You can protect the way all the same."
+  },
+  "inactive": "The protection is not active",
+  "inactiveWhat": "The rule was chosen but is not in the kernel. NOVA tries again every five minutes.",
+  "secrets": "The start-up data contain secrets",
+  "secretsWhat": "Every program on this server can read them: {kinds}. Change them, and take them out of the start-up data in the console of the provider.",
+  "now": "Protection",
+  "change": "Choose who may ask",
+  "changeWhat": "Root and the services of NOVA always get through. Nothing else on the network changes.",
+  "allowed": "May ask",
+  "open": "Every program",
+  "allow": {
+   "nobody": "Nobody",
+   "chosen": "Chosen services",
+   "all": "Everyone"
+  },
+  "allowWhat": {
+   "nobody": "Right for most servers.",
+   "chosen": "Services that need the cloud, for example for backups.",
+   "all": "Nothing is blocked. NOVA only notes who asks."
+  },
+  "containers": "Containers",
+  "containersWhat": "All containers together. Single ones cannot be told apart safely.",
+  "role": "Identity",
+  "roleUnknown": "The provider does not say",
+  "older": "Older way",
+  "olderIs": {
+   "yes": "Still allowed",
+   "no": "Switched off",
+   "unknown": "The provider does not say"
+  },
+  "by": "Chosen by",
+  "olderTitle": "The older way is still allowed",
+  "olderWhat": "A tricked website can use it, but not the newer one. Very old programs may need it.",
+  "newer": "Allow only the newer way",
+  "newerAsk": "Allow only the newer way?",
+  "newerBody": "NOVA changes a setting of this machine at the provider. Programs that only know the older way get no keys any more. You can change it back in the console of the provider.",
+  "newerDone": "Only the newer way works now.",
+  "keep": "Leave it as it is",
+  "cloud": "Open Cloud",
+  "wide": "The rights of this machine are too wide",
+  "wideWhat": "With its keys, somebody could use the whole account. Limit them in the console of the provider:",
+  "askers": "Who has asked",
+  "askersWhat": "Accounts and containers that used the service since NOVA began to watch.",
+  "askersNone": "Nobody has asked yet.",
+  "askersFirst": "NOVA watches as soon as you have chosen who may ask. “Everyone” blocks nothing.",
+  "container": "Container at {address}",
+  "since": "Since",
+  "always": "Always gets through",
+  "may": "May ask",
+  "mayNot": "Is refused",
+  "limit": "Containers that use the network of the server as root count as root, so they are not stopped. Between the start of the machine and the start of NOVA there is a short time without protection.",
+  "accounts": "Chosen services",
+  "add": "Add a service",
+  "addHint": "The Linux account under which it runs.",
+  "addGo": "Add the account",
+  "addFirst": "Choose an account of this server first.",
+  "removeOf": "Remove {name}",
+  "chooseOne": "Choose at least one service, or “Nobody”.",
+  "needs": "Without the keys it may stop working.",
+  "allowIt": "Allow it",
+  "shutIt": "Refuse it all the same",
+  "shut": "Refused all the same: {list}",
+  "go": "Protect the identity",
+  "done": "The rule is active.",
+  "ask": {
+   "nobody": "Refuse the cloud identity to everyone?",
+   "chosen": "Allow the cloud identity only for the chosen services?",
+   "all": "Open the cloud identity for everyone?"
+  },
+  "askBody": "It counts at once for new questions. You can change it here again at any time."
  }
 }

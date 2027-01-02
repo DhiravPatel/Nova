@@ -64,6 +64,9 @@ type Kernel struct {
 	// Closed names features that a signed warning about a hole has closed for
 	// now (UPD-04). It is set before the start and may be nil.
 	Closed func(feature string) error
+	// Switched refuses the actions of modules that a person has switched off or
+	// to looking only (SET-06). It is set before the start and may be nil.
+	Switched func(*Action) error
 	// Doors refuses addresses before anything else is looked at. Safe mode
 	// uses it (UPD-06). It is set before the start and may be nil.
 	Doors func(Meta) error
@@ -512,6 +515,11 @@ func (k *Kernel) Handler(web uint32) rpc.Handler {
 					return nil, err
 				}
 			}
+			if m, _, ok := strings.Cut(n, "."); ok && k.Switched != nil {
+				if err := k.Switched(&Action{Name: n, Feature: strings.ToUpper(m), Permission: Public}); err != nil {
+					return nil, err
+				}
+			}
 			return fn(ctx, req.Params, s)
 		}
 		var w Wish
@@ -635,6 +643,15 @@ func (k *Kernel) examine(ctx context.Context, w *Wish, e *entry, c *Ctx) (*entry
 		if err := k.Closed(e.Feature); err != nil {
 			return nil, c, err
 		}
+	}
+	if k.Switched != nil {
+		if err := k.Switched(&e.Action); err != nil {
+			return nil, c, err
+		}
+	}
+	if c.Person != nil && !e.NoConfirm && e.Risk >= Disrupt && o.Name == "" && reflect.PointerTo(e.input).Implements(reflect.TypeFor[Targeted]()) {
+		// A question about nothing could never be answered with yes.
+		return nil, c, fault.New(422, "INVALID", "The request does not say what it is about.", "Choose it again.")
 	}
 	if c.Person != nil && !e.NoConfirm && e.Risk >= Disrupt && w.Confirm.Object != o.Name {
 		return nil, c, errConfirm(&e.Action, o)
@@ -941,6 +958,9 @@ func (k *Kernel) DoStream(ctx context.Context, w Wish, s *rpc.Stream) error {
 	k.finish(e, c, err)
 	if f := new(fault.Fault); errors.As(context.Cause(sctx), &f) {
 		return f
+	}
+	if k.ctx.Err() != nil {
+		return fault.CoreAway() // cut off by a stop of Core, and not at its end
 	}
 	if errors.Is(err, io.EOF) {
 		err = nil

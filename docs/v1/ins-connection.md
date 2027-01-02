@@ -2,6 +2,16 @@
 
 Page: Getting started, Connection. Reasons: `docs/decisions/connection.md`.
 
+## State
+| Feature | State | What is missing |
+|---|---|---|
+| INS-06 Choose how the browser reaches the server | partly | The cloud session tunnel needs CLD. The server's own firewall is looked at here and opened in the Security Center. |
+| INS-08 Own domain | partly | A client certificate as an extra gate is not built; allowed addresses are. |
+| INS-09 Bare IP address | partly | Whether the address is reserved at a provider is asked, not looked up (CLD). |
+| INS-10 Private network | complete | – |
+
+Nobody is locked out: the SSH tunnel to `127.0.0.1:8443` is no entry in the list of ways and cannot be closed from NOVA. `nova doctor` prints the command for it, and `nova recover` lets root on the server make a new way to sign in. Trials: `web/e2e-real/connection.spec.ts` and `address.spec.ts`, not yet run.
+
 ## Actions
 All need `server.connection` on the whole server.
 

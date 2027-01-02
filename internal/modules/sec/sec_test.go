@@ -79,10 +79,13 @@ func (b *bench) begin(what string, minutes int) safety.Change {
 	return c
 }
 
-func setup(t *testing.T) *bench {
+func setup(t *testing.T) *bench { t.Helper(); return setupIn(t, t.TempDir()) }
+
+// setupIn uses a given folder, for a restart, and further modules.
+func setupIn(t *testing.T, dir string, more ...func(*core.Kernel) error) *bench {
 	t.Helper()
 	b := &bench{clock: time.Now(), staff: &staff{}, present: true}
-	b.Kit = coretest.New(t, func(k *core.Kernel) error {
+	b.Kit = coretest.NewIn(t, dir, append(more, func(k *core.Kernel) error {
 		k.Provide("iam", b.staff)
 		var err error
 		b.m, err = register(k)
@@ -93,7 +96,7 @@ func setup(t *testing.T) *bench {
 			b.events = append(b.events, e)
 		})
 		return err
-	})
+	})...)
 	r := b.Helper
 	lock := func() func() { b.mu.Lock(); return b.mu.Unlock }
 	ops.Handle(r, secapi.OpFirewall, func(*ops.Call, struct{}) (secapi.Firewall, error) {
@@ -742,11 +745,107 @@ func TestChecksAndAlerts(t *testing.T) {
 			}
 		}
 	}
-	want := map[string]string{"door-open": Critical, "firewall-basis": Medium, "outside": "unknown", "ssh-passwords": High, "ssh-root-key": Low, "ssh-methods": Low}
+	want := map[string]string{"door-open": Critical, "firewall-basis": Medium, "outside": "unknown", "ssh-passwords": High, "ssh-root-key": Low, "ssh-methods": Low,
+		// Nobody answers these questions here.
+		"accounts": "unknown", "sudo": "unknown", "signins": "unknown", "secrets": "unknown", "updates": "unknown", "weaknesses": "unknown"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("%v\nexpected %v", got, want)
 	}
 	if l, err := b.m.openDoors(ctx); err != nil || len(l) != 1 || l[0].Object.ID != "5432/tcp" {
 		t.Errorf("%+v %v", l, err)
+	}
+}
+
+// meantPorts says which ports are meant to be open.
+type meantPorts []int
+
+func (m meantPorts) Expected(port int) bool { return slices.Contains(m, port) }
+
+func TestPRV08_ConsentAndClosing(t *testing.T) {
+	b := setup(t)
+	o := b.As("Owner")
+	x, ok := core.Use[Closer](b.Kernel, "sec.closer")
+	if !ok {
+		t.Fatal("nothing closes new ports")
+	}
+	ctx := t.Context()
+	if _, err := x.CloseNew(ctx, 5432, "postgres"); fault.From(err).Code != "SEC-NO-CONSENT" {
+		t.Fatal(err)
+	}
+	o.Refused("security.consent.give", struct{}{}, "", "CONFIRM")
+	b.As("Viewer").Confirmed().Refused("security.consent.give", struct{}{}, "new ports", "NO-PERMISSION")
+	o.Confirmed().Do("security.consent.give", struct{}{}, "new ports", nil)
+	var c Consent
+	o.Do("security.consent.get", struct{}{}, "", &c)
+	if !c.On || c.By != "Owner" || c.At == "" {
+		t.Fatalf("%+v", c)
+	}
+	// The ways in of people stay, and what nobody reaches needs nothing.
+	for _, port := range []int{22, 443, 3000, 4000} {
+		if _, err := x.CloseNew(ctx, port, ""); fault.From(err).Code != "SEC-NOT-BY-ITSELF" {
+			t.Errorf("%d: %v", port, err)
+		}
+	}
+	a, err := x.CloseNew(ctx, 5432, "postgres")
+	if err != nil || a.ID == "" {
+		t.Fatal(a, err)
+	}
+	b.mu.Lock()
+	in := b.sets[len(b.sets)-1]
+	n := len(b.sets)
+	b.mu.Unlock()
+	// The safety timer counts here as well.
+	if n != 1 || in.Minutes != closeMinutes || len(in.Set) != 1 || in.Set[0].Port != 5432 || in.Set[0].Who != fw.Private {
+		t.Fatalf("%d %+v", n, in)
+	}
+	var found int
+	if err := b.DB().QueryRow(`SELECT count(*) FROM audit WHERE action = ? AND phase = 'done' AND object_id = '5432/tcp'`, autoClosed).Scan(&found); err != nil || found != 1 {
+		t.Error(found, err)
+	}
+	var ch Changes
+	o.Do("security.changes", struct{}{}, "", &ch)
+	if len(ch.Changes) != 1 || ch.Changes[0].State != "waiting" {
+		t.Fatalf("%+v", ch)
+	}
+	o.Do("security.confirm", map[string]any{"id": a.ID}, "", nil)
+	o.Do("security.consent.withdraw", struct{}{}, "", nil)
+	if _, err := x.CloseNew(ctx, 5432, ""); fault.From(err).Code != "SEC-NO-CONSENT" {
+		t.Error(err)
+	}
+}
+
+// The consent counts only as long as its giver could still give it.
+func TestPRV08_ConsentEndsWithTheRight(t *testing.T) {
+	b := setup(t)
+	o := b.As("Owner")
+	o.Confirmed().Do("security.consent.give", struct{}{}, "new ports", nil)
+	if _, err := b.Records.Exec(t.Context(), `UPDATE sec_consent SET person = 'Viewer'`); err != nil {
+		t.Fatal(err)
+	}
+	if b.m.Agreed(t.Context()).On {
+		t.Fatal("somebody without the right has agreed")
+	}
+	var left int
+	if err := b.DB().QueryRow(`SELECT count(*) FROM sec_consent`).Scan(&left); err != nil || left != 0 {
+		t.Error(left, err)
+	}
+}
+
+func TestPRV08_T03_MeantIsSilent(t *testing.T) {
+	b := setup(t)
+	var f Firewall
+	o := b.As("Owner")
+	o.Do("security.firewall.get", struct{}{}, "", &f)
+	if l, err := b.m.openDoors(t.Context()); err != nil || len(l) != 1 || f.Shared == nil {
+		t.Fatalf("%+v %v", l, err)
+	}
+	b.Provide("prv", meantPorts{5432})
+	b.Provide("prv.shared", func() []Shared { return []Shared{{Port: 3000, Audience: "link", By: "Robin"}} })
+	if l, err := b.m.openDoors(t.Context()); err != nil || len(l) != 0 {
+		t.Fatalf("%+v %v", l, err)
+	}
+	o.Do("security.firewall.get", struct{}{}, "", &f)
+	if !f.Doors[2].Meant || !f.Doors[2].Danger || len(f.Shared) != 1 || f.Shared[0].Port != 3000 {
+		t.Fatalf("%+v", f)
 	}
 }

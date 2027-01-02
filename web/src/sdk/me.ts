@@ -8,7 +8,7 @@ export interface Me {
   permissions: string[];
   /** Seconds: without activity from now on, in any case, and until the screen is locked (0: never). `display`: this browser only shows things. */
   session: { id: string; confirmedUntil: string; idle?: number; limit?: number; lock?: number; display?: boolean };
-  server: { name: string; label: ServerLabel; colour: string; production: boolean; lowMemory: boolean; version: string; mode: string };
+  server: { name: string; label: ServerLabel; colour: string; production: boolean; lowMemory: boolean; version: string; mode: string; /** Of the server, for times beside one's own. */ zone?: string; /** Modules that are switched off, or only show things (SET-06). */ off?: string[]; viewOnly?: string[] };
   /** 'password': nothing else is possible until the password is changed. */
   must?: string;
   recovery?: { left: number; saved: boolean };

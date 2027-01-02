@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/nova-desktop/nova/internal/core"
+	"github.com/nova-desktop/nova/internal/core/coretest"
 	"github.com/nova-desktop/nova/internal/modules/dsk"
 	"github.com/nova-desktop/nova/internal/modules/prj"
 	"github.com/nova-desktop/nova/internal/modules/prj/prjtest"
@@ -185,7 +186,7 @@ func TestSCR03_Reveal(t *testing.T) {
 	}
 	o.Confirmed().Refused("secrets.reveal", in, "PAY_KEY", "SCR-OFTEN")
 	var n int
-	if err := b.DB().QueryRow(`SELECT count(*) FROM dsk_note WHERE person='Developer' AND module='SCR'`).Scan(&n); err != nil {
+	if err := b.Volatile.Read().QueryRow(`SELECT count(*) FROM dsk_note WHERE person='Developer' AND module='SCR'`).Scan(&n); err != nil {
 		t.Log(err)
 	}
 	hidden := b.store(M{"name": "NEVER", "generate": true, "hidden": true}).Secrets[0].ID
@@ -343,6 +344,20 @@ func TestSCR08_Remind(t *testing.T) {
 	if told() != 0 {
 		t.Error("the new end was not taken")
 	}
+	// Owner and person of the project have left: who may see the secrets is asked.
+	for _, x := range []string{"Viewer", "Owner"} {
+		b.As(x).Do("notifications.list", M{}, "", nil) // from now on the desk knows them
+	}
+	b.Person(core.Person{ID: "Developer", Name: "Developer", Account: coretest.Account, State: "former", Roles: []string{"Developer"}})
+	scr.At(b.Kernel, at("2031-07-22 10:00"))
+	var asked int
+	if err := b.Volatile.Read().QueryRow(`SELECT count(*) FROM dsk_note WHERE cause=? AND person<>'Developer' AND settled_at=''`, "scr.ends:"+id).Scan(&asked); err != nil || asked == 0 {
+		t.Error("nobody was asked", err)
+	}
+	if err := b.Volatile.Read().QueryRow(`SELECT count(*) FROM dsk_note WHERE cause=? AND person='Viewer'`, "scr.ends:"+id).Scan(&asked); err != nil || asked != 0 {
+		t.Error("somebody without the right learned of a secret", err)
+	}
+	b.Person(core.Person{ID: "Developer", Name: "Developer", Account: coretest.Account, Roles: []string{"Developer"}})
 	// Sunday counts as Friday.
 	if n, _ := scr.DaysLeft("2031-07-20T12:00:00Z", at("2031-07-17 09:00")); n != 1 {
 		t.Error(n)

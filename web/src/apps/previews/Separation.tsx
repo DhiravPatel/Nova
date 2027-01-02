@@ -3,6 +3,7 @@ import { useT } from '@/i18n';
 import { isCancelled, toFault, useAction, useCan, useWish, type Fault } from '@/sdk';
 import { Button, Code, FaultNotice, KeyValue, List, Notice, Page, Section, State, Time, View } from '@/ui';
 import { NoAnswer, testBorder } from './border.ts';
+import { Name } from './Name.tsx';
 import { TunnelHint } from './parts.tsx';
 import type { Border, Separation as S } from './types.ts';
 
@@ -10,6 +11,7 @@ import type { Border, Separation as S } from './types.ts';
 export function Separation() {
   const t = useT('prv');
   const owner = useCan('server.connection');
+  const share = useCan('previews.share');
   const state = useWish<S>('previews.separation', {}, { keep: true });
   const [busy, setBusy] = useState(false);
   const [fault, setFault] = useState<Fault>();
@@ -49,6 +51,7 @@ export function Separation() {
             <Section title={t('border.how')}>
               <KeyValue items={[{ label: t('border.kind'), value: t('border.localPorts') }, { label: t('border.ports'), value: <Code>{s.ports.join(', ')}</Code> }]} />
             </Section>
+            {(owner || share) && <Name />}
           </div>
         )}
       </View>

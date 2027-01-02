@@ -25,6 +25,17 @@ CREATE TABLE prv_border (
   id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, person TEXT NOT NULL, by_name TEXT NOT NULL, agent TEXT NOT NULL,
   desktop TEXT NOT NULL, origin TEXT NOT NULL, passed INTEGER NOT NULL, results TEXT NOT NULL
 ) STRICT;
+`, `
+CREATE TABLE prv_expected (
+  port INTEGER NOT NULL, uid INTEGER NOT NULL, program TEXT NOT NULL, reason TEXT NOT NULL, person TEXT NOT NULL, by_name TEXT NOT NULL, at TEXT NOT NULL,
+  PRIMARY KEY (port, uid, program)
+) STRICT;
+CREATE TABLE prv_share (
+  id TEXT PRIMARY KEY, port INTEGER NOT NULL, project TEXT NOT NULL, project_name TEXT NOT NULL, uid INTEGER NOT NULL, program TEXT NOT NULL, kind TEXT NOT NULL,
+  digest TEXT NOT NULL, password TEXT NOT NULL, audience TEXT NOT NULL, may TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL,
+  person TEXT NOT NULL, by_name TEXT NOT NULL, account TEXT NOT NULL, at TEXT NOT NULL, until TEXT NOT NULL,
+  visits INTEGER NOT NULL, turned INTEGER NOT NULL, ended TEXT NOT NULL, why TEXT NOT NULL
+) STRICT;
 `}
 
 const (

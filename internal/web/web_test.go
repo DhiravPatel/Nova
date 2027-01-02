@@ -174,7 +174,8 @@ func TestCookieAndHeaders(t *testing.T) {
 	h := start(t)
 	res, b := do(t, "POST", h.URL+"/api/v1/wish/sign-in", `{"input":{}}`, map[string]string{"Origin": h.URL, "X-Nova": "1"})
 	c := res.Cookies()
-	if len(c) != 1 || !c[0].HttpOnly || c[0].SameSite != http.SameSiteStrictMode || strings.Contains(b, "secret") {
+	// http://localhost: without the prefix, which needs "Secure".
+	if len(c) != 1 || c[0].Name != Cookie || c[0].Secure || !c[0].HttpOnly || c[0].SameSite != http.SameSiteStrictMode || strings.Contains(b, "secret") {
 		t.Fatal(c, b)
 	}
 	res, _ = do(t, "GET", h.URL+"/", "", nil)

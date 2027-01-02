@@ -596,6 +596,12 @@ func (m *Module) points(c *core.Ctx, a *App, e Env) ([]Point, error) {
 		}
 		add("tested", slices.ContainsFunc(l, func(r *Release) bool { return r.Worked }), "warning", false, nil)
 	}
+	// The checks of the whole server (SEC-01), for people who may see them.
+	if worst, ok := core.Use[func(context.Context) (int, bool)](m.k, "sec.critical"); ok && e.Strict && c.MayAll("security.read") {
+		if n, known := worst(c); known {
+			add("server", n == 0, "warning", false, map[string]any{"count": n})
+		}
+	}
 	r := m.roomFor(c, a, e.Name, at)
 	if program && r.MemoryMB > 0 {
 		add("memory", r.NeedMB <= r.MemoryMB, "warning", false, map[string]any{"needMB": r.NeedMB, "freeMB": r.MemoryMB})

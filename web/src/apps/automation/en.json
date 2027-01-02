@@ -26,7 +26,7 @@
   },
   "detail": {
     "gone": "This schedule does not exist any more.", "what": "What it does", "when": "When it runs", "limits": "Limits", "runs": "Last runs", "allRuns": "Show all runs", "chart": "Duration of the last runs", "chartName": "Duration",
-    "times": "Next times in {zone}", "start": "After every start of the server", "zone": "Time zone", "spread": "Delay by chance", "spreadUpTo": "Up to {time}", "missed": "If the server was off", "as": "Runs as", "asValue": "{owner} ({account})", "project": "Project", "env": "Values of", "dir": "Folder", "dirProject": "The folder of the project", "dirHome": "The home folder of {account}", "vars": "Variables", "ask": "can be changed for one run",
+    "times": "Next times in {zone}", "start": "After every start of the server", "zone": "Time zone", "spread": "Delay by chance", "spreadUpTo": "Up to {time}", "missed": "If the server was off", "as": "Runs as", "asValue": "{owner} ({account})", "asNova": "NOVA itself, for {owner}", "project": "Project", "env": "Values of", "dir": "Folder", "dirProject": "The folder of the project", "dirHome": "The home folder of {account}", "vars": "Variables", "ask": "can be changed for one run",
     "limit": "Ended after", "retry": "Tried again", "retryNever": "Never", "retryTimes": "{count, plural, one {Once} other {Up to # times}}", "harmful": "Never, because it must not happen twice", "overlap": "If the run before still works", "priority": "Priority", "keep": "Output is kept", "keepValue": "{days, plural, one {# day} other {# days}}, at most {mb} MB", "must": "Output must contain", "mustNot": "Output must not contain",
     "usual": "Usually", "origin": "Came from", "originValue": "the old table, {time}",
     "trend": "It takes {factor} times as long as two months ago.", "trendBody": "Growing data is the usual reason. Look whether the time limit still fits.",
@@ -39,11 +39,11 @@
   "form": {
     "new": "Schedule a task", "change": "Change {name}", "save": "Save schedule", "saved": "{name} is scheduled.", "changed": "{name} was changed.",
     "what": "What", "when": "When", "more": "Limits and more",
-    "kind": "What it runs", "command": "Command", "request": "Call an address", "snippet": "Snippet", "task": "Task of a project",
+    "kind": "What it runs", "own": "NOVA does this itself. What it does is decided in the app where it was made.", "command": "Command", "request": "Call an address", "snippet": "Snippet", "task": "Task of a project",
     "commandHint": "The same as in a terminal. Nobody is there to answer questions.", "source": "Which one", "name": "Name", "nameHint": "For example: Nightly report",
     "project": "Project", "noProject": "No project", "env": "Values of the project for", "envHint": "The program receives the variables of this environment, and the secrets that were given to this schedule.",
     "dir": "Folder", "dirHint": "Empty: the folder of the project, or your home folder.",
-    "method": "Method", "url": "Address", "urlHint": "Such as: https://example.org/refresh", "body": "Content", "headers": "Headers", "headersHint": "One in each line, such as: Accept: application/json. Take a secret by its name: Authorization: Bearer $'{'TOKEN'}'",
+    "method": "Method", "url": "Address", "urlHint": "Such as: https://example.org/refresh", "body": "Content", "headers": "Headers", "headersHint": "One in each line, such as: Accept: application/json. Take a secret by its name: Authorization: Bearer {example}",
     "vars": "Variables", "varName": "Name", "varValue": "Value", "varAsk": "Can be changed for one run", "varAdd": "Add a variable", "varRemove": "Remove {name}", "varsHint": "Not for passwords: give the schedule a secret of the project instead.",
     "time": "Time", "timeHint": "In words or in the classic form: every day at 03:00, every Monday at 8:30, every 15 minutes, 0 3 * * *", "zone": "Time zone", "next": "The next five times", "startsWith": "It runs once after every start of the server.",
     "close": "{name} begins at nearly the same time and usually takes {time}.", "closeBody": "Another time keeps the server quick for visitors.",
@@ -70,7 +70,7 @@
   "tables": {
     "body": "These jobs are run by the system and not by NOVA. Nothing changes unless you take one over.", "own": "Your own table", "system": "Table of the system", "folder": "Folder of the system", "denied": "Your account may not read this place.", "missing": "This place could not be read.", "big": "This table is too large to show.",
     "watched": "When they ran is taken from the log of the system, which begins {time}.", "notWatched": "The log of the system does not say when they ran.", "others": "Tables of other accounts can only be seen by these accounts themselves.",
-    "never": "Not seen in the log", "times": "{count, plural, one {once} other {# times}} in the log", "silent": "Output is thrown away", "gone": "The account {account} does not exist any more", "suspended": "The person of {account} is suspended", "taken": "Runs in NOVA", "odd": "Unusual form",
+    "never": "Not seen in the log", "times": "{count, plural, one {once} other {# times}} in the log", "silent": "Output is thrown away", "gone": "The account {account} does not exist any more", "suspended": "The person of {account} is suspended", "taken": "Runs in NOVA", "found": "Adopted", "foundWith": "Adopted with {project}", "odd": "Unusual form",
     "adopt": "Take over", "adoptAsk": "Take over this job?", "adoptBody": "NOVA runs it from now on, with the same search path and the same times. The line stays in the table as a remark, so it can be given back at any time.", "collect": "Keep its output", "collectHint": "The line throws its output away. NOVA can keep it and tell you why a run failed.", "name": "Name", "project": "Project", "verb": "Take over job", "done": "{name} runs in NOVA now.", "onlyOwn": "Only the owner of this table can take over its jobs."
   }
 }

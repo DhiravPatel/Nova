@@ -1,0 +1,50 @@
+{
+  "intro": "Let visitors reach your applications under a name.",
+  "parts": [
+    {
+      "at": "tab.addresses",
+      "text": "Your names, where they lead and what is wrong with them."
+    },
+    {
+      "at": "tab.found",
+      "text": "Addresses of a web server that was here before NOVA."
+    },
+    {
+      "at": "tab.certificates",
+      "text": "Who gives out the certificates for https."
+    },
+    {
+      "at": "col.target",
+      "text": "The application behind a name."
+    },
+    {
+      "at": "col.certificate",
+      "text": "Proves to browsers that this is the right server. NOVA renews it."
+    },
+    {
+      "at": "col.protection",
+      "text": "Who is let in, for example only people with a password."
+    }
+  ],
+  "words": [
+    {
+      "word": "DNS",
+      "text": "The phone book of the internet. It says which server belongs to a name."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Connect a domain",
+      "to": "do:domains/connect"
+    },
+    {
+      "text": "See what another web server has",
+      "to": "do:domains/found"
+    },
+    {
+      "text": "Read why a name does not lead here",
+      "to": "article:domains"
+    }
+  ],
+  "article": "domains"
+}

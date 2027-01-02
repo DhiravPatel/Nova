@@ -168,6 +168,11 @@ type Server struct {
 	LowMemory  bool   `json:"lowMemory"`
 	Version    string `json:"version"`
 	Mode       string `json:"mode"`
+	// From the SET module: the zone of the server, and the modules that are
+	// switched off or only show things (SET-06, SET-07).
+	Zone     string   `json:"zone,omitempty"`
+	Off      []string `json:"off,omitempty"`
+	ViewOnly []string `json:"viewOnly,omitempty"`
 }
 
 // Server asks the SET module, which provides "server.look" as a

@@ -1,0 +1,80 @@
+{
+  "arrange": {
+    "title": "Arrange", "left": "Left half", "right": "Right half", "left3": "Left third", "mid3": "Middle third", "right3": "Right third", "left6": "Left two thirds", "right6": "Right two thirds",
+    "tl": "Top left quarter", "tr": "Top right quarter", "bl": "Bottom left quarter", "br": "Bottom right quarter", "own": "My grid", "cell": "Column {column}, row {row}",
+    "tooSmall": "This application needs more room than this part of the screen.", "tooSmallNext": "It takes the smallest part that fits.",
+    "edge": "Edge between {before} and {after}", "assist": "Use the free space for", "assistSays": "{count, plural, one {# other window fits} other {# other windows fit}} into the free space."
+  },
+  "spaces": {
+    "title": "Workspaces", "about": "Each one has its own windows. The others rest until you return.", "button": "Workspaces, now {name}", "numbered": "Workspace {n}", "now": "{name}, {count, plural, one {# window} other {# windows}}",
+    "open": "Go to {name}, {count, plural, one {# window} other {# windows}}", "go": "Go to the workspace {name}", "count": "{count, plural, =0 {No window} one {# window} other {# windows}}", "more": "Actions for {name}", "words": "desktop, virtual desktop, switch, space",
+    "new": "New workspace", "create": "Create workspace", "change": "Name and project", "save": "Save workspace", "name": "Name", "nameHint": "1 to 40 characters", "nameRule": "Enter 1 to 40 characters.",
+    "tied": "Belongs to", "tiedHint": "Files and terminals then open in this project.", "nothing": "No project",
+    "remove": "Remove workspace", "removed": "{name} was removed. You can restore it for {days} days.", "bin": "Removed workspaces", "binUntil": "{count, plural, =0 {No window} one {# window} other {# windows}}, kept until {date}", "restore": "Restore",
+    "binEmpty": "Remove for good", "binEmptyAsk": "Remove these workspaces for good?", "binEmptyBody": "Only the arrangement of the windows is lost. Your files and projects stay.",
+    "full": "There can be at most {count} workspaces.", "fullNext": "Remove one that you no longer need.",
+    "moveTo": "Move to workspace", "moved": "The window is now in {name}.", "follow": "Go there", "everywhere": "Show in every workspace", "onlyHere": "Show only in this workspace",
+    "projectGone": "This workspace belonged to a project that no longer exists.", "projectGoneNext": "{name} stays as an ordinary workspace.",
+    "standard": "Keep as the project’s standard", "standardAsk": "Keep this as the standard workspace of {name}?", "standardBody": "Everybody in the project who opens its workspace gets a copy of these windows. Later changes of yours do not reach them.", "standardVerb": "Keep as standard", "standardSaved": "The project now has this standard workspace."
+  },
+  "continue": {
+    "title": "Continue on this device?", "body": "Your desktop is also open on {device}, since {time}.", "here": "Continue here", "both": "Keep both", "bothHint": "If you keep both, this tab has its own windows and forgets them when it is closed.",
+    "device": "{browser} on {system}", "otherDevice": "another device", "left": "Your desktop continues on {device}. Changes of windows here are not kept.", "back": "Continue here", "own": "This tab has its own desktop, which ends with the tab.", "join": "Use my shared desktop"
+  },
+  "earlier": {
+    "menu": "Earlier layouts", "title": "Earlier layouts", "about": "The last five are kept. The present one joins them when you go back.", "words": "restore windows, layout, undo, previous desktop",
+    "broken": "Your last layout could not be restored.", "brokenNext": "You have a clean desktop. You can also go on with an earlier layout.", "clean": "Keep the clean desktop",
+    "has": "{windows, plural, one {# window} other {# windows}} in {spaces, plural, one {# workspace} other {# workspaces}}", "use": "Use this one", "done": "The earlier layout is back.", "unreadable": "This layout cannot be read either.", "none": "There is no earlier layout.", "noneBody": "They appear after you have worked for a while."
+  },
+  "link": {
+    "copy": "Copy link", "copyObject": "Copy link without filters", "copied": "The link was copied.", "copiedNext": "It opens only for people who may see this.", "otherServer": "another server",
+    "deleted": "This item was deleted on {date} by {name}.", "somebody": "somebody", "history": "Show its history",
+    "server": { "title": "This link belongs to another server.", "body": "It was made on {server}. You are on {here}.", "next": "Open NOVA on {server} and use the link there. The identities here are different ones." },
+    "right": { "title": "You do not have access to this.", "body": "You can ask for it. The link works as soon as you have the right to open {app}." },
+    "off": { "title": "{app} is switched off on this server.", "body": "{may, select, yes {You can switch it on. Its data is still there.} other {An administrator can switch it on. Its data is still there.}}", "do": "Switch it on" },
+    "unknown": { "title": "This link leads nowhere.", "body": "This version of NOVA has no application “{app}”. The link may come from a newer version." }
+  },
+  "zone": {
+    "moved": "Your device is now in the time zone {zone}. Times here still follow {known}, where it is {time}.", "use": "Use {zone}", "stay": "Stay with {zone}"
+  },
+  "modules": { "viewOnly": "On this server, this part of NOVA only shows things.", "isOn": "It is switched on." },
+  "large": {
+    "title": "This view needs a larger screen. Here is what you can do from here.", "body": "{app} opens on a computer. Send the link to yourself: it waits in your messages, {name}.", "send": "Send link to my computer", "sent": "The link is among your messages on every device.", "here": "These work here"
+  },
+  "quick": {
+    "title": "Quick settings", "words": "theme, dark, quiet, lock, text size", "choose": "Choose", "ready": "Done", "full": "All settings", "all": "Open the settings", "quiet": "From {from} until {to}", "connection": "Connection details", "none": "No switch is chosen.",
+    "smaller": "Smaller text", "larger": "Larger text", "smallest": "This is the smallest size.", "largest": "This is the largest size.",
+    "endsAt": "Your session ends at {time}.", "endsFixed": "Sign in again then. Your windows stay as they are.", "endsIdle": "Without activity, your session ends after {minutes, plural, one {# minute} other {# minutes}}.",
+    "chooseBody": "Choose what this panel shows, and in which order.", "up": "Move {name} up", "down": "Move {name} down", "first": "It is the first one.", "last": "It is the last one.",
+    "name": { "theme": "Theme", "quiet": "Quiet hours", "connection": "Connection details", "lock": "Lock and sign out", "textSize": "Text size", "density": "Density", "motion": "Movement", "share": "Hide contents while sharing", "raise": "Raise my rights" }
+  },
+  "start": {
+    "home": "Home", "title": "{server} now", "health": "Health", "alerts": "{count, plural, =0 {Alerts} one {# open alert} other {# open alerts}}", "noAlerts": "No alert is open.", "allAlerts": "Show all alerts",
+    "jobs": "Running jobs", "noJobs": "Nothing is running.", "allJobs": "Show all jobs", "projects": "Newest projects", "noProjects": "There is no project yet.", "open": "Open windows", "apps": "All applications",
+    "state": { "ok": "The server is fine.", "starting": "The server has just started.", "waiting": "The first values are on their way.", "warning": "Something needs attention.", "critical": "Something needs attention now.", "silent": "The server sends no values." }
+  },
+  "keys": {
+    "spaces": "Show workspaces", "spaceNext": "Next workspace", "spacePrevious": "Previous workspace", "quick": "Open quick settings", "copyLink": "Copy the link of the window", "help": "Explain the window or the marked text", "spacesGroup": "Workspaces", "spaceNumber": "Go to workspace 1 to 9",
+    "preset": "Set of shortcuts", "presets": { "nova": "NOVA", "editor": "Like an editor", "minimal": "Minimal" }, "presetHint": "“Like an editor” frees the keys that editors use. “Minimal” keeps only what is needed to get around.",
+    "change": "Change", "changeFor": "Change the shortcut for {name}", "reset": "Put back", "resetFor": "Put back the shortcut for {name}", "resetAll": "Put all shortcuts back", "resetDone": "All shortcuts are back to the standard.", "off": "None", "lock": "Lock the screen",
+    "press": "Press the new combination for “{name}”.", "pressHint": "Escape stops. Backspace takes the combination away.", "use": "Use this combination", "again": "Press another one", "take": "Take it from “{name}”", "pressed": "You pressed",
+    "reserved": "Your browser keeps this combination for itself.", "reservedNext": "Free is, for example:", "taken": "This combination already belongs to “{name}”.", "takenNext": "Choose which one keeps it.", "fixed": "This combination always stays with NOVA, so that there is a way out of everything.", "weak": "Add Ctrl, Alt or Command, or use a function key. A letter alone would fire while you type.",
+    "outToo": "or, where the browser takes it"
+  },
+  "here": {
+    "title": "Who is here", "label": "{count, plural, =0 {Who is here: nobody else} one {Who is here: # more person} other {Who is here: # more people}}", "nobody": "Nobody else is here now.", "off": "Presence is switched off on this server.",
+    "guest": "Guest", "open": "Has open:", "changes": "Changes {name} now", "me": "Show me as", "meHint": "Others see what you have open, if they may see it too. While you change something on production, you are always shown.",
+    "state": { "present": "Present", "busy": "Busy", "invisible": "Invisible" },
+    "shared": "Shared with you", "sharedBy": "{name} shares “{title}”", "join": "Open", "comments": "Comments",
+    "also": "{count, plural, one {{names} has “{name}” open now.} other {{names} have “{name}” open now.}}",
+    "youShare": "You share “{title}”.", "types": "{names} types in it now, with your rights.", "see": "{names} can see it now.", "waits": "Nobody has joined yet.", "people": "People", "end": "End sharing", "endHint": "The others see nothing more at once. Your shell stays."
+  },
+  "explain": {
+    "open": "Explain this window", "title": "What is what in {app}", "parts": "The parts of this window", "tasks": "People often want to:", "complete": "Read all about it",
+    "none": "This window is not explained yet.", "noneNext": "The search of the manual is open."
+  },
+  "news": {
+    "title": "New in NOVA {version}", "show": "Show it", "done": "Got it", "all": "Everything new",
+    "kind": { "removed": "Removed", "changed": "Works differently", "security": "Security", "new": "New", "fixed": "Fixed" }
+  }
+}

@@ -170,3 +170,35 @@ func TestDOM10_T05_Container(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 }
+
+type adoptedSites map[string]core.Object
+
+func (p adoptedSites) Placed(kind, location string) (core.Object, bool) {
+	o, ok := p[kind+" "+location]
+	return o, ok
+}
+
+// A website of another web server that was adopted is marked (INS-13), but
+// nobody learns of a project that they may not see.
+func TestINS13_AdoptedWebsitesAreMarked(t *testing.T) {
+	w := newWorld(t)
+	w.files = []entrance.FoundSite{{File: "/etc/nginx/sites-enabled/shop", Line: 3, Names: []string{"shop.example"}, Ports: []int{80}, Targets: []string{"127.0.0.1:3000"}}}
+	b := startIn(t, dirWithKey(t), w)
+	var f foundOut
+	b.own.Do("domains.find", M{}, "", &f)
+	if len(f.Servers) == 0 || len(f.Servers[0].Sites) == 0 || f.Adopted == nil || len(f.Adopted) != 0 {
+		t.Fatalf("%+v", f)
+	}
+	s := f.Servers[0]
+	x := s.Sites[0]
+	b.Provide("ins.found", adoptedSites{"websites " + entrance.SiteKey(s.Kind, x.File, x.Names, x.Ports): {Kind: "project", ID: "shop", Name: "Shop", Project: "shop"}})
+	b.own.Do("domains.find", M{}, "", &f)
+	if len(f.Adopted) != 1 || f.Adopted[0] != (Adopted{s.Kind, x.File, x.Line, "shop", "Shop"}) {
+		t.Fatalf("%+v", f.Adopted)
+	}
+	var o Overview
+	b.own.Do("domains.overview", M{}, "", &o)
+	if len(o.Adopted) != 1 {
+		t.Fatalf("%+v", o.Adopted)
+	}
+}

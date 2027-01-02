@@ -23,7 +23,7 @@ import (
 // local address, and install and remove only those. They need root on a Debian
 // or Ubuntu that can be thrown away: tools/vm testroot ./internal/helper/pkg/
 //
-// The settings and lists of apt are never the real ones: the tests run in a
+// /etc and the lists of apt are never the real ones: the tests run in a
 // mount namespace of their own, in which scratch copies lie over them, and do
 // not begin without it. So programs are children here and no services of
 // systemd, which would see the real folders; TestReal_OwnService is about that.
@@ -67,7 +67,7 @@ const (
 	scratch = ".nvpkg-scratch" // only the copies have this file
 )
 
-var covered = []string{"/etc/apt", "/var/lib/apt/lists"}
+var covered = []string{"/etc", "/var/lib/apt/lists"}
 
 // cover lays copies over the folders of apt, seen only by this process and
 // its children.
@@ -201,7 +201,8 @@ func newShop(t *testing.T) *shop {
 				_ = os.RemoveAll(f)
 			}
 		}
-		_ = os.Remove("/etc/systemd/system/multi-user.target.wants/nvpkg-svc.service")
+		// systemd itself made this link, so it lies in the real folder.
+		_ = exec.Command("nsenter", "-t", "1", "-m", "rm", "-f", "/etc/systemd/system/multi-user.target.wants/nvpkg-svc.service").Run()
 		_ = exec.Command("systemctl", "daemon-reload").Run()
 	}
 	clean()

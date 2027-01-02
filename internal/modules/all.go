@@ -89,7 +89,7 @@ var all = []struct {
 // Register adds every module to Core.
 func Register(k *core.Kernel) error {
 	for _, m := range all {
-		if err := m.register(k); err != nil {
+		if err := k.Part(m.code, m.register); err != nil {
 			return fmt.Errorf("module %s: %w", m.code, err)
 		}
 	}

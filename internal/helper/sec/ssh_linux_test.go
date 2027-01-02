@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
+	"github.com/nova-desktop/nova/internal/helper/alone"
 	"github.com/nova-desktop/nova/internal/helper/sec/secapi"
 )
 
@@ -49,9 +50,8 @@ func can(account string, a ...ssh.AuthMethod) bool {
 // gate starts an SSH server with settings, accounts and homes of its own.
 func gate(t *testing.T) *helper {
 	t.Helper()
-	alone(t)
-	sh(t, `ip link set lo up
-rm -f /etc/ssh/sshd_config.d/*; mkdir -p /run/sshd
+	alone.Run(t)
+	sh(t, `rm -f /etc/ssh/sshd_config.d/*; mkdir -p /run/sshd
 printf 'PasswordAuthentication yes\n' > /etc/ssh/sshd_config.d/50-cloud-init.conf
 useradd -m -s /bin/bash nvadmin; usermod -aG sudo nvadmin; useradd -m -s /bin/bash nvbackup; useradd -m -s /bin/bash nvother
 printf 'nvadmin:pw-admin\nnvbackup:pw-backup\nnvother:pw-other\n' | chpasswd`)

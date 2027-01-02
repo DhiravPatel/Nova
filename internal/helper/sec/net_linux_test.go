@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -14,9 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/sys/unix"
-
 	"github.com/nova-desktop/nova/internal/fault"
+	"github.com/nova-desktop/nova/internal/helper/alone"
 	"github.com/nova-desktop/nova/internal/helper/safety"
 	"github.com/nova-desktop/nova/internal/helper/sec/fw"
 	"github.com/nova-desktop/nova/internal/helper/sec/secapi"
@@ -25,73 +23,8 @@ import (
 	"github.com/nova-desktop/nova/internal/ticket"
 )
 
-// These tests change firewalls and SSH servers for real. They run as root in
-// a network and a file tree of their own: the test calls itself again there,
-// so the machine keeps its own rules.
-func alone(t *testing.T) {
-	t.Helper()
-	if os.Getuid() != 0 {
-		t.Skip("needs root in the Linux machine")
-	}
-	if os.Getenv("NV_SEC_ALONE") == t.Name() {
-		scratch(t)
-		return
-	}
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	c := exec.Command("unshare", "-m", "-n", self, "-test.run", "^"+t.Name()+"$", "-test.v", "-test.timeout", "150s")
-	c.Env = append(os.Environ(), "NV_SEC_ALONE="+t.Name())
-	out, err := c.CombinedOutput()
-	t.Log("\n" + string(out))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.SkipNow() // the work was done inside; the log shows its result
-}
-
-// scratch gives the test copies of /etc, /home and /root, and makes the real
-// file system read-only for it. Whatever a wrong check does, the machine stays
-// as it is. Nothing is written before both are proven.
-func scratch(t *testing.T) {
-	t.Helper()
-	space := func(pid string) string {
-		s, err := os.Readlink("/proc/" + pid + "/ns/mnt")
-		if err != nil {
-			t.Fatal(err)
-		}
-		return s
-	}
-	if space("self") == space("1") {
-		t.Fatal("this test would change the real machine: it has no file tree of its own")
-	}
-	sh(t, `mount --make-rprivate /
-mount -t tmpfs -o mode=1777 none /tmp
-mount -t tmpfs none /var/mail
-mkdir -m 700 /tmp/nv; mkdir /tmp/nv/home; mkdir -m 700 /tmp/nv/root; cp -a /etc /tmp/nv/etc
-mount --bind /tmp/nv/etc /etc; mount --bind /tmp/nv/home /home; mount --bind /tmp/nv/root /root
-mount -o remount,bind,ro /`)
-	device := func(p string) uint64 {
-		var s unix.Stat_t
-		if err := unix.Stat(p, &s); err != nil {
-			t.Fatal(err)
-		}
-		return uint64(s.Dev) //nolint:unconvert // differs between processors
-	}
-	var fs unix.Statfs_t
-	if err := unix.Statfs("/usr", &fs); err != nil {
-		t.Fatal(err)
-	}
-	if fs.Flags&unix.ST_RDONLY == 0 {
-		t.Fatal("the real files can still be written")
-	}
-	for _, p := range []string{"/etc", "/home", "/root"} {
-		if device(p) != device("/tmp") {
-			t.Fatalf("%s is the real one", p)
-		}
-	}
-}
+// These tests change firewalls and SSH servers for real, in a network and a
+// file tree of their own.
 
 func sh(t testing.TB, script string) string {
 	t.Helper()
@@ -240,7 +173,7 @@ func door(port int, who string, from ...string) fw.Door {
 }
 
 func TestSEC02_T01_OwnTable(t *testing.T) {
-	alone(t)
+	alone.Run(t)
 	town(t)
 	h := real(t)
 	serve(t, ":5432")
@@ -362,7 +295,7 @@ func (h *helper) listenersAs(t *testing.T, port int, program string) {
 }
 
 func TestSEC02_Ufw(t *testing.T) {
-	alone(t)
+	alone.Run(t)
 	town(t)
 	sh(t, "sed -i s/ENABLED=no/ENABLED=yes/ /etc/ufw/ufw.conf; /usr/lib/ufw/ufw-init start quiet; ufw allow 22/tcp; ufw deny 9999/tcp")
 	before := sh(t, "cat /etc/ufw/user.rules")
@@ -428,7 +361,7 @@ func TestSEC02_Ufw(t *testing.T) {
 }
 
 func TestSEC02_T03_ForeignRules(t *testing.T) {
-	alone(t)
+	alone.Run(t)
 	town(t)
 	sh(t, `nft -f - <<'F'
 table inet filter {
@@ -460,7 +393,7 @@ F`)
 }
 
 func TestSEC06_Blocks(t *testing.T) {
-	alone(t)
+	alone.Run(t)
 	town(t)
 	h := real(t)
 	serve(t, ":22")

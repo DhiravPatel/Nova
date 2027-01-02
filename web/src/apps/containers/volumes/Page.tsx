@@ -1,7 +1,7 @@
-import { Copy, FolderOpen, HardDrive, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Copy, DatabaseBackup, FolderOpen, History, HardDrive, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
-import { format, useAction, useCan, useRun, useWindow, useWish } from '@/sdk';
+import { format, openApp, useAction, useCan, useRun, useWindow, useWish } from '@/sdk';
 import { Badge, Button, Checkbox, Choice, Code, Dialog, Field, Form, JobProgress, KeyValue, Notice, Page, SearchInput, State, Table, TextInput, Time, Toolbar, View, type MenuItem } from '@/ui';
 import { GuardReason } from '../Create.tsx';
 import { EngineChoice, NoEngine, ProjectField, useEngine } from '../frame.tsx';
@@ -26,22 +26,29 @@ export default function VolumesPage() {
 
 function All({ e }: { e: ReturnType<typeof useEngine> }) {
   const t = useT('ctr');
-  const { setParams } = useWindow();
+  const { params, setParams } = useWindow();
   const holds = useHolds();
+  const wanted = String(params.restore ?? ''); // engine/name, from a copy in Backups
   const [search, setSearch] = useState('');
-  const [at, setAt] = useState<{ volume: Volume; what: 'copy' | 'label' | 'remove' } | 'new' | null>(null);
+  const [at, setAt] = useState<{ volume: Volume; what: 'copy' | 'label' | 'remove' | 'back' } | 'new' | null>(null);
   const may = useCan('volumes.manage');
   const engine = e.engine?.kind ?? '';
   const state = useWish<{ volumes: Volume[]; counting: boolean }>('volumes.list', { engine }, { on: ['volume.*', 'container.*', 'engine.*'], enabled: !!engine });
+  const save = useCan('backups.run');
+  const restore = useCan('backups.restore');
+  const backUp = useRun<object>('volumes.backup', () => state.retry());
   const why = !may ? t('no.right') : !e.full ? t('no.view') : undefined;
   const open = (v: Volume) => setParams({ volume: v.name, path: undefined });
   const menu = ([v]: Volume[]): MenuItem[] => (!v ? [] : [
     { label: t('volumes.look'), icon: FolderOpen, run: () => open(v), disabledReason: !may ? t('no.right') : v.kind !== 'local' ? t('volumes.onlyLocal') : undefined },
     { label: t('volumes.label'), icon: Pencil, run: () => setAt({ volume: v, what: 'label' }), disabledReason: may ? undefined : t('no.right') }, { label: t('volumes.copy'), icon: Copy, run: () => setAt({ volume: v, what: 'copy' }), disabledReason: why ?? (v.kind !== 'local' ? t('volumes.onlyLocal') : undefined) },
+    { label: t('volumes.backUp'), icon: DatabaseBackup, run: () => void backUp.go({ engine, name: v.name }), disabledReason: !may || !save ? t('no.right') : undefined }, { label: t('volumes.back'), icon: History, run: () => setAt({ volume: v, what: 'back' }), disabledReason: !may || !restore ? t('no.right') : undefined },
     'divider', { label: t('volumes.remove'), icon: Trash2, danger: true, run: () => setAt({ volume: v, what: 'remove' }), disabledReason: why ?? (v.users.length ? t('images.usedBy', { names: v.users.map((u) => u.name).join(', '), count: v.users.length }) : undefined) },
   ]);
   return (
     <Page toolbar={<Toolbar label={t('bar')}><EngineChoice of={e} /><SearchInput value={search} onChange={setSearch} label={t('volumes.search')} /><Toolbar.Space /><Button variant="primary" icon={Plus} disabledReason={why} onClick={() => setAt('new')}>{t('volumes.new')}</Button></Toolbar>}>
+      {backUp.job && <div className="p-(--pad)"><JobProgress job={backUp.job} /></div>}
+      {backUp.fault && <div className="p-(--pad)"><Notice tone="danger" title={backUp.fault.message} onClose={backUp.clear} action={backUp.fault.code === 'BKP-01-E1' ? { label: t('volumes.toBackups'), run: () => openApp('backups') } : undefined}>{backUp.fault.next}</Notice></div>}
       <View state={state} isEmpty={(d) => !d.volumes.length} empty={{ icon: HardDrive, title: t('volumes.none'), body: t('volumes.noneBody'), action: why ? undefined : { label: t('volumes.new'), run: () => setAt('new') } }}
         search={search && state.data && !found(state.data.volumes, search).length ? { text: search, clear: () => setSearch('') } : undefined}>
         {(d) => (
@@ -52,6 +59,7 @@ function All({ e }: { e: ReturnType<typeof useEngine> }) {
               { id: 'use', header: t('images.use'), value: (v) => v.users.map((u) => u.name).join(', '), width: 180, cell: (v) => <State tone={v.users.some((u) => u.running) ? 'success' : v.users.length ? 'neutral' : 'off'}>{v.users.length ? v.users.map((u) => u.name).join(', ') : t('images.unused')}</State> },
               { id: 'holds', header: t('volumes.holds'), value: (v) => holds(v), width: 170, hideBelow: 560 },
               { id: 'size', header: t('images.size'), value: (v) => (v.size < 0 ? null : v.size), width: 100, align: 'end', sortable: true, hideBelow: 460, cell: (v) => (v.size < 0 ? '–' : format.bytes(v.size)) },
+              { id: 'backup', header: t('volumes.backup'), value: (v) => v.backup ?? null, width: 130, sortable: true, hideBelow: 680, cell: (v) => (v.backup ? <Time at={v.backup} /> : '–') },
               { id: 'at', header: t('created'), value: (v) => v.at, width: 120, sortable: true, hideBelow: 760, cell: (v) => <Time at={v.at} /> },
             ]} />
         )}
@@ -59,6 +67,8 @@ function All({ e }: { e: ReturnType<typeof useEngine> }) {
       {at === 'new' && <New engine={engine} onClose={() => setAt(null)} />}
       {at && at !== 'new' && at.what === 'copy' && <CopyOf engine={engine} volume={at.volume} onClose={() => setAt(null)} />}
       {at && at !== 'new' && at.what === 'label' && <Label engine={engine} volume={at.volume} onClose={() => setAt(null)} />}
+      {at && at !== 'new' && at.what === 'back' && <Back engine={engine} name={at.volume.name} title={at.volume.label || at.volume.name} onClose={() => setAt(null)} />}
+      {wanted.includes('/') && <Back key={wanted} engine={wanted.slice(0, wanted.indexOf('/'))} name={wanted.slice(wanted.indexOf('/') + 1)} title={wanted.slice(wanted.indexOf('/') + 1)} copy={String(params.copy ?? '')} onClose={() => setParams({ restore: undefined, copy: undefined }, { replace: true })} />}
       {at && at !== 'new' && at.what === 'remove' && <Remove engine={engine} volume={at.volume} onClose={() => setAt(null)} copy={() => setAt({ volume: at.volume, what: 'copy' })} />}
     </Page>
   );
@@ -119,6 +129,33 @@ function CopyOf({ engine, volume: v, onClose }: { engine: string; volume: Volume
   );
 }
 
+interface Moment { copy: string; name: string; at: string; bytes: number }
+
+/** A copy from the backups becomes a new volume. The present one is not touched (CTR-18). */
+function Back({ engine, name, title, copy, onClose }: { engine: string; name: string; title: string; copy?: string; onClose: () => void }) {
+  const t = useT('ctr');
+  // The volume may be gone. Then the copy that was chosen in Backups is enough.
+  const state = useWish<{ copies: Moment[]; why?: string }>('volumes.copies', { engine, name }, { enabled: !copy });
+  const [chosen, setChosen] = useState(copy ?? '');
+  const [to, setTo] = useState(`${name.slice(0, 100)}-restored`);
+  const [done, setDone] = useState(false);
+  const run = useRun<object>('volumes.restore', () => setDone(true));
+  const from = chosen || state.data?.copies[0]?.copy || '';
+  const form = (l: Moment[]) => (
+    <Form submit={t('volumes.backDo')} busy={run.busy} fault={run.fault} onCancel={onClose} cancel={done ? t('guard.close') : undefined} onSubmit={() => void run.go({ engine, name, copy: from, to })}>
+      {l.length > 0 && <Choice label={t('volumes.moment')} value={from} onChange={setChosen} options={l.map((c) => ({ value: c.copy, label: format.dateTime(c.at), hint: format.bytes(c.bytes) }))} />}
+      <Field label={t('volumes.to')} required check={() => (!nameRule.test(to) ? t('volumes.nameWrong') : to === name ? t('volumes.nameOther') : null)}><TextInput mono value={to} onChange={setTo} /></Field>
+      {run.job && <JobProgress job={run.job} />}
+      {done && <Notice tone="success" title={t('volumes.copied', { name: to })} />}
+    </Form>
+  );
+  return (
+    <Dialog open onClose={onClose} title={t('volumes.backOf', { name: title })} description={t('volumes.backBody')}>
+      {copy ? form([]) : <View state={state} skeleton="text" isEmpty={(d) => !d.copies.length} empty={{ icon: History, title: t('volumes.noBackup'), body: state.data?.why ? t(t.has(`volumes.whyNot.${state.data.why}`) ? `volumes.whyNot.${state.data.why as 'app'}` : 'volumes.whyNot.app') : t('volumes.noBackupBody') }}>{(d) => form(d.copies)}</View>}
+    </Dialog>
+  );
+}
+
 /** Nothing brings a volume back, so the dialog says what is in it. */
 function Remove({ engine, volume: v, onClose, copy }: { engine: string; volume: Volume; onClose: () => void; copy: () => void }) {
   const t = useT('ctr');
@@ -129,7 +166,7 @@ function Remove({ engine, volume: v, onClose, copy }: { engine: string; volume: 
   return (
     <Dialog open onClose={onClose} title={t('volumes.removeTitle', { name: v.label || v.name })} description={t('volumes.removeBody')}>
       <Form danger submit={t('volumes.removeVerb')} cancel={t('volumes.keep')} busy={act.busy} fault={act.fault?.code === 'CTR-18-E2' ? null : act.fault} disabledReason={loses && !data ? t('volumes.confirmFirst') : undefined} onCancel={onClose} onSubmit={() => void act.run({ engine, name: v.name, ...(data && { data }) })}>
-        <KeyValue items={[{ label: t('col.name'), value: <Code>{v.name}</Code> }, { label: t('volumes.holds'), value: holds(v) }, { label: t('images.size'), value: v.size < 0 ? t('volumes.sizeUnknown') : format.bytes(v.size) }, ...(v.seen && !v.seen.empty ? [{ label: t('volumes.lastChange'), value: <Time at={v.seen.at} /> }, { label: t('volumes.some'), value: v.seen.names.slice(0, 5).join(', ') }] : []), { label: t('volumes.backup'), value: t('volumes.noBackup') }]} />
+        <KeyValue items={[{ label: t('col.name'), value: <Code>{v.name}</Code> }, { label: t('volumes.holds'), value: holds(v) }, { label: t('images.size'), value: v.size < 0 ? t('volumes.sizeUnknown') : format.bytes(v.size) }, ...(v.seen && !v.seen.empty ? [{ label: t('volumes.lastChange'), value: <Time at={v.seen.at} /> }, { label: t('volumes.some'), value: v.seen.names.slice(0, 5).join(', ') }] : []), { label: t('volumes.backup'), value: v.backup ? <Time at={v.backup} /> : t('volumes.noBackup') }]} />
         {loses && <Notice tone="warning" title={act.fault?.code === 'CTR-18-E2' ? act.fault.message : t('volumes.holdsData')} action={v.kind === 'local' ? { label: t('volumes.copyFirst'), run: copy } : undefined}><Checkbox checked={data} onChange={setData} label={t('volumes.loseYes')} /></Notice>}
       </Form>
     </Dialog>

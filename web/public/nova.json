@@ -1,0 +1,9 @@
+{
+  "id": "/", "name": "NOVA", "short_name": "NOVA", "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#16202e", "theme_color": "#16202e",
+  "icons": [
+    { "src": "/nova.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/nova-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/nova-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "/nova-mask-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}

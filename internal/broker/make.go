@@ -205,13 +205,18 @@ func fixed(p string) bool {
 // wanted judges a body that is about to be sent. own are volumes without a
 // name that the container had before.
 func (s *scene) wanted(raw []byte, img *imageSays, project string, own []string) []guard.Finding {
+	return s.wantedOf(raw, img, project, "", own)
+}
+
+// wantedOf is the same for a part of a stack that belongs to the project owner.
+func (s *scene) wantedOf(raw []byte, img *imageSays, project, owner string, own []string) []guard.Finding {
 	user, byNova := "", false
 	if img != nil {
 		user = img.Config.User
 		byNova = slices.ContainsFunc(img.RepoTags, func(t string) bool { return strings.HasPrefix(ownTag(t), ownImages) })
 	}
 	project = s.rules.Same(project)
-	return guard.Check(raw, guard.Facts{Policy: s.rules.Policy, Podman: s.podman, Project: project, Folder: s.rules.Folders[project], ImageUser: user, Own: byNova,
+	return guard.Check(raw, guard.Facts{Policy: s.rules.Policy, Podman: s.podman, Project: project, Owner: owner, Folder: cmp.Or(s.rules.Folders[project], s.rules.Folders[owner]), ImageUser: user, Own: byNova,
 		Production: s.rules.Production, Cloud: s.rules.Cloud, Resolve: filepath.EvalSymlinks, Fixed: fixed, Same: s.rules.Same,
 		Network: func(n string) guard.Group { return s.networks()[n] },
 		Volume: func(n string) guard.Group {

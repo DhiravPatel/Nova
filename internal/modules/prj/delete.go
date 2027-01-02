@@ -240,7 +240,7 @@ func whyNot(plan Plan, p *Project) *fault.Fault {
 func (m *Module) erase(c *core.Ctx, p *Project, parts []string) error {
 	err := m.change(c, func(tx *sql.Tx) error {
 		// Said explicitly, so that it does not depend on foreign keys.
-		return errors.Join(drop(tx, "prj_ports", "project", p.ID), drop(tx, "prj_parts", "project", p.ID), drop(tx, "prj_projects", "id", p.ID))
+		return errors.Join(drop(tx, "prj_ready", "project", p.ID), drop(tx, "prj_ready_before", "project", p.ID), drop(tx, "prj_rest", "project", p.ID), drop(tx, "prj_ports", "project", p.ID), drop(tx, "prj_parts", "project", p.ID), drop(tx, "prj_projects", "id", p.ID))
 	})
 	if err != nil {
 		return err

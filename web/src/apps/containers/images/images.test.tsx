@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
-import { mock, onlyPermissions, problems, renderApp, startFeeds } from '@/testing';
+import { expect, it, vi } from 'vitest';
+import { mock, onlyPermissions, problems, renderApp, setDesktop, startFeeds } from '@/testing';
 import texts from '../en.json';
 import app from '../index.ts';
 import containers from '../mock.ts';
@@ -108,6 +108,28 @@ it('CTR19 T01 T02: looks into a volume, removes a file and takes that back', asy
   expect(await screen.findByText('a.txt')).toBeTruthy();
 });
 
+it('CTR19: changes a text file, and keeps its line ends', async () => {
+  const r = await start('volumes', { volume: 'uploads' });
+  await screen.findByText('a.txt');
+  await menu('a.txt', 'Change the text');
+  const box = await screen.findByLabelText('Text of a.txt') as HTMLTextAreaElement;
+  expect(await problems()).toEqual([]);
+  expect(screen.getByRole('button', { name: 'Save' }).getAttribute('aria-disabled')).toBe('true');
+  await user.type(box, 'three');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  // one and two with both signs of their line ends, and five new letters
+  await waitFor(() => expect(r.last('volumes.files.write')).toMatchObject({ input: { path: 'a.txt', size: 15, version: 'v10' } }));
+});
+
+it('CTR17 T03: takes over a password that lies readable in a file', async () => {
+  const r = await start('images', { page: 'registries' });
+  expect(await screen.findByText('A password for a registry lies readable in a file.')).toBeTruthy();
+  expect(await problems()).toEqual([]);
+  await user.click(screen.getByRole('button', { name: 'Take over the access to docker.io' }));
+  await waitFor(() => expect(r.last('registries.take')).toMatchObject({ input: { file: '.docker/config.json', forget: true } }));
+  await waitFor(() => expect(screen.queryByText('A password for a registry lies readable in a file.')).toBeNull());
+});
+
 it('CTR19 E1: files of a running database can only be looked at', async () => {
   await start('volumes', { volume: 'shop_data' });
   expect(await screen.findByText('The database shop-db works with these files.')).toBeTruthy();
@@ -127,6 +149,25 @@ it('CTR18 T02: a volume with data goes only after two decisions', async () => {
   await typed('old_db');
   await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove the volume' }));
   await waitFor(() => expect(r.last('volumes.remove')).toMatchObject({ input: { name: 'old_db', data: true }, confirm: { object: 'old_db' } }));
+});
+
+it('CTR18 T11: a volume is backed up, and a copy comes back as a new one', async () => {
+  const r = await start('volumes');
+  await menu('Database of 2024', 'Back up now');
+  await waitFor(() => expect(r.last('volumes.backup')).toMatchObject({ input: { engine: 'docker', name: 'old_db' } }));
+  await menu('Database of 2024', 'Restore from a backup');
+  const d = await screen.findByRole('dialog');
+  await user.click(await within(d).findByRole('button', { name: 'Restore as a new volume' }));
+  expect(await within(d).findByText('The copy old_db-restored is ready.')).toBeTruthy();
+  expect(await problems(d)).toEqual([]);
+  expect(r.last('volumes.restore')).toMatchObject({ input: { engine: 'docker', name: 'old_db', copy: 'c1', to: 'old_db-restored' } });
+});
+
+it('CTR18 T11: a copy that was chosen in Backups is restored although the volume is gone', async () => {
+  const r = await start('volumes', { restore: 'docker/gone', copy: 'c7' });
+  const d = await screen.findByRole('dialog', { name: 'Restore gone' });
+  await user.click(within(d).getByRole('button', { name: 'Restore as a new volume' }));
+  await waitFor(() => expect(r.last('volumes.restore')).toMatchObject({ input: { name: 'gone', copy: 'c7' } }));
 });
 
 it('CTR20 T01: a failed connection names the step and what to do', async () => {
@@ -168,6 +209,21 @@ it('CTR24 T01: volumes and containers are never chosen beforehand, and data need
   await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Clean up' }));
   expect(await screen.findByText(/^2 things were removed\./)).toBeTruthy();
   expect(r.last('clean.run')).toMatchObject({ input: { data: true, items: [{ name: 'redis:7' }, { name: 'old_db' }] }, confirm: { object: 'Docker' } });
+});
+
+it('CTR24 T12: the clean-up is scheduled only with what can be made again', async () => {
+  const r = await start('cleanup');
+  const opened = vi.fn();
+  setDesktop({ open: opened, app: () => undefined, apps: () => [], pin() {} });
+  await user.click(await screen.findByRole('button', { name: 'Clean up regularly' }));
+  const d = await screen.findByRole('dialog');
+  expect(within(d).queryByText('Volumes')).toBeNull();
+  expect(await problems(d)).toEqual([]);
+  await user.click(within(d).getByRole('button', { name: 'Schedule it' }));
+  await typed('Docker');
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Schedule it' }));
+  await waitFor(() => expect(opened).toHaveBeenCalledWith('automation', { schedule: 'clean1' }, undefined));
+  expect(r.last('clean.schedule')).toMatchObject({ input: { engine: 'docker', days: 7, images: true, networks: false, store: true, when: '0 3 * * 0' }, confirm: { object: 'Docker' } });
 });
 
 it('CTR13 T01 E3: builds from a project, shows the failed step, and names files that leak', async () => {

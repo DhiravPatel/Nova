@@ -53,10 +53,6 @@ type Databases interface {
 	Beside(c *core.Ctx, id string, info DatabaseInfo, size int64, write func(io.Writer) error, project string) (name string, err error)
 }
 
-func (m *Module) databases() (Databases, bool) {
-	return core.Use[Databases](m.k, "bkp.databases")
-}
-
 // databaseSources belong to a plan through their project, or are chosen.
 func (m *Module) databaseSources(ctx context.Context, p *Plan) (out []source) {
 	d, ok := m.databases()

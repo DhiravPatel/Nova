@@ -1,0 +1,40 @@
+{
+  "intro": "Keep everything that belongs to one page or program together.",
+  "parts": [
+    {
+      "at": "list.search",
+      "text": "Finds a project by its name."
+    },
+    {
+      "at": "create.go",
+      "text": "Makes a new one from a template."
+    },
+    {
+      "at": "import.go",
+      "text": "Takes over a folder, a repository or an archive."
+    },
+    {
+      "at": "list.state",
+      "text": "Whether it runs now."
+    },
+    {
+      "at": "list.port",
+      "text": "The door at which it answers."
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Create a project",
+      "to": "do:projects/create"
+    },
+    {
+      "text": "Bring in a project",
+      "to": "do:projects/import"
+    },
+    {
+      "text": "See the installed languages",
+      "to": "do:projects/runtimes"
+    }
+  ],
+  "article": "projects"
+}

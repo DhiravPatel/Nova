@@ -192,7 +192,7 @@ func (s *scene) judge(b body, raw json.RawMessage) []guard.Finding {
 		set = nil // the guard refuses what it cannot read
 	}
 	project := ownerOf(b.Config.Labels)
-	return guard.Check(set, guard.Facts{Policy: s.rules.Policy, Existing: true, Podman: s.podman, Project: s.rules.Same(project), Folder: s.rules.Folders[project],
+	return guard.Check(set, guard.Facts{Policy: s.rules.Policy, Existing: true, Podman: s.podman, Project: s.rules.Same(project), Folder: cmp.Or(s.rules.Folders[project], s.rules.Folders[b.Config.Labels[api.LabelProject]]),
 		Production: s.rules.Production, Cloud: s.rules.Cloud, Resolve: filepath.EvalSymlinks,
 		Network:   func(n string) guard.Group { return s.networks()[n] },
 		Volume:    func(n string) guard.Group { return s.volumes()[n] },

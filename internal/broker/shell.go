@@ -185,8 +185,8 @@ func (l *inside) run(c *ops.Call, in api.ShellIn, x body, shell string) error {
 	if err := l.json(obj{"attached": obj{"from": 0, "live": 0, "inputAt": 0, "reset": true, "info": info}}); err != nil {
 		return err
 	}
-	gone := make(chan error, 1)
-	go func() { gone <- l.input(ctx, conn) }()
+	gone := make(chan struct{})
+	go func() { defer close(gone); l.input(ctx, conn) }()
 	go func() {
 		for {
 			select {
@@ -269,13 +269,15 @@ func (l *inside) output(ctx context.Context, r io.Reader) {
 	}
 }
 
-// input takes keys, answers about what is drawn, and new sizes.
-func (l *inside) input(ctx context.Context, w io.Writer) error {
+// input takes keys, answers about what is drawn, and new sizes, until the
+// window is closed. The end of the shell does not end it: output tells that,
+// and still waits for answers about what is drawn.
+func (l *inside) input(ctx context.Context, w io.Writer) {
 	at := uint64(0)
 	for {
 		f, err := l.s.Recv()
 		if err != nil {
-			return err
+			return
 		}
 		if f.Message != nil {
 			var m keep.Control
@@ -313,14 +315,11 @@ func (l *inside) input(ctx context.Context, w io.Writer) error {
 		}
 		b = b[at-pos:]
 		if _, err := w.Write(b); err != nil {
-			return nil // the shell has ended, which output tells
+			continue // the shell has ended
 		}
 		at += uint64(len(b))
-		if err := l.json(obj{"inputAt": at}); err != nil {
-			return err
-		}
-		if ctx.Err() != nil {
-			return ctx.Err()
+		if l.json(obj{"inputAt": at}) != nil || ctx.Err() != nil {
+			return
 		}
 	}
 }

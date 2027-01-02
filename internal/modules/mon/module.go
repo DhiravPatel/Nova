@@ -46,6 +46,8 @@ type Module struct {
 	cloud   cloud
 	checks  checks
 
+	spacing sync.Mutex // held while the space of projects is counted
+
 	manual bool // tests take the steps themselves
 }
 
@@ -91,7 +93,7 @@ func (m *Module) register() (err error) {
 		k.Setting(core.SettingDef{Key: "mon.measuring-interval", Kind: core.Int, Default: 5, Min: 1, Max: 60, Unit: "s", Changed: changed}),
 		k.Setting(core.SettingDef{Key: "mon.history", Kind: core.Int, Default: 365, Min: 7, Max: 3 * 365, Unit: "d", Changed: changed}),
 		k.Setting(core.SettingDef{Key: "mon.space-for-history", Kind: core.Int, Default: 500, Min: 50, Max: 20 << 10, Unit: "MB", Changed: changed}),
-		k.MigrateVolatile("MON", slices.Concat(markSteps, ledgerSteps, resultSteps)),
+		k.MigrateVolatile("MON", slices.Concat(markSteps, ledgerSteps, resultSteps, spaceSteps)),
 		k.Migrate("MON", checkSteps),
 	)
 	if err != nil {
@@ -105,6 +107,7 @@ func (m *Module) register() (err error) {
 	m.registerPrograms()
 	m.registerExplain()
 	m.registerUse()
+	m.registerSpace()
 	m.registerChanges()
 	m.registerCloud()
 	m.registerChecks()
@@ -126,6 +129,9 @@ func (m *Module) register() (err error) {
 				k.Log.Warn("old values were not tidied up", "err", err)
 			}
 		})
+		if !m.manual {
+			k.Every(time.Hour, m.countDue)
+		}
 		if src == nil {
 			return nil
 		}

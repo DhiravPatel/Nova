@@ -278,7 +278,7 @@ func (a *Audit) Remove(ctx context.Context, before string) (out Removal, err err
 			if old != nil {
 				at, prev, x.Count, x.FirstAt = old.Upto, old.Hash, old.Count, old.FirstAt
 			}
-			rows, err := tx.QueryContext(ctx, `SELECT `+a.columns(ctx, tx)+` FROM audit WHERE seq <= ? ORDER BY seq`, upto)
+			rows, err := tx.QueryContext(ctx, `SELECT `+a.columns(ctx, tx)+` FROM audit WHERE seq <= ? ORDER BY seq`, upto) //nolint:gosec // the names of the columns are constants
 			if err != nil {
 				return err
 			}

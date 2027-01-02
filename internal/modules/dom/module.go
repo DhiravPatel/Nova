@@ -144,6 +144,7 @@ func New(k *core.Kernel, dial rpc.Dialer) (*Module, error) {
 	})
 	k.Provide("dom", m)
 	k.Provide("dom.names", namesOf{m})
+	k.Provide("dom.paths", Paths{m})
 	m.addressActions()
 	m.routeActions()
 	m.redirectActions()

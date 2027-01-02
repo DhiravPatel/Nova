@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -113,6 +114,15 @@ func Run(ctx context.Context, limit time.Duration, as As, argv ...string) (said 
 		Name  string
 		Props []property
 	}{})
+	// A program that ends with an error at once can do so before systemd has
+	// reported its start. That is the answer of the program and no failure to
+	// call it.
+	var job *units.JobError
+	if errors.As(err, &job) {
+		if u, err2 := b.Get(ctx, name, false); err2 == nil && u.Result == "exit-code" && !uncalled(u) {
+			err = nil // the loop below reads the result
+		}
+	}
 	defer func() {
 		_, _ = b.Act(ctx, "StopUnit", name)
 		_ = b.ResetFailed(ctx, name)
@@ -125,6 +135,8 @@ func Run(ctx context.Context, limit time.Duration, as As, argv ...string) (said 
 		switch {
 		case u.Active == "active" && u.Sub == "exited":
 			return all(), nil
+		case uncalled(u):
+			return all(), errors.New(filepath.Base(argv[0]) + " could not be called: " + strconv.Itoa(u.ExitCode))
 		case u.Active == "failed" || u.Active == "inactive":
 			s := all()
 			return s, &ExitError{errors.New(filepath.Base(argv[0]) + " " + u.Result), s[max(0, len(s)-1000):]}
@@ -136,6 +148,12 @@ func Run(ctx context.Context, limit time.Duration, as As, argv ...string) (said 
 		}
 	}
 	return all(), err
+}
+
+// uncalled: systemd itself gave up before the program began. It has the
+// numbers from 200 for this; programs use 255 at most beside the small ones.
+func uncalled(u *units.Unit) bool {
+	return u.Result == "exit-code" && u.ExitCode >= 200 && u.ExitCode < 250
 }
 
 // surroundings are the environment of a service and the files with more of it.

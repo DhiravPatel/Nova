@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { fault } from '@/mock';
-import { mock, onlyPermissions, problems, startFeeds } from '@/testing';
+import { mock, onlyPermissions, problems, setDesktop, startFeeds } from '@/testing';
 import { confirm, press, sent, show, start, until, user } from './kit.fixture.tsx';
 import { databases } from './mock.ts';
 import base from './mock.ts';
@@ -115,6 +115,15 @@ it('DBS-02-E1: says at which step it stopped, and may be saved anyway', async ()
   await press('Save it anyway');
   await until(s, 'databases.connect');
   expect(sent(s, 'databases.connect')[0]).toMatchObject({ anyway: true });
+});
+
+it('NET-02: leads from a failed connection to the test of it, without the password', async () => {
+  const go = vi.fn(() => true);
+  setDesktop({ open: go, apps: () => [{ id: 'network' }] } as never);
+  await start({ connect: true });
+  await fill('nowhere.example.org');
+  await press('Find out where it fails');
+  expect(go).toHaveBeenCalledWith('network', { tab: 'test', target: 'nowhere.example.org', port: 5432 }, { newWindow: true });
 });
 
 it('DBS-02-E1: marks the password that was not accepted', async () => {

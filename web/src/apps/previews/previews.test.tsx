@@ -94,8 +94,10 @@ it('PRV02 T06: closes the preview on the server with the window, and names the t
   await pass();
   await page();
   server.handle('previews.list', () => []);
+  server.handle('ins.connection.get', () => ({ port: 8443, sshPort: 2222, account: 'robin', address: '203.0.113.20' }));
   expect(await screen.findByText('Previews do not reach this browser.', undefined, { timeout: 8000 })).toBeTruthy();
-  expect(screen.getByText(/-L 8444:127\.0\.0\.1:8444/)).toBeTruthy();
+  // This page came through port 3000 of this computer; on the server NOVA has its own.
+  expect(await screen.findByText('ssh -L 3000:127.0.0.1:8443 -L 8444:127.0.0.1:8444 -p 2222 robin@203.0.113.20')).toBeTruthy();
   unmount();
   await waitFor(() => expect(server.log.some((l) => l.action === 'previews.close')).toBe(true));
 }, 12_000);

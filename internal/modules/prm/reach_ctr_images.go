@@ -9,7 +9,7 @@ func init() {
 	also(map[string]core.Reach{
 		"images.list":        itself(),
 		"images.look":        itself(), // names a project, or needs the server
-		"images.pull":        at("project:project"),
+		"images.pull":        server(),
 		"images.layers":      server(),
 		"images.name":        server(),
 		"images.push":        server(),
@@ -24,17 +24,23 @@ func init() {
 		"images.updates":     itself(),
 
 		"registries.list":    itself(),
-		"registries.connect": at("project:project"),
+		"registries.connect": server(),
+		"registries.found":   itself(),
+		"registries.take":    server(),
 		"registries.remove":  itself(),
 
 		"volumes.list":         itself(),
 		"volumes.create":       at("project:project"),
 		"volumes.label":        itself(),
 		"volumes.copy":         itself(),
+		"volumes.copies":       itself(),
+		"volumes.backup":       itself(),
+		"volumes.restore":      itself(),
 		"volumes.remove":       itself(),
 		"volumes.files":        itself(),
 		"volumes.files.change": itself(),
 		"volumes.files.read":   itself(),
+		"volumes.files.text":   itself(),
 		"volumes.files.write":  itself(),
 		"volumes.close":        itself(),
 
@@ -48,12 +54,14 @@ func init() {
 		"stacks.list":        itself(),
 		"stacks.get":         itself(),
 		"stacks.check":       itself(),
+		"stacks.files":       at("project:project"),
 		"stacks.apply":       itself(),
 		"stacks.apply.risky": server(),
 		"stacks.remove":      itself(),
 
-		"clean.look": server(),
-		"clean.run":  server(),
-		"clean.keep": server(),
+		"clean.look":     server(),
+		"clean.run":      server(),
+		"clean.schedule": server(),
+		"clean.keep":     server(),
 	})
 }

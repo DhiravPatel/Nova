@@ -1,0 +1,49 @@
+{
+ "id": "gitea",
+ "name": "Gitea",
+ "purpose": "for keeping source code, with issues and reviews",
+ "words": [
+  "git",
+  "source code",
+  "repositories",
+  "github",
+  "issues"
+ ],
+ "icon": "code",
+ "licence": "MIT",
+ "home": "https://gitea.com",
+ "source": "https://github.com/go-gitea/gitea",
+ "people": 401,
+ "arch": [
+  "amd64",
+  "arm64"
+ ],
+ "web": {
+  "service": "web",
+  "port": 3000
+ },
+ "account": {
+  "kind": "setup",
+  "text": "Its first page asks for the settings. Keep them, open “Administrator Account Settings” and make your account there."
+ },
+ "secrets": [],
+ "export": "Every repository can be cloned with git. That brings its whole history, but not the issues.",
+ "versions": [
+  {
+   "version": "29.0.0",
+   "date": "2026-12-28",
+   "small": false,
+   "changes": [],
+   "file": "29.0.0.yaml"
+  }
+ ],
+ "checked": {
+  "at": "2027-01-01",
+  "version": "29.0.0",
+  "arch": "arm64",
+  "rest": 80,
+  "most": 80,
+  "seconds": 6,
+  "space": 254
+ }
+}

@@ -389,8 +389,12 @@ func TestRBK02_T01_T02_Current(t *testing.T) {
 	if f = fill(dev, s.ID, nil); f.Values["x"] != hostile {
 		t.Fatalf("the last value is not offered: %+v", f.Values)
 	}
-	rows, _ := b.Audit.Query(context.Background(), "ORDER BY seq")
-	all, _ := json.Marshal(rows)
+	var all []byte
+	eventually(t, "the record of the end", func() bool {
+		rows, _ := b.Audit.Query(context.Background(), "ORDER BY seq")
+		all, _ = json.Marshal(rows)
+		return strings.Contains(string(all), "snippets.ended")
+	})
 	if strings.Contains(string(all), "touch") || !strings.Contains(string(all), "snippets.ended") || !strings.Contains(string(all), `"place":"current"`) {
 		t.Fatalf("%s", all)
 	}

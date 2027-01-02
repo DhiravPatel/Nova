@@ -1,4 +1,4 @@
-import { KeyRound, KeySquare, Laptop, Lock, MonitorSmartphone, ShieldBan, ShieldCheck, Siren, Timer } from 'lucide-react';
+import { KeyRound, KeySquare, Laptop, Lock, MonitorSmartphone, ShieldBan, ShieldCheck, Siren, SquareTerminal, Timer } from 'lucide-react';
 import { defineApp, lazy } from '@/sdk';
 
 export default defineApp({
@@ -19,6 +19,7 @@ export default defineApp({
     { id: 'recovery', title: 'app.command.recovery', keywords: 'app.command.recoveryWords', icon: KeyRound, params: { tab: 'methods', open: 'recovery' } },
     { id: 'sessions', title: 'app.command.sessions', keywords: 'app.command.sessionsWords', icon: MonitorSmartphone, params: { tab: 'sessions' }, dock: true },
     { id: 'tokens', title: 'app.command.tokens', keywords: 'app.command.tokensWords', icon: KeySquare, permission: 'tokens.manage', params: { tab: 'tokens', open: 'token' } },
+    { id: 'companion', title: 'app.command.companion', keywords: 'app.command.companionWords', icon: SquareTerminal, params: { tab: 'tokens', open: 'companion' } },
     { id: 'devices', title: 'app.command.devices', keywords: 'app.command.devicesWords', icon: Laptop, params: { tab: 'devices' } },
     { id: 'lock', title: 'app.command.lock', keywords: 'app.command.lockWords', icon: Lock, params: { tab: 'lock' } },
     { id: 'rules', title: 'app.command.rules', keywords: 'app.command.rulesWords', icon: Timer, permission: 'access.policy', params: { tab: 'rules' } },

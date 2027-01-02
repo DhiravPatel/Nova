@@ -1,0 +1,15 @@
+services:
+  web:
+    image: triliumnext/trilium:v0.109.1@sha256:83b16f3812faafed2989b801c7716e2c3746f6eaff51dc37cf0f6bfad5aa1ddc
+    restart: unless-stopped
+    mem_limit: 512m
+    volumes:
+      - data:/home/node/trilium-data
+    healthcheck:
+      test: ["CMD-SHELL", "sh /usr/src/app/docker_healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+volumes:
+  data: {}

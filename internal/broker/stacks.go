@@ -760,6 +760,10 @@ func (e *engine) stackImage(ctx context.Context, in *api.StackIn, p *stackPart) 
 		}
 		// Only an image that came under the name in the file, or that NOVA
 		// built for a stack, may be used by its fingerprint.
+		if stackBuilt(p.img) {
+			p.name = ref
+			return nil
+		}
 		name, err := fullName(cmp.Or(x.Image, "scratch"))
 		if err != nil {
 			return err
@@ -767,7 +771,7 @@ func (e *engine) stackImage(ctx context.Context, in *api.StackIn, p *stackPart) 
 		if err := origin(name, in.Rules); err != nil {
 			return err
 		}
-		if !stackBuilt(p.img) && nameWithSum(name, p.img) == "" {
+		if nameWithSum(name, p.img) == "" {
 			return fault.New(409, "CTR-IMAGE-OTHER", "This image does not belong to “"+x.Name+"”.", "Carry out the file as it is now.").With("service", x.Name)
 		}
 		p.name = ref
@@ -867,7 +871,7 @@ func (p *stackPart) judge(sc *scene, in *api.StackIn) {
 	for _, n := range p.bare {
 		own = append(own, n)
 	}
-	p.found = sc.wanted(p.body, &i, in.Stack.Name, own)
+	p.found = sc.wantedOf(p.body, &i, in.Stack.Name, in.Owner, own)
 	if p.img == nil { // nobody knows yet who works inside
 		p.found = slices.DeleteFunc(p.found, func(f guard.Finding) bool { return f.Rule == guard.RootInside })
 	}

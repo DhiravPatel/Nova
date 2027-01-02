@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,6 +37,17 @@ func (u *Units) Start(ctx context.Context, s Spec) (State, error) {
 	if held(dir) {
 		return u.State(s.ID), ErrRunning
 	}
+	// The person's own systemd comes first: with it comes the place in memory
+	// through which the values are handed over.
+	alone := u.Plain
+	if !alone {
+		x, cancel := context.WithTimeout(ctx, 8*time.Second)
+		err := linger(x)
+		cancel()
+		if alone = err != nil; alone && !errors.Is(err, errors.ErrUnsupported) {
+			slog.Warn("the systemd of this account does not answer, so its programs run without it", "err", err)
+		}
+	}
 	memory := u.memory()
 	if err := s.Hand.check(memory); err != nil {
 		return State{}, err
@@ -47,7 +59,7 @@ func (u *Units) Start(ctx context.Context, s Spec) (State, error) {
 		return State{}, err
 	}
 	name := ""
-	if !u.Plain {
+	if !alone {
 		from := ""
 		if s.Handed {
 			from, err = s.Hand.put(memory, s.ID)
@@ -55,13 +67,16 @@ func (u *Units) Start(ctx context.Context, s Spec) (State, error) {
 		if err == nil {
 			name, err = u.systemd(s, dir, from)
 		}
+		if err != nil {
+			slog.Warn("the systemd of this account has not taken a program, so it runs without it", "unit", s.ID, "err", err)
+		}
 		if from != "" {
 			// The keeper has taken it before Start returns. If it could not,
 			// nothing stays behind.
 			defer os.Remove(from)
 		}
 	}
-	if u.Plain || err != nil {
+	if alone || err != nil {
 		// Without the person's own systemd: a session of its own.
 		p := append(u.program(), dir)
 		c := exec.Command(p[0], p[1:]...)

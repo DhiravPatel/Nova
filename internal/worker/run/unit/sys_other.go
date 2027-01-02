@@ -3,6 +3,7 @@
 package unit
 
 import (
+	"context"
 	"errors"
 	"syscall"
 )
@@ -35,6 +36,8 @@ func Holders() []Holder { return nil }
 func CanConfine() bool { return false }
 
 func confine(Sandbox) error { return errors.New("only on Linux") }
+
+func linger(context.Context) error { return errors.ErrUnsupported }
 
 func (u *Units) systemd(Spec, string, string) (string, error) { return "", errors.New("only on Linux") }
 

@@ -692,12 +692,12 @@ func (m *module) follow(ctx context.Context, l []step) {
 				i++
 				tmp := fmt.Sprintf("\x01%d", i)
 				between[tmp] = to
-				if _, err := tx.Exec(`UPDATE `+t+` SET path=? WHERE path=?`, tmp, p); err != nil {
+				if _, err := tx.Exec(`UPDATE `+t+` SET path=? WHERE path=?`, tmp, p); err != nil { //nolint:gosec // names from the list above
 					return err
 				}
 			}
 			for tmp, to := range between {
-				if _, err := tx.Exec(`UPDATE OR REPLACE `+t+` SET path=? WHERE path=?`, to, tmp); err != nil {
+				if _, err := tx.Exec(`UPDATE OR REPLACE `+t+` SET path=? WHERE path=?`, to, tmp); err != nil { //nolint:gosec // names from the list above
 					return err
 				}
 			}

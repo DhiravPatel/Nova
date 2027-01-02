@@ -17,8 +17,10 @@ import (
 
 	"github.com/nova-desktop/nova/internal/core"
 	"github.com/nova-desktop/nova/internal/core/coretest"
+	"github.com/nova-desktop/nova/internal/fault"
 	"github.com/nova-desktop/nova/internal/modules/prj"
 	worker "github.com/nova-desktop/nova/internal/worker/aut"
+	scan "github.com/nova-desktop/nova/internal/worker/ins"
 	"github.com/nova-desktop/nova/internal/worker/run/unit"
 )
 
@@ -524,8 +526,11 @@ func TestRestartOfCore(t *testing.T) {
 	_ = b.Close()
 	for _, id := range b.work.Units.List("aut-") {
 		if s := b.work.Units.State(id); s.Running() {
-			// The keeper first, or it would still note how the program ended.
+			// The keeper first and completely, or it would still note how the
+			// program ended: on macOS its other threads go on for a moment.
+			b.until(t, "the keeper knows its program", func() bool { s = b.work.Units.State(id); return s.Pid > 1 })
 			_ = syscall.Kill(s.Keeper, syscall.SIGKILL)
+			b.until(t, "the keeper is gone", func() bool { return !b.work.Units.State(id).Running() })
 			_ = syscall.Kill(-s.Pid, syscall.SIGKILL)
 		}
 	}
@@ -575,16 +580,19 @@ func TestAUT08_RunByHand(t *testing.T) {
 		t.Fatal(f.Data)
 	}
 	s := op.Stream("automation.log", M{"id": v.ID, "run": out.Run})
-	var msg struct{ Entries []struct{ Text string } }
-	for len(msg.Entries) < 2 { // the first one notes the start
+	type entry struct{ Text string }
+	var said []entry
+	for len(said) < 2 { // the first one notes the start; they come together or one by one
 		x, err := s.Recv()
 		if err != nil {
-			t.Fatal(err)
+			t.Fatal(err, said)
 		}
+		var msg struct{ Entries []entry }
 		_ = json.Unmarshal(x.Message, &msg)
+		said = append(said, msg.Entries...)
 	}
-	if msg.Entries[1].Text != "for monday" {
-		t.Fatal(msg)
+	if said[1].Text != "for monday" {
+		t.Fatal(said)
 	}
 	op.Do("automation.stop", M{"id": v.ID, "run": out.Run, "name": "Report"}, "Report", nil)
 	if j := b.WaitJob(out.Job.ID); j.State == "running" {
@@ -886,5 +894,126 @@ func TestThousandSchedules(t *testing.T) {
 	b.As("Developer").Do("automation.list", M{}, "", &l)
 	if len(l.Schedules) != 1001 || time.Since(began) > time.Second {
 		t.Fatal(len(l.Schedules), time.Since(began))
+	}
+}
+
+// clean is work of NOVA that another module offers.
+type clean struct {
+	may  atomic.Bool
+	fail atomic.Bool
+	did  atomic.Int32
+}
+
+func (x *clean) May(p *core.Person, input string) bool { return x.may.Load() && input == "seven" }
+func (x *clean) Do(c *core.Ctx, _ string) ([]string, error) {
+	x.did.Add(1)
+	if c.Person == nil || c.Person.ID != "Developer" {
+		return nil, fault.New(500, "X", "Who is it?", "")
+	}
+	if x.fail.Load() {
+		<-c.Done()
+		return nil, c.Err()
+	}
+	return []string{"3 images removed."}, nil
+}
+
+// CTR-24-T12: another module lets its own work run by schedule.
+func TestWorkOfNova(t *testing.T) {
+	b := start(t)
+	x := &clean{}
+	x.may.Store(true)
+	b.Provide("aut.own.x.clean", Own(x))
+	dev := b.As("Developer")
+	dev.Do("automation.list", M{}, "", nil)
+	own := Draft{Name: "Clean", When: "0 3 * * 0", Zone: "UTC", Missed: "once", What: What{Kind: Nova, Source: "x.clean", Command: "Clean up", Input: "seven"}, Limits: Limits{Seconds: 1, Repeatable: true, Overlap: "skip", Priority: "low", KeepDays: 9, KeepMB: 1}}
+	// Not by hand, and not with another work afterwards.
+	dev.Refused("automation.save", own, "", "AUT-OWN-WORK")
+	dev.Refused("automation.try", own, "", "AUT-OWN-WORK")
+	c, err := b.ForPerson(t.Context(), "Developer", "clean.schedule", "CTR-24")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrong := own
+	wrong.What.Source = "y"
+	if _, err := b.m.Keep(c, wrong); err == nil {
+		t.Error("nobody does this work")
+	}
+	wrong = own
+	wrong.What.Input = "six"
+	if _, err := b.m.Keep(c, wrong); err == nil {
+		t.Error("they may not do this")
+	}
+	v, err := b.m.Keep(c, own)
+	if err != nil || v.Owner != "Developer" || v.Words == "" {
+		t.Fatal(v, err)
+	}
+	d := v.Draft
+	d.What.Input = "eight"
+	dev.Refused("automation.save", d, "", "AUT-OWN-WORK")
+	d = v.Draft
+	d.When = "0 4 * * 1"
+	dev.Do("automation.save", d, "", &v)
+	b.due(v.ID, 0)
+	if r := b.over(t, v.ID, 1)[0]; r.State != Succeeded || len(r.Last) != 1 || r.Last[0] != "3 images removed." || len(r.Attempts) != 1 {
+		t.Fatalf("%+v", r)
+	}
+	var out StartOut
+	dev.Do("automation.run", StartIn{ID: v.ID, Name: "Clean", As: "trial"}, "Clean", &out)
+	if out.Look == nil || len(out.Look.Steps) != 2 || out.Look.Note == nil || x.did.Load() != 1 {
+		t.Fatalf("%+v", out.Look)
+	}
+	// Too long.
+	x.fail.Store(true)
+	b.due(v.ID, 0)
+	if r := b.over(t, v.ID, 2)[1]; r.State != Failed || r.Error.Code != "AUT-07-E1" {
+		t.Fatalf("%+v", r)
+	}
+	// The owner has lost the right.
+	x.may.Store(false)
+	n := x.did.Load()
+	b.due(v.ID, 0)
+	if r := b.over(t, v.ID, 3)[2]; r.State != Skipped || r.Error.Code != "AUT-HELD" || x.did.Load() != n {
+		t.Fatalf("%+v", r)
+	}
+}
+
+type placed map[string]core.Object
+
+func (p placed) Placed(kind, location string) (core.Object, bool) {
+	o, ok := p[kind+" "+location]
+	return o, ok
+}
+
+// A line that was adopted under "What I found" is marked, also after NOVA runs
+// it. Nobody learns the name of a project that they may not see.
+func TestINS13_AdoptedLinesAreMarked(t *testing.T) {
+	b := start(t)
+	line := "0 3 * * * echo night >/dev/null 2>&1"
+	b.Provide("ins.found", placed{
+		"schedules " + scan.KeyOf("crontab", line, false):                    {Kind: "project", ID: "shop", Name: "Shop", Project: "shop"},
+		"schedules " + scan.KeyOf("crontab", "*/5 * * * * echo five", false): {},
+	})
+	if scan.KeyOf("crontab", line, false) == "" {
+		t.Fatal("no key")
+	}
+	file := filepath.Join(b.dir, "table")
+	if err := os.WriteFile(file, []byte(line+"\n*/5 * * * * echo five\n@daily echo other\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	jobs := func(who coretest.Caller) []Job {
+		var out TablesOut
+		who.Do("automation.tables", M{}, "", &out)
+		return out.Tables[0].Jobs
+	}
+	dev := b.As("Developer")
+	l := jobs(dev)
+	if !l[0].Found || l[0].ProjectName != "Shop" || !l[1].Found || l[1].Project != "" || l[2].Found {
+		t.Fatalf("%+v", l)
+	}
+	var out TablesOut
+	dev.Do("automation.tables", M{}, "", &out)
+	dev.Do("automation.adopt", M{"print": out.Tables[0].Print, "line": 1}, "", nil)
+	if l = jobs(dev); !l[0].Found || l[0].Schedule == "" {
+		t.Fatalf("%+v", l)
 	}
 }

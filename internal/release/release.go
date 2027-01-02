@@ -331,6 +331,9 @@ type Access struct {
 	// For is the host for which it was entered. It is never sent to another
 	// one, whatever the settings of the repository say by now.
 	For string `json:"for,omitempty"`
+	// Key is the private half of a deploy key that NOVA has made for the
+	// project (GIT-02). It is used from memory and only for the host in For.
+	Key string `json:"key,omitempty"`
 }
 
 type CommitsIn struct {

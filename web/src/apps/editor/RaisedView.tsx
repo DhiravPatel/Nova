@@ -1,8 +1,8 @@
 import { History, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n';
-import { format, isCancelled, notify, notifyFault, useCan, useWish, wish } from '@/sdk';
-import { Button, Checkbox, Dialog, Field, Form, List, Notice, TextInput, Time, View } from '@/ui';
+import { format, isCancelled, notify, notifyFault, useCan, useRun, useWish, wish } from '@/sdk';
+import { Button, Checkbox, Dialog, Field, Form, JobProgress, List, Notice, TextInput, Time, View } from '@/ui';
 import type { Doc, Docs } from './docs.ts';
 import type { KeptVersion, RaisedAnswer } from './raised.ts';
 import { baseName, shown } from './types.ts';
@@ -13,6 +13,12 @@ export function RaisedBars({ doc, docs, onBeside, onVersions }: { doc: Doc; docs
   const mayReload = useCan('services.control');
   const [busy, setBusy] = useState(false);
   const r = doc.raised!;
+  // EDT-12: the service gets its old settings back if it stops answering.
+  const watch = useRun<{ path: string; service: string; kept: string; version: string; watch: boolean }, { service: string }>('editor.config.take', (x) => {
+    docs.staleDone(doc.path);
+    notify({ tone: 'success', text: t('raised.healthy', { service: x.service }) });
+  });
+  const back = watch.fault?.code === 'EDT-12-E2';
   const reload = async () => {
     setBusy(true);
     try {
@@ -31,7 +37,9 @@ export function RaisedBars({ doc, docs, onBeside, onVersions }: { doc: Doc; docs
         {t(r.special ? `raised.special.${r.special}` : 'raised.markBody')}
       </Notice>
       {doc.refused && <Notice tone="danger" title={doc.refused.message}>{t('raised.refused')}</Notice>}
-      {doc.stale && <Notice tone="success" title={t('raised.saved')} action={mayReload ? { label: t('raised.reload', { service: doc.stale }), icon: RotateCcw, run: () => { if (!busy) void reload(); } } : undefined} onClose={() => docs.staleDone(doc.path)}>{t('raised.stale', { service: doc.stale })}</Notice>}
+      {watch.job && !watch.fault && watch.busy && <JobProgress job={watch.job} />}
+      {watch.fault && <Notice tone={back ? 'danger' : 'warning'} title={watch.fault.message} action={back ? { label: t('raised.both'), run: () => { watch.clear(); docs.staleDone(doc.path); void docs.compare(doc.path); } } : undefined} onClose={watch.clear}>{watch.fault.next}{watch.fault.detail && <span className="mt-1 block font-mono text-small whitespace-pre-wrap">{shown(watch.fault.detail.slice(0, 600)).replaceAll('\ufffd', '\n')}</span>}</Notice>}
+      {doc.stale && !watch.busy && !back && <Notice tone="success" title={t('raised.saved')} action={mayReload ? { label: t('raised.reload', { service: doc.stale }), icon: RotateCcw, run: () => { if (!busy) void reload(); } } : undefined} onClose={() => docs.staleDone(doc.path)}>{t('raised.stale', { service: doc.stale })}{mayReload && doc.former && !r.special && <span className="mt-2 block"><Button small onClick={() => watch.go({ path: doc.path, service: doc.stale!, ...doc.former!, watch: true })}>{t('raised.watch')}</Button> <span className="text-small text-soft">{t('raised.watchBody')}</span></span>}</Notice>}
       {r.package && <Notice title={t('raised.package', { name: r.package })} action={r.beside ? { label: t('raised.beside'), run: onBeside } : undefined}>{r.beside ? t('raised.packageBeside', { path: shown(r.beside) }) : t('raised.packageBody')}</Notice>}
       {doc.file && !doc.file.exact && <Notice tone="warning" title={t('raised.bytes')}>{t('raised.bytesBody')}</Notice>}
     </>

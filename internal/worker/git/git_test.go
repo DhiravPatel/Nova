@@ -202,7 +202,7 @@ func TestGIT03_T02_HostileRepository(t *testing.T) {
 			t.Errorf("discard: %+v", fault.From(err))
 		}
 		_, _ = m.Fetch(bg, r, SyncIn{}, nil)
-		_, _ = m.Send(bg, r, SyncIn{}, nil, nil)
+		_, _ = m.Send(bg, r, SendIn{}, nil)
 	}
 	make := func(t *testing.T) string {
 		dir := repo(t, m, map[string]string{"a.txt": "1\n", "b.txt": "1\n", ".gitattributes": "*.txt filter=evil diff=evil merge=evil\n*.dot filter=e.v=il\n", "c.dot": "1\n"})
@@ -734,16 +734,16 @@ func TestGIT05_T01_T02_T04_T10_Exchange(t *testing.T) {
 		}
 	}
 	record(r2, "a", "2\n", Author{"Sam", "sam@example.org"})
-	if _, err := m.Send(bg, r2, SyncIn{}, nil, nil); code(err) != "GIT-01-E1" {
+	if _, err := m.Send(bg, r2, SendIn{}, nil); code(err) != "GIT-01-E1" {
 		t.Fatalf("%+v", fault.From(err))
 	}
-	s, err := m.Send(bg, r2, SyncIn{Access: access}, nil, nil)
+	s, err := m.Send(bg, r2, SendIn{SyncIn: SyncIn{Access: access}}, nil)
 	if err != nil || s.Count != 1 || s.Ahead != 0 {
 		t.Fatalf("%+v %+v", s, fault.From(err))
 	}
 	// Both have moved on.
 	record(r1, "b", "2\n", chen)
-	_, err = m.Send(bg, r1, SyncIn{Access: access}, nil, nil)
+	_, err = m.Send(bg, r1, SendIn{SyncIn: SyncIn{Access: access}}, nil)
 	if f := fault.From(err); f.Code != "GIT-05-E1" || f.Data["count"] != 1 || f.Data["from"] != "Sam" {
 		t.Fatalf("%+v", f)
 	}
@@ -780,19 +780,19 @@ func TestGIT05_T01_T02_T04_T10_Exchange(t *testing.T) {
 	if x, err = m.Receive(bg, r1, in, nil); err != nil || x.Ahead != 2 || x.Behind != 0 {
 		t.Fatalf("%+v %+v", x, fault.From(err))
 	}
-	if s, err = m.Send(bg, r1, SyncIn{Access: access}, nil, nil); err != nil || s.Count != 2 {
+	if s, err = m.Send(bg, r1, SendIn{SyncIn: SyncIn{Access: access}}, nil); err != nil || s.Count != 2 {
 		t.Fatalf("%+v %+v", s, fault.From(err))
 	}
 	// The same line on both sides: nothing changes here.
 	record(r1, "c", "one\n", chen)
-	if _, err = m.Send(bg, r1, SyncIn{Access: access}, nil, nil); err != nil {
+	if _, err = m.Send(bg, r1, SendIn{SyncIn: SyncIn{Access: access}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = m.Receive(bg, r2, ReceiveIn{Author: chen}, nil); err != nil {
 		t.Fatalf("%+v", fault.From(err))
 	}
 	record(r1, "c", "one one\n", chen)
-	if _, err = m.Send(bg, r1, SyncIn{Access: access}, nil, nil); err != nil {
+	if _, err = m.Send(bg, r1, SendIn{SyncIn: SyncIn{Access: access}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	record(r2, "c", "two\n", chen)

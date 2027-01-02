@@ -18,6 +18,8 @@ type Service struct {
 	home Name
 	uid  uint32
 	logs []Name // where logs are searched, besides the home folder
+	// stores of packages that are shown
+	stores []Name
 }
 
 func New() *Service {
@@ -25,7 +27,9 @@ func New() *Service {
 	if u, err := user.Current(); err == nil && u.HomeDir != "" {
 		h = u.HomeDir
 	}
-	return NewFor(Name(h), "/var/log", "/var/www", "/srv", "/opt")
+	s := NewFor(Name(h), "/var/log", "/var/www", "/srv", "/opt")
+	s.stores = packageStores
+	return s
 }
 
 // NewFor uses other folders, for tests.
@@ -40,6 +44,8 @@ func (s *Service) Register(r *ops.Registry) {
 	ops.Stream(r, "sto.map", s.count)
 	ops.Handle(r, "sto.gains", s.gains)
 	ops.Handle(r, "sto.clean", s.clean)
+	ops.Handle(r, stoapi.OpTidy, s.tidy)
+	ops.Handle(r, stoapi.OpTidyRun, s.tidyRun)
 	ops.Handle(r, "sto.writers", func(c *ops.Call, _ struct{}) ([]stoapi.Writer, error) { return writers(c) })
 	ops.Handle(r, "sto.hold", func(_ *ops.Call, in stoapi.HoldIn) (struct{}, error) { return struct{}{}, hold(in) })
 }
